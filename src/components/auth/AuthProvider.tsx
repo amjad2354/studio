@@ -12,7 +12,7 @@ export interface AuthContextType {
   currentUser: UserProfile | null;
   loading: boolean;
   signIn: (email: string, pass: string) => Promise<void>;
-  signUp: (email: string, pass: string, displayName: string, role: UserRole) => Promise<void>;
+  signUp: (email: string, pass: string, displayName: string, role: UserRole, assignedStoreId?: string | null, assignedStoreName?: string) => Promise<void>;
   signOut: () => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
 }
@@ -36,29 +36,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const userDocSnap = await getDoc(userDocRef);
           if (userDocSnap.exists()) {
             const firestoreData = userDocSnap.data();
-            // Explicitly map fields to ensure UserProfile structure and handle missing fields
             const profile: UserProfile = {
               uid: user.uid,
-              email: firestoreData.email || user.email, // Fallback to auth email
-              displayName: firestoreData.displayName || user.displayName, // Fallback to auth displayName
+              email: firestoreData.email || user.email,
+              displayName: firestoreData.displayName || user.displayName,
               photoURL: firestoreData.photoURL || user.photoURL || null,
-              role: firestoreData.role || null, // Default to null if role is missing/falsy
+              role: firestoreData.role || null,
               assignedStoreId: firestoreData.assignedStoreId || null,
               assignedStoreName: firestoreData.assignedStoreName || '',
               assignedAreaIds: firestoreData.assignedAreaIds || [],
               assignedAreaNames: firestoreData.assignedAreaNames || [],
-              // Explicitly do not include 'password' here as it's not part of the active user profile object
             };
             setCurrentUser(profile);
           } else {
-            // User exists in Auth, but no Firestore document.
-            // This could be due to a failed/interrupted signUp or a deleted doc.
             setCurrentUser({
               uid: user.uid,
               email: user.email,
               displayName: user.displayName,
               photoURL: user.photoURL,
-              role: null, // Explicitly set role to null
+              role: null, 
               assignedStoreId: null,
               assignedStoreName: '',
               assignedAreaIds: [],
@@ -67,7 +63,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           }
         } catch (error) {
             console.error("Error fetching user document from Firestore:", error);
-            // Fallback to auth data if Firestore read fails, role will be null
              setCurrentUser({
               uid: user.uid,
               email: user.email,
@@ -99,38 +94,42 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const signUp = async (email: string, pass: string, displayName: string, role: UserRole) => {
+  const signUp = async (email: string, pass: string, displayName: string, role: UserRole, assignedStoreId?: string | null, assignedStoreName?: string) => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
       const user = userCredential.user;
 
-      // Data to be stored in Firestore for the user's profile
-      // Explicitly construct the object matching UserProfile structure (excluding uid for setDoc)
       const profileDataForFirestore: Omit<UserProfile, 'uid' | 'password'> = {
         email: user.email,
         displayName: displayName,
         role: role,
         photoURL: user.photoURL || null,
-        // Initialize distributor-specific fields if the role is distributor
-        assignedStoreId: role === 'distributor' ? null : undefined,
-        assignedStoreName: role === 'distributor' ? '' : undefined,
+        assignedStoreId: role === 'distributor' ? (assignedStoreId || null) : undefined,
+        assignedStoreName: role === 'distributor' ? (assignedStoreName || '') : undefined,
         assignedAreaIds: role === 'distributor' ? [] : undefined,
         assignedAreaNames: role === 'distributor' ? [] : undefined,
       };
+      
+      // Remove undefined fields before saving to Firestore
+      Object.keys(profileDataForFirestore).forEach(key => {
+        if ((profileDataForFirestore as any)[key] === undefined) {
+          delete (profileDataForFirestore as any)[key];
+        }
+      });
+
 
       await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
       
-      // Set current user in local state, ensuring consistency with Firestore document
-      // Construct the full UserProfile object including the uid
       const fullUserProfile: UserProfile = {
         uid: user.uid,
-        ...profileDataForFirestore,
-        // Ensure all optional fields have a defined value (null or default) if not set by role
+        email: profileDataForFirestore.email,
+        displayName: profileDataForFirestore.displayName,
+        role: profileDataForFirestore.role,
+        photoURL: profileDataForFirestore.photoURL,
         assignedStoreId: profileDataForFirestore.assignedStoreId ?? null,
         assignedStoreName: profileDataForFirestore.assignedStoreName ?? '',
         assignedAreaIds: profileDataForFirestore.assignedAreaIds ?? [],
         assignedAreaNames: profileDataForFirestore.assignedAreaNames ?? [],
-
       };
       setCurrentUser(fullUserProfile);
 

@@ -13,17 +13,18 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { Building, LogIn, UserPlus, KeyRound, Loader2 } from 'lucide-react';
 import type { UserRole } from '@/types';
-import { collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address" }),
   password: z.string().min(6, { message: "Password must be at least 6 characters" }),
 });
 
-const signupRequestSchema = z.object({
+const signupSchema = z.object({
   displayName: z.string().min(2, { message: "Display name must be at least 2 characters" }),
   email: z.string().email({ message: "Invalid email address" }),
+  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
   role: z.enum(['admin', 'distributor'], { required_error: "Role is required" }),
 });
 
@@ -32,11 +33,11 @@ const resetPasswordSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
-type SignupRequestFormValues = z.infer<typeof signupRequestSchema>;
+type SignupFormValues = z.infer<typeof signupSchema>;
 type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export default function LoginPage() {
-  const { signIn, sendPasswordResetEmail } = useAuth(); // Removed signUp from here
+  const { signIn, signUp, sendPasswordResetEmail } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
@@ -46,9 +47,9 @@ export default function LoginPage() {
     defaultValues: { email: "", password: "" },
   });
 
-  const signupRequestForm = useForm<SignupRequestFormValues>({
-    resolver: zodResolver(signupRequestSchema),
-    defaultValues: { displayName: "", email: "", role: "distributor" },
+  const signupForm = useForm<SignupFormValues>({
+    resolver: zodResolver(signupSchema),
+    defaultValues: { displayName: "", email: "", password: "", role: "distributor" },
   });
 
   const resetPasswordForm = useForm<ResetPasswordFormValues>({
@@ -67,41 +68,17 @@ export default function LoginPage() {
     setIsLoading(false);
   };
 
-  const onSignupRequestSubmit = async (data: SignupRequestFormValues) => {
+  const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
     try {
-      // Check if a user with this email already exists in 'users' or 'pendingSignups'
-      const usersQuery = query(collection(db, "users"), where("email", "==", data.email));
-      const pendingQuery = query(collection(db, "pendingSignups"), where("email", "==", data.email), where("status", "==", "pending"));
-      
-      const [existingUserSnap, existingPendingSnap] = await Promise.all([
-        getDocs(usersQuery),
-        getDocs(pendingQuery)
-      ]);
-
-      if (!existingUserSnap.empty) {
-        toast({ title: "Sign Up Request Failed", description: "An account with this email already exists.", variant: "destructive" });
-        setIsLoading(false);
-        return;
-      }
-      if (!existingPendingSnap.empty) {
-        toast({ title: "Sign Up Request Failed", description: "A pending sign-up request with this email already exists.", variant: "destructive" });
-        setIsLoading(false);
-        return;
-      }
-
-      await addDoc(collection(db, "pendingSignups"), {
-        displayName: data.displayName,
-        email: data.email,
-        role: data.role as UserRole,
-        status: "pending",
-        requestedAt: new Date().toISOString(),
-      });
-      toast({ title: "Sign Up Request Submitted", description: "Your request has been sent for admin approval. You will be notified once it's processed." });
-      signupRequestForm.reset();
+      // For distributor role, assignedStoreId would be null/undefined initially.
+      // Admin would assign it later if this simplified signup is used.
+      await signUp(data.email, data.password, data.displayName, data.role as UserRole);
+      // AuthProvider handles success toast
+      // Consider redirecting or changing view on successful signup
+      setActiveTab("login"); // Switch to login tab after successful signup
     } catch (error: any) {
-      console.error("Error submitting sign up request:", error);
-      toast({ title: "Sign Up Request Failed", description: error.message, variant: "destructive" });
+      // AuthProvider handles error toast
     }
     setIsLoading(false);
   };
@@ -151,32 +128,40 @@ export default function LoginPage() {
               </form>
             </TabsContent>
             <TabsContent value="signup">
-              <form onSubmit={signupRequestForm.handleSubmit(onSignupRequestSubmit)} className="space-y-6">
+              <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-6">
                 <div className="space-y-2">
                   <Label htmlFor="signup-displayName">Display Name</Label>
-                  <Input id="signup-displayName" placeholder="John Doe" {...signupRequestForm.register("displayName")} />
-                  {signupRequestForm.formState.errors.displayName && <p className="text-sm text-destructive">{signupRequestForm.formState.errors.displayName.message}</p>}
+                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName")} />
+                  {signupForm.formState.errors.displayName && <p className="text-sm text-destructive">{signupForm.formState.errors.displayName.message}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-email">Email</Label>
-                  <Input id="signup-email" type="email" placeholder="m@example.com" {...signupRequestForm.register("email")} />
-                  {signupRequestForm.formState.errors.email && <p className="text-sm text-destructive">{signupRequestForm.formState.errors.email.message}</p>}
+                  <Input id="signup-email" type="email" placeholder="m@example.com" {...signupForm.register("email")} />
+                  {signupForm.formState.errors.email && <p className="text-sm text-destructive">{signupForm.formState.errors.email.message}</p>}
                 </div>
-                {/* Password field removed from user signup */}
+                <div className="space-y-2">
+                  <Label htmlFor="signup-password">Password</Label>
+                  <Input id="signup-password" type="password" {...signupForm.register("password")} />
+                  {signupForm.formState.errors.password && <p className="text-sm text-destructive">{signupForm.formState.errors.password.message}</p>}
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-role">Desired Role</Label>
-                  <select 
-                    id="signup-role" 
-                    className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    {...signupRequestForm.register("role")}
+                  <Select
+                    defaultValue="distributor"
+                    onValueChange={(value) => signupForm.setValue("role", value as 'admin' | 'distributor')}
                   >
-                    <option value="distributor">Distributor</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                  {signupRequestForm.formState.errors.role && <p className="text-sm text-destructive">{signupRequestForm.formState.errors.role.message}</p>}
+                    <SelectTrigger id="signup-role">
+                      <SelectValue placeholder="Select a role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="distributor">Distributor</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {signupForm.formState.errors.role && <p className="text-sm text-destructive">{signupForm.formState.errors.role.message}</p>}
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  <UserPlus className="mr-2" /> {isLoading ? 'Submitting Request...' : 'Request Sign Up'}
+                  <UserPlus className="mr-2" /> {isLoading ? 'Signing Up...' : 'Sign Up'}
                 </Button>
               </form>
             </TabsContent>

@@ -89,19 +89,6 @@ export interface Delivery {
   outstandingAmountForThisDelivery: number;
 }
 
-export interface PendingSignup {
-  id: string; // Firestore document ID
-  displayName: string;
-  email: string;
-  role: UserRole;
-  status: 'pending' | 'approved' | 'rejected';
-  requestedAt: string; // ISO string
-  // For admin approval if role is distributor
-  assignedStoreId?: string | null;
-  assignedStoreName?: string;
-}
-
-
 // For Reports
 export interface InventoryReportItem { 
   productId: string;

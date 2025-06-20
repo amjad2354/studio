@@ -10,7 +10,6 @@ import DailyAssignmentManagement from './DailyAssignmentManagement';
 import AllDeliveriesView from './AllDeliveriesView';
 import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
-import PendingApprovals from './PendingApprovals'; // Import new component
 
 interface AdminDashboardProps {
   activeView: string;
@@ -23,8 +22,6 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
     switch (activeView) {
       case 'dashboard':
         return <AdminOverview />;
-      case 'pendingApprovals': // Add new case
-        return <PendingApprovals />;
       case 'products':
         return <ProductManagement />;
       case 'distributors':
