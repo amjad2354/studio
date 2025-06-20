@@ -2,17 +2,20 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign } from 'lucide-react';
-import { collection, getCountFromServer } from 'firebase/firestore';
+import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, Truck as TruckIcon } from 'lucide-react';
+import { collection, getCountFromServer, query, where, Timestamp, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 interface OverviewStats {
   products: number;
   distributors: number;
   shops: number;
   stores: number;
-  // deliveries: number; // Example for future
-  // totalRevenue: number; // Example for future
+  areas: number;
+  deliveriesToday: number;
+  totalSalesMonth: number; 
+  pendingAssignments: number;
 }
 
 const StatCard = ({ title, value, icon: Icon, description }: { title: string; value: string | number; icon: React.ElementType; description?: string }) => (
@@ -30,42 +33,80 @@ const StatCard = ({ title, value, icon: Icon, description }: { title: string; va
 
 export default function AdminOverview() {
   const [stats, setStats] = useState<OverviewStats>({
-    products: 5, // Default dummy values
-    distributors: 3,
-    shops: 8,
-    stores: 3,
+    products: 0,
+    distributors: 0,
+    shops: 0,
+    stores: 0,
+    areas: 0,
+    deliveriesToday: 0,
+    totalSalesMonth: 0,
+    pendingAssignments: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     const fetchStats = async () => {
       setIsLoading(true);
       try {
         const productsSnap = await getCountFromServer(collection(db, "products"));
-        // Assuming 'users' collection stores distributors with role 'distributor'
-        // This is a simplification; a more robust approach might query where role == 'distributor'
-        // For now, we'll use a placeholder for distributor count or fetch all users if no specific 'distributors' collection
-        const usersSnap = await getCountFromServer(collection(db, "users")); // This counts all users
+        const distributorsQuery = query(collection(db, "users"), where("role", "==", "distributor"));
+        const distributorsSnap = await getCountFromServer(distributorsQuery);
         const shopsSnap = await getCountFromServer(collection(db, "shops"));
         const storesSnap = await getCountFromServer(collection(db, "stores"));
+        const areasSnap = await getCountFromServer(collection(db, "areas"));
+
+        // Deliveries today
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(today.getDate() + 1);
         
+        const deliveriesTodayQuery = query(collection(db, "deliveries"), 
+            where("date", ">=", today.toISOString()), 
+            where("date", "<", tomorrow.toISOString())
+        );
+        const deliveriesTodaySnap = await getCountFromServer(deliveriesTodayQuery);
+
+        // Total Sales This Month
+        const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        const firstDayOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+
+        const deliveriesMonthQuery = query(collection(db, "deliveries"),
+            where("date", ">=", firstDayOfMonth.toISOString()),
+            where("date", "<", firstDayOfNextMonth.toISOString())
+        );
+        const deliveriesMonthSnap = await getDocs(deliveriesMonthQuery);
+        let currentMonthSales = 0;
+        deliveriesMonthSnap.forEach(doc => {
+            currentMonthSales += doc.data().totalAmount || 0;
+        });
+
+        // Pending assignments (this is a simplified example, real logic might be more complex)
+        // For demo: count assignments for today or future where distributor might not have acknowledged etc.
+        // Or count distributors not assigned to any area for today (more complex)
+        // For now, just count total assignments for simplicity as "pending work".
+        const assignmentsSnap = await getCountFromServer(collection(db, "assignments"));
+
         setStats({
           products: productsSnap.data().count,
-          distributors: usersSnap.data().count, // Placeholder: using total users as distributor count
+          distributors: distributorsSnap.data().count,
           shops: shopsSnap.data().count,
           stores: storesSnap.data().count,
+          areas: areasSnap.data().count,
+          deliveriesToday: deliveriesTodaySnap.data().count,
+          totalSalesMonth: currentMonthSales,
+          pendingAssignments: assignmentsSnap.data().count, 
         });
       } catch (error) {
         console.error("Error fetching admin overview stats:", error);
-        // Keep dummy values if fetch fails
+        toast({ title: "Error", description: "Could not fetch overview statistics.", variant: "destructive" });
       }
       setIsLoading(false);
     };
 
-    // fetchStats(); // Uncomment to fetch live data from Firestore
-    // For now, using dummy data directly to avoid Firestore reads during prototyping if not set up
-    setIsLoading(false); 
-  }, []);
+    fetchStats();
+  }, [toast]);
 
 
   return (
@@ -78,41 +119,27 @@ export default function AdminOverview() {
       </CardHeader>
       <CardContent className="space-y-6">
         {isLoading ? (
-          <p>Loading overview data...</p>
+          <div className="flex items-center justify-center p-10">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            <p className="ml-3 text-lg">Loading overview data...</p>
+          </div>
         ) : (
+          <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" />
             <StatCard title="Registered Distributors" value={stats.distributors} icon={Users} description="Total distributor accounts" />
             <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving deliveries" />
             <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" />
-          </div>
-        )}
-        
-        <Card className="mt-6 shadow-md">
-            <CardHeader>
-                <CardTitle className="text-xl font-headline">Key Metrics (Sample)</CardTitle>
-                <CardDescription>Illustrative data points of system activity.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid md:grid-cols-2 gap-4">
-                <div className="p-4 bg-muted/30 rounded-lg">
-                    <h4 className="font-semibold text-primary">Deliveries Today: 12</h4>
-                    <p className="text-sm text-muted-foreground">Represents ongoing field activity.</p>
-                </div>
-                <div className="p-4 bg-muted/30 rounded-lg">
-                    <h4 className="font-semibold text-accent">Total Sales (Month): Rs. 15,230.50</h4>
-                    <p className="text-sm text-muted-foreground">Aggregated from completed deliveries.</p>
-                </div>
-                 <div className="p-4 bg-muted/30 rounded-lg">
-                    <h4 className="font-semibold text-destructive">Stock Alerts: 3</h4>
-                    <p className="text-sm text-muted-foreground">Products running low on stock.</p>
-                </div>
-                <div className="p-4 bg-muted/30 rounded-lg">
-                    <h4 className="font-semibold" style={{color: 'hsl(var(--chart-4))'}}>Pending Assignments: 2</h4>
-                    <p className="text-sm text-muted-foreground">Distributors awaiting area assignments.</p>
-                </div>
-            </CardContent>
-        </Card>
+            <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" />
+            <StatCard title="Today's Deliveries" value={stats.deliveriesToday} icon={TruckIcon} description="Deliveries scheduled/made today" />
+             <StatCard title="Sales This Month" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={DollarSign} description="Total sales value this month" />
+            <StatCard title="Total Assignments" value={stats.pendingAssignments} icon={Route} description="Overall route assignments" />
 
+          </div>
+          
+          {/* Additional illustrative sections can be added here if needed */}
+          </>
+        )}
       </CardContent>
     </Card>
   );

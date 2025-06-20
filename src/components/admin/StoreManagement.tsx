@@ -5,33 +5,41 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Landmark, Building2, Search } from 'lucide-react'; // Building2 is an alternative to Landmark
+import { PlusCircle, Edit3, Trash2, Landmark, Building2, Search, Loader2 } from 'lucide-react';
 import type { Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-// import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-// import { db } from '@/lib/firebase';
-
-const initialStores: Store[] = [
-  { id: 'store1', name: 'Downtown Warehouse', location: '1 Warehouse Rd, Metro City' },
-  { id: 'store2', name: 'Uptown Storage Unit', location: '2 Storage Ln, Hill Valley' },
-  { id: 'store3', name: 'Central Depot Facility', location: '3 Depot Ave, Commerce Town' },
-  { id: 'store4', name: 'Eastside Logistics Hub', location: '4 Industrial Pk, Port City' },
-];
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 const initialFormData = { name: "", location: "" };
 
 export default function StoreManagement() {
-  const [stores, setStores] = useState<Store[]>(initialStores);
-  const [isLoading, setIsLoading] = useState(false);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingStore, setEditingStore] = useState<Store | null>(null);
   const { toast } = useToast();
-
-  // Form state (simplified)
   const [formData, setFormData] = useState(initialFormData);
+
+  useEffect(() => {
+    const fetchStores = async () => {
+      setIsLoading(true);
+      try {
+        const storesCollection = collection(db, "stores");
+        const storeSnapshot = await getDocs(storesCollection);
+        const storeList = storeSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
+        setStores(storeList);
+      } catch (error) {
+        console.error("Error fetching stores:", error);
+        toast({ title: "Error", description: "Could not fetch stores.", variant: "destructive" });
+      }
+      setIsLoading(false);
+    };
+    fetchStores();
+  }, [toast]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -39,19 +47,36 @@ export default function StoreManagement() {
   };
 
   const handleSubmit = async () => {
-    setIsSubmitting(true);
-    toast({ title: "Demo Action", description: `${editingStore ? 'Edit' : 'Add'} store feature not fully implemented in this demo.`});
-    
-    if (editingStore) {
-        setStores(stores.map(s => s.id === editingStore.id ? { ...s, ...formData } as Store : s));
-    } else {
-        const newStore: Store = { id: `store${Date.now()}`, ...formData };
-        setStores([...stores, newStore]);
-        setFormData(initialFormData); // Reset form
+    if (!formData.name || !formData.location) {
+      toast({ title: "Validation Error", description: "Name and location are required.", variant: "destructive" });
+      return;
     }
-
-    setIsDialogOpen(false);
-    setEditingStore(null);
+    setIsSubmitting(true);
+    try {
+      if (editingStore) {
+        const storeDocRef = doc(db, "stores", editingStore.id);
+        await updateDoc(storeDocRef, formData);
+        setStores(stores.map(s => s.id === editingStore.id ? { ...s, ...formData } : s));
+        toast({ title: "Success", description: "Store updated successfully." });
+      } else {
+        const q = query(collection(db, "stores"), where("name", "==", formData.name));
+        const existing = await getDocs(q);
+        if (!existing.empty) {
+            toast({ title: "Error", description: `Store with name "${formData.name}" already exists.`, variant: "destructive" });
+            setIsSubmitting(false);
+            return;
+        }
+        const docRef = await addDoc(collection(db, "stores"), formData);
+        setStores([...stores, { id: docRef.id, ...formData }]);
+        toast({ title: "Success", description: "Store added successfully." });
+      }
+      setFormData(initialFormData);
+      setEditingStore(null);
+      setIsDialogOpen(false);
+    } catch (error) {
+      console.error("Error saving store:", error);
+      toast({ title: "Error", description: "Could not save store.", variant: "destructive" });
+    }
     setIsSubmitting(false);
   };
 
@@ -61,10 +86,18 @@ export default function StoreManagement() {
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (storeId: string) => {
+  const handleDelete = async (storeId: string) => {
     if (!confirm("Are you sure you want to delete this store?")) return;
-    toast({ title: "Demo Action", description: "Delete store feature not fully implemented in this demo." });
-    setStores(stores.filter(s => s.id !== storeId));
+    setIsSubmitting(true);
+    try {
+      await deleteDoc(doc(db, "stores", storeId));
+      setStores(stores.filter(s => s.id !== storeId));
+      toast({ title: "Success", description: "Store deleted successfully." });
+    } catch (error) {
+      console.error("Error deleting store:", error);
+      toast({ title: "Error", description: "Could not delete store.", variant: "destructive" });
+    }
+    setIsSubmitting(false);
   };
 
   const openAddDialog = () => {
@@ -74,7 +107,7 @@ export default function StoreManagement() {
   };
   
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Search className="w-12 h-12 animate-pulse text-primary" /> <p className="ml-2">Loading stores...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading stores...</p></div>;
   }
 
   return (
@@ -109,7 +142,8 @@ export default function StoreManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? (editingStore ? 'Saving...' : 'Adding...') : (editingStore ? 'Save Changes' : 'Add Store')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingStore ? 'Saving...' : 'Adding...')}
+                {isSubmitting ? '' : (editingStore ? 'Save Changes' : 'Add Store')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -137,10 +171,10 @@ export default function StoreManagement() {
                   <TableCell className="font-medium">{store.name}</TableCell>
                   <TableCell>{store.location}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(store)} aria-label="Edit store">
+                    <Button variant="outline" size="icon" onClick={() => handleEdit(store)} aria-label="Edit store" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>
-                    <Button variant="destructive" size="icon" onClick={() => handleDelete(store.id)} aria-label="Delete store">
+                    <Button variant="destructive" size="icon" onClick={() => handleDelete(store.id)} aria-label="Delete store" disabled={isSubmitting}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </TableCell>

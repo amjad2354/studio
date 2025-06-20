@@ -5,80 +5,127 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store, Search } from 'lucide-react'; // Store is alias for ShoppingCart icon
-import type { Shop, Distributor } from '@/types';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2 } from 'lucide-react'; // Renamed Store to StoreIconLucide
+import type { Shop, Distributor, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-// import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-// import { db } from '@/lib/firebase';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
-// Dummy Data
-const dummyDistributors: Distributor[] = [
-  { id: 'dist1', name: 'John Doe Distributors', email: 'john.doe@example.com', assignedStoreId: 'store1', assignedAreaIds: ['area1', 'area2'] },
-  { id: 'dist2', name: 'Jane Smith Logistics', email: 'jane.smith@example.com', assignedStoreId: 'store2', assignedAreaIds: ['area3'] },
-  { id: 'dist3', name: 'Global Goods Inc.', email: 'contact@globalgoods.com', assignedStoreId: 'store1', assignedAreaIds: ['area1'] },
-];
-
-const initialShops: Shop[] = [
-  { id: 'shop1', name: 'Corner Mart', location: '123 Main St', distributorId: 'dist1', distributorName: 'John Doe Distributors', outstandingAmount: 150.75 },
-  { id: 'shop2', name: 'Quick Stop', location: '456 Oak Ave', distributorId: 'dist2', distributorName: 'Jane Smith Logistics', outstandingAmount: 0.00 },
-  { id: 'shop3', name: 'Daily Needs', location: '789 Pine Rd', distributorId: 'dist1', distributorName: 'John Doe Distributors', outstandingAmount: 320.50 },
-  { id: 'shop4', name: 'The Pantry', location: '101 Maple Dr', distributorId: 'dist3', distributorName: 'Global Goods Inc.', outstandingAmount: 75.20 },
-];
-
-const initialFormData = { name: "", location: "", distributorId: "", outstandingAmount: 0 };
+const initialFormData: Omit<Shop, 'id' | 'distributorName'> = { 
+  name: "", 
+  location: "", 
+  distributorId: "", 
+  outstandingAmount: 0 
+};
 
 export default function ShopManagement() {
-  const [shops, setShops] = useState<Shop[]>(initialShops);
-  const [isLoading, setIsLoading] = useState(false);
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [distributors, setDistributors] = useState<UserProfile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingShop, setEditingShop] = useState<Shop | null>(null);
   const { toast } = useToast();
-
-  // Form state (simplified)
   const [formData, setFormData] = useState(initialFormData);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const shopsSnapshot = await getDocs(collection(db, "shops"));
+        setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+
+        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
+        const distributorsSnapshot = await getDocs(distQuery);
+        setDistributors(distributorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as UserProfile)));
+
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "Could not fetch shops or distributors.", variant: "destructive" });
+      }
+      setIsLoading(false);
+    };
+    fetchData();
+  }, [toast]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type } = e.target;
     setFormData(prev => ({ 
         ...prev, 
-        [name]: type === 'number' ? parseFloat(value) : value 
+        [name]: type === 'number' ? parseFloat(value) || 0 : value 
     }));
   };
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    toast({ title: "Demo Action", description: `${editingShop ? 'Edit' : 'Add'} shop feature not fully implemented in this demo.`});
-    
-    if (editingShop) {
-        setShops(shops.map(s => s.id === editingShop.id ? { ...s, ...formData, distributorName: dummyDistributors.find(d => d.id === formData.distributorId)?.name } as Shop : s));
-    } else {
-        const newShop: Shop = {
-            id: `shop${Date.now()}`,
-            ...formData,
-            distributorName: dummyDistributors.find(d => d.id === formData.distributorId)?.name,
-        };
-        setShops([...shops, newShop]);
-        setFormData(initialFormData); // Reset form
-    }
+  const handleSelectChange = (name: string, value: string) => {
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
 
-    setIsDialogOpen(false);
-    setEditingShop(null);
+  const handleSubmit = async () => {
+    if (!formData.name || !formData.location) {
+      toast({ title: "Validation Error", description: "Name and location are required.", variant: "destructive" });
+      return;
+    }
+    setIsSubmitting(true);
+    const selectedDistributor = distributors.find(d => d.uid === formData.distributorId);
+    const shopData = {
+      ...formData,
+      distributorName: selectedDistributor?.displayName || '',
+    };
+
+    try {
+      if (editingShop) {
+        const shopDocRef = doc(db, "shops", editingShop.id);
+        await updateDoc(shopDocRef, shopData);
+        setShops(shops.map(s => s.id === editingShop.id ? { id: editingShop.id, ...shopData } : s));
+        toast({ title: "Success", description: "Shop updated successfully." });
+      } else {
+         const q = query(collection(db, "shops"), where("name", "==", formData.name), where("location", "==", formData.location));
+         const existing = await getDocs(q);
+         if (!existing.empty) {
+            toast({ title: "Error", description: `Shop with name "${formData.name}" at "${formData.location}" already exists.`, variant: "destructive" });
+            setIsSubmitting(false);
+            return;
+        }
+        const docRef = await addDoc(collection(db, "shops"), shopData);
+        setShops([...shops, { id: docRef.id, ...shopData }]);
+        toast({ title: "Success", description: "Shop added successfully." });
+      }
+      setFormData(initialFormData);
+      setEditingShop(null);
+      setIsDialogOpen(false);
+    } catch (error) {
+      console.error("Error saving shop:", error);
+      toast({ title: "Error", description: "Could not save shop.", variant: "destructive" });
+    }
     setIsSubmitting(false);
   };
 
   const handleEdit = (shop: Shop) => {
     setEditingShop(shop);
-    setFormData({ name: shop.name, location: shop.location, distributorId: shop.distributorId || "", outstandingAmount: shop.outstandingAmount });
+    setFormData({ 
+      name: shop.name, 
+      location: shop.location, 
+      distributorId: shop.distributorId || "", 
+      outstandingAmount: shop.outstandingAmount 
+    });
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (shopId: string) => {
+  const handleDelete = async (shopId: string) => {
     if (!confirm("Are you sure you want to delete this shop?")) return;
-    toast({ title: "Demo Action", description: "Delete shop feature not fully implemented in this demo." });
-    setShops(shops.filter(s => s.id !== shopId));
+    setIsSubmitting(true);
+    try {
+      await deleteDoc(doc(db, "shops", shopId));
+      setShops(shops.filter(s => s.id !== shopId));
+      toast({ title: "Success", description: "Shop deleted successfully." });
+    } catch (error) {
+      console.error("Error deleting shop:", error);
+      toast({ title: "Error", description: "Could not delete shop.", variant: "destructive" });
+    }
+    setIsSubmitting(false);
   };
 
   const openAddDialog = () => {
@@ -88,7 +135,7 @@ export default function ShopManagement() {
   };
   
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Search className="w-12 h-12 animate-pulse text-primary" /> <p className="ml-2">Loading shops...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading shops...</p></div>;
   }
 
   return (
@@ -106,7 +153,7 @@ export default function ShopManagement() {
           </DialogTrigger>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="font-headline flex items-center"><Store className="mr-2 h-6 w-6 text-primary"/>{editingShop ? 'Edit Shop' : 'Add New Shop'}</DialogTitle>
+              <DialogTitle className="font-headline flex items-center"><StoreIconLucide className="mr-2 h-6 w-6 text-primary"/>{editingShop ? 'Edit Shop' : 'Add New Shop'}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
@@ -119,18 +166,20 @@ export default function ShopManagement() {
               </div>
               <div>
                 <Label htmlFor="distributorId">Assign Distributor</Label>
-                <select 
-                    id="distributorId" 
-                    name="distributorId"
+                <Select 
                     value={formData.distributorId} 
-                    onChange={handleInputChange}
-                    className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    onValueChange={(value) => handleSelectChange('distributorId', value)}
                 >
-                    <option value="">Select a distributor</option>
-                    {dummyDistributors.map(distributor => (
-                        <option key={distributor.id} value={distributor.id}>{distributor.name}</option>
+                  <SelectTrigger id="distributorId">
+                    <SelectValue placeholder="Select a distributor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {distributors.map(distributor => (
+                        <SelectItem key={distributor.uid} value={distributor.uid}>{distributor.displayName}</SelectItem>
                     ))}
-                </select>
+                  </SelectContent>
+                </Select>
               </div>
                <div>
                 <Label htmlFor="outstandingAmount">Outstanding Amount (Rs.)</Label>
@@ -142,7 +191,8 @@ export default function ShopManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? (editingShop ? 'Saving...' : 'Adding...') : (editingShop ? 'Save Changes' : 'Add Shop')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingShop ? 'Saving...' : 'Adding...')}
+                {isSubmitting ? '' : (editingShop ? 'Save Changes' : 'Add Shop')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -174,10 +224,10 @@ export default function ShopManagement() {
                   <TableCell>{shop.distributorName || 'N/A'}</TableCell>
                   <TableCell className="text-right">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(shop)} aria-label="Edit shop">
+                    <Button variant="outline" size="icon" onClick={() => handleEdit(shop)} aria-label="Edit shop" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>
-                    <Button variant="destructive" size="icon" onClick={() => handleDelete(shop.id)} aria-label="Delete shop">
+                    <Button variant="destructive" size="icon" onClick={() => handleDelete(shop.id)} aria-label="Delete shop" disabled={isSubmitting}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </TableCell>

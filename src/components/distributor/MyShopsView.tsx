@@ -4,46 +4,47 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { ShoppingCart, ExternalLink, Search } from 'lucide-react';
+import { ShoppingCart, ExternalLink, Search, Loader2 } from 'lucide-react';
 import type { Shop } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
-// For a real app, you'd fetch shops assigned to the current distributor
-// import { collection, query, where, getDocs } from 'firebase/firestore';
-// import { db } from '@/lib/firebase';
-
-// Dummy Data - Assuming these shops are assigned to the logged-in distributor (e.g., 'dist1')
-const allDummyShops: Shop[] = [
-  { id: 'shop1', name: 'Corner Mart', location: '123 Main St, North Sector', distributorId: 'dist1', outstandingAmount: 200.75 },
-  { id: 'shop2', name: 'Quick Stop', location: '456 Oak Ave, East Sector', distributorId: 'dist2', outstandingAmount: 0.00 },
-  { id: 'shop3', name: 'Daily Needs', location: '789 Pine Rd, North Sector', distributorId: 'dist1', outstandingAmount: 410.50 },
-  { id: 'shop4', name: 'The Pantry', location: '101 Maple Dr, West Sector', distributorId: 'dist3', outstandingAmount: 75.20 },
-  { id: 'shop5', name: 'Southside Groceries', location: '222 Elm St, South Sector', distributorId: 'dist1', outstandingAmount: 55.00 },
-];
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export default function MyShopsView() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const [myShops, setMyShops] = useState<Shop[]>([]);
-  const [isLoading, setIsLoading] = useState(false); // Set to true if fetching data
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    setIsLoading(true);
-    // Simulate fetching shops for the current distributor
-    // In a real app, replace with actual Firestore query:
-    // const q = query(collection(db, "shops"), where("distributorId", "==", currentUser.uid));
-    // For demo, filter dummy data based on a hypothetical currentUser.uid or a default
-    const distributorShops = allDummyShops.filter(shop => shop.distributorId === (currentUser?.uid || 'dist1'));
-    setMyShops(distributorShops);
-    setIsLoading(false);
-  }, [currentUser]);
+    const fetchMyShops = async () => {
+      if (!currentUser || !currentUser.uid) {
+        setIsLoading(false);
+        return;
+      }
+      setIsLoading(true);
+      try {
+        const shopsQuery = query(collection(db, "shops"), where("distributorId", "==", currentUser.uid));
+        const shopsSnapshot = await getDocs(shopsQuery);
+        const fetchedShops = shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop));
+        setMyShops(fetchedShops);
+      } catch (error) {
+        console.error("Error fetching my shops:", error);
+        toast({ title: "Error", description: "Could not fetch your assigned shops.", variant: "destructive" });
+      }
+      setIsLoading(false);
+    };
+    fetchMyShops();
+  }, [currentUser, toast]);
 
   const handleViewDetails = (shopId: string) => {
-    toast({ title: "Info", description: `Viewing details for shop ${shopId} (Not Implemented)`});
+    // This could navigate to a detailed shop page or open a dialog
+    toast({ title: "Info", description: `Viewing details for shop ${shopId} (Not Implemented in this demo)`});
   };
   
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Search className="w-12 h-12 animate-pulse text-primary" /> <p className="ml-2">Loading your shops...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your shops...</p></div>;
   }
 
   return (

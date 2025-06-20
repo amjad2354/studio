@@ -5,33 +5,41 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, MapPin, MapPinned, Search } from 'lucide-react'; // MapPinned is more specific
+import { PlusCircle, Edit3, Trash2, MapPin, MapPinned, Search, Loader2 } from 'lucide-react';
 import type { Area } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-// import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-// import { db } from '@/lib/firebase';
-
-const initialAreas: Area[] = [
-  { id: 'area1', name: 'North Sector (Residential)' },
-  { id: 'area2', name: 'South Sector (Commercial)' },
-  { id: 'area3', name: 'Eastside Industrial Park' },
-  { id: 'area4', name: 'West End Markets' },
-];
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 const initialFormData = { name: "" };
 
 export default function AreaManagement() {
-  const [areas, setAreas] = useState<Area[]>(initialAreas);
-  const [isLoading, setIsLoading] = useState(false);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingArea, setEditingArea] = useState<Area | null>(null);
   const { toast } = useToast();
-
-  // Form state (simplified)
   const [formData, setFormData] = useState(initialFormData);
+
+  useEffect(() => {
+    const fetchAreas = async () => {
+      setIsLoading(true);
+      try {
+        const areasCollection = collection(db, "areas");
+        const areaSnapshot = await getDocs(areasCollection);
+        const areaList = areaSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Area));
+        setAreas(areaList);
+      } catch (error) {
+        console.error("Error fetching areas:", error);
+        toast({ title: "Error", description: "Could not fetch areas.", variant: "destructive" });
+      }
+      setIsLoading(false);
+    };
+    fetchAreas();
+  }, [toast]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -39,19 +47,36 @@ export default function AreaManagement() {
   };
 
   const handleSubmit = async () => {
-    setIsSubmitting(true);
-    toast({ title: "Demo Action", description: `${editingArea ? 'Edit' : 'Add'} area feature not fully implemented in this demo.`});
-    
-    if (editingArea) {
-        setAreas(areas.map(a => a.id === editingArea.id ? { ...a, ...formData } as Area : a));
-    } else {
-        const newArea: Area = { id: `area${Date.now()}`, ...formData };
-        setAreas([...areas, newArea]);
-        setFormData(initialFormData); // Reset form
+    if (!formData.name) {
+      toast({ title: "Validation Error", description: "Area name is required.", variant: "destructive" });
+      return;
     }
-
-    setIsDialogOpen(false);
-    setEditingArea(null);
+    setIsSubmitting(true);
+    try {
+      if (editingArea) {
+        const areaDocRef = doc(db, "areas", editingArea.id);
+        await updateDoc(areaDocRef, formData);
+        setAreas(areas.map(a => a.id === editingArea.id ? { ...a, ...formData } : a));
+        toast({ title: "Success", description: "Area updated successfully." });
+      } else {
+        const q = query(collection(db, "areas"), where("name", "==", formData.name));
+        const existing = await getDocs(q);
+        if (!existing.empty) {
+            toast({ title: "Error", description: `Area with name "${formData.name}" already exists.`, variant: "destructive" });
+            setIsSubmitting(false);
+            return;
+        }
+        const docRef = await addDoc(collection(db, "areas"), formData);
+        setAreas([...areas, { id: docRef.id, ...formData }]);
+        toast({ title: "Success", description: "Area added successfully." });
+      }
+      setFormData(initialFormData);
+      setEditingArea(null);
+      setIsDialogOpen(false);
+    } catch (error) {
+      console.error("Error saving area:", error);
+      toast({ title: "Error", description: "Could not save area.", variant: "destructive" });
+    }
     setIsSubmitting(false);
   };
 
@@ -61,10 +86,18 @@ export default function AreaManagement() {
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (areaId: string) => {
+  const handleDelete = async (areaId: string) => {
     if (!confirm("Are you sure you want to delete this area?")) return;
-    toast({ title: "Demo Action", description: "Delete area feature not fully implemented in this demo." });
-    setAreas(areas.filter(a => a.id !== areaId));
+    setIsSubmitting(true);
+    try {
+      await deleteDoc(doc(db, "areas", areaId));
+      setAreas(areas.filter(a => a.id !== areaId));
+      toast({ title: "Success", description: "Area deleted successfully." });
+    } catch (error) {
+      console.error("Error deleting area:", error);
+      toast({ title: "Error", description: "Could not delete area.", variant: "destructive" });
+    }
+    setIsSubmitting(false);
   };
 
   const openAddDialog = () => {
@@ -74,7 +107,7 @@ export default function AreaManagement() {
   };
   
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Search className="w-12 h-12 animate-pulse text-primary" /> <p className="ml-2">Loading areas...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading areas...</p></div>;
   }
 
   return (
@@ -105,7 +138,8 @@ export default function AreaManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? (editingArea ? 'Saving...' : 'Adding...') : (editingArea ? 'Save Changes' : 'Add Area')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingArea ? 'Saving...' : 'Adding...')}
+                {isSubmitting ? '' : (editingArea ? 'Save Changes' : 'Add Area')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -133,10 +167,10 @@ export default function AreaManagement() {
                   <TableCell className="font-mono text-xs">{area.id}</TableCell>
                   <TableCell className="font-medium">{area.name}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(area)} aria-label="Edit area">
+                    <Button variant="outline" size="icon" onClick={() => handleEdit(area)} aria-label="Edit area" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>
-                    <Button variant="destructive" size="icon" onClick={() => handleDelete(area.id)} aria-label="Delete area">
+                    <Button variant="destructive" size="icon" onClick={() => handleDelete(area.id)} aria-label="Delete area" disabled={isSubmitting}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </TableCell>
