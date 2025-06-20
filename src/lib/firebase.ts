@@ -22,7 +22,8 @@ const firebaseConfig = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "stockflow-hj38r.firebasestorage.app",
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "666710165270",
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:666710165270:web:232c4a0b4cc6943a06b237",
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID // measurementId is optional, so it can be undefined if not set
+  // measurementId is optional and will be used if NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID is set
+  ...(process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID && { measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }),
 };
 
 // Initialize Firebase
