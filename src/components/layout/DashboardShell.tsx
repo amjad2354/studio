@@ -4,8 +4,8 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, Truck, FileText, Settings, LogOut, ShoppingCart, Landmark, Route } from 'lucide-react';
-import Link from 'next/link'; // Use Next.js Link for client-side navigation if sections become routes
+import { LayoutDashboard, Package, Users, MapPin, Truck, FileText, Settings, LogOut, ShoppingCart, Landmark, Route, UserCheck } from 'lucide-react'; // Added UserCheck
+import Link from 'next/link'; 
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -15,6 +15,7 @@ interface DashboardShellProps {
 
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'pendingApprovals', label: 'Pending Approvals', icon: UserCheck },
   { id: 'products', label: 'Products', icon: Package },
   { id: 'distributors', label: 'Distributors', icon: Users },
   { id: 'shops', label: 'Shops', icon: ShoppingCart },

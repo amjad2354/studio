@@ -7,18 +7,15 @@ export interface UserProfile {
   displayName: string | null;
   photoURL?: string | null;
   role: UserRole | null;
-  // Fields specific to distributor when stored in 'users' collection
-  password?: string; // For Firestore record, not for auth. Handled by Firebase Auth.
-  assignedStoreId?: string | null; // This is the store the *distributor* might be primarily associated with, if any.
+  password?: string; 
+  assignedStoreId?: string | null; 
   assignedStoreName?: string;
   assignedAreaIds?: string[];
   assignedAreaNames?: string[];
 }
 
-// This can represent the structure in 'users' collection for distributors
 export interface Distributor extends UserProfile {
   // Inherits from UserProfile, role will be 'distributor'
-  // All distributor-specific fields are now part of UserProfile for simplicity when role is 'distributor'
 }
 
 
@@ -27,13 +24,13 @@ export interface Product {
   name: string;
   price: number;
   description?: string;
-  icon?: string; // Currently not used, but available
-  currentStock: number; // Stock in the assignedStoreId
+  icon?: string; 
+  currentStock: number; 
   category?: string;
   sku?: string;
   unitOfMeasure?: string;
-  assignedStoreId: string; // ID of the store this product's currentStock refers to
-  assignedStoreName?: string; // For display convenience
+  assignedStoreId: string; 
+  assignedStoreName?: string; 
 }
 
 export interface Store {
@@ -46,8 +43,8 @@ export interface Shop {
   id: string;
   name: string;
   location: string;
-  distributorId?: string; // UID of the assigned distributor (from UserProfile)
-  distributorName?: string; // For display
+  distributorId?: string; 
+  distributorName?: string; 
   outstandingAmount: number;
   contactPerson?: string;
   contactPhone?: string;
@@ -62,10 +59,10 @@ export interface Area {
 export interface DailyAssignment {
   id: string;
   date: string; // ISO string
-  distributorId: string; // UID of the assigned distributor
-  distributorName?: string; // For display
+  distributorId: string; 
+  distributorName?: string; 
   areaId: string;
-  areaName?: string; // For display
+  areaName?: string; 
 }
 
 export interface DeliveryItem {
@@ -77,13 +74,13 @@ export interface DeliveryItem {
 }
 
 export interface Delivery {
-  id: string; // Firestore document ID
-  deliveryId?: string; // Human-readable/generated ID
-  distributorId: string; // UID of the distributor
-  distributorName?: string; // For display
+  id: string; 
+  deliveryId?: string; 
+  distributorId: string; 
+  distributorName?: string; 
   shopId: string;
   shopName?: string;
-  storeId?: string; // Added to track source store for this specific delivery
+  storeId?: string; 
   date: string; // ISO String
   items: DeliveryItem[];
   paymentType: 'full' | 'credit';
@@ -92,8 +89,21 @@ export interface Delivery {
   outstandingAmountForThisDelivery: number;
 }
 
+export interface PendingSignup {
+  id: string; // Firestore document ID
+  displayName: string;
+  email: string;
+  role: UserRole;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: string; // ISO string
+  // For admin approval if role is distributor
+  assignedStoreId?: string | null;
+  assignedStoreName?: string;
+}
+
+
 // For Reports
-export interface InventoryReportItem { // This type might be used if stock is tracked per store
+export interface InventoryReportItem { 
   productId: string;
   productName: string;
   storeId: string;
@@ -101,10 +111,9 @@ export interface InventoryReportItem { // This type might be used if stock is tr
   stock: number;
 }
 
-export interface SalesReportItem { // Example, not fully implemented in reports yet
+export interface SalesReportItem { 
   productId: string;
   productName: string;
   totalQuantitySold: number;
   totalRevenue: number;
 }
-

@@ -9,7 +9,8 @@ import AreaManagement from './AreaManagement';
 import DailyAssignmentManagement from './DailyAssignmentManagement';
 import AllDeliveriesView from './AllDeliveriesView';
 import AdminReportsView from './AdminReportsView';
-import AdminOverview from './AdminOverview'; // New Overview component
+import AdminOverview from './AdminOverview'; 
+import PendingApprovals from './PendingApprovals'; // Import new component
 
 interface AdminDashboardProps {
   activeView: string;
@@ -22,6 +23,8 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
     switch (activeView) {
       case 'dashboard':
         return <AdminOverview />;
+      case 'pendingApprovals': // Add new case
+        return <PendingApprovals />;
       case 'products':
         return <ProductManagement />;
       case 'distributors':
@@ -39,7 +42,7 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
       case 'reports':
         return <AdminReportsView />;
       default:
-        return <AdminOverview />; // Default to overview
+        return <AdminOverview />; 
     }
   };
 
