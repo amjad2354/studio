@@ -102,7 +102,7 @@ export default function MyDeliveriesLogView() {
                   <TableCell className="font-mono text-xs">{delivery.deliveryId}</TableCell>
                   <TableCell>{new Date(delivery.date).toLocaleDateString()}</TableCell>
                   <TableCell className="font-medium">{delivery.shopName}</TableCell>
-                  <TableCell className="text-right">${delivery.totalAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {delivery.totalAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-center">
                      <Badge variant={delivery.paymentType === 'credit' ? 'destructive' : 'default'} className="capitalize">
                        {delivery.paymentType === 'credit' ? <CreditCard className="mr-1 h-3 w-3"/> : <BadgeDollarSign className="mr-1 h-3 w-3"/>}

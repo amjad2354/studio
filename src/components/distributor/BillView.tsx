@@ -61,8 +61,8 @@ export default function BillView({ delivery }: BillViewProps) {
               <TableCell>{index + 1}</TableCell>
               <TableCell className="font-medium">{item.productName}</TableCell>
               <TableCell className="text-right">{item.quantity}</TableCell>
-              <TableCell className="text-right">${item.unitPrice.toFixed(2)}</TableCell>
-              <TableCell className="text-right">${item.totalPrice.toFixed(2)}</TableCell>
+              <TableCell className="text-right">Rs. {item.unitPrice.toFixed(2)}</TableCell>
+              <TableCell className="text-right">Rs. {item.totalPrice.toFixed(2)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -72,13 +72,13 @@ export default function BillView({ delivery }: BillViewProps) {
         <div className="w-full max-w-xs">
           <div className="flex justify-between py-1">
             <span className="text-gray-600">Subtotal:</span>
-            <span className="font-medium">${delivery.totalAmount.toFixed(2)}</span>
+            <span className="font-medium">Rs. {delivery.totalAmount.toFixed(2)}</span>
           </div>
           {/* Add Tax/Discount if applicable */}
           <Separator className="my-2" />
           <div className="flex justify-between py-1 text-lg font-bold">
             <span>Total Amount Due:</span>
-            <span>${delivery.totalAmount.toFixed(2)}</span>
+            <span>Rs. {delivery.totalAmount.toFixed(2)}</span>
           </div>
         </div>
       </div>
@@ -90,12 +90,12 @@ export default function BillView({ delivery }: BillViewProps) {
         <p>Payment Type: <span className="font-medium capitalize">{delivery.paymentType}</span></p>
         {delivery.paymentType === 'credit' && (
           <>
-            <p>Amount Paid: <span className="font-medium">${(delivery.amountPaid || 0).toFixed(2)}</span></p>
-            <p>Outstanding for this delivery: <span className="font-medium text-red-600">${delivery.outstandingAmountForThisDelivery.toFixed(2)}</span></p>
+            <p>Amount Paid: <span className="font-medium">Rs. {(delivery.amountPaid || 0).toFixed(2)}</span></p>
+            <p>Outstanding for this delivery: <span className="font-medium text-red-600">Rs. {delivery.outstandingAmountForThisDelivery.toFixed(2)}</span></p>
           </>
         )}
          {delivery.paymentType === 'full' && (
-            <p>Amount Paid: <span className="font-medium">${delivery.totalAmount.toFixed(2)}</span></p>
+            <p>Amount Paid: <span className="font-medium">Rs. {delivery.totalAmount.toFixed(2)}</span></p>
         )}
       </div>
 

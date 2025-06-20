@@ -99,7 +99,7 @@ export default function AdminOverview() {
                     <p className="text-sm text-muted-foreground">Represents ongoing field activity.</p>
                 </div>
                 <div className="p-4 bg-muted/30 rounded-lg">
-                    <h4 className="font-semibold text-accent">Total Sales (Month): $15,230.50</h4>
+                    <h4 className="font-semibold text-accent">Total Sales (Month): Rs. 15,230.50</h4>
                     <p className="text-sm text-muted-foreground">Aggregated from completed deliveries.</p>
                 </div>
                  <div className="p-4 bg-muted/30 rounded-lg">

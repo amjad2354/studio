@@ -74,7 +74,7 @@ export default function MyShopsView() {
                 <TableRow key={shop.id}>
                   <TableCell className="font-medium">{shop.name}</TableCell>
                   <TableCell>{shop.location}</TableCell>
-                  <TableCell className="text-right">${shop.outstandingAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right">
                     <Button variant="outline" size="sm" onClick={() => handleViewDetails(shop.id)}>
                       <ExternalLink className="mr-2 h-4 w-4" /> View Details

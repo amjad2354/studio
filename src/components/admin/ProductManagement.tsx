@@ -169,8 +169,8 @@ export default function ProductManagement() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="price">Price ($)</Label>
-                  <Input id="price" type="number" step="0.01" {...form.register("price")} placeholder="e.g., 1.99" />
+                  <Label htmlFor="price">Price (Rs.)</Label>
+                  <Input id="price" type="number" step="0.01" {...form.register("price")} placeholder="e.g., 150.00" />
                   {form.formState.errors.price && <p className="text-sm text-destructive">{form.formState.errors.price.message}</p>}
                 </div>
                 <div>
@@ -217,7 +217,7 @@ export default function ProductManagement() {
               {products.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell className="font-medium">{product.name}</TableCell>
-                  <TableCell className="text-right">${product.price.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {product.price.toFixed(2)}</TableCell>
                   <TableCell className="text-right">{product.currentStock}</TableCell>
                   <TableCell className="max-w-xs truncate">{product.description || '-'}</TableCell>
                   <TableCell className="text-right space-x-2">

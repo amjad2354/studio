@@ -39,7 +39,7 @@ export default function DistributorOverview() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <StatCard title="My Assigned Shops" value={stats.myShopsCount} icon={ShoppingCart} />
           <StatCard title="Deliveries Today" value={stats.deliveriesToday} icon={Truck} />
-          <StatCard title="Total Outstanding from My Shops" value={`$${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} />
+          <StatCard title="Total Outstanding from My Shops" value={`Rs. ${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} />
         </div>
         <Card className="mt-6 shadow-md">
             <CardHeader>

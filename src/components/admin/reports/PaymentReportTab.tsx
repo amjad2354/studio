@@ -81,7 +81,7 @@ export default function PaymentReportTab() {
                     <CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Amount Paid (from deliveries)</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-3xl font-bold text-green-600">${summary.totalPaid.toFixed(2)}</p>
+                    <p className="text-3xl font-bold text-green-600">Rs. {summary.totalPaid.toFixed(2)}</p>
                 </CardContent>
             </Card>
             <Card className="bg-muted/30">
@@ -89,7 +89,7 @@ export default function PaymentReportTab() {
                     <CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-red-500 mr-2"/>Total Outstanding (all shops)</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-3xl font-bold text-red-600">${summary.totalOutstanding.toFixed(2)}</p>
+                    <p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p>
                 </CardContent>
             </Card>
         </div>
@@ -112,8 +112,8 @@ export default function PaymentReportTab() {
                     {Object.entries(summary.paymentsByShop).map(([shopName, data]) => (
                         <TableRow key={shopName}>
                         <TableCell className="font-medium">{shopName}</TableCell>
-                        <TableCell className="text-right">${data.paid.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">${data.outstanding.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {data.paid.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {data.outstanding.toFixed(2)}</TableCell>
                         </TableRow>
                     ))}
                     </TableBody>

@@ -131,7 +131,7 @@ export default function ShopManagement() {
                 </select>
               </div>
                <div>
-                <Label htmlFor="outstandingAmount">Outstanding Amount ($)</Label>
+                <Label htmlFor="outstandingAmount">Outstanding Amount (Rs.)</Label>
                 <Input id="outstandingAmount" name="outstandingAmount" type="number" step="0.01" value={formData.outstandingAmount} onChange={handleInputChange} placeholder="0.00" />
               </div>
             </div>
@@ -170,7 +170,7 @@ export default function ShopManagement() {
                   <TableCell className="font-medium">{shop.name}</TableCell>
                   <TableCell>{shop.location}</TableCell>
                   <TableCell>{shop.distributorName || 'N/A'}</TableCell>
-                  <TableCell className="text-right">${shop.outstandingAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(shop)} aria-label="Edit shop">
                       <Edit3 className="h-4 w-4" />

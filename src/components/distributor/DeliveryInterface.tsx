@@ -313,7 +313,7 @@ export default function DeliveryInterface() {
                 </SelectTrigger>
                 <SelectContent>
                   {shops.map(shop => (
-                    <SelectItem key={shop.id} value={shop.id}>{shop.name} (Owes: ${shop.outstandingAmount.toFixed(2)})</SelectItem>
+                    <SelectItem key={shop.id} value={shop.id}>{shop.name} (Owes: Rs. {shop.outstandingAmount.toFixed(2)})</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -376,8 +376,8 @@ export default function DeliveryInterface() {
                               className="text-right"
                             />
                           </TableCell>
-                          <TableCell className="text-right">${watchItems[index]?.unitPrice.toFixed(2) || '0.00'}</TableCell>
-                          <TableCell className="text-right">${watchItems[index]?.totalPrice.toFixed(2) || '0.00'}</TableCell>
+                          <TableCell className="text-right">Rs. {watchItems[index]?.unitPrice.toFixed(2) || '0.00'}</TableCell>
+                          <TableCell className="text-right">Rs. {watchItems[index]?.totalPrice.toFixed(2) || '0.00'}</TableCell>
                           <TableCell>
                             <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
                               <Trash2 className="h-4 w-4 text-destructive" />
@@ -424,7 +424,7 @@ export default function DeliveryInterface() {
 
           <CardFooter className="flex flex-col md:flex-row items-center justify-between p-0 pt-6">
             <div className="text-2xl font-bold font-headline">
-              Total: ${form.watch("totalAmount").toFixed(2)}
+              Total: Rs. {form.watch("totalAmount").toFixed(2)}
             </div>
             <Button type="submit" className="w-full md:w-auto mt-4 md:mt-0 bg-primary hover:bg-primary/90" disabled={isSubmitting || fields.length === 0}>
               <DollarSign className="mr-2 h-5 w-5" /> {isSubmitting ? 'Processing...' : 'Record Delivery & Generate Bill'}

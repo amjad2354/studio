@@ -101,7 +101,7 @@ export default function AllDeliveriesView() {
                   <TableCell>{new Date(delivery.date).toLocaleDateString()}</TableCell>
                   <TableCell className="font-medium">{delivery.distributorName}</TableCell>
                   <TableCell>{delivery.shopName}</TableCell>
-                  <TableCell className="text-right">${delivery.totalAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {delivery.totalAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-center">
                     <Badge variant={delivery.paymentType === 'credit' ? 'destructive' : 'default'} className="capitalize">
                       {delivery.paymentType === 'credit' ? <CreditCard className="mr-1 h-3 w-3"/> : <BadgeDollarSign className="mr-1 h-3 w-3"/>}

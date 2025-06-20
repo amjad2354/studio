@@ -90,7 +90,7 @@ export default function DeliveryReportTab() {
                     <CardTitle className="text-base font-medium">Total Value of Deliveries</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-3xl font-bold text-accent">${totalDeliveryValue.toFixed(2)}</p>
+                    <p className="text-3xl font-bold text-accent">Rs. {totalDeliveryValue.toFixed(2)}</p>
                 </CardContent>
             </Card>
         </div>
@@ -114,7 +114,7 @@ export default function DeliveryReportTab() {
                         <TableRow key={name}>
                         <TableCell className="font-medium">{name}</TableCell>
                         <TableCell className="text-right">{data.count}</TableCell>
-                        <TableCell className="text-right">${data.totalValue.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {data.totalValue.toFixed(2)}</TableCell>
                         </TableRow>
                     ))}
                     </TableBody>
