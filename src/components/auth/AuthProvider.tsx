@@ -36,7 +36,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         if (userDocSnap.exists()) {
           setCurrentUser({ uid: user.uid, ...userDocSnap.data() } as UserProfile);
         } else {
-          // This case should ideally not happen if users are created with roles
+          // This case might happen if a user exists in Auth but their Firestore document was deleted,
+          // or if sign-up was interrupted.
           setCurrentUser({ uid: user.uid, email: user.email, displayName: user.displayName, role: null });
         }
       } else {
@@ -62,14 +63,36 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
       const user = userCredential.user;
-      const userProfile: UserProfile = {
-        uid: user.uid,
+
+      // Explicitly define the data to be stored in Firestore for the user's profile
+      const userProfileData: Omit<UserProfile, 'uid' | 'photoURL' | 'password'> & { photoURL?: string | null } = {
         email: user.email,
         displayName: displayName,
         role: role,
+        // Initialize distributor-specific fields if the role is distributor
+        ...(role === 'distributor' && {
+          assignedStoreId: null,
+          assignedStoreName: '',
+          assignedAreaIds: [],
+          assignedAreaNames: [],
+        }),
+        // Admin role currently doesn't have extra fields initialized here, but could be added
       };
-      await setDoc(doc(db, "users", user.uid), Omit<UserProfile, 'uid'> ); // Store role and other details
-      setCurrentUser(userProfile);
+
+      await setDoc(doc(db, "users", user.uid), userProfileData);
+      
+      // Set current user in local state, ensuring consistency with Firestore document
+      setCurrentUser({
+        uid: user.uid,
+        email: userProfileData.email,
+        displayName: userProfileData.displayName,
+        role: userProfileData.role,
+        assignedStoreId: role === 'distributor' ? userProfileData.assignedStoreId : undefined,
+        assignedStoreName: role === 'distributor' ? userProfileData.assignedStoreName : undefined,
+        assignedAreaIds: role === 'distributor' ? userProfileData.assignedAreaIds : undefined,
+        assignedAreaNames: role === 'distributor' ? userProfileData.assignedAreaNames : undefined,
+      });
+
       toast({ title: "Sign Up Successful", description: "Welcome to StockFlow!" });
     } catch (error: any) {
       console.error("Error signing up:", error);
@@ -95,7 +118,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       await firebaseSendPasswordResetEmail(auth, email);
       toast({ title: "Password Reset Email Sent", description: "Check your inbox for instructions." });
-    } catch (error: any) {
+    } catch (error: any)
+{
       console.error("Error sending password reset email:", error);
       toast({ title: "Password Reset Failed", description: error.message, variant: "destructive" });
       throw error;
@@ -113,3 +137,4 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
 };
+
