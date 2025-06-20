@@ -17,7 +17,7 @@ import { db } from '@/lib/firebase';
 const initialFormData: Omit<UserProfile, 'uid' | 'assignedStoreName' | 'assignedAreaNames' | 'photoURL'> & { password?: string} = {
     displayName: "",
     email: "",
-    password: "",
+    // password: "", // Password field removed for adding new users, as Auth user creation is separate.
     role: 'distributor', // Default role
     assignedStoreId: null,
     assignedAreaIds: []
@@ -40,7 +40,6 @@ export default function DistributorManagement() {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        // Fetch users with role 'distributor' for the main list
         const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
         const distributorsSnapshot = await getDocs(distQuery);
         setDistributors(distributorsSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
@@ -68,7 +67,6 @@ export default function DistributorManagement() {
     setFormData(prev => ({
       ...prev,
       role: value,
-      // Reset store/area assignments if role is not distributor
       assignedStoreId: value === 'distributor' ? prev.assignedStoreId : null,
       assignedAreaIds: value === 'distributor' ? prev.assignedAreaIds : [],
     }));
@@ -92,12 +90,9 @@ export default function DistributorManagement() {
       toast({ title: "Validation Error", description: "Name, email, and role are required.", variant: "destructive" });
       return;
     }
-    if (!editingUser && !formData.password) {
-        toast({ title: "Validation Error", description: "Password is required for new users.", variant: "destructive" });
-        return;
-    }
-    if (formData.password && formData.password.length < 6) {
-        toast({ title: "Validation Error", description: "Password must be at least 6 characters long.", variant: "destructive" });
+    // Password validation only if editing and password is provided
+    if (editingUser && formData.password && formData.password.length < 6) {
+        toast({ title: "Validation Error", description: "Password must be at least 6 characters long if you choose to set it.", variant: "destructive" });
         return;
     }
 
@@ -107,12 +102,16 @@ export default function DistributorManagement() {
       displayName: formData.displayName,
       email: formData.email,
       role: formData.role,
-      password: formData.password,
       assignedStoreId: null,
       assignedStoreName: '',
       assignedAreaIds: [],
       assignedAreaNames: [],
     };
+    // Only include password in data if editing and it's provided
+    if (editingUser && formData.password) {
+        userProfileData.password = formData.password;
+    }
+
 
     if (formData.role === 'distributor') {
       const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
@@ -129,49 +128,58 @@ export default function DistributorManagement() {
 
     try {
       if (editingUser) {
-        const { password, ...updateData } = userProfileData;
-        const finalUpdateData = formData.password ? userProfileData : updateData;
+        // For editing, password in formData is for the Firestore document's 'password' field (if used for anything)
+        // It does NOT change the Firebase Auth password.
+        const updateData = { ...userProfileData };
+        if (!formData.password) { // If password field is empty during edit, don't include it in the update
+            delete updateData.password;
+        }
 
         const userDocRef = doc(db, "users", editingUser.uid);
-        await updateDoc(userDocRef, finalUpdateData);
+        await updateDoc(userDocRef, updateData);
         
-        // Update local state only if the edited user is a distributor and remains a distributor
-        // Or if a user becomes a distributor
         setDistributors(prev => {
-            if (finalUpdateData.role === 'distributor') {
+            if (updateData.role === 'distributor') {
                 const existing = prev.find(d => d.uid === editingUser.uid);
                 if (existing) {
-                    return prev.map(d => d.uid === editingUser.uid ? { ...d, ...finalUpdateData, uid: editingUser.uid } : d);
-                } else { // Was not a distributor, now is
-                    return [...prev, { ...finalUpdateData, uid: editingUser.uid }];
+                    return prev.map(d => d.uid === editingUser.uid ? { ...d, ...updateData, uid: editingUser.uid } : d);
+                } else { 
+                    return [...prev, { ...updateData, uid: editingUser.uid } as UserProfile];
                 }
-            } else { // Is no longer a distributor
+            } else { 
                 return prev.filter(d => d.uid !== editingUser.uid);
             }
         });
         toast({ title: "Success", description: "User profile updated successfully." });
 
-      } else { // Adding new user
+      } else { // Adding new user profile (Firestore record only)
         const q = query(collection(db, "users"), where("email", "==", formData.email));
         const existing = await getDocs(q);
         if (!existing.empty) {
-            toast({ title: "Error", description: `User with email "${formData.email}" already exists.`, variant: "destructive" });
+            toast({ title: "Error", description: `A user profile with email "${formData.email}" already exists in Firestore.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
-        // Note: This adds user to Firestore, but actual Firebase Auth user creation is separate (handled by SignUpPage or backend function)
-        const docRef = await addDoc(collection(db, "users"), userProfileData);
-        if (userProfileData.role === 'distributor') {
-            setDistributors(prev => [...prev, { ...userProfileData, uid: docRef.id }]);
+        // This adds a Firestore document. It does NOT create a Firebase Auth user.
+        // The password field from initialFormData is not used here for 'add new' case.
+        const { password, ...profileDataForAdd } = userProfileData; // Explicitly remove password for addDoc
+        
+        const docRef = await addDoc(collection(db, "users"), profileDataForAdd);
+        if (profileDataForAdd.role === 'distributor') {
+            setDistributors(prev => [...prev, { ...profileDataForAdd, uid: docRef.id } as UserProfile]);
         }
-        toast({ title: "Success", description: "User profile added to Firestore. Auth user creation is separate." });
+        toast({ 
+            title: "Firestore Profile Record Added", 
+            description: `Profile for ${profileDataForAdd.email} added to Firestore. The user must still sign up via the main application page to create their login account.`,
+            duration: 7000,
+        });
       }
       setFormData(initialFormData);
       setEditingUser(null);
       setIsDialogOpen(false);
     } catch (error: any) {
-      console.error("Error saving user profile:", error);
-      toast({ title: "Error", description: `Could not save user profile: ${error.message}`, variant: "destructive" });
+      console.error("Error saving user profile to Firestore:", error);
+      toast({ title: "Firestore Error", description: `Could not save user profile: ${error.message}. This might be due to security rules.`, variant: "destructive" });
     }
     setIsSubmitting(false);
   };
@@ -181,7 +189,7 @@ export default function DistributorManagement() {
     setFormData({
       displayName: user.displayName || "",
       email: user.email || "",
-      password: "", // Don't prefill password
+      password: "", // Don't prefill password, it's for the Firestore doc field if used.
       role: user.role || 'distributor',
       assignedStoreId: user.assignedStoreId || null,
       assignedAreaIds: user.assignedAreaIds || []
@@ -205,7 +213,7 @@ export default function DistributorManagement() {
 
   const openAddDialog = () => {
     setEditingUser(null);
-    setFormData(initialFormData);
+    setFormData(initialFormData); // This already omits password
     setIsDialogOpen(true);
   };
 
@@ -218,7 +226,7 @@ export default function DistributorManagement() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><Users2 className="mr-2 h-6 w-6 text-primary" /> Distributor Management</CardTitle>
-          <CardDescription>Manage distributor accounts, assignments, and details. Non-distributor users can be created but won't show in this list.</CardDescription>
+          <CardDescription>Manage distributor profiles in Firestore. Users create their own login accounts via the sign-up page.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -228,35 +236,38 @@ export default function DistributorManagement() {
           </DialogTrigger>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle className="font-headline flex items-center"><UserPlus className="mr-2 h-6 w-6 text-primary"/>{editingUser ? 'Edit User Profile' : 'Add New User Profile'}</DialogTitle>
+              <DialogTitle className="font-headline flex items-center"><UserPlus className="mr-2 h-6 w-6 text-primary"/>{editingUser ? 'Edit User Profile' : 'Add New User Profile (Firestore Record)'}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
-                <Label htmlFor="name">User's Name</Label>
-                <Input id="name" name="displayName" value={formData.displayName} onChange={handleInputChange} placeholder="e.g., John Doe" />
+                <Label htmlFor="displayName">User's Name</Label>
+                <Input id="displayName" name="displayName" value={formData.displayName} onChange={handleInputChange} placeholder="e.g., John Doe" />
               </div>
               <div>
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="e.g., contact@johndoe.com" />
+                <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="e.g., contact@johndoe.com" disabled={!!editingUser} />
+                 {editingUser && <p className="text-xs text-muted-foreground mt-1">Email cannot be changed for existing profiles.</p>}
               </div>
-              <div>
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <KeyRound className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    name="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={handleInputChange}
-                    placeholder={editingUser ? "Leave blank to keep current password" : "Min. 6 characters"}
-                    className="pl-8"
-                  />
+              {editingUser && (
+                <div>
+                  <Label htmlFor="password">Password Field (Firestore Profile)</Label>
+                  <div className="relative">
+                    <KeyRound className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      name="password"
+                      type="password"
+                      value={formData.password || ""}
+                      onChange={handleInputChange}
+                      placeholder="Leave blank if no change to this field"
+                      className="pl-8"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    This field in Firestore is separate from the user's actual login password.
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {editingUser ? "Password for Firestore record. Auth password change is separate." : "Password for Firestore record. Min. 6 characters."}
-                </p>
-              </div>
+              )}
               <div>
                 <Label htmlFor="role">Role</Label>
                 <Select value={formData.role || 'distributor'} onValueChange={(value: UserRole) => handleRoleChange(value)}>
@@ -308,8 +319,8 @@ export default function DistributorManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingUser ? 'Saving...' : 'Adding...')}
-                {isSubmitting ? '' : (editingUser ? 'Save Changes' : 'Add User Profile')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingUser ? 'Saving Profile...' : 'Add Profile Record...')}
+                {isSubmitting ? '' : (editingUser ? 'Save Changes' : 'Add Profile Record to Firestore')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -319,7 +330,7 @@ export default function DistributorManagement() {
         {distributors.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No distributors found. Add a new user with the 'distributor' role to see them here.</p>
+            <p>No distributors found. Users sign up with the 'distributor' role to appear here.</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -358,3 +369,5 @@ export default function DistributorManagement() {
     </Card>
   );
 }
+
+    
