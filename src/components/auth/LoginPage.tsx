@@ -1,0 +1,186 @@
+
+"use client";
+import React, { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/hooks/use-toast';
+import { Building, LogIn, UserPlus, KeyRound } from 'lucide-react';
+import type { UserRole } from '@/types';
+
+const loginSchema = z.object({
+  email: z.string().email({ message: "Invalid email address" }),
+  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+});
+
+const signupSchema = z.object({
+  displayName: z.string().min(2, { message: "Display name must be at least 2 characters" }),
+  email: z.string().email({ message: "Invalid email address" }),
+  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+  role: z.enum(['admin', 'distributor'], { required_error: "Role is required" }),
+});
+
+const resetPasswordSchema = z.object({
+  email: z.string().email({ message: "Invalid email address" }),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+type SignupFormValues = z.infer<typeof signupSchema>;
+type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+
+export default function LoginPage() {
+  const { signIn, signUp, sendPasswordResetEmail } = useAuth();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("login");
+
+  const loginForm = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  const signupForm = useForm<SignupFormValues>({
+    resolver: zodResolver(signupSchema),
+    defaultValues: { displayName: "", email: "", password: "", role: "distributor" },
+  });
+
+  const resetPasswordForm = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { email: "" },
+  });
+
+  const onLoginSubmit = async (data: LoginFormValues) => {
+    setIsLoading(true);
+    try {
+      await signIn(data.email, data.password);
+      // AuthProvider handles success toast
+    } catch (error) {
+      // AuthProvider handles error toast
+    }
+    setIsLoading(false);
+  };
+
+  const onSignupSubmit = async (data: SignupFormValues) => {
+    setIsLoading(true);
+    try {
+      await signUp(data.email, data.password, data.displayName, data.role as UserRole);
+      // AuthProvider handles success toast
+    } catch (error) {
+      // AuthProvider handles error toast
+    }
+    setIsLoading(false);
+  };
+
+  const onResetPasswordSubmit = async (data: ResetPasswordFormValues) => {
+    setIsLoading(true);
+    try {
+      await sendPasswordResetEmail(data.email);
+      toast({ title: "Password Reset Email Sent", description: "Please check your email to reset your password." });
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Error", description: error.message });
+    }
+    setIsLoading(false);
+  };
+
+  return (
+    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-primary/10 p-4">
+      <Card className="w-full max-w-md shadow-2xl">
+        <CardHeader className="text-center">
+          <div className="mx-auto bg-primary text-primary-foreground rounded-full p-3 w-fit mb-4">
+            <Building size={32} />
+          </div>
+          <CardTitle className="text-3xl font-headline">StockFlow</CardTitle>
+          <CardDescription>Manage your stock and distribution effortlessly.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsTrigger value="login">Login</TabsTrigger>
+              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+            </TabsList>
+            <TabsContent value="login">
+              <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="login-email">Email</Label>
+                  <Input id="login-email" type="email" placeholder="m@example.com" {...loginForm.register("email")} />
+                  {loginForm.formState.errors.email && <p className="text-sm text-destructive">{loginForm.formState.errors.email.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="login-password">Password</Label>
+                  <Input id="login-password" type="password" {...loginForm.register("password")} />
+                  {loginForm.formState.errors.password && <p className="text-sm text-destructive">{loginForm.formState.errors.password.message}</p>}
+                </div>
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  <LogIn className="mr-2" /> {isLoading ? 'Logging in...' : 'Login'}
+                </Button>
+              </form>
+            </TabsContent>
+            <TabsContent value="signup">
+              <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="signup-displayName">Display Name</Label>
+                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName")} />
+                  {signupForm.formState.errors.displayName && <p className="text-sm text-destructive">{signupForm.formState.errors.displayName.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-email">Email</Label>
+                  <Input id="signup-email" type="email" placeholder="m@example.com" {...signupForm.register("email")} />
+                  {signupForm.formState.errors.email && <p className="text-sm text-destructive">{signupForm.formState.errors.email.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-password">Password</Label>
+                  <Input id="signup-password" type="password" {...signupForm.register("password")} />
+                  {signupForm.formState.errors.password && <p className="text-sm text-destructive">{signupForm.formState.errors.password.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-role">Role</Label>
+                  <select 
+                    id="signup-role" 
+                    className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    {...signupForm.register("role")}
+                  >
+                    <option value="distributor">Distributor</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  {signupForm.formState.errors.role && <p className="text-sm text-destructive">{signupForm.formState.errors.role.message}</p>}
+                </div>
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  <UserPlus className="mr-2" /> {isLoading ? 'Signing up...' : 'Sign Up'}
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+        <CardFooter className="flex flex-col items-center space-y-4">
+          <Button variant="link" onClick={() => setActiveTab("resetPassword")} className={activeTab === "resetPassword" ? "hidden" : ""}>
+            Forgot Password?
+          </Button>
+          {activeTab === "resetPassword" && (
+             <div className="w-full p-4 border-t">
+              <h3 className="text-lg font-semibold mb-2 text-center">Reset Password</h3>
+              <form onSubmit={resetPasswordForm.handleSubmit(onResetPasswordSubmit)} className="space-y-4">
+                <div className="space-y-1">
+                  <Label htmlFor="reset-email">Email</Label>
+                  <Input id="reset-email" type="email" placeholder="Enter your email" {...resetPasswordForm.register("email")} />
+                  {resetPasswordForm.formState.errors.email && <p className="text-sm text-destructive">{resetPasswordForm.formState.errors.email.message}</p>}
+                </div>
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                 <KeyRound className="mr-2" /> {isLoading ? 'Sending...' : 'Send Reset Link'}
+                </Button>
+                <Button variant="link" onClick={() => setActiveTab("login")} className="w-full">
+                  Back to Login
+                </Button>
+              </form>
+            </div>
+          )}
+        </CardFooter>
+      </Card>
+    </div>
+  );
+}

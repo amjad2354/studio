@@ -1,1 +1,5 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/calculate-outstanding-amount.ts';
+import '@/ai/flows/calculate-inventory.ts';

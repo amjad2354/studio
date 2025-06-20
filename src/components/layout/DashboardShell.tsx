@@ -1,0 +1,74 @@
+
+"use client";
+import React from 'react';
+import AppHeader from './AppHeader';
+import { useAuth } from '@/hooks/useAuth';
+import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
+import { LayoutDashboard, Package, Users, MapPin, Truck, FileText, Settings, LogOut, ShoppingCart, Landmark, Route } from 'lucide-react';
+import Link from 'next/link'; // Use Next.js Link for client-side navigation if sections become routes
+
+interface DashboardShellProps {
+  children: React.ReactNode;
+  activeView: string;
+  setActiveView: (view: string) => void;
+}
+
+const adminNavItems = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'products', label: 'Products', icon: Package },
+  { id: 'distributors', label: 'Distributors', icon: Users },
+  { id: 'shops', label: 'Shops', icon: ShoppingCart },
+  { id: 'stores', label: 'Stores', icon: Landmark },
+  { id: 'areas', label: 'Areas', icon: MapPin },
+  { id: 'assignments', label: 'Daily Assignments', icon: Route },
+  { id: 'deliveries', label: 'All Deliveries', icon: Truck },
+  { id: 'reports', label: 'Reports', icon: FileText },
+];
+
+const distributorNavItems = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'delivery', label: 'New Delivery', icon: Truck },
+  { id: 'myShops', label: 'My Shops', icon: ShoppingCart },
+  { id: 'myDeliveries', label: 'My Deliveries', icon: FileText },
+];
+
+
+export default function DashboardShell({ children, activeView, setActiveView }: DashboardShellProps) {
+  const { currentUser, signOut } = useAuth();
+
+  const navItems = currentUser?.role === 'admin' ? adminNavItems : distributorNavItems;
+
+  return (
+    <SidebarProvider defaultOpen={true}>
+      <Sidebar>
+        <SidebarHeader className="p-4 flex items-center justify-between">
+          {/* SidebarTrigger is part of ui/sidebar, but header has its own too */}
+          {/* <SidebarTrigger className="md:hidden" /> */}
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarMenu>
+            {navItems.map((item) => (
+              <SidebarMenuItem key={item.id}>
+                <SidebarMenuButton
+                  onClick={() => setActiveView(item.id)}
+                  isActive={activeView === item.id}
+                  tooltip={{ children: item.label, side: 'right' }}
+                >
+                  <item.icon />
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarContent>
+        {/* Optional SidebarFooter if needed */}
+      </Sidebar>
+      <SidebarInset className="flex flex-col">
+        <AppHeader />
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-background">
+          {children}
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
