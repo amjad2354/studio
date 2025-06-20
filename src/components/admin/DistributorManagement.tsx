@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search, KeyRound } from 'lucide-react';
 import type { Distributor, Store, Area } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -43,8 +43,8 @@ export default function DistributorManagement() {
   const [editingDistributor, setEditingDistributor] = useState<Distributor | null>(null);
   const { toast } = useToast();
 
-  // Form state (simplified for dummy data)
-  const [formData, setFormData] = useState({ name: "", email: "", assignedStoreId: "", assignedAreaIds: [] as string[] });
+  // Form state
+  const [formData, setFormData] = useState({ name: "", email: "", password: "", assignedStoreId: "", assignedAreaIds: [] as string[] });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -62,16 +62,34 @@ export default function DistributorManagement() {
 
 
   const handleSubmit = async () => {
+    if (!editingDistributor && !formData.password) {
+        toast({ title: "Error", description: "Password is required for new distributors.", variant: "destructive" });
+        return;
+    }
+    if (formData.password && formData.password.length < 6) {
+        toast({ title: "Error", description: "Password must be at least 6 characters long.", variant: "destructive" });
+        return;
+    }
+
     setIsSubmitting(true);
-    toast({ title: "Demo Action", description: `${editingDistributor ? 'Edit' : 'Add'} distributor feature not fully implemented in this demo.`});
+    toast({ title: "Demo Action", description: `${editingDistributor ? 'Edit' : 'Add'} distributor feature not fully implemented in this demo. Password handling is illustrative.`});
     
     // Dummy logic for UI update
     if (editingDistributor) {
-      setDistributors(distributors.map(d => d.id === editingDistributor.id ? { ...d, ...formData, assignedStoreName: dummyStores.find(s => s.id === formData.assignedStoreId)?.name, assignedAreaNames: formData.assignedAreaIds.map(id => dummyAreas.find(a => a.id === id)?.name || '')  } as Distributor : d));
+      // For editing, we generally don't update password directly in this kind of form or re-send it
+      // This form doesn't handle actual auth user creation/update
+      const { password, ...restOfData } = formData; // Exclude password from update for existing user unless explicitly changing it
+      setDistributors(distributors.map(d => d.id === editingDistributor.id ? { 
+        ...d, 
+        ...restOfData, 
+        assignedStoreName: dummyStores.find(s => s.id === formData.assignedStoreId)?.name, 
+        assignedAreaNames: formData.assignedAreaIds.map(id => dummyAreas.find(a => a.id === id)?.name || '')  
+      } as Distributor : d));
     } else {
+      // For new distributor, include password in the dummy object
       const newDistributor: Distributor = {
         id: `dist${Date.now()}`,
-        ...formData,
+        ...formData, // Includes name, email, password, assignedStoreId, assignedAreaIds
         assignedStoreName: dummyStores.find(s => s.id === formData.assignedStoreId)?.name,
         assignedAreaNames: formData.assignedAreaIds.map(id => dummyAreas.find(a => a.id === id)?.name || ''),
       };
@@ -85,7 +103,8 @@ export default function DistributorManagement() {
 
   const handleEdit = (distributor: Distributor) => {
     setEditingDistributor(distributor);
-    setFormData({ name: distributor.name, email: distributor.email, assignedStoreId: distributor.assignedStoreId || "", assignedAreaIds: distributor.assignedAreaIds || [] });
+    // Don't pre-fill password for editing for security. If password change is needed, it's usually a separate flow.
+    setFormData({ name: distributor.name, email: distributor.email, password: "", assignedStoreId: distributor.assignedStoreId || "", assignedAreaIds: distributor.assignedAreaIds || [] });
     setIsDialogOpen(true);
   };
 
@@ -97,7 +116,7 @@ export default function DistributorManagement() {
 
   const openAddDialog = () => {
     setEditingDistributor(null);
-    setFormData({ name: "", email: "", assignedStoreId: "", assignedAreaIds: [] });
+    setFormData({ name: "", email: "", password: "", assignedStoreId: "", assignedAreaIds: [] });
     setIsDialogOpen(true);
   };
   
@@ -130,6 +149,23 @@ export default function DistributorManagement() {
               <div>
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="e.g., contact@johndoe.com" />
+              </div>
+              <div>
+                <Label htmlFor="password">Password</Label>
+                <div className="relative">
+                  <KeyRound className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input 
+                    id="password" 
+                    name="password" 
+                    type="password" 
+                    value={formData.password} 
+                    onChange={handleInputChange} 
+                    placeholder={editingDistributor ? "Leave blank to keep current password" : "Min. 6 characters"}
+                    className="pl-8" 
+                  />
+                </div>
+                {!editingDistributor && <p className="text-xs text-muted-foreground mt-1">Required for new distributors.</p>}
+                {editingDistributor && <p className="text-xs text-muted-foreground mt-1">Leave blank if you do not wish to change the password.</p>}
               </div>
                <div>
                 <Label htmlFor="assignedStoreId">Assign Store</Label>
@@ -212,3 +248,5 @@ export default function DistributorManagement() {
     </Card>
   );
 }
+
+    

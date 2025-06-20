@@ -37,6 +37,7 @@ export interface Distributor {
   id: string;
   name: string;
   email: string;
+  password?: string; // For creation, not typically stored/retrieved in plain text
   assignedStoreId: string | null;
   assignedStoreName?: string; // For display
   assignedAreaIds: string[];
@@ -95,3 +96,5 @@ export interface SalesReportItem {
   totalQuantitySold: number;
   totalRevenue: number;
 }
+
+    
