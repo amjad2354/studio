@@ -11,8 +11,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2 } from 'lucide-react';
-import type { Product } from '@/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark } from 'lucide-react';
+import type { Product, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -25,12 +26,14 @@ const productSchema = z.object({
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
   unitOfMeasure: z.string().min(1, "Unit of Measure is required").optional(),
+  assignedStoreId: z.string().min(1, "An assigned store is required"),
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
 
 export default function ProductManagement() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -39,38 +42,52 @@ export default function ProductManagement() {
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
-    defaultValues: { 
-      name: "", 
-      price: 0, 
-      currentStock: 0, 
+    defaultValues: {
+      name: "",
+      price: 0,
+      currentStock: 0,
       description: "",
       category: "",
       sku: "",
-      unitOfMeasure: ""
+      unitOfMeasure: "",
+      assignedStoreId: "",
     },
   });
 
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchData = async () => {
       setIsLoading(true);
       try {
         const productsCollection = collection(db, "products");
         const productSnapshot = await getDocs(productsCollection);
         const productList = productSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
         setProducts(productList);
+
+        const storesCollection = collection(db, "stores");
+        const storeSnapshot = await getDocs(storesCollection);
+        const storeList = storeSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
+        setStores(storeList);
+
       } catch (error) {
-        console.error("Error fetching products:", error);
-        toast({ title: "Error", description: "Could not fetch products.", variant: "destructive" });
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "Could not fetch products or stores.", variant: "destructive" });
       }
       setIsLoading(false);
     };
-    fetchProducts();
+    fetchData();
   }, [toast]);
 
   const onSubmit: SubmitHandler<ProductFormValues> = async (data) => {
     setIsSubmitting(true);
+    const selectedStore = stores.find(s => s.id === data.assignedStoreId);
+    if (!selectedStore) {
+        toast({ title: "Error", description: "Selected store not found.", variant: "destructive"});
+        setIsSubmitting(false);
+        return;
+    }
+
     try {
-      const productData = {
+      const productData: Omit<Product, 'id'> = {
         name: data.name,
         price: data.price,
         currentStock: data.currentStock,
@@ -78,6 +95,8 @@ export default function ProductManagement() {
         category: data.category || '',
         sku: data.sku || '',
         unitOfMeasure: data.unitOfMeasure || '',
+        assignedStoreId: data.assignedStoreId,
+        assignedStoreName: selectedStore.name,
       };
 
       if (editingProduct) {
@@ -116,7 +135,8 @@ export default function ProductManagement() {
       description: product.description || "",
       category: product.category || "",
       sku: product.sku || "",
-      unitOfMeasure: product.unitOfMeasure || ""
+      unitOfMeasure: product.unitOfMeasure || "",
+      assignedStoreId: product.assignedStoreId,
     });
     setIsDialogOpen(true);
   };
@@ -137,20 +157,21 @@ export default function ProductManagement() {
 
   const openAddDialog = () => {
     setEditingProduct(null);
-    form.reset({ 
-      name: "", 
-      price: 0, 
-      currentStock: 0, 
+    form.reset({
+      name: "",
+      price: 0,
+      currentStock: 0,
       description: "",
       category: "",
       sku: "",
-      unitOfMeasure: ""
+      unitOfMeasure: "",
+      assignedStoreId: stores.length > 0 ? stores[0].id : "" // Default to first store if available
     });
     setIsDialogOpen(true);
   };
-  
+
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading products...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading products and stores...</p></div>;
   }
 
   return (
@@ -158,7 +179,7 @@ export default function ProductManagement() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><Package className="mr-2 h-6 w-6 text-primary" /> Product Management</CardTitle>
-          <CardDescription>Add, edit, or remove products and manage their inventory.</CardDescription>
+          <CardDescription>Add, edit, or remove products and manage their inventory in assigned stores.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -170,7 +191,7 @@ export default function ProductManagement() {
             <DialogHeader>
               <DialogTitle className="font-headline flex items-center"><PackagePlus className="mr-2 h-6 w-6 text-primary"/>{editingProduct ? 'Edit Product' : 'Add New Product'}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
               <div>
                 <Label htmlFor="name">Product Name</Label>
                 <Input id="name" {...form.register("name")} placeholder="e.g., Super Soda" />
@@ -188,6 +209,25 @@ export default function ProductManagement() {
                   {form.formState.errors.category && <p className="text-sm text-destructive">{form.formState.errors.category.message}</p>}
                 </div>
               </div>
+
+              <div>
+                <Label htmlFor="assignedStoreId">Assign to Store</Label>
+                <Select
+                  value={form.watch("assignedStoreId")}
+                  onValueChange={(value) => form.setValue("assignedStoreId", value, { shouldValidate: true })}
+                >
+                  <SelectTrigger id="assignedStoreId">
+                    <SelectValue placeholder="Select a store" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {stores.map(store => (
+                      <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {form.formState.errors.assignedStoreId && <p className="text-sm text-destructive">{form.formState.errors.assignedStoreId.message}</p>}
+              </div>
+
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <Label htmlFor="price">Price (Rs.)</Label>
@@ -195,7 +235,7 @@ export default function ProductManagement() {
                   {form.formState.errors.price && <p className="text-sm text-destructive">{form.formState.errors.price.message}</p>}
                 </div>
                 <div>
-                  <Label htmlFor="currentStock">Current Stock</Label>
+                  <Label htmlFor="currentStock">Stock in Assigned Store</Label>
                   <Input id="currentStock" type="number" {...form.register("currentStock")} placeholder="e.g., 100" />
                   {form.formState.errors.currentStock && <p className="text-sm text-destructive">{form.formState.errors.currentStock.message}</p>}
                 </div>
@@ -236,6 +276,7 @@ export default function ProductManagement() {
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Category</TableHead>
+                <TableHead>Assigned Store</TableHead>
                 <TableHead className="text-right">Price</TableHead>
                 <TableHead className="text-right">Stock</TableHead>
                 <TableHead>Unit</TableHead>
@@ -248,6 +289,7 @@ export default function ProductManagement() {
                   <TableCell className="font-medium">{product.name}</TableCell>
                   <TableCell>{product.sku || '-'}</TableCell>
                   <TableCell>{product.category || '-'}</TableCell>
+                  <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
                   <TableCell className="text-right">Rs. {product.price.toFixed(2)}</TableCell>
                   <TableCell className="text-right">{product.currentStock}</TableCell>
                   <TableCell>{product.unitOfMeasure || '-'}</TableCell>

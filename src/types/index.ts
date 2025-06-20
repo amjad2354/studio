@@ -9,7 +9,7 @@ export interface UserProfile {
   role: UserRole | null;
   // Fields specific to distributor when stored in 'users' collection
   password?: string; // For Firestore record, not for auth. Handled by Firebase Auth.
-  assignedStoreId?: string | null;
+  assignedStoreId?: string | null; // This is the store the *distributor* might be primarily associated with, if any.
   assignedStoreName?: string;
   assignedAreaIds?: string[];
   assignedAreaNames?: string[];
@@ -28,10 +28,12 @@ export interface Product {
   price: number;
   description?: string;
   icon?: string; // Currently not used, but available
-  currentStock: number;
+  currentStock: number; // Stock in the assignedStoreId
   category?: string;
   sku?: string;
   unitOfMeasure?: string;
+  assignedStoreId: string; // ID of the store this product's currentStock refers to
+  assignedStoreName?: string; // For display convenience
 }
 
 export interface Store {
@@ -81,7 +83,7 @@ export interface Delivery {
   distributorName?: string; // For display
   shopId: string;
   shopName?: string;
-  storeId?: string; // Added to track source store
+  storeId?: string; // Added to track source store for this specific delivery
   date: string; // ISO String
   items: DeliveryItem[];
   paymentType: 'full' | 'credit';
@@ -105,3 +107,4 @@ export interface SalesReportItem { // Example, not fully implemented in reports 
   totalQuantitySold: number;
   totalRevenue: number;
 }
+
