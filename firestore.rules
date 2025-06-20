@@ -4,93 +4,98 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the requesting user is an admin
-    function isAdmin() {
-      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // Helper function to check if the requesting user is a distributor
-    function isDistributor() {
-      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'distributor';
-    }
-
-    // Helper function to check if the user is authenticated
+    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function userHasRole(roleName) {
+      if (!isAuthenticated()) {
+        return false;
+      }
+      // Get the user's document from the 'users' collection
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      // Check if the document exists and if the 'role' field matches the specified roleName
+      return userDoc.exists && userDoc.data.role == roleName;
+    }
+
+    function isAdmin() {
+      return userHasRole('admin');
+    }
+
+    function isDistributor() {
+      return userHasRole('distributor');
+    }
+
     // Users collection
     match /users/{userId} {
-      // A user can create their own profile document during sign-up.
-      // An admin can also create user profiles (e.g., pre-provisioning).
-      allow create: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
+      allow read: if isUser(userId) || isAdmin();
+      // A user can create their own profile if their auth UID matches the document ID,
+      // and the email in the document matches their auth token email.
+      // An admin can also create any user profile.
+      allow create: if (isUser(userId) && request.resource.data.email == request.auth.token.email) || isAdmin();
+      allow update: if isUser(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
 
-      // A user can read their own profile.
-      // An admin can read any user's profile.
-      allow read: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
-
-      // A user can update their own non-critical profile information (e.g., displayName).
-      // They cannot change their own role or admin-managed fields.
-      // An admin can update any field in any user's profile.
-      allow update: if (isAuthenticated() && request.auth.uid == userId &&
-                        !(request.resource.data.role != resource.data.role ||
-                          request.resource.data.assignedStoreId != resource.data.assignedStoreId ||
-                          request.resource.data.assignedAreaIds != resource.data.assignedAreaIds ||
-                          // Prevent changing email if it's part of the profile and not just auth
-                          (resource.data.email != null && request.resource.data.email != resource.data.email)
-                         )
-                      ) || isAdmin();
-
-      // Only admins should typically delete user profiles.
+    // PendingSignups collection
+    match /pendingSignups/{requestId} {
+      allow read: if isAdmin();
+      // Authenticated users can create a pending signup request for their own email.
+      // The status must be 'pending' on creation.
+      allow create: if isAuthenticated() &&
+                       request.resource.data.email == request.auth.token.email &&
+                       request.resource.data.status == 'pending';
       allow delete: if isAdmin();
     }
 
     // Products collection
     match /products/{productId} {
-      allow read: if isAuthenticated(); // All authenticated users can read product listings.
-      allow create, update, delete: if isAdmin(); // Only admins can manage products.
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
     }
 
     // Stores collection
     match /stores/{storeId} {
-      allow read: if isAuthenticated(); // All authenticated users can read store listings.
-      allow create, update, delete: if isAdmin(); // Only admins can manage stores.
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
     }
 
     // Shops collection
     match /shops/{shopId} {
-      allow read: if isAuthenticated(); // All authenticated users can read shop listings.
-      // Admins can manage all shop details.
-      // Distributors might be allowed to update specific fields later (e.g., contact info of their assigned shops).
-      allow create, update, delete: if isAdmin();
+      allow read: if isAuthenticated();
+      allow create, delete: if isAdmin();
+      // Admin can update, or a distributor can update if they are the assigned distributor for the shop.
+      // This rule assumes 'distributorId' is a field in the shop document.
+      allow update: if isAdmin() || (isDistributor() && request.resource.data.distributorId == request.auth.uid);
     }
 
     // Areas collection
     match /areas/{areaId} {
-      allow read: if isAuthenticated(); // All authenticated users can read area listings.
-      allow create, update, delete: if isAdmin(); // Only admins can manage areas.
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
     }
 
-    // Assignments collection (Daily distributor assignments)
+    // Assignments collection (Daily Assignments)
     match /assignments/{assignmentId} {
-      allow read: if isAuthenticated(); // All authenticated users can read assignments (e.g. for lookup).
-      allow create, update, delete: if isAdmin(); // Only admins can manage assignments.
+      // Admin can read, or a distributor can read if they are assigned to this assignment.
+      // This rule assumes 'distributorId' is a field in the assignment document.
+      allow read: if isAdmin() || (isDistributor() && resource.data.distributorId == request.auth.uid);
+      allow create, update, delete: if isAdmin();
     }
 
     // Deliveries collection
     match /deliveries/{deliveryId} {
+      // Admin can read, or a distributor can read if they made this delivery.
+      // This rule assumes 'distributorId' is a field in the delivery document.
+      allow read: if isAdmin() || (isDistributor() && resource.data.distributorId == request.auth.uid);
       // A distributor can create a delivery if they are the one making it.
-      // An admin can also create deliveries (e.g., for corrections or manual entries).
-      allow create: if (isDistributor() && request.resource.data.distributorId == request.auth.uid) || isAdmin();
-
-      // A distributor can read their own deliveries.
-      // An admin can read all deliveries.
-      allow read: if (isDistributor() && resource.data.distributorId == request.auth.uid) || isAdmin();
-
-      // Deliveries should generally be immutable by distributors once created.
-      // Admins can update deliveries if necessary (e.g., for corrections).
-      allow update: if isAdmin();
-      allow delete: if isAdmin(); // Only admins can delete delivery records.
+      allow create: if isDistributor() && request.resource.data.distributorId == request.auth.uid;
+      allow update, delete: if isAdmin(); // Only admins can update/delete deliveries for now
     }
   }
 }
