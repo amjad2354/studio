@@ -27,6 +27,7 @@ const initialShops: Shop[] = [
   { id: 'shop4', name: 'The Pantry', location: '101 Maple Dr', distributorId: 'dist3', distributorName: 'Global Goods Inc.', outstandingAmount: 75.20 },
 ];
 
+const initialFormData = { name: "", location: "", distributorId: "", outstandingAmount: 0 };
 
 export default function ShopManagement() {
   const [shops, setShops] = useState<Shop[]>(initialShops);
@@ -37,7 +38,7 @@ export default function ShopManagement() {
   const { toast } = useToast();
 
   // Form state (simplified)
-  const [formData, setFormData] = useState({ name: "", location: "", distributorId: "", outstandingAmount: 0 });
+  const [formData, setFormData] = useState(initialFormData);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
@@ -60,6 +61,7 @@ export default function ShopManagement() {
             distributorName: dummyDistributors.find(d => d.id === formData.distributorId)?.name,
         };
         setShops([...shops, newShop]);
+        setFormData(initialFormData); // Reset form
     }
 
     setIsDialogOpen(false);
@@ -81,7 +83,7 @@ export default function ShopManagement() {
 
   const openAddDialog = () => {
     setEditingShop(null);
-    setFormData({ name: "", location: "", distributorId: "", outstandingAmount: 0 });
+    setFormData(initialFormData);
     setIsDialogOpen(true);
   };
   

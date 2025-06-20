@@ -34,6 +34,7 @@ const initialDistributors: Distributor[] = [
   { id: 'dist4', name: 'Swift Deliveries Co.', email: 'support@swiftdeliveries.co', assignedStoreId: 'store3', assignedStoreName: 'Central Depot', assignedAreaIds: ['area4'], assignedAreaNames: ['West Sector'] },
 ];
 
+const initialFormData = { name: "", email: "", password: "", assignedStoreId: "", assignedAreaIds: [] as string[] };
 
 export default function DistributorManagement() {
   const [distributors, setDistributors] = useState<Distributor[]>(initialDistributors);
@@ -44,7 +45,7 @@ export default function DistributorManagement() {
   const { toast } = useToast();
 
   // Form state
-  const [formData, setFormData] = useState({ name: "", email: "", password: "", assignedStoreId: "", assignedAreaIds: [] as string[] });
+  const [formData, setFormData] = useState(initialFormData);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -94,6 +95,7 @@ export default function DistributorManagement() {
         assignedAreaNames: formData.assignedAreaIds.map(id => dummyAreas.find(a => a.id === id)?.name || ''),
       };
       setDistributors([...distributors, newDistributor]);
+      setFormData(initialFormData); // Reset form
     }
     
     setIsDialogOpen(false);
@@ -116,7 +118,7 @@ export default function DistributorManagement() {
 
   const openAddDialog = () => {
     setEditingDistributor(null);
-    setFormData({ name: "", email: "", password: "", assignedStoreId: "", assignedAreaIds: [] });
+    setFormData(initialFormData);
     setIsDialogOpen(true);
   };
   

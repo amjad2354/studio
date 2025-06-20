@@ -20,6 +20,8 @@ const initialAreas: Area[] = [
   { id: 'area4', name: 'West End Markets' },
 ];
 
+const initialFormData = { name: "" };
+
 export default function AreaManagement() {
   const [areas, setAreas] = useState<Area[]>(initialAreas);
   const [isLoading, setIsLoading] = useState(false);
@@ -29,7 +31,7 @@ export default function AreaManagement() {
   const { toast } = useToast();
 
   // Form state (simplified)
-  const [formData, setFormData] = useState({ name: "" });
+  const [formData, setFormData] = useState(initialFormData);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -45,6 +47,7 @@ export default function AreaManagement() {
     } else {
         const newArea: Area = { id: `area${Date.now()}`, ...formData };
         setAreas([...areas, newArea]);
+        setFormData(initialFormData); // Reset form
     }
 
     setIsDialogOpen(false);
@@ -66,7 +69,7 @@ export default function AreaManagement() {
 
   const openAddDialog = () => {
     setEditingArea(null);
-    setFormData({ name: "" });
+    setFormData(initialFormData);
     setIsDialogOpen(true);
   };
   

@@ -34,6 +34,8 @@ const initialAssignments: DailyAssignment[] = [
   { id: 'assign3', date: new Date('2024-07-29').toISOString(), distributorId: 'dist1', distributorName: 'John Doe Distributors', areaId: 'area2', areaName: 'South Sector' },
 ];
 
+const initialFormData = { date: new Date(), distributorId: "", areaId: "" };
+
 export default function DailyAssignmentManagement() {
   const [assignments, setAssignments] = useState<DailyAssignment[]>(initialAssignments);
   const [isLoading, setIsLoading] = useState(false);
@@ -43,7 +45,7 @@ export default function DailyAssignmentManagement() {
   const { toast } = useToast();
 
   // Form state (simplified)
-  const [formData, setFormData] = useState<{ date: Date | undefined, distributorId: string, areaId: string }>({ date: new Date(), distributorId: "", areaId: "" });
+  const [formData, setFormData] = useState<{ date: Date | undefined, distributorId: string, areaId: string }>(initialFormData);
 
   const handleSelectChange = (name: string, value: string) => {
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -79,6 +81,7 @@ export default function DailyAssignmentManagement() {
             areaName: dummyAreas.find(ar => ar.id === formData.areaId)?.name,
         };
         setAssignments([...assignments, newAssignment]);
+        setFormData(initialFormData); // Reset form
     }
 
     setIsDialogOpen(false);
@@ -100,7 +103,7 @@ export default function DailyAssignmentManagement() {
 
   const openAddDialog = () => {
     setEditingAssignment(null);
-    setFormData({ date: new Date(), distributorId: "", areaId: "" });
+    setFormData(initialFormData);
     setIsDialogOpen(true);
   };
   

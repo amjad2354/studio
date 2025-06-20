@@ -20,6 +20,8 @@ const initialStores: Store[] = [
   { id: 'store4', name: 'Eastside Logistics Hub', location: '4 Industrial Pk, Port City' },
 ];
 
+const initialFormData = { name: "", location: "" };
+
 export default function StoreManagement() {
   const [stores, setStores] = useState<Store[]>(initialStores);
   const [isLoading, setIsLoading] = useState(false);
@@ -29,7 +31,7 @@ export default function StoreManagement() {
   const { toast } = useToast();
 
   // Form state (simplified)
-  const [formData, setFormData] = useState({ name: "", location: "" });
+  const [formData, setFormData] = useState(initialFormData);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -45,6 +47,7 @@ export default function StoreManagement() {
     } else {
         const newStore: Store = { id: `store${Date.now()}`, ...formData };
         setStores([...stores, newStore]);
+        setFormData(initialFormData); // Reset form
     }
 
     setIsDialogOpen(false);
@@ -66,7 +69,7 @@ export default function StoreManagement() {
 
   const openAddDialog = () => {
     setEditingStore(null);
-    setFormData({ name: "", location: "" });
+    setFormData(initialFormData);
     setIsDialogOpen(true);
   };
   
