@@ -32,13 +32,53 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const unsubscribe = onAuthStateChanged(auth, async (user: User | null) => {
       if (user) {
         const userDocRef = doc(db, 'users', user.uid);
-        const userDocSnap = await getDoc(userDocRef);
-        if (userDocSnap.exists()) {
-          setCurrentUser({ uid: user.uid, ...userDocSnap.data() } as UserProfile);
-        } else {
-          // This case might happen if a user exists in Auth but their Firestore document was deleted,
-          // or if sign-up was interrupted.
-          setCurrentUser({ uid: user.uid, email: user.email, displayName: user.displayName, role: null });
+        try {
+          const userDocSnap = await getDoc(userDocRef);
+          if (userDocSnap.exists()) {
+            const firestoreData = userDocSnap.data();
+            // Explicitly map fields to ensure UserProfile structure and handle missing fields
+            const profile: UserProfile = {
+              uid: user.uid,
+              email: firestoreData.email || user.email, // Fallback to auth email
+              displayName: firestoreData.displayName || user.displayName, // Fallback to auth displayName
+              photoURL: firestoreData.photoURL || user.photoURL || null,
+              role: firestoreData.role || null, // Default to null if role is missing/falsy
+              assignedStoreId: firestoreData.assignedStoreId || null,
+              assignedStoreName: firestoreData.assignedStoreName || '',
+              assignedAreaIds: firestoreData.assignedAreaIds || [],
+              assignedAreaNames: firestoreData.assignedAreaNames || [],
+              // Explicitly do not include 'password' here as it's not part of the active user profile object
+            };
+            setCurrentUser(profile);
+          } else {
+            // User exists in Auth, but no Firestore document.
+            // This could be due to a failed/interrupted signUp or a deleted doc.
+            setCurrentUser({
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName,
+              photoURL: user.photoURL,
+              role: null, // Explicitly set role to null
+              assignedStoreId: null,
+              assignedStoreName: '',
+              assignedAreaIds: [],
+              assignedAreaNames: [],
+            });
+          }
+        } catch (error) {
+            console.error("Error fetching user document from Firestore:", error);
+            // Fallback to auth data if Firestore read fails, role will be null
+             setCurrentUser({
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName,
+              photoURL: user.photoURL,
+              role: null,
+              assignedStoreId: null,
+              assignedStoreName: '',
+              assignedAreaIds: [],
+              assignedAreaNames: [],
+            });
         }
       } else {
         setCurrentUser(null);
@@ -64,34 +104,35 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
       const user = userCredential.user;
 
-      // Explicitly define the data to be stored in Firestore for the user's profile
-      const userProfileData: Omit<UserProfile, 'uid' | 'photoURL' | 'password'> & { photoURL?: string | null } = {
+      // Data to be stored in Firestore for the user's profile
+      // Explicitly construct the object matching UserProfile structure (excluding uid for setDoc)
+      const profileDataForFirestore: Omit<UserProfile, 'uid' | 'password'> = {
         email: user.email,
         displayName: displayName,
         role: role,
+        photoURL: user.photoURL || null,
         // Initialize distributor-specific fields if the role is distributor
-        ...(role === 'distributor' && {
-          assignedStoreId: null,
-          assignedStoreName: '',
-          assignedAreaIds: [],
-          assignedAreaNames: [],
-        }),
-        // Admin role currently doesn't have extra fields initialized here, but could be added
+        assignedStoreId: role === 'distributor' ? null : undefined,
+        assignedStoreName: role === 'distributor' ? '' : undefined,
+        assignedAreaIds: role === 'distributor' ? [] : undefined,
+        assignedAreaNames: role === 'distributor' ? [] : undefined,
       };
 
-      await setDoc(doc(db, "users", user.uid), userProfileData);
+      await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
       
       // Set current user in local state, ensuring consistency with Firestore document
-      setCurrentUser({
+      // Construct the full UserProfile object including the uid
+      const fullUserProfile: UserProfile = {
         uid: user.uid,
-        email: userProfileData.email,
-        displayName: userProfileData.displayName,
-        role: userProfileData.role,
-        assignedStoreId: role === 'distributor' ? userProfileData.assignedStoreId : undefined,
-        assignedStoreName: role === 'distributor' ? userProfileData.assignedStoreName : undefined,
-        assignedAreaIds: role === 'distributor' ? userProfileData.assignedAreaIds : undefined,
-        assignedAreaNames: role === 'distributor' ? userProfileData.assignedAreaNames : undefined,
-      });
+        ...profileDataForFirestore,
+        // Ensure all optional fields have a defined value (null or default) if not set by role
+        assignedStoreId: profileDataForFirestore.assignedStoreId ?? null,
+        assignedStoreName: profileDataForFirestore.assignedStoreName ?? '',
+        assignedAreaIds: profileDataForFirestore.assignedAreaIds ?? [],
+        assignedAreaNames: profileDataForFirestore.assignedAreaNames ?? [],
+
+      };
+      setCurrentUser(fullUserProfile);
 
       toast({ title: "Sign Up Successful", description: "Welcome to StockFlow!" });
     } catch (error: any) {
@@ -137,4 +178,3 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
 };
-
