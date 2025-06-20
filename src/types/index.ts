@@ -29,6 +29,9 @@ export interface Product {
   description?: string;
   icon?: string; // Currently not used, but available
   currentStock: number;
+  category?: string;
+  sku?: string;
+  unitOfMeasure?: string;
 }
 
 export interface Store {
@@ -44,6 +47,9 @@ export interface Shop {
   distributorId?: string; // UID of the assigned distributor (from UserProfile)
   distributorName?: string; // For display
   outstandingAmount: number;
+  contactPerson?: string;
+  contactPhone?: string;
+  shopType?: string;
 }
 
 export interface Area {

@@ -22,6 +22,9 @@ const productSchema = z.object({
   price: z.coerce.number().positive("Price must be a positive number"),
   currentStock: z.coerce.number().int().min(0, "Stock cannot be negative"),
   description: z.string().optional(),
+  category: z.string().min(1, "Category is required").optional(),
+  sku: z.string().min(1, "SKU is required").optional(),
+  unitOfMeasure: z.string().min(1, "Unit of Measure is required").optional(),
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
@@ -36,7 +39,15 @@ export default function ProductManagement() {
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
-    defaultValues: { name: "", price: 0, currentStock: 0, description: "" },
+    defaultValues: { 
+      name: "", 
+      price: 0, 
+      currentStock: 0, 
+      description: "",
+      category: "",
+      sku: "",
+      unitOfMeasure: ""
+    },
   });
 
   useEffect(() => {
@@ -59,21 +70,31 @@ export default function ProductManagement() {
   const onSubmit: SubmitHandler<ProductFormValues> = async (data) => {
     setIsSubmitting(true);
     try {
+      const productData = {
+        name: data.name,
+        price: data.price,
+        currentStock: data.currentStock,
+        description: data.description || '',
+        category: data.category || '',
+        sku: data.sku || '',
+        unitOfMeasure: data.unitOfMeasure || '',
+      };
+
       if (editingProduct) {
         const productDocRef = doc(db, "products", editingProduct.id);
-        await updateDoc(productDocRef, data);
-        setProducts(products.map(p => p.id === editingProduct.id ? { ...p, ...data } : p));
+        await updateDoc(productDocRef, productData);
+        setProducts(products.map(p => p.id === editingProduct.id ? { id: editingProduct.id, ...productData } : p));
         toast({ title: "Success", description: "Product updated successfully." });
       } else {
-        const q = query(collection(db, "products"), where("name", "==", data.name));
-        const existing = await getDocs(q);
-        if (!existing.empty) {
-            toast({ title: "Error", description: `Product with name "${data.name}" already exists.`, variant: "destructive" });
+        const q = query(collection(db, "products"), where("sku", "==", productData.sku));
+        const existingSku = await getDocs(q);
+        if (!existingSku.empty) {
+            toast({ title: "Error", description: `Product with SKU "${productData.sku}" already exists.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
-        const docRef = await addDoc(collection(db, "products"), data);
-        setProducts([...products, { id: docRef.id, ...data }]);
+        const docRef = await addDoc(collection(db, "products"), productData);
+        setProducts([...products, { id: docRef.id, ...productData }]);
         toast({ title: "Success", description: "Product added successfully." });
       }
       form.reset();
@@ -88,7 +109,15 @@ export default function ProductManagement() {
 
   const handleEdit = (product: Product) => {
     setEditingProduct(product);
-    form.reset(product);
+    form.reset({
+      name: product.name,
+      price: product.price,
+      currentStock: product.currentStock,
+      description: product.description || "",
+      category: product.category || "",
+      sku: product.sku || "",
+      unitOfMeasure: product.unitOfMeasure || ""
+    });
     setIsDialogOpen(true);
   };
 
@@ -108,7 +137,15 @@ export default function ProductManagement() {
 
   const openAddDialog = () => {
     setEditingProduct(null);
-    form.reset({ name: "", price: 0, currentStock: 0, description: "" });
+    form.reset({ 
+      name: "", 
+      price: 0, 
+      currentStock: 0, 
+      description: "",
+      category: "",
+      sku: "",
+      unitOfMeasure: ""
+    });
     setIsDialogOpen(true);
   };
   
@@ -129,7 +166,7 @@ export default function ProductManagement() {
               <PlusCircle className="mr-2 h-5 w-5" /> Add New Product
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[480px]">
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="font-headline flex items-center"><PackagePlus className="mr-2 h-6 w-6 text-primary"/>{editingProduct ? 'Edit Product' : 'Add New Product'}</DialogTitle>
             </DialogHeader>
@@ -141,6 +178,18 @@ export default function ProductManagement() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
+                  <Label htmlFor="sku">SKU</Label>
+                  <Input id="sku" {...form.register("sku")} placeholder="e.g., SS-001" />
+                  {form.formState.errors.sku && <p className="text-sm text-destructive">{form.formState.errors.sku.message}</p>}
+                </div>
+                <div>
+                  <Label htmlFor="category">Category</Label>
+                  <Input id="category" {...form.register("category")} placeholder="e.g., Beverages" />
+                  {form.formState.errors.category && <p className="text-sm text-destructive">{form.formState.errors.category.message}</p>}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
                   <Label htmlFor="price">Price (Rs.)</Label>
                   <Input id="price" type="number" step="0.01" {...form.register("price")} placeholder="e.g., 150.00" />
                   {form.formState.errors.price && <p className="text-sm text-destructive">{form.formState.errors.price.message}</p>}
@@ -149,6 +198,11 @@ export default function ProductManagement() {
                   <Label htmlFor="currentStock">Current Stock</Label>
                   <Input id="currentStock" type="number" {...form.register("currentStock")} placeholder="e.g., 100" />
                   {form.formState.errors.currentStock && <p className="text-sm text-destructive">{form.formState.errors.currentStock.message}</p>}
+                </div>
+                <div>
+                  <Label htmlFor="unitOfMeasure">Unit of Measure</Label>
+                  <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., piece, pack" />
+                  {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
                 </div>
               </div>
               <div>
@@ -180,9 +234,11 @@ export default function ProductManagement() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Category</TableHead>
                 <TableHead className="text-right">Price</TableHead>
                 <TableHead className="text-right">Stock</TableHead>
-                <TableHead>Description</TableHead>
+                <TableHead>Unit</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -190,9 +246,11 @@ export default function ProductManagement() {
               {products.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell className="font-medium">{product.name}</TableCell>
+                  <TableCell>{product.sku || '-'}</TableCell>
+                  <TableCell>{product.category || '-'}</TableCell>
                   <TableCell className="text-right">Rs. {product.price.toFixed(2)}</TableCell>
                   <TableCell className="text-right">{product.currentStock}</TableCell>
-                  <TableCell className="max-w-xs truncate">{product.description || '-'}</TableCell>
+                  <TableCell>{product.unitOfMeasure || '-'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />

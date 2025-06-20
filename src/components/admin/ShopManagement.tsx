@@ -18,7 +18,10 @@ const initialFormData: Omit<Shop, 'id' | 'distributorName'> = {
   name: "", 
   location: "", 
   distributorId: "", 
-  outstandingAmount: 0 
+  outstandingAmount: 0,
+  contactPerson: "",
+  contactPhone: "",
+  shopType: ""
 };
 
 const NO_DISTRIBUTOR_VALUE = "---no-distributor-assigned---";
@@ -74,11 +77,31 @@ export default function ShopManagement() {
       toast({ title: "Validation Error", description: "Name and location are required.", variant: "destructive" });
       return;
     }
+    // Basic validation for new fields
+    if (!formData.contactPerson) {
+      toast({ title: "Validation Error", description: "Contact Person is required.", variant: "destructive" });
+      return;
+    }
+    if (!formData.contactPhone) {
+      toast({ title: "Validation Error", description: "Contact Phone is required.", variant: "destructive" });
+      return;
+    }
+     if (!formData.shopType) {
+      toast({ title: "Validation Error", description: "Shop Type is required.", variant: "destructive" });
+      return;
+    }
+
     setIsSubmitting(true);
     const selectedDistributor = distributors.find(d => d.uid === formData.distributorId);
     const shopData = {
-      ...formData,
+      name: formData.name,
+      location: formData.location,
+      distributorId: formData.distributorId || "",
       distributorName: selectedDistributor?.displayName || '',
+      outstandingAmount: formData.outstandingAmount,
+      contactPerson: formData.contactPerson,
+      contactPhone: formData.contactPhone,
+      shopType: formData.shopType,
     };
 
     try {
@@ -115,7 +138,10 @@ export default function ShopManagement() {
       name: shop.name, 
       location: shop.location, 
       distributorId: shop.distributorId || "", 
-      outstandingAmount: shop.outstandingAmount 
+      outstandingAmount: shop.outstandingAmount,
+      contactPerson: shop.contactPerson || "",
+      contactPhone: shop.contactPhone || "",
+      shopType: shop.shopType || ""
     });
     setIsDialogOpen(true);
   };
@@ -157,11 +183,11 @@ export default function ShopManagement() {
               <PlusCircle className="mr-2 h-5 w-5" /> Add New Shop
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="font-headline flex items-center"><StoreIconLucide className="mr-2 h-6 w-6 text-primary"/>{editingShop ? 'Edit Shop' : 'Add New Shop'}</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
               <div>
                 <Label htmlFor="name">Shop Name</Label>
                 <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., Corner Mart" />
@@ -169,6 +195,18 @@ export default function ShopManagement() {
               <div>
                 <Label htmlFor="location">Location / Address</Label>
                 <Input id="location" name="location" value={formData.location} onChange={handleInputChange} placeholder="e.g., 123 Main St, Anytown" />
+              </div>
+              <div>
+                <Label htmlFor="contactPerson">Contact Person</Label>
+                <Input id="contactPerson" name="contactPerson" value={formData.contactPerson} onChange={handleInputChange} placeholder="e.g., Mr. John Doe" />
+              </div>
+              <div>
+                <Label htmlFor="contactPhone">Contact Phone</Label>
+                <Input id="contactPhone" name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 0300-1234567" />
+              </div>
+              <div>
+                <Label htmlFor="shopType">Shop Type</Label>
+                <Input id="shopType" name="shopType" value={formData.shopType} onChange={handleInputChange} placeholder="e.g., General Store, Kiosk" />
               </div>
               <div>
                 <Label htmlFor="distributorId">Assign Distributor</Label>
@@ -217,6 +255,9 @@ export default function ShopManagement() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Location</TableHead>
+                <TableHead>Contact Person</TableHead>
+                <TableHead>Contact Phone</TableHead>
+                <TableHead>Shop Type</TableHead>
                 <TableHead>Assigned Distributor</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -227,6 +268,9 @@ export default function ShopManagement() {
                 <TableRow key={shop.id}>
                   <TableCell className="font-medium">{shop.name}</TableCell>
                   <TableCell>{shop.location}</TableCell>
+                  <TableCell>{shop.contactPerson || '-'}</TableCell>
+                  <TableCell>{shop.contactPhone || '-'}</TableCell>
+                  <TableCell>{shop.shopType || '-'}</TableCell>
                   <TableCell>{shop.distributorName || 'N/A'}</TableCell>
                   <TableCell className="text-right">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right space-x-2">
@@ -247,5 +291,3 @@ export default function ShopManagement() {
     </Card>
   );
 }
-
-    
