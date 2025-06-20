@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2 } from 'lucide-react'; // Renamed Store to StoreIconLucide
-import type { Shop, Distributor, UserProfile } from '@/types';
+import type { Shop, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,6 +20,8 @@ const initialFormData: Omit<Shop, 'id' | 'distributorName'> = {
   distributorId: "", 
   outstandingAmount: 0 
 };
+
+const NO_DISTRIBUTOR_VALUE = "---no-distributor-assigned---";
 
 export default function ShopManagement() {
   const [shops, setShops] = useState<Shop[]>([]);
@@ -40,7 +42,7 @@ export default function ShopManagement() {
 
         const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
         const distributorsSnapshot = await getDocs(distQuery);
-        setDistributors(distributorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as UserProfile)));
+        setDistributors(distributorsSnapshot.docs.map(docData => ({ uid: docData.id, ...docData.data() } as UserProfile)));
 
       } catch (error) {
         console.error("Error fetching data:", error);
@@ -60,7 +62,11 @@ export default function ShopManagement() {
   };
 
   const handleSelectChange = (name: string, value: string) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
+    if (name === 'distributorId') {
+        setFormData(prev => ({ ...prev, distributorId: value === NO_DISTRIBUTOR_VALUE ? "" : value }));
+    } else {
+        setFormData(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const handleSubmit = async () => {
@@ -167,14 +173,14 @@ export default function ShopManagement() {
               <div>
                 <Label htmlFor="distributorId">Assign Distributor</Label>
                 <Select 
-                    value={formData.distributorId} 
+                    value={formData.distributorId || NO_DISTRIBUTOR_VALUE} 
                     onValueChange={(value) => handleSelectChange('distributorId', value)}
                 >
                   <SelectTrigger id="distributorId">
                     <SelectValue placeholder="Select a distributor" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value={NO_DISTRIBUTOR_VALUE}>None</SelectItem>
                     {distributors.map(distributor => (
                         <SelectItem key={distributor.uid} value={distributor.uid}>{distributor.displayName}</SelectItem>
                     ))}
@@ -241,3 +247,5 @@ export default function ShopManagement() {
     </Card>
   );
 }
+
+    
