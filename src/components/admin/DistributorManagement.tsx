@@ -22,6 +22,8 @@ const initialFormData: Omit<Distributor, 'id' | 'assignedStoreName' | 'assignedA
     assignedAreaIds: [] 
 };
 
+const NO_STORE_VALUE = "---no-store-assigned---";
+
 export default function DistributorManagement() {
   const [distributors, setDistributors] = useState<Distributor[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
@@ -55,16 +57,20 @@ export default function DistributorManagement() {
     fetchData();
   }, [toast]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleStoreSelectChange = (value: string | null) => {
+    setFormData(prev => ({ ...prev, assignedStoreId: value === NO_STORE_VALUE ? null : value }));
   };
   
   const handleAreaChange = (areaId: string) => {
     setFormData(prev => {
-      const newAreaIds = prev.assignedAreaIds.includes(areaId)
+      const newAreaIds = prev.assignedAreaIds?.includes(areaId)
         ? prev.assignedAreaIds.filter(id => id !== areaId)
-        : [...prev.assignedAreaIds, areaId];
+        : [...(prev.assignedAreaIds || []), areaId];
       return { ...prev, assignedAreaIds: newAreaIds };
     });
   };
@@ -85,24 +91,22 @@ export default function DistributorManagement() {
 
     setIsSubmitting(true);
     const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
-    const selectedAreas = areas.filter(a => formData.assignedAreaIds.includes(a.id));
+    const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
 
     const distributorData: Omit<UserProfile, 'uid'> & { password?: string; assignedStoreId?: string | null; assignedAreaIds?: string[]; assignedStoreName?: string; assignedAreaNames?: string[] } = {
       displayName: formData.name,
       email: formData.email,
       role: 'distributor',
-      // Password stored here is for the Firestore document, actual Firebase Auth user creation is separate.
-      // This is a simplification. In a real app, use Admin SDK or Callable Functions for secure user creation.
       password: formData.password, 
       assignedStoreId: formData.assignedStoreId || null,
       assignedStoreName: selectedStore?.name || '',
-      assignedAreaIds: formData.assignedAreaIds,
+      assignedAreaIds: formData.assignedAreaIds || [],
       assignedAreaNames: selectedAreas.map(a => a.name),
     };
 
     try {
       if (editingDistributor) {
-        const { password, ...updateData } = distributorData; // Don't update password field unless it's explicitly changed
+        const { password, ...updateData } = distributorData; 
         const finalUpdateData = formData.password ? distributorData : updateData;
 
         const distDocRef = doc(db, "users", editingDistributor.id);
@@ -110,9 +114,6 @@ export default function DistributorManagement() {
         setDistributors(distributors.map(d => d.id === editingDistributor.id ? { ...d, ...finalUpdateData, id: editingDistributor.id } as Distributor : d));
         toast({ title: "Success", description: "Distributor updated successfully." });
       } else {
-        // For new distributor, we'd ideally create an Auth user first, then use their UID for the Firestore doc.
-        // Here, we're adding to 'users' collection. Email should be unique.
-        // The password field here is illustrative for the Firestore doc, not for auth.
         const q = query(collection(db, "users"), where("email", "==", formData.email));
         const existing = await getDocs(q);
         if (!existing.empty) {
@@ -120,9 +121,6 @@ export default function DistributorManagement() {
             setIsSubmitting(false);
             return;
         }
-        // This will create a document with an auto-generated ID.
-        // If you need to link this to a Firebase Auth user, you'd typically use the Auth user's UID as the document ID.
-        // For this example, we add a new doc.
         const docRef = await addDoc(collection(db, "users"), distributorData);
         setDistributors([...distributors, { ...distributorData, id: docRef.id } as Distributor]);
         toast({ title: "Success", description: "Distributor profile added. Auth user creation is separate." });
@@ -140,10 +138,10 @@ export default function DistributorManagement() {
   const handleEdit = (distributor: Distributor) => {
     setEditingDistributor(distributor);
     setFormData({ 
-      name: distributor.name, 
-      email: distributor.email, 
-      password: "", // Do not pre-fill password
-      assignedStoreId: distributor.assignedStoreId || "", 
+      name: distributor.name || "", 
+      email: distributor.email || "", 
+      password: "", 
+      assignedStoreId: distributor.assignedStoreId || null, 
       assignedAreaIds: distributor.assignedAreaIds || [] 
     });
     setIsDialogOpen(true);
@@ -220,14 +218,14 @@ export default function DistributorManagement() {
                <div>
                 <Label htmlFor="assignedStoreId">Assign Store</Label>
                 <Select 
-                    value={formData.assignedStoreId || ""} 
-                    onValueChange={(value) => handleInputChange({ target: { name: 'assignedStoreId', value } } as any)}
+                    value={formData.assignedStoreId || NO_STORE_VALUE} 
+                    onValueChange={handleStoreSelectChange}
                 >
                   <SelectTrigger id="assignedStoreId">
                     <SelectValue placeholder="Select a store" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value={NO_STORE_VALUE}>None</SelectItem>
                     {stores.map(store => (
                         <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
                     ))}
@@ -239,7 +237,7 @@ export default function DistributorManagement() {
                 <div className="grid grid-cols-2 gap-2 mt-1 max-h-32 overflow-y-auto p-1 border rounded-md">
                     {areas.map(area => (
                         <div key={area.id} className="flex items-center space-x-2 p-2 border rounded-md">
-                            <input type="checkbox" id={`area-${area.id}`} value={area.id} checked={formData.assignedAreaIds.includes(area.id)} onChange={() => handleAreaChange(area.id)} className="form-checkbox h-4 w-4 text-primary border-gray-300 rounded focus:ring-primary"/>
+                            <input type="checkbox" id={`area-${area.id}`} value={area.id} checked={formData.assignedAreaIds?.includes(area.id)} onChange={() => handleAreaChange(area.id)} className="form-checkbox h-4 w-4 text-primary border-gray-300 rounded focus:ring-primary"/>
                             <Label htmlFor={`area-${area.id}`} className="text-sm font-normal">{area.name}</Label>
                         </div>
                     ))}
@@ -301,3 +299,6 @@ export default function DistributorManagement() {
     </Card>
   );
 }
+
+
+    
