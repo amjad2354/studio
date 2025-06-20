@@ -1,0 +1,92 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+
+    function isDistributor() {
+      return isAuthenticated() && getUserRole() == 'distributor';
+    }
+
+    // Users collection
+    // Users can read their own profile.
+    // Admins can read/write all user profiles (e.g., to manage roles).
+    // Anyone can create a user (for signup).
+    match /users/{userId} {
+      allow read: if isUser(userId) || isAdmin();
+      allow create: if isAuthenticated(); // Anyone authenticated can create their user doc after signup
+      allow update: if (isUser(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL'])) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Products collection
+    // Authenticated users (distributors) can read products.
+    // Admins can create, update, and delete products.
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Stores collection
+    // Authenticated users (distributors) can read stores.
+    // Admins can create, update, and delete stores.
+    match /stores/{storeId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Shops collection
+    // Authenticated users (distributors) can read all shops.
+    // Admins can create, update, and delete shops.
+    // Distributors can update outstandingAmount of their assigned shops (verified by distributorId on shop doc).
+    match /shops/{shopId} {
+      allow read: if isAuthenticated();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || 
+                       (isDistributor() && resource.data.distributorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']));
+    }
+
+    // Areas collection
+    // Authenticated users (distributors) can read areas.
+    // Admins can create, update, and delete areas.
+    match /areas/{areaId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // DailyAssignments collection
+    // Admins can manage all assignments.
+    // Distributors can read assignments relevant to them.
+    match /dailyAssignments/{assignmentId} {
+      allow read: if isAdmin() || (isDistributor() && resource.data.distributorId == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Deliveries collection
+    // Distributors can create deliveries for themselves and read their own.
+    // Admins can read all deliveries.
+    // Updates/deletes are typically admin-only or handled by specific backend logic.
+    match /deliveries/{deliveryId} {
+      allow read: if isAdmin() || (isDistributor() && resource.data.distributorId == request.auth.uid);
+      allow create: if isDistributor() && request.resource.data.distributorId == request.auth.uid;
+      allow update, delete: if isAdmin(); // Or more specific logic if distributors need to edit
+    }
+  }
+}
