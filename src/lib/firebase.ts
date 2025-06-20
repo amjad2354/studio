@@ -4,8 +4,8 @@ import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 // IMPORTANT: Firebase Configuration
-// You MUST replace the placeholder values below with your actual Firebase project credentials.
-// These credentials should be stored in environment variables (e.g., .env.local) for security.
+// The credentials below are used if environment variables are not set.
+// For production, it's recommended to use environment variables (e.g., .env.local).
 // Create a .env.local file in the root of your project and add your Firebase config there:
 // NEXT_PUBLIC_FIREBASE_API_KEY="your-api-key"
 // NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="your-auth-domain"
@@ -13,24 +13,30 @@ import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 // NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="your-storage-bucket"
 // NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="your-messaging-sender-id"
 // NEXT_PUBLIC_FIREBASE_APP_ID="your-app-id"
+// NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID="your-measurement-id"
 
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "REPLACE_WITH_YOUR_API_KEY",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "REPLACE_WITH_YOUR_AUTH_DOMAIN",
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "REPLACE_WITH_YOUR_PROJECT_ID",
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "REPLACE_WITH_YOUR_STORAGE_BUCKET",
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "REPLACE_WITH_YOUR_MESSAGING_SENDER_ID",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "REPLACE_WITH_YOUR_APP_ID",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyA1nzejL3EUPi8p1wVIwPCw5oZcgfBY_PY",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "our-store-ims.firebaseapp.com",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "our-store-ims",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "our-store-ims.appspot.com", // Corrected from firebasestorage.app
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "934941667220",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:934941667220:web:d36a6e9535e181f23e6981",
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-PWM4XD2HM1"
 };
 
 // Initialize Firebase
 let app;
 if (!getApps().length) {
-  // Check if the API key is still a placeholder. If so, warn the user.
-  if (firebaseConfig.apiKey === "REPLACE_WITH_YOUR_API_KEY") {
-    console.warn(
-      "Firebase API Key is a placeholder. Please update your Firebase configuration in .env.local (or directly in src/lib/firebase.ts if not using environment variables) with your actual project credentials to use Firebase services."
-    );
+  // Check if the API key is still a placeholder (in case env vars are not set and defaults are placeholders)
+  if (firebaseConfig.apiKey === "REPLACE_WITH_YOUR_API_KEY" || firebaseConfig.apiKey === "AIzaSyA1nzejL3EUPi8p1wVIwPCw5oZcgfBY_PY" && process.env.NEXT_PUBLIC_FIREBASE_API_KEY === undefined) {
+    // Only warn if the default key (the one just provided) is used AND no env var is set.
+    // This avoids warning if the user *intends* to use this specific key.
+    if (firebaseConfig.apiKey === "REPLACE_WITH_YOUR_API_KEY") {
+        console.warn(
+          "Firebase API Key is a placeholder. Please update your Firebase configuration in .env.local or directly in src/lib/firebase.ts."
+        );
+    }
   }
   app = initializeApp(firebaseConfig);
 } else {
