@@ -1,9 +1,11 @@
+
 export type UserRole = 'admin' | 'distributor';
 
 export interface UserProfile {
   uid: string;
   email: string | null;
   displayName: string | null;
+  photoURL?: string | null; // Added for avatar
   role: UserRole | null;
 }
 
@@ -12,8 +14,8 @@ export interface Product {
   name: string;
   price: number;
   description?: string;
-  icon?: string; 
-  currentStock: number; 
+  icon?: string;
+  currentStock: number;
 }
 
 export interface Store {
@@ -27,15 +29,18 @@ export interface Shop {
   name: string;
   location: string;
   distributorId?: string;
+  distributorName?: string; // For display
   outstandingAmount: number;
 }
 
 export interface Distributor {
-  id: string; 
+  id: string;
   name: string;
   email: string;
   assignedStoreId: string | null;
+  assignedStoreName?: string; // For display
   assignedAreaIds: string[];
+  assignedAreaNames?: string[]; // For display
 }
 
 export interface Area {
@@ -47,7 +52,9 @@ export interface DailyAssignment {
   id: string;
   date: string; // ISO string
   distributorId: string;
+  distributorName?: string; // For display
   areaId: string;
+  areaName?: string; // For display
 }
 
 export interface DeliveryItem {
@@ -60,8 +67,9 @@ export interface DeliveryItem {
 
 export interface Delivery {
   id: string;
-  deliveryId?: string; 
+  deliveryId?: string;
   distributorId: string;
+  distributorName?: string; // For display
   shopId: string;
   shopName?: string;
   date: string; // ISO String
@@ -70,4 +78,20 @@ export interface Delivery {
   totalAmount: number;
   amountPaid?: number;
   outstandingAmountForThisDelivery: number;
+}
+
+// For Reports
+export interface InventoryReportItem {
+  productId: string;
+  productName: string;
+  storeId: string;
+  storeName: string;
+  stock: number;
+}
+
+export interface SalesReportItem {
+  productId: string;
+  productName: string;
+  totalQuantitySold: number;
+  totalRevenue: number;
 }

@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package } from 'lucide-react'; // Added Package here
+import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package } from 'lucide-react';
 import type { Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
@@ -26,11 +26,12 @@ const productSchema = z.object({
 
 type ProductFormValues = z.infer<typeof productSchema>;
 
-// Mock product data, replace with Firestore integration
 const initialProducts: Product[] = [
   { id: 'prod1', name: 'Super Soda', price: 1.5, currentStock: 1000, description: 'Refreshing carbonated beverage' },
   { id: 'prod2', name: 'Crispy Chips', price: 2.0, currentStock: 500, description: 'Salty potato chips' },
   { id: 'prod3', name: 'Energy Drink X', price: 3.0, currentStock: 750, description: 'Boosts your energy levels' },
+  { id: 'prod4', name: 'Aqua Pure Water', price: 1.0, currentStock: 1200, description: 'Pure bottled water' },
+  { id: 'prod5', name: 'Choco Delight Bar', price: 1.25, currentStock: 600, description: 'Rich chocolate bar' },
 ];
 
 export default function ProductManagement() {
@@ -52,11 +53,31 @@ export default function ProductManagement() {
       try {
         const productsCollection = collection(db, "products");
         const productSnapshot = await getDocs(productsCollection);
-        const productList = productSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-        setProducts(productList);
+        let productList = productSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+        
+        if (productList.length === 0) {
+          // If Firestore is empty, populate with initialProducts for demo purposes
+          // This part would typically be a one-time seeding script, not in component logic
+          // For this demo, we'll add them if the collection is empty.
+          // In a real app, this should be handled differently.
+          for (const p of initialProducts) {
+            // Check if already exists by name to avoid duplicates if this runs multiple times.
+            const q = query(productsCollection, where("name", "==", p.name));
+            const existing = await getDocs(q);
+            if (existing.empty) {
+                const { id, ...dataToSave } = p; // Exclude 'id' from data to save for auto-gen
+                await addDoc(productsCollection, dataToSave);
+            }
+          }
+          // Re-fetch after adding
+          const updatedSnapshot = await getDocs(productsCollection);
+          productList = updatedSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+        }
+        setProducts(productList.length > 0 ? productList : initialProducts);
+
       } catch (error) {
         console.error("Error fetching products:", error);
-        toast({ title: "Error", description: "Could not fetch products.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch products. Displaying mock data.", variant: "destructive" });
         setProducts(initialProducts); // Fallback to mock data on error
       }
       setIsLoading(false);
@@ -73,6 +94,14 @@ export default function ProductManagement() {
         setProducts(products.map(p => p.id === editingProduct.id ? { ...p, ...data } : p));
         toast({ title: "Success", description: "Product updated successfully." });
       } else {
+        // Check if product with same name already exists
+        const q = query(collection(db, "products"), where("name", "==", data.name));
+        const existing = await getDocs(q);
+        if (!existing.empty) {
+            toast({ title: "Error", description: `Product with name "${data.name}" already exists.`, variant: "destructive" });
+            setIsSubmitting(false);
+            return;
+        }
         const docRef = await addDoc(collection(db, "products"), data);
         setProducts([...products, { id: docRef.id, ...data }]);
         toast({ title: "Success", description: "Product added successfully." });
@@ -94,7 +123,7 @@ export default function ProductManagement() {
   };
 
   const handleDelete = async (productId: string) => {
-    if (!confirm("Are you sure you want to delete this product?")) return;
+    if (!confirm("Are you sure you want to delete this product? This action cannot be undone.")) return;
     try {
       await deleteDoc(doc(db, "products", productId));
       setProducts(products.filter(p => p.id !== productId));
