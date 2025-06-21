@@ -1,0 +1,131 @@
+
+"use client";
+import React, { useState } from 'react';
+import { useForm, SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Loader2, PlusCircle, ShoppingCart } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
+import { collection, addDoc, query, where, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+
+const shopSchema = z.object({
+  name: z.string().min(2, "Shop name is required"),
+  location: z.string().min(3, "Location is required"),
+  contactPerson: z.string().min(2, "Contact person's name is required"),
+  contactPhone: z.string().min(7, "A valid phone number is required"),
+  shopType: z.string().min(2, "Shop type is required (e.g., Kiosk)"),
+});
+
+type ShopFormValues = z.infer<typeof shopSchema>;
+
+interface AddShopViewProps {
+    setActiveView: (view: string) => void;
+}
+
+export default function AddShopView({ setActiveView }: AddShopViewProps) {
+  const { currentUser } = useAuth();
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const form = useForm<ShopFormValues>({
+    resolver: zodResolver(shopSchema),
+    defaultValues: {
+      name: "",
+      location: "",
+      contactPerson: "",
+      contactPhone: "",
+      shopType: "",
+    },
+  });
+
+  const onSubmit: SubmitHandler<ShopFormValues> = async (data) => {
+    if (!currentUser) {
+      toast({ title: "Error", description: "You must be logged in to add a shop.", variant: "destructive" });
+      return;
+    }
+    setIsSubmitting(true);
+    
+    try {
+        const q = query(collection(db, "shops"), where("name", "==", data.name), where("location", "==", data.location));
+        const existing = await getDocs(q);
+        if (!existing.empty) {
+           toast({ title: "Error", description: `Shop with name "${data.name}" at "${data.location}" already exists.`, variant: "destructive" });
+           setIsSubmitting(false);
+           return;
+       }
+
+      const newShopData = {
+        ...data,
+        distributorId: currentUser.uid,
+        distributorName: currentUser.displayName || '',
+        outstandingAmount: 0,
+      };
+
+      await addDoc(collection(db, "shops"), newShopData);
+      
+      toast({ title: "Success", description: "Shop added successfully. You can see it in 'My Shops'." });
+      form.reset();
+      setActiveView('myShops');
+
+    } catch (error: any) {
+      console.error("Error adding shop:", error);
+      toast({ title: "Error", description: `Could not add shop. Please check your permissions. Error: ${error.message}`, variant: "destructive" });
+    }
+    setIsSubmitting(false);
+  };
+
+  return (
+    <Card className="shadow-lg max-w-2xl mx-auto">
+      <CardHeader>
+        <CardTitle className="text-2xl font-headline flex items-center">
+          <ShoppingCart className="mr-2 h-6 w-6 text-primary" /> Add a New Shop
+        </CardTitle>
+        <CardDescription>Enter the details of the new shop to add it to your route.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="space-y-2">
+                <Label htmlFor="name">Shop Name</Label>
+                <Input id="name" {...form.register("name")} placeholder="e.g., Corner Mart" />
+                {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="location">Location / Address</Label>
+                <Input id="location" {...form.register("location")} placeholder="e.g., 123 Main St, Anytown" />
+                {form.formState.errors.location && <p className="text-sm text-destructive">{form.formState.errors.location.message}</p>}
+            </div>
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="contactPerson">Contact Person</Label>
+                    <Input id="contactPerson" {...form.register("contactPerson")} placeholder="e.g., Mr. John Doe" />
+                    {form.formState.errors.contactPerson && <p className="text-sm text-destructive">{form.formState.errors.contactPerson.message}</p>}
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="contactPhone">Contact Phone</Label>
+                    <Input id="contactPhone" type="tel" {...form.register("contactPhone")} placeholder="e.g., 0300-1234567" />
+                    {form.formState.errors.contactPhone && <p className="text-sm text-destructive">{form.formState.errors.contactPhone.message}</p>}
+                </div>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="shopType">Shop Type</Label>
+                <Input id="shopType" {...form.register("shopType")} placeholder="e.g., General Store, Kiosk" />
+                {form.formState.errors.shopType && <p className="text-sm text-destructive">{form.formState.errors.shopType.message}</p>}
+            </div>
+
+            <div className="flex justify-end pt-4">
+                 <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
+                    {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <PlusCircle className="mr-2 h-5 w-5" />}
+                    {isSubmitting ? 'Adding Shop...' : 'Add Shop'}
+                </Button>
+            </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

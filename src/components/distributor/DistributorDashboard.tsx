@@ -5,6 +5,7 @@ import DeliveryInterface from './DeliveryInterface';
 import MyShopsView from './MyShopsView';
 import MyDeliveriesLogView from './MyDeliveriesLogView';
 import DistributorOverview from './DistributorOverview'; // New Overview component
+import AddShopView from './AddShopView';
 
 interface DistributorDashboardProps {
   activeView: string;
@@ -21,6 +22,8 @@ export default function DistributorDashboard({ activeView, setActiveView }: Dist
         return <DeliveryInterface />;
       case 'myShops':
         return <MyShopsView />;
+      case 'addShop':
+        return <AddShopView setActiveView={setActiveView} />;
       case 'myDeliveries':
         return <MyDeliveriesLogView />;
       default:

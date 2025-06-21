@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, Truck, FileText, Settings, LogOut, ShoppingCart, Landmark, Route } from 'lucide-react'; 
+import { LayoutDashboard, Package, Users, MapPin, Truck, FileText, Settings, LogOut, ShoppingCart, Landmark, Route, Store as StoreIcon } from 'lucide-react'; 
 import Link from 'next/link'; 
 
 interface DashboardShellProps {
@@ -29,6 +29,7 @@ const distributorNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'delivery', label: 'New Delivery', icon: Truck },
   { id: 'myShops', label: 'My Shops', icon: ShoppingCart },
+  { id: 'addShop', label: 'Add New Shop', icon: StoreIcon },
   { id: 'myDeliveries', label: 'My Deliveries', icon: FileText },
 ];
 
