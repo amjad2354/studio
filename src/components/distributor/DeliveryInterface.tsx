@@ -80,6 +80,7 @@ export default function DeliveryInterface() {
 
   const watchItems = form.watch("items");
   const watchStoreId = form.watch("storeId");
+  const watchShopId = form.watch("shopId");
   const watchPaymentType = form.watch("paymentType");
 
   useEffect(() => {
