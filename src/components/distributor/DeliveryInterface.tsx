@@ -1,7 +1,7 @@
 
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
-import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
+import React, { useState, useEffect } from 'react';
+import { useForm, useFieldArray, SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
@@ -73,7 +73,7 @@ export default function DeliveryInterface() {
     },
   });
 
-  const { fields, append, remove, update } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: "items",
   });
@@ -90,8 +90,6 @@ export default function DeliveryInterface() {
         const storesSnapshot = await getDocs(collection(db, "stores"));
         const fetchedStores = storesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
         setStores(fetchedStores);
-        // Do not auto-select store if watchStoreId is already set (e.g. by user)
-        // This prevents resetting the product list unnecessarily if stores finish loading after store is selected.
         if (fetchedStores.length > 0 && !form.getValues("storeId")) {
            form.setValue("storeId", fetchedStores[0].id);
         }
@@ -110,13 +108,12 @@ export default function DeliveryInterface() {
       setIsLoading(false);
     };
     fetchData();
-  }, [toast, form]); // Removed watchStoreId from here to avoid re-triggering fetch on its change
+  }, [toast, form]);
 
   useEffect(() => {
     if (watchStoreId && allProductsMasterList.length > 0) {
       const filteredProducts = allProductsMasterList.filter(p => p.assignedStoreId === watchStoreId && p.currentStock > 0);
       setProductsForSelectedStore(filteredProducts);
-      // Reset items if store changes and items were from a different store
       const currentItems = form.getValues("items");
       const itemsToKeep = currentItems.filter(item => filteredProducts.some(fp => fp.id === item.productId));
       if (itemsToKeep.length !== currentItems.length) {
@@ -125,25 +122,69 @@ export default function DeliveryInterface() {
 
     } else {
       setProductsForSelectedStore([]);
-       // if store is cleared, clear items
       if (!watchStoreId) {
         form.setValue("items", [], {shouldValidate: true});
       }
     }
   }, [watchStoreId, allProductsMasterList, form]);
 
-
-  const calculateTotalAmount = useCallback(() => {
-    const total = watchItems.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
-    form.setValue("totalAmount", total);
-    if (watchPaymentType === 'full') {
-      form.setValue("amountPaid", total);
-    }
-  }, [watchItems, form, watchPaymentType]);
-
+  // Effect to synchronize item-level data (productName, unitPrice, totalPrice)
   useEffect(() => {
-    calculateTotalAmount();
-  }, [watchItems, calculateTotalAmount, watchPaymentType]);
+    const subscription = form.watch((value, { name }) => {
+      if (!name || !name.startsWith('items.')) return;
+
+      const parts = name.split('.');
+      const index = parseInt(parts[1], 10);
+      const field = parts[2];
+
+      if (isNaN(index) || !field) return;
+
+      const items = value.items || [];
+      const item = items[index];
+      if (!item) return;
+
+      // When a product is selected/changed
+      if (field === 'productId') {
+        const product = allProductsMasterList.find(p => p.id === item.productId);
+        if (product) {
+          form.setValue(`items.${index}.productName`, product.name);
+          form.setValue(`items.${index}.unitPrice`, product.price);
+          const newTotalPrice = (item.quantity || 1) * product.price; // Assume quantity 1 if not set
+          form.setValue(`items.${index}.totalPrice`, newTotalPrice);
+        }
+      }
+
+      // When quantity is changed
+      if (field === 'quantity') {
+        const product = allProductsMasterList.find(p => p.id === item.productId);
+        if (product) {
+          let quantity = Number(item.quantity) || 0;
+          if (quantity > product.currentStock) {
+            toast({ title: "Stock Alert", description: `Only ${product.currentStock} units of ${product.name} available. Adjusting quantity.`, variant: "destructive" });
+            quantity = product.currentStock;
+            form.setValue(`items.${index}.quantity`, quantity, { shouldDirty: true });
+          }
+          const newTotalPrice = quantity * (item.unitPrice || 0);
+          if (item.totalPrice !== newTotalPrice) {
+            form.setValue(`items.${index}.totalPrice`, newTotalPrice, { shouldDirty: true });
+          }
+        }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form, allProductsMasterList, toast]);
+
+  // Effect to calculate grand total and amount paid
+  useEffect(() => {
+    const total = watchItems.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+    if (form.getValues('totalAmount') !== total) {
+      form.setValue('totalAmount', total);
+    }
+    if (watchPaymentType === 'full' && form.getValues('amountPaid') !== total) {
+      form.setValue('amountPaid', total);
+    }
+  }, [watchItems, watchPaymentType, form]);
+
 
   const handleAddProductItem = () => {
     const availableProductsToAdd = productsForSelectedStore.filter(
@@ -163,55 +204,6 @@ export default function DeliveryInterface() {
     }
   };
 
-  const handleProductChange = (index: number, productId: string) => {
-    const product = productsForSelectedStore.find(p => p.id === productId);
-    if (product) {
-      const currentItem = watchItems[index];
-      const quantity = currentItem.quantity || 1;
-      if (quantity > product.currentStock) {
-          toast({title: "Stock Alert", description: `Selected quantity for ${product.name} exceeds available stock (${product.currentStock}). Adjusting to max.`, variant: "destructive"});
-           update(index, {
-            ...currentItem,
-            productId: product.id,
-            productName: product.name,
-            unitPrice: product.price,
-            quantity: product.currentStock, // Set to max available
-            totalPrice: product.price * product.currentStock,
-          });
-      } else {
-           update(index, {
-            ...currentItem,
-            productId: product.id,
-            productName: product.name,
-            unitPrice: product.price,
-            totalPrice: product.price * quantity,
-          });
-      }
-    }
-  };
-  
-  const handleQuantityChange = (index: number, quantity: number) => {
-    const item = watchItems[index];
-    if (item && item.productId) { // Ensure product is selected
-      const product = productsForSelectedStore.find(p => p.id === item.productId);
-      if (product) { // product must exist in the selected store's list
-        if (quantity > product.currentStock) {
-          toast({ title: "Stock Alert", description: `Only ${product.currentStock} units of ${product.name} available. Adjusting quantity.`, variant: "destructive"});
-          update(index, { ...item, quantity: product.currentStock, totalPrice: product.currentStock * product.unitPrice });
-        } else if (quantity <=0) {
-          toast({ title: "Invalid Quantity", description: `Quantity must be positive.`, variant: "destructive"});
-          update(index, { ...item, quantity: 1, totalPrice: 1 * product.unitPrice });
-        }
-        else {
-           update(index, { ...item, quantity, totalPrice: quantity * product.unitPrice });
-        }
-      } else {
-        // Product not found or not in selected store, might need to clear/reset this item
-         toast({ title: "Error", description: `Product details not found for item ${index + 1}. Please re-select.`, variant: "destructive"});
-      }
-    }
-  };
-
   const onSubmit: SubmitHandler<DeliveryFormValues> = async (data) => {
     if (!currentUser || !currentUser.uid) {
       toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
@@ -228,7 +220,7 @@ export default function DeliveryInterface() {
 
     const currentInventoryForFlow: Record<string, number> = {};
     for (const item of data.items) {
-        const product = productsForSelectedStore.find(p => p.id === item.productId); // Check against store-specific list
+        const product = productsForSelectedStore.find(p => p.id === item.productId);
         if (!product || item.quantity > product.currentStock) {
             toast({ title: "Stock Issue", description: `Not enough stock for ${item.productName} in ${stores.find(s=>s.id === data.storeId)?.name}. Available: ${product?.currentStock || 0}. Required: ${item.quantity}`, variant: "destructive" });
             setIsSubmitting(false);
@@ -236,7 +228,6 @@ export default function DeliveryInterface() {
         }
         currentInventoryForFlow[item.productId] = product.currentStock;
     }
-
 
     let deliveryRecordId = "";
     let newShopOutstandingAmount = selectedShop.outstandingAmount || 0;
@@ -259,7 +250,7 @@ export default function DeliveryInterface() {
           shopId: data.shopId,
           quantity: item.quantity,
           paymentType: data.paymentType,
-          amountPaid: data.paymentType === 'full' ? item.totalPrice : (data.amountPaid && data.items.length === 1 ? data.amountPaid : 0), // This logic for amountPaid per item might need refinement for credit
+          amountPaid: data.paymentType === 'full' ? item.totalPrice : (data.amountPaid && data.items.length === 1 ? data.amountPaid : 0),
         })),
         currentInventory: currentInventoryForFlow,
         outstandingAmounts: { [data.shopId]: selectedShop.outstandingAmount || 0 } 
@@ -269,16 +260,12 @@ export default function DeliveryInterface() {
       await runTransaction(db, async (transaction) => {
         for (const item of data.items) {
           const productRef = doc(db, "products", item.productId);
-          // newStock is specific to this product (which is tied to its assignedStoreId)
           const newStock = inventoryResult.updatedInventory[item.productId]; 
           if (newStock === undefined || newStock < 0) {
             throw new Error(`Calculated invalid stock for ${item.productName}.`);
           }
-          // This update assumes Product.currentStock is for the Product.assignedStoreId
-          // And Product.assignedStoreId MUST match data.storeId for this to be correct.
           const productDoc = allProductsMasterList.find(p => p.id === item.productId);
           if (productDoc && productDoc.assignedStoreId !== data.storeId) {
-            // This scenario should ideally be prevented by filtering productsForSelectedStore correctly
             throw new Error(`Stock update error: Product ${item.productName} is not assigned to the delivery store ${stores.find(s=>s.id === data.storeId)?.name}.`);
           }
           transaction.update(productRef, { currentStock: newStock });
@@ -308,15 +295,13 @@ export default function DeliveryInterface() {
         transaction.set(deliveryDocRef, deliveryDataToSave);
       });
 
-      // Update local master list of products
       setAllProductsMasterList(prevMasterList => prevMasterList.map(p => {
         const newStockLevel = inventoryResult.updatedInventory[p.id];
-        if (newStockLevel !== undefined && p.assignedStoreId === data.storeId) { // Only update stock for products from the delivery store
+        if (newStockLevel !== undefined && p.assignedStoreId === data.storeId) {
           return { ...p, currentStock: newStockLevel };
         }
         return p;
       }));
-      // Update local shops state
       setShops(prevShops => prevShops.map(s => s.id === data.shopId ? { ...s, outstandingAmount: newShopOutstandingAmount } : s));
       
       const finalDeliveryRecord = {
@@ -334,7 +319,7 @@ export default function DeliveryInterface() {
       setIsBillDialogOpen(true);
 
       toast({ title: "Success", description: "Delivery recorded and bill generated successfully." });
-      form.reset({ // Reset form, keeping storeId if it was set, otherwise to defaults
+      form.reset({
           storeId: data.storeId, 
           shopId: "", 
           items:[], 
@@ -423,28 +408,34 @@ export default function DeliveryInterface() {
                   <TableBody>
                     {fields.map((field, index) => {
                        const selectedProductInfo = productsForSelectedStore.find(p => p.id === watchItems[index]?.productId);
-                       const availableProductsForDropdown = productsForSelectedStore.filter( // Products in the selected store
+                       const availableProductsForDropdown = productsForSelectedStore.filter(
                          p => p.currentStock > 0 && (!watchItems.some((added, i) => i !== index && added.productId === p.id) || p.id === watchItems[index]?.productId)
                        );
                        return (
                         <TableRow key={field.id}>
                           <TableCell>
-                            <Select
-                              value={watchItems[index]?.productId || ""}
-                              onValueChange={(value) => handleProductChange(index, value)}
-                              disabled={!watchStoreId}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select product" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {availableProductsForDropdown.map(p => (
-                                  <SelectItem key={p.id} value={p.id}>
-                                    {p.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                             <Controller
+                                control={form.control}
+                                name={`items.${index}.productId`}
+                                render={({ field }) => (
+                                    <Select
+                                        onValueChange={field.onChange}
+                                        value={field.value}
+                                        disabled={!watchStoreId}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select product" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {availableProductsForDropdown.map(p => (
+                                                <SelectItem key={p.id} value={p.id}>
+                                                    {p.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
                              {form.formState.errors.items?.[index]?.productId && <p className="text-sm text-destructive">{form.formState.errors.items[index]?.productId?.message}</p>}
                           </TableCell>
                            <TableCell className="text-right">{selectedProductInfo?.currentStock ?? 'N/A'}</TableCell>
@@ -454,7 +445,6 @@ export default function DeliveryInterface() {
                               min="1"
                               max={selectedProductInfo?.currentStock}
                               {...form.register(`items.${index}.quantity` as const)}
-                              onChange={(e) => handleQuantityChange(index, parseInt(e.target.value) || 0)}
                               className="text-right"
                               disabled={!selectedProductInfo}
                             />
