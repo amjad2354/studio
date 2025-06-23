@@ -4,80 +4,83 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions
+    // --- Helper Functions ---
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
+    function isUser(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    function getUserData() {
-      // Use .get() to safely access a document that might not exist yet during initial checks.
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function userHasRole(role) {
+      // Robustly check if a user is authenticated, their user document exists, and has the specified role.
+      return isAuthenticated()
+             && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
     }
-    
+
     function isAdmin() {
-      return isAuthenticated() && getUserData().role == 'admin';
+      return userHasRole('admin');
+    }
+
+    function isDistributor() {
+      return userHasRole('distributor');
+    }
+
+    // --- Collection Rules ---
+
+    // Users can create their own profile. Admins manage all.
+    match /users/{userId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isUser(userId) || isAdmin();
+    }
+
+    // Products can be read by any authenticated user. Admins manage them fully.
+    // Distributors can only update the 'currentStock' of a product.
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || 
+                      (isDistributor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
     }
     
-    function isDistributor() {
-      return isAuthenticated() && getUserData().role == 'distributor';
-    }
-
-    // Rules for collections
-
-    // USERS:
-    // - Anyone authenticated can create their own user profile.
-    // - Admins can manage any user profile.
-    // - Users can read/update their own profile.
-    match /users/{userId} {
-      allow read, update: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId) || isAdmin();
-      allow delete: if isAdmin();
-    }
-
-    // PRODUCTS:
-    // - Admins can do anything.
-    // - Distributors can read products and update ONLY their stock levels.
-    match /products/{productId} {
-      allow read: if isDistributor() || isAdmin();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isDistributor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
-    }
-
-    // SHOPS:
-    // - Admins can do anything.
-    // - Distributors can read shops.
-    // - Distributors can create shops if they assign themselves.
-    // - Distributors can update ONLY the outstandingAmount on shops assigned to them.
+    // Shops can be read by any authenticated user. Admins manage them fully.
+    // Distributors can create shops (assigning to themselves) and can only update the 'outstandingAmount' of their assigned shops.
     match /shops/{shopId} {
-      allow read: if isDistributor() || isAdmin();
-      allow create: if (isDistributor() && request.resource.data.distributorId == request.auth.uid) || isAdmin();
-      allow delete: if isAdmin();
-      allow update: if isAdmin() || (isDistributor() && resource.data.distributorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']));
+        allow read: if isAuthenticated();
+        allow delete: if isAdmin();
+        allow create: if (isDistributor() && request.resource.data.distributorId == request.auth.uid) || isAdmin();
+        allow update: if isAdmin() || 
+                      (isDistributor() && resource.data.distributorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']));
     }
 
-    // DELIVERIES:
-    // - Admins can read/delete any delivery.
-    // - Distributors can create deliveries for themselves.
-    // - Distributors can read deliveries they made.
+    // Deliveries can be created by distributors for themselves. They can read their own. Admins manage all.
     match /deliveries/{deliveryId} {
       allow read: if isAdmin() || (isDistributor() && resource.data.distributorId == request.auth.uid);
       allow create: if (isDistributor() && request.resource.data.distributorId == request.auth.uid) || isAdmin();
       allow update, delete: if isAdmin();
     }
 
-    // STORES, AREAS, ASSIGNMENTS: Only admins can manage these.
+    // Configuration data (stores, areas, assignments) can be read by any authenticated user, but only written by admins.
     match /stores/{storeId} {
-      allow read, write: if isAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
+    
     match /areas/{areaId} {
-      allow read, write: if isAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
+
     match /assignments/{assignmentId} {
-      allow read, write: if isAdmin();
+        allow read: if isAuthenticated();
+        allow write: if isAdmin();
+    }
+    
+    match /pendingSignups/{requestId} {
+      allow read, delete: if isAdmin();
+      allow create: if isAuthenticated();
     }
   }
 }
