@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2 } from 'lucide-react'; // Renamed Store to StoreIconLucide
-import type { Shop, UserProfile } from '@/types';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin } from 'lucide-react';
+import type { Shop, UserProfile, Area } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,14 +14,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
-const initialFormData: Omit<Shop, 'id' | 'distributorName'> = { 
+const initialFormData: Omit<Shop, 'id' | 'distributorName' | 'areaName'> = { 
   name: "", 
   location: "", 
   distributorId: "", 
   outstandingAmount: 0,
   contactPerson: "",
   contactPhone: "",
-  shopType: ""
+  shopType: "",
+  areaId: ""
 };
 
 const NO_DISTRIBUTOR_VALUE = "---no-distributor-assigned---";
@@ -29,6 +30,7 @@ const NO_DISTRIBUTOR_VALUE = "---no-distributor-assigned---";
 export default function ShopManagement() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [distributors, setDistributors] = useState<UserProfile[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -47,9 +49,12 @@ export default function ShopManagement() {
         const distributorsSnapshot = await getDocs(distQuery);
         setDistributors(distributorsSnapshot.docs.map(docData => ({ uid: docData.id, ...docData.data() } as UserProfile)));
 
+        const areasSnapshot = await getDocs(collection(db, "areas"));
+        setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+
       } catch (error) {
         console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch shops or distributors.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch shops, distributors, or areas.", variant: "destructive" });
       }
       setIsLoading(false);
     };
@@ -73,8 +78,8 @@ export default function ShopManagement() {
   };
 
   const handleSubmit = async () => {
-    if (!formData.name || !formData.location) {
-      toast({ title: "Validation Error", description: "Name and location are required.", variant: "destructive" });
+    if (!formData.name || !formData.location || !formData.areaId) {
+      toast({ title: "Validation Error", description: "Name, location, and area are required.", variant: "destructive" });
       return;
     }
     // Basic validation for new fields
@@ -93,6 +98,8 @@ export default function ShopManagement() {
 
     setIsSubmitting(true);
     const selectedDistributor = distributors.find(d => d.uid === formData.distributorId);
+    const selectedArea = areas.find(a => a.id === formData.areaId);
+
     const shopData = {
       name: formData.name,
       location: formData.location,
@@ -102,6 +109,8 @@ export default function ShopManagement() {
       contactPerson: formData.contactPerson,
       contactPhone: formData.contactPhone,
       shopType: formData.shopType,
+      areaId: formData.areaId || "",
+      areaName: selectedArea?.name || "",
     };
 
     try {
@@ -141,7 +150,8 @@ export default function ShopManagement() {
       outstandingAmount: shop.outstandingAmount,
       contactPerson: shop.contactPerson || "",
       contactPhone: shop.contactPhone || "",
-      shopType: shop.shopType || ""
+      shopType: shop.shopType || "",
+      areaId: shop.areaId || "",
     });
     setIsDialogOpen(true);
   };
@@ -209,6 +219,22 @@ export default function ShopManagement() {
                 <Input id="shopType" name="shopType" value={formData.shopType} onChange={handleInputChange} placeholder="e.g., General Store, Kiosk" />
               </div>
               <div>
+                <Label htmlFor="areaId">Assign Area</Label>
+                <Select 
+                    value={formData.areaId || ""} 
+                    onValueChange={(value) => handleSelectChange('areaId', value)}
+                >
+                  <SelectTrigger id="areaId">
+                    <SelectValue placeholder="Select an area" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {areas.map(area => (
+                        <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
                 <Label htmlFor="distributorId">Assign Distributor</Label>
                 <Select 
                     value={formData.distributorId || NO_DISTRIBUTOR_VALUE} 
@@ -255,6 +281,7 @@ export default function ShopManagement() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Location</TableHead>
+                <TableHead>Area</TableHead>
                 <TableHead>Contact Person</TableHead>
                 <TableHead>Contact Phone</TableHead>
                 <TableHead>Shop Type</TableHead>
@@ -268,6 +295,7 @@ export default function ShopManagement() {
                 <TableRow key={shop.id}>
                   <TableCell className="font-medium">{shop.name}</TableCell>
                   <TableCell>{shop.location}</TableCell>
+                  <TableCell>{shop.areaName || '-'}</TableCell>
                   <TableCell>{shop.contactPerson || '-'}</TableCell>
                   <TableCell>{shop.contactPhone || '-'}</TableCell>
                   <TableCell>{shop.shopType || '-'}</TableCell>

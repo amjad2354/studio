@@ -49,6 +49,8 @@ export interface Shop {
   contactPerson?: string;
   contactPhone?: string;
   shopType?: string;
+  areaId?: string;
+  areaName?: string;
 }
 
 export interface Area {
