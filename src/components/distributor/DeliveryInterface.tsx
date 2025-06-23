@@ -80,11 +80,13 @@ export default function DeliveryInterface() {
 
   const watchItems = form.watch("items");
   const watchStoreId = form.watch("storeId");
-  const watchShopId = form.watch("shopId");
   const watchPaymentType = form.watch("paymentType");
+  const watchShopId = form.watch("shopId");
+
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const storesSnapshot = await getDocs(collection(db, "stores"));
@@ -94,7 +96,8 @@ export default function DeliveryInterface() {
            form.setValue("storeId", fetchedStores[0].id);
         }
 
-        const shopsSnapshot = await getDocs(collection(db, "shops"));
+        const shopsQuery = query(collection(db, "shops"), where("distributorId", "==", currentUser.uid));
+        const shopsSnapshot = await getDocs(shopsQuery);
         setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
         
         const productsSnapshot = await getDocs(collection(db, "products"));
@@ -108,7 +111,7 @@ export default function DeliveryInterface() {
       setIsLoading(false);
     };
     fetchData();
-  }, [toast, form]);
+  }, [toast, form, currentUser]);
 
   useEffect(() => {
     if (watchStoreId && allProductsMasterList.length > 0) {
@@ -128,53 +131,6 @@ export default function DeliveryInterface() {
     }
   }, [watchStoreId, allProductsMasterList, form]);
 
-  // Effect to synchronize item-level data (productName, unitPrice, totalPrice)
-  useEffect(() => {
-    const subscription = form.watch((value, { name }) => {
-      if (!name || !name.startsWith('items.')) return;
-
-      const parts = name.split('.');
-      const index = parseInt(parts[1], 10);
-      const field = parts[2];
-
-      if (isNaN(index) || !field) return;
-
-      const items = value.items || [];
-      const item = items[index];
-      if (!item) return;
-
-      // When a product is selected/changed
-      if (field === 'productId') {
-        const product = allProductsMasterList.find(p => p.id === item.productId);
-        if (product) {
-          form.setValue(`items.${index}.productName`, product.name);
-          form.setValue(`items.${index}.unitPrice`, product.price);
-          const newTotalPrice = (item.quantity || 1) * product.price; // Assume quantity 1 if not set
-          form.setValue(`items.${index}.totalPrice`, newTotalPrice);
-        }
-      }
-
-      // When quantity is changed
-      if (field === 'quantity') {
-        const product = allProductsMasterList.find(p => p.id === item.productId);
-        if (product) {
-          let quantity = Number(item.quantity) || 0;
-          if (quantity > product.currentStock) {
-            toast({ title: "Stock Alert", description: `Only ${product.currentStock} units of ${product.name} available. Adjusting quantity.`, variant: "destructive" });
-            quantity = product.currentStock;
-            form.setValue(`items.${index}.quantity`, quantity, { shouldDirty: true });
-          }
-          const newTotalPrice = quantity * (item.unitPrice || 0);
-          if (item.totalPrice !== newTotalPrice) {
-            form.setValue(`items.${index}.totalPrice`, newTotalPrice, { shouldDirty: true });
-          }
-        }
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form, allProductsMasterList, toast]);
-
-  // Effect to calculate grand total and amount paid
   useEffect(() => {
     const total = watchItems.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
     if (form.getValues('totalAmount') !== total) {
@@ -368,7 +324,7 @@ export default function DeliveryInterface() {
               <Label htmlFor="shopId">Deliver To Shop</Label>
               <Select value={form.watch("shopId")} onValueChange={(value) => form.setValue("shopId", value, {shouldValidate: true})}>
                 <SelectTrigger id="shopId">
-                  <SelectValue placeholder="Select a shop" />
+                  <SelectValue placeholder="Select one of your shops" />
                 </SelectTrigger>
                 <SelectContent>
                   {shops.map(shop => (
@@ -376,6 +332,9 @@ export default function DeliveryInterface() {
                   ))}
                 </SelectContent>
               </Select>
+              {shops.length === 0 && !isLoading && (
+                  <p className="text-sm text-muted-foreground mt-1">No shops assigned to you. Add one from the 'Add New Shop' tab.</p>
+              )}
               {form.formState.errors.shopId && <p className="text-sm text-destructive">{form.formState.errors.shopId.message}</p>}
             </div>
           </div>
@@ -411,16 +370,28 @@ export default function DeliveryInterface() {
                        const availableProductsForDropdown = productsForSelectedStore.filter(
                          p => p.currentStock > 0 && (!watchItems.some((added, i) => i !== index && added.productId === p.id) || p.id === watchItems[index]?.productId)
                        );
+
+                        const item = watchItems[index];
+                        if (!item) return null;
+
                        return (
                         <TableRow key={field.id}>
                           <TableCell>
                              <Controller
                                 control={form.control}
                                 name={`items.${index}.productId`}
-                                render={({ field }) => (
+                                render={({ field: controllerField }) => (
                                     <Select
-                                        onValueChange={field.onChange}
-                                        value={field.value}
+                                        onValueChange={(value) => {
+                                            controllerField.onChange(value);
+                                            const product = allProductsMasterList.find(p => p.id === value);
+                                            if (product) {
+                                                form.setValue(`items.${index}.productName`, product.name);
+                                                form.setValue(`items.${index}.unitPrice`, product.price);
+                                                form.setValue(`items.${index}.totalPrice`, (form.getValues(`items.${index}.quantity`) || 1) * product.price);
+                                            }
+                                        }}
+                                        value={controllerField.value}
                                         disabled={!watchStoreId}
                                     >
                                         <SelectTrigger>
@@ -440,13 +411,32 @@ export default function DeliveryInterface() {
                           </TableCell>
                            <TableCell className="text-right">{selectedProductInfo?.currentStock ?? 'N/A'}</TableCell>
                           <TableCell>
-                            <Input
-                              type="number"
-                              min="1"
-                              max={selectedProductInfo?.currentStock}
-                              {...form.register(`items.${index}.quantity` as const)}
-                              className="text-right"
-                              disabled={!selectedProductInfo}
+                            <Controller
+                                name={`items.${index}.quantity`}
+                                control={form.control}
+                                render={({ field: controllerField }) => (
+                                    <Input
+                                        type="number"
+                                        min="1"
+                                        max={selectedProductInfo?.currentStock}
+                                        className="text-right"
+                                        disabled={!selectedProductInfo}
+                                        {...controllerField}
+                                        onChange={(e) => {
+                                            let quantity = Number(e.target.value) || 0;
+                                            if (selectedProductInfo && quantity > selectedProductInfo.currentStock) {
+                                                toast({ title: "Stock Alert", description: `Only ${selectedProductInfo.currentStock} units of ${selectedProductInfo.name} available. Adjusting quantity.`, variant: "destructive" });
+                                                quantity = selectedProductInfo.currentStock;
+                                                e.target.value = String(quantity);
+                                            }
+                                            controllerField.onChange(quantity);
+                                            const newTotalPrice = quantity * (item.unitPrice || 0);
+                                            if (item.totalPrice !== newTotalPrice) {
+                                                form.setValue(`items.${index}.totalPrice`, newTotalPrice, { shouldDirty: true });
+                                            }
+                                        }}
+                                    />
+                                )}
                             />
                             {form.formState.errors.items?.[index]?.quantity && <p className="text-sm text-destructive">{form.formState.errors.items[index]?.quantity?.message}</p>}
                           </TableCell>
@@ -533,3 +523,5 @@ export default function DeliveryInterface() {
     </>
   );
 }
+
+    

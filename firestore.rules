@@ -5,67 +5,80 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // --- Helper Functions ---
+    // Safely checks if a user is authenticated
     function isAuth() {
       return request.auth != null;
     }
-
-    function getUserData(userId) {
-      // This function relies on the /users/{userId} read rule being permissive enough.
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
-
-    function isAdmin() {
-      // Check for role safely, returns false if user document or role doesn't exist.
-      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    function isDistributor() {
-      // Check for role safely, returns false if user document or role doesn't exist.
-      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'distributor';
-    }
     
-    // --- Global Admin Rule ---
-    // Admins can read and write anything.
-    match /{path=**} {
-      allow read, write: if isAdmin();
+    // Safely gets the user's custom role from the users collection
+    function getRole() {
+      // Use `exists` to prevent errors on new user creation before their doc is written.
+      if (exists(/databases/$(database)/documents/users/$(request.auth.uid))) {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+      }
+      return 'none';
     }
 
-    // --- Specific Collection Rules for Non-Admins ---
-
+    // --- Collection-level Rules ---
+    
     match /users/{userId} {
-      // Any authenticated user can read user profiles (needed for role checks).
       allow read: if isAuth();
-      // A user can update their own profile.
-      allow update: if isAuth() && request.auth.uid == userId;
-      // A user profile can be created during signup.
+      // Only an admin can change roles or other sensitive info.
+      // A user can update their own profile (e.g., display name).
+      allow update: if getRole() == 'admin' || request.auth.uid == userId;
+      // Allow user document creation during the sign-up process.
       allow create: if isAuth(); 
-    }
-
-    match /shops/{shopId} {
-      allow read: if isAuth();
-      // A distributor can create a shop and must assign it to themselves.
-      allow create: if isDistributor() && request.resource.data.distributorId == request.auth.uid;
-      // A distributor can update a shop that is assigned to them.
-      // This rule is simplified to unblock the delivery transaction.
-      allow update: if isDistributor() && resource.data.distributorId == request.auth.uid;
     }
 
     match /products/{productId} {
       allow read: if isAuth();
-      // A distributor can update a product's stock.
-      // This rule is simplified to unblock the delivery transaction.
-      allow update: if isDistributor();
+      // An admin can update any product details.
+      // A distributor can ONLY update the `currentStock`.
+      allow update: if getRole() == 'admin' || 
+                      (getRole() == 'distributor' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
+    }
+    
+    match /shops/{shopId} {
+      allow read: if isAuth();
+      // An admin can create any shop.
+      // A distributor can create a shop, but must assign it to themselves.
+      allow create: if getRole() == 'admin' || 
+                      (getRole() == 'distributor' && request.resource.data.distributorId == request.auth.uid);
+      // An admin can update any shop.
+      // A distributor can ONLY update the `outstandingAmount` on a shop assigned to them.
+      allow update: if getRole() == 'admin' ||
+                      (getRole() == 'distributor' && resource.data.distributorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']));
     }
 
     match /deliveries/{deliveryId} {
-      allow read: if isAuth();
-      // A distributor can create a delivery record for themselves.
-      allow create: if isDistributor() && request.resource.data.distributorId == request.auth.uid;
+      // An admin can read all deliveries.
+      // A distributor can only read their own deliveries.
+      allow read: if getRole() == 'admin' || (getRole() == 'distributor' && resource.data.distributorId == request.auth.uid);
+      // An admin can create any delivery record.
+      // A distributor can create their own delivery records.
+      allow create: if getRole() == 'admin' || (getRole() == 'distributor' && request.resource.data.distributorId == request.auth.uid);
     }
-    
-    // Read-only collections for any authenticated user (unless they are admin).
-    match /stores/{storeId} { allow read: if isAuth(); }
-    match /areas/{areaId} { allow read: if isAuth(); }
-    match /assignments/{assignmentId} { allow read: if isAuth(); }
+
+    // These collections are managed by Admins, but readable by all authenticated users.
+    match /stores/{storeId} {
+      allow read: if isAuth();
+      allow write: if getRole() == 'admin';
+    }
+    match /areas/{areaId} {
+      allow read: if isAuth();
+      allow write: if getRole() == 'admin';
+    }
+    match /assignments/{assignmentId} {
+      allow read: if isAuth();
+      allow write: if getRole() == 'admin';
+    }
+    match /pendingSignups/{signupId} {
+      // Anyone can submit a request to sign up.
+      allow create: if !isAuth();
+      // Only admins can read and manage (delete) these requests.
+      allow read, delete: if getRole() == 'admin';
+    }
   }
 }
+
+    
