@@ -2,76 +2,81 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions to check if a user is authenticated and has a specific role.
-    // These are more robust as they check for the document's existence first.
+    
+    // Helper Functions
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    // Safer role checking function
+    function userHasRole(role) {
+      if (!isAuthenticated()) {
+        return false;
+      }
+      // get() returns a resource object, which is null if the document does not exist.
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      return userDoc != null && userDoc.data.role == role;
+    }
+
     function isAdmin() {
-      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return userHasRole('admin');
     }
 
     function isDistributor() {
-      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'distributor';
+      return userHasRole('distributor');
     }
 
-    // Rules for 'users' collection
+    // Rules for users collection
     match /users/{userId} {
       allow read: if isAuthenticated();
-      // Allow users to create their own profile upon sign-up.
-      allow create: if request.auth.uid == userId;
-      // Only admins can update or delete user profiles.
-      allow update, delete: if isAdmin();
-    }
-    
-    // Rules for 'pendingSignups' collection for the admin approval flow
-     match /pendingSignups/{requestId} {
-      allow read: if isAdmin();
-      allow create: if isAuthenticated() && request.resource.data.email == request.auth.token.email && request.resource.data.status == 'pending';
+      allow create: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
+      allow update: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
       allow delete: if isAdmin();
     }
-
-    // Rules for 'stores', 'areas', 'assignments'
-    // Only Admins can manage these. Authenticated users can read.
-    match /{collection}/{docId}
-      where collection in ['stores', 'areas', 'assignments'] {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-    }
-
-    // Rules for 'products' collection
+    
+    // Rules for products collection
     match /products/{productId} {
       allow read: if isAuthenticated();
       allow create, delete: if isAdmin();
-      // Admins can update anything.
-      // Distributors can ONLY update the 'currentStock' field.
-      allow update: if isAdmin() ||
-        (isDistributor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
+      // Admins can update anything. Distributors can only update currentStock.
+      allow update: if isAdmin() || (isDistributor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
     }
-
-    // Rules for 'shops' collection
+    
+    // Rules for stores collection
+    match /stores/{storeId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+    
+    // Rules for shops collection
     match /shops/{shopId} {
       allow read: if isAuthenticated();
-      // A distributor can create a shop if they assign it to themselves.
+      // A distributor can create a shop if they assign it to themselves
       allow create: if isDistributor() && request.resource.data.distributorId == request.auth.uid;
-      // Admins can update anything.
-      // A distributor can ONLY update the 'outstandingAmount' of a shop that is assigned to them.
-      allow update: if isAdmin() ||
-        (isDistributor() && resource.data.distributorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']));
+      // Admins can update anything. Distributors can only update outstandingAmount for their own shops.
+      allow update: if isAdmin() || (isDistributor() && resource.data.distributorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']));
       allow delete: if isAdmin();
     }
 
-    // Rules for 'deliveries' collection
+    // Rules for areas collection
+    match /areas/{areaId} {
+        allow read: if isAuthenticated();
+        allow create, update, delete: if isAdmin();
+    }
+
+    // Rules for assignments collection
+    match /assignments/{assignmentId} {
+        allow read: if isAuthenticated();
+        allow create, update, delete: if isAdmin();
+    }
+    
+    // Rules for deliveries collection
     match /deliveries/{deliveryId} {
       allow read: if isAuthenticated();
-      // A distributor can create a delivery if it's assigned to them. Admins can create any.
-      allow create: if isAdmin() || (isDistributor() && request.resource.data.distributorId == request.auth.uid);
-      // Only Admins can edit or delete past deliveries.
-      allow update, delete: if isAdmin();
+      // A distributor can create a delivery record.
+      allow create: if isDistributor();
+      // Only admins can modify or delete past deliveries.
+      allow update, delete: if isAdmin(); 
     }
   }
 }
