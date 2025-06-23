@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -32,11 +31,15 @@ export default function MyDeliveriesLogView() {
       try {
         const deliveriesQuery = query(
           collection(db, "deliveries"), 
-          where("distributorId", "==", currentUser.uid),
-          orderBy("date", "desc")
+          where("distributorId", "==", currentUser.uid)
+          // orderBy("date", "desc") // This requires a composite index. Sorting on the client instead.
         );
         const deliveriesSnapshot = await getDocs(deliveriesQuery);
         const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));
+        
+        // Sort deliveries by date descending on the client
+        fetchedDeliveries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
         setMyDeliveries(fetchedDeliveries);
       } catch (error) {
         console.error("Error fetching your deliveries:", error);
