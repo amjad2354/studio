@@ -20,8 +20,8 @@ interface OverviewStats {
   totalOutstanding: number;
 }
 
-const StatCard = ({ title, value, icon: Icon, description }: { title: string; value: string | number; icon: React.ElementType; description?: string }) => (
-  <Card className="shadow-md hover:shadow-lg transition-shadow">
+const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: string; value: string | number; icon: React.ElementType; description?: string, onClick?: () => void }) => (
+  <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer" onClick={onClick}>
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium">{title}</CardTitle>
       <Icon className="h-5 w-5 text-muted-foreground" />
@@ -106,9 +106,9 @@ export default function DistributorOverview({ setActiveView }: DistributorOvervi
         ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <StatCard title="My Assigned Shops" value={stats.myShopsCount} icon={ShoppingCart} description="Total shops you manage" />
-            <StatCard title="Deliveries Today" value={stats.deliveriesToday} icon={Truck} description="Deliveries made today" />
-            <StatCard title="Total Outstanding" value={`Rs. ${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} description="From all your shops" />
+            <StatCard title="My Assigned Shops" value={stats.myShopsCount} icon={ShoppingCart} description="Total shops you manage" onClick={() => setActiveView('myShops')} />
+            <StatCard title="Deliveries Today" value={stats.deliveriesToday} icon={Truck} description="Deliveries made today" onClick={() => setActiveView('myDeliveries')} />
+            <StatCard title="Total Outstanding" value={`Rs. ${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} description="From all your shops" onClick={() => setActiveView('myShops')} />
           </div>
           <Card className="mt-6 shadow-md">
               <CardHeader>

@@ -18,8 +18,12 @@ interface OverviewStats {
   pendingAssignments: number;
 }
 
-const StatCard = ({ title, value, icon: Icon, description }: { title: string; value: string | number; icon: React.ElementType; description?: string }) => (
-  <Card className="shadow-md hover:shadow-lg transition-shadow">
+interface AdminOverviewProps {
+  setActiveView: (view: string) => void;
+}
+
+const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: string; value: string | number; icon: React.ElementType; description?: string; onClick?: () => void; }) => (
+  <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer" onClick={onClick}>
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium">{title}</CardTitle>
       <Icon className="h-5 w-5 text-muted-foreground" />
@@ -31,7 +35,7 @@ const StatCard = ({ title, value, icon: Icon, description }: { title: string; va
   </Card>
 );
 
-export default function AdminOverview() {
+export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   const [stats, setStats] = useState<OverviewStats>({
     products: 0,
     distributors: 0,
@@ -126,15 +130,14 @@ export default function AdminOverview() {
         ) : (
           <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" />
-            <StatCard title="Registered Distributors" value={stats.distributors} icon={Users} description="Total distributor accounts" />
-            <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving deliveries" />
-            <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" />
-            <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" />
-            <StatCard title="Today's Deliveries" value={stats.deliveriesToday} icon={TruckIcon} description="Deliveries scheduled/made today" />
-             <StatCard title="Sales This Month" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={DollarSign} description="Total sales value this month" />
-            <StatCard title="Total Assignments" value={stats.pendingAssignments} icon={Route} description="Overall route assignments" />
-
+            <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
+            <StatCard title="Registered Distributors" value={stats.distributors} icon={Users} description="Total distributor accounts" onClick={() => setActiveView('distributors')} />
+            <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving deliveries" onClick={() => setActiveView('shops')} />
+            <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
+            <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" onClick={() => setActiveView('areas')} />
+            <StatCard title="Today's Deliveries" value={stats.deliveriesToday} icon={TruckIcon} description="Deliveries scheduled/made today" onClick={() => setActiveView('deliveries')} />
+             <StatCard title="Sales This Month" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={DollarSign} description="Total sales value this month" onClick={() => setActiveView('reports')} />
+            <StatCard title="Total Assignments" value={stats.pendingAssignments} icon={Route} description="Overall route assignments" onClick={() => setActiveView('assignments')} />
           </div>
           
           {/* Additional illustrative sections can be added here if needed */}

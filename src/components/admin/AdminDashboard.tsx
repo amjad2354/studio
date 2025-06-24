@@ -21,7 +21,7 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
   const renderActiveView = () => {
     switch (activeView) {
       case 'dashboard':
-        return <AdminOverview />;
+        return <AdminOverview setActiveView={setActiveView} />;
       case 'products':
         return <ProductManagement />;
       case 'distributors':
@@ -39,7 +39,7 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
       case 'reports':
         return <AdminReportsView />;
       default:
-        return <AdminOverview />; 
+        return <AdminOverview setActiveView={setActiveView} />; 
     }
   };
 
