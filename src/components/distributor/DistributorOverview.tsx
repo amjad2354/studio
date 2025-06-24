@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ShoppingCart, Truck, BarChart3, UserCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -63,17 +63,19 @@ export default function DistributorOverview({ setActiveView }: DistributorOvervi
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
 
-        const deliveriesTodayQuery = query(collection(db, "deliveries"), 
-            where("distributorId", "==", currentUser.uid),
-            where("date", ">=", today.toISOString()), 
-            where("date", "<", tomorrow.toISOString())
-        );
-        const deliveriesTodaySnap = await getCountFromServer(deliveriesTodayQuery);
+        // Fetch all deliveries for the distributor and filter client-side to avoid composite index requirement
+        const allMyDeliveriesQuery = query(collection(db, "deliveries"), where("distributorId", "==", currentUser.uid));
+        const allMyDeliveriesSnap = await getDocs(allMyDeliveriesQuery);
+
+        const deliveriesTodayCount = allMyDeliveriesSnap.docs.filter(doc => {
+          const deliveryDate = new Date(doc.data().date);
+          return deliveryDate >= today && deliveryDate < tomorrow;
+        }).length;
 
         setStats({
           myShopsCount: shopsSnap.size,
           totalOutstanding: outstandingSum,
-          deliveriesToday: deliveriesTodaySnap.data().count,
+          deliveriesToday: deliveriesTodayCount,
         });
 
       } catch (error) {
