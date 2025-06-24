@@ -89,7 +89,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       toast({ title: "Login Successful", description: "Welcome back!" });
     } catch (error: any) {
       console.error("Error signing in:", error);
-      toast({ title: "Login Failed", description: error.message, variant: "destructive" });
+      let errorMessage = "An unknown error occurred during login.";
+      switch (error.code) {
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          errorMessage = "Invalid email or password. Please check your credentials and try again.";
+          break;
+        case 'auth/invalid-email':
+          errorMessage = "The email address you entered is not valid.";
+          break;
+        case 'auth/user-disabled':
+          errorMessage = "This user account has been disabled.";
+          break;
+        default:
+          errorMessage = "Login failed. Please try again later.";
+      }
+      toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
       throw error;
     }
   };
@@ -158,10 +174,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       await firebaseSendPasswordResetEmail(auth, email);
       toast({ title: "Password Reset Email Sent", description: "Check your inbox for instructions." });
-    } catch (error: any)
-{
+    } catch (error: any) {
       console.error("Error sending password reset email:", error);
-      toast({ title: "Password Reset Failed", description: error.message, variant: "destructive" });
+      let errorMessage = "An unknown error occurred.";
+       switch (error.code) {
+        case 'auth/user-not-found':
+          errorMessage = "No user found with this email address.";
+          break;
+        case 'auth/invalid-email':
+          errorMessage = "The email address you entered is not valid.";
+          break;
+        default:
+          errorMessage = "Could not send password reset email. Please try again later.";
+      }
+      toast({ title: "Password Reset Failed", description: errorMessage, variant: "destructive" });
       throw error;
     }
   };
