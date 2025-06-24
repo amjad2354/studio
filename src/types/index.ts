@@ -1,5 +1,5 @@
 
-export type UserRole = 'admin' | 'distributor';
+export type UserRole = 'admin' | 'order booker';
 
 export interface UserProfile {
   uid: string;
@@ -14,8 +14,8 @@ export interface UserProfile {
   assignedAreaNames?: string[];
 }
 
-export interface Distributor extends UserProfile {
-  // Inherits from UserProfile, role will be 'distributor'
+export interface OrderBooker extends UserProfile {
+  // Inherits from UserProfile, role will be 'order booker'
 }
 
 
@@ -43,8 +43,8 @@ export interface Shop {
   id: string;
   name: string;
   location: string;
-  distributorId?: string; 
-  distributorName?: string; 
+  orderBookerId?: string; 
+  orderBookerName?: string; 
   outstandingAmount: number;
   contactPerson?: string;
   contactPhone?: string;
@@ -61,8 +61,8 @@ export interface Area {
 export interface DailyAssignment {
   id: string;
   date: string; // ISO string
-  distributorId: string; 
-  distributorName?: string; 
+  orderBookerId: string; 
+  orderBookerName?: string; 
   areaId: string;
   areaName?: string; 
 }
@@ -78,8 +78,8 @@ export interface DeliveryItem {
 export interface Delivery {
   id: string; 
   deliveryId?: string; 
-  distributorId: string; 
-  distributorName?: string; 
+  orderBookerId: string; 
+  orderBookerName?: string; 
   shopId: string;
   shopName?: string;
   storeId?: string; 

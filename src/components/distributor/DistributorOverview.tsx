@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 
 
-interface DistributorOverviewProps {
+interface OrderBookerOverviewProps {
   setActiveView: (view: string) => void;
 }
 
@@ -33,7 +33,7 @@ const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: s
   </Card>
 );
 
-export default function DistributorOverview({ setActiveView }: DistributorOverviewProps) {
+export default function OrderBookerOverview({ setActiveView }: OrderBookerOverviewProps) {
   const { currentUser } = useAuth();
   const [stats, setStats] = useState<OverviewStats>({
     myShopsCount: 0,
@@ -50,7 +50,7 @@ export default function DistributorOverview({ setActiveView }: DistributorOvervi
       setIsLoading(true);
       try {
         // My Shops Count & Total Outstanding
-        const shopsQuery = query(collection(db, "shops"), where("distributorId", "==", currentUser.uid));
+        const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
         const shopsSnap = await getDocs(shopsQuery);
         let outstandingSum = 0;
         shopsSnap.forEach(doc => {
@@ -63,8 +63,8 @@ export default function DistributorOverview({ setActiveView }: DistributorOvervi
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
 
-        // Fetch all deliveries for the distributor and filter client-side to avoid composite index requirement
-        const allMyDeliveriesQuery = query(collection(db, "deliveries"), where("distributorId", "==", currentUser.uid));
+        // Fetch all deliveries for the order booker and filter client-side to avoid composite index requirement
+        const allMyDeliveriesQuery = query(collection(db, "deliveries"), where("orderBookerId", "==", currentUser.uid));
         const allMyDeliveriesSnap = await getDocs(allMyDeliveriesQuery);
 
         const deliveriesTodayCount = allMyDeliveriesSnap.docs.filter(doc => {
@@ -79,7 +79,7 @@ export default function DistributorOverview({ setActiveView }: DistributorOvervi
         });
 
       } catch (error) {
-        console.error("Error fetching distributor overview stats:", error);
+        console.error("Error fetching order booker overview stats:", error);
         toast({ title: "Error", description: "Could not fetch your dashboard statistics.", variant: "destructive" });
       }
       setIsLoading(false);
@@ -93,7 +93,7 @@ export default function DistributorOverview({ setActiveView }: DistributorOvervi
     <Card className="shadow-xl">
       <CardHeader>
         <CardTitle className="text-3xl font-headline flex items-center">
-          <UserCircle className="mr-3 h-8 w-8 text-primary" /> Welcome, {currentUser?.displayName || 'Distributor'}!
+          <UserCircle className="mr-3 h-8 w-8 text-primary" /> Welcome, {currentUser?.displayName || 'Order Booker'}!
         </CardTitle>
         <CardDescription>Your personal dashboard for managing deliveries and shops.</CardDescription>
       </CardHeader>

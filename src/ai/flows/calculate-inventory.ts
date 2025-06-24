@@ -21,7 +21,7 @@ const CalculateInventoryInputSchema = z.object({
       paymentType: z.enum(['full', 'credit']).describe('Whether the shop paid in full or on credit.'),
       amountPaid: z.number().optional().describe('The amount paid by the shop, if any.'),
     })
-  ).describe('A list of deliveries made by the distributor.'),
+  ).describe('A list of deliveries made by the order booker.'),
   currentInventory: z.record(z.number()).describe('The current inventory levels for each product in the store (product ID -> quantity).'),
   outstandingAmounts: z.record(z.number()).optional().describe('The current outstanding amounts for each shop (shop ID -> amount).'),
 });

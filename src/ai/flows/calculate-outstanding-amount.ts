@@ -13,7 +13,7 @@ import {z} from 'genkit';
 
 const CalculateOutstandingAmountInputSchema = z.object({
   shopId: z.string().describe('The ID of the shop.'),
-  distributorId: z.string().describe('The ID of the distributor.'),
+  orderBookerId: z.string().describe('The ID of the order booker.'),
   amount: z.number().describe('The amount of the delivery.'),
   paymentType: z.enum(['full', 'credit']).describe('The payment type (full or credit).'),
   previousOutstandingAmount: z
@@ -43,10 +43,10 @@ const calculateOutstandingAmountPrompt = ai.definePrompt({
   name: 'calculateOutstandingAmountPrompt',
   input: {schema: CalculateOutstandingAmountInputSchema},
   output: {schema: CalculateOutstandingAmountOutputSchema},
-  prompt: `You are an accounting assistant who can determine how the outstanding balance for a shop is affected by a new delivery from a distributor.
+  prompt: `You are an accounting assistant who can determine how the outstanding balance for a shop is affected by a new delivery from an order booker.
 
   Shop ID: {{{shopId}}}
-  Distributor ID: {{{distributorId}}}
+  Order Booker ID: {{{orderBookerId}}}
   Delivery Amount: {{{amount}}}
   Payment Type: {{{paymentType}}}
   Previous Outstanding Amount: {{{previousOutstandingAmount}}}

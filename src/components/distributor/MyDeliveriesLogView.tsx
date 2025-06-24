@@ -33,7 +33,7 @@ export default function MyDeliveriesLogView() {
       try {
         const deliveriesQuery = query(
           collection(db, "deliveries"), 
-          where("distributorId", "==", currentUser.uid)
+          where("orderBookerId", "==", currentUser.uid)
         );
         const deliveriesSnapshot = await getDocs(deliveriesQuery);
         const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));

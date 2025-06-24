@@ -21,13 +21,13 @@ import { cn } from "@/lib/utils";
 
 export default function DeliveryReportTab() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
-  const [distributors, setDistributors] = useState<UserProfile[]>([]);
+  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDistributor, setSelectedDistributor] = useState('all');
+  const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
   const [date, setDate] = useState<DateRange | undefined>();
 
   useEffect(() => {
@@ -39,9 +39,9 @@ export default function DeliveryReportTab() {
         const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));
         setDeliveries(fetchedDeliveries);
 
-        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
-        const distributorsSnapshot = await getDocs(distQuery);
-        setDistributors(distributorsSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
+        const orderBookersSnapshot = await getDocs(orderBookersQuery);
+        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
 
       } catch (error) {
         console.error("Error fetching deliveries for report:", error);
@@ -55,7 +55,7 @@ export default function DeliveryReportTab() {
   const filteredDeliveries = deliveries.filter(delivery => {
     const deliveryDate = new Date(delivery.date);
     const matchesSearch = (delivery.shopName || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDistributor = selectedDistributor === 'all' || delivery.distributorId === selectedDistributor;
+    const matchesOrderBooker = selectedOrderBooker === 'all' || delivery.orderBookerId === selectedOrderBooker;
     
     // Date filtering logic
     const fromDate = date?.from ? startOfDay(date.from) : null;
@@ -69,7 +69,7 @@ export default function DeliveryReportTab() {
       matchesDate = isBefore(deliveryDate, toDate);
     }
 
-    return matchesSearch && matchesDistributor && matchesDate;
+    return matchesSearch && matchesOrderBooker && matchesDate;
   });
 
 
@@ -96,13 +96,13 @@ export default function DeliveryReportTab() {
   const totalDeliveries = filteredDeliveries.length;
   const totalDeliveryValue = filteredDeliveries.reduce((sum, d) => sum + d.totalAmount, 0);
 
-  const deliveriesByDistributor = filteredDeliveries.reduce((acc, delivery) => {
-    const distName = delivery.distributorName || delivery.distributorId || 'Unknown Distributor';
-    if (!acc[distName]) {
-        acc[distName] = { count: 0, totalValue: 0 };
+  const deliveriesByOrderBooker = filteredDeliveries.reduce((acc, delivery) => {
+    const orderBookerName = delivery.orderBookerName || delivery.orderBookerId || 'Unknown Order Booker';
+    if (!acc[orderBookerName]) {
+        acc[orderBookerName] = { count: 0, totalValue: 0 };
     }
-    acc[distName].count++;
-    acc[distName].totalValue += delivery.totalAmount;
+    acc[orderBookerName].count++;
+    acc[orderBookerName].totalValue += delivery.totalAmount;
     return acc;
   }, {} as Record<string, { count: number, totalValue: number }>);
 
@@ -130,14 +130,14 @@ export default function DeliveryReportTab() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          <Select value={selectedDistributor} onValueChange={setSelectedDistributor}>
+          <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by distributor" />
+                <SelectValue placeholder="Filter by order booker" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All Distributors</SelectItem>
-                {distributors.map(d => (
+                <SelectItem value="all">All Order Bookers</SelectItem>
+                {orderBookers.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
                 ))}
             </SelectContent>
@@ -201,21 +201,21 @@ export default function DeliveryReportTab() {
         </div>
 
         <div>
-            <h3 className="text-lg font-semibold mb-2">Deliveries by Distributor</h3>
-            {Object.keys(deliveriesByDistributor).length === 0 ? (
+            <h3 className="text-lg font-semibold mb-2">Deliveries by Order Booker</h3>
+            {Object.keys(deliveriesByOrderBooker).length === 0 ? (
                 <p className="text-muted-foreground text-center py-4">No delivery data found for the selected filters.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>
                     <TableHeader>
                     <TableRow>
-                        <TableHead>Distributor Name</TableHead>
+                        <TableHead>Order Booker Name</TableHead>
                         <TableHead className="text-right">Number of Deliveries</TableHead>
                         <TableHead className="text-right">Total Value Delivered (Rs.)</TableHead>
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {Object.entries(deliveriesByDistributor).map(([name, data]) => (
+                    {Object.entries(deliveriesByOrderBooker).map(([name, data]) => (
                         <TableRow key={name}>
                         <TableCell className="font-medium">{name}</TableCell>
                         <TableCell className="text-right">{data.count}</TableCell>

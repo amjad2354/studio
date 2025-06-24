@@ -16,7 +16,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth'; // For calling signUp
 
 const approvalFormSchema = {
-  assignedStoreId: "", // Only for distributors
+  assignedStoreId: "", // Only for order bookers
   temporaryPassword: "",
 };
 
@@ -56,7 +56,7 @@ export default function PendingApprovals() {
   const handleReview = (signup: PendingSignup) => {
     setSelectedSignup(signup);
     setApprovalFormData({
-      assignedStoreId: signup.role === 'distributor' && stores.length > 0 ? stores[0].id : "", // Default for distributor
+      assignedStoreId: signup.role === 'order booker' && stores.length > 0 ? stores[0].id : "", // Default for order booker
       temporaryPassword: ""
     });
     setIsReviewDialogOpen(true);
@@ -73,8 +73,8 @@ export default function PendingApprovals() {
 
   const handleApprove = async () => {
     if (!selectedSignup) return;
-    if (selectedSignup.role === 'distributor' && !approvalFormData.assignedStoreId) {
-      toast({ title: "Validation Error", description: "Please assign a store for the distributor.", variant: "destructive" });
+    if (selectedSignup.role === 'order booker' && !approvalFormData.assignedStoreId) {
+      toast({ title: "Validation Error", description: "Please assign a store for the order booker.", variant: "destructive" });
       return;
     }
     if (!approvalFormData.temporaryPassword || approvalFormData.temporaryPassword.length < 6) {
@@ -92,8 +92,8 @@ export default function PendingApprovals() {
         approvalFormData.temporaryPassword,
         selectedSignup.displayName,
         selectedSignup.role,
-        selectedSignup.role === 'distributor' ? approvalFormData.assignedStoreId : null,
-        selectedSignup.role === 'distributor' ? selectedStore?.name : undefined
+        selectedSignup.role === 'order booker' ? approvalFormData.assignedStoreId : null,
+        selectedSignup.role === 'order booker' ? selectedStore?.name : undefined
       );
       
       await deleteDoc(doc(db, "pendingSignups", selectedSignup.id));
@@ -197,7 +197,7 @@ export default function PendingApprovals() {
             <CardDescription>Email: {selectedSignup.email} | Role: {selectedSignup.role}</CardDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            {selectedSignup.role === 'distributor' && (
+            {selectedSignup.role === 'order booker' && (
               <div>
                 <Label htmlFor="assignedStoreId">Assign Store</Label>
                 <Select 
@@ -237,7 +237,7 @@ export default function PendingApprovals() {
             <DialogClose asChild>
               <Button type="button" variant="outline" disabled={isProcessing}>Cancel</Button>
             </DialogClose>
-            <Button onClick={handleApprove} disabled={isProcessing || (selectedSignup.role === 'distributor' && !approvalFormData.assignedStoreId && stores.length > 0) || !approvalFormData.temporaryPassword} className="bg-accent hover:bg-accent/90">
+            <Button onClick={handleApprove} disabled={isProcessing || (selectedSignup.role === 'order booker' && !approvalFormData.assignedStoreId && stores.length > 0) || !approvalFormData.temporaryPassword} className="bg-accent hover:bg-accent/90">
               {isProcessing ? <Loader2 className="animate-spin mr-2" /> : <CheckCircle className="mr-2 h-5 w-5" />}
               {isProcessing ? 'Processing...' : 'Approve User'}
             </Button>

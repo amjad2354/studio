@@ -98,7 +98,7 @@ export default function DeliveryInterface() {
            form.setValue("storeId", fetchedStores[0].id);
         }
 
-        const shopsQuery = query(collection(db, "shops"), where("distributorId", "==", currentUser.uid));
+        const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
         const shopsSnapshot = await getDocs(shopsQuery);
         setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
         
@@ -193,7 +193,7 @@ export default function DeliveryInterface() {
     try {
       const outstandingAmountInput = {
         shopId: data.shopId,
-        distributorId: currentUser.uid,
+        orderBookerId: currentUser.uid,
         amount: data.totalAmount,
         paymentType: data.paymentType,
         previousOutstandingAmount: selectedShop.outstandingAmount || 0,
@@ -237,8 +237,8 @@ export default function DeliveryInterface() {
         const outstandingForThisDelivery = data.paymentType === 'credit' ? data.totalAmount - (data.amountPaid || 0) : 0;
         
         const deliveryDataToSave = {
-          distributorId: currentUser.uid,
-          distributorName: currentUser.displayName || 'N/A',
+          orderBookerId: currentUser.uid,
+          orderBookerName: currentUser.displayName || 'N/A',
           shopId: data.shopId,
           shopName: selectedShop.name,
           storeId: data.storeId, 
@@ -266,8 +266,8 @@ export default function DeliveryInterface() {
         id: deliveryRecordId,
         deliveryId: `DEL-${deliveryRecordId.substring(0, 6).toUpperCase()}${Date.now().toString().slice(-4)}`,
         ...data,
-        distributorId: currentUser.uid,
-        distributorName: currentUser.displayName || 'N/A',
+        orderBookerId: currentUser.uid,
+        orderBookerName: currentUser.displayName || 'N/A',
         shopName: selectedShop.name,
         date: new Date().toISOString(),
         outstandingAmountForThisDelivery: data.paymentType === 'credit' ? data.totalAmount - (data.amountPaid || 0) : 0,

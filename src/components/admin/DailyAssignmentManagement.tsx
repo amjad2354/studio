@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { PlusCircle, Edit3, Trash2, Route, ClipboardList, Search, Loader2, Calendar as CalendarIcon } from 'lucide-react';
-import type { DailyAssignment, UserProfile, Area } from '@/types'; // UserProfile for distributors
+import type { DailyAssignment, UserProfile, Area } from '@/types'; // UserProfile for order bookers
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -17,24 +17,24 @@ import { cn } from "@/lib/utils";
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
-const initialFormData: Omit<DailyAssignment, 'id' | 'distributorName' | 'areaName'> = { 
+const initialFormData: Omit<DailyAssignment, 'id' | 'orderBookerName' | 'areaName'> = { 
     date: new Date().toISOString(), 
-    distributorId: "", 
+    orderBookerId: "", 
     areaId: "" 
 };
 
 export default function DailyAssignmentManagement() {
   const [assignments, setAssignments] = useState<DailyAssignment[]>([]);
-  const [distributors, setDistributors] = useState<UserProfile[]>([]);
+  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<DailyAssignment | null>(null);
   const { toast } = useToast();
-  const [formData, setFormData] = useState<{ date: Date | undefined, distributorId: string, areaId: string }>({
+  const [formData, setFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaId: string }>({
     date: new Date(),
-    distributorId: "",
+    orderBookerId: "",
     areaId: ""
   });
 
@@ -45,9 +45,9 @@ export default function DailyAssignmentManagement() {
         const assignmentsSnapshot = await getDocs(collection(db, "assignments"));
         setAssignments(assignmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment)));
 
-        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
-        const distributorsSnapshot = await getDocs(distQuery);
-        setDistributors(distributorsSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
+        const orderBookersSnapshot = await getDocs(orderBookersQuery);
+        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
 
         const areasSnapshot = await getDocs(collection(db, "areas"));
         setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
@@ -69,18 +69,18 @@ export default function DailyAssignmentManagement() {
   };
 
   const handleSubmit = async () => {
-    if (!formData.date || !formData.distributorId || !formData.areaId) {
-        toast({ title: "Validation Error", description: "Date, distributor, and area are required.", variant: "destructive" });
+    if (!formData.date || !formData.orderBookerId || !formData.areaId) {
+        toast({ title: "Validation Error", description: "Date, order booker, and area are required.", variant: "destructive" });
         return;
     }
     setIsSubmitting(true);
-    const selectedDistributor = distributors.find(d => d.uid === formData.distributorId);
+    const selectedOrderBooker = orderBookers.find(d => d.uid === formData.orderBookerId);
     const selectedArea = areas.find(a => a.id === formData.areaId);
 
     const assignmentData = {
         date: Timestamp.fromDate(formData.date).toDate().toISOString(),
-        distributorId: formData.distributorId,
-        distributorName: selectedDistributor?.displayName || '',
+        orderBookerId: formData.orderBookerId,
+        orderBookerName: selectedOrderBooker?.displayName || '',
         areaId: formData.areaId,
         areaName: selectedArea?.name || '',
     };
@@ -96,7 +96,7 @@ export default function DailyAssignmentManagement() {
         setAssignments([...assignments, { id: docRef.id, ...assignmentData }]);
         toast({ title: "Success", description: "Assignment created successfully." });
       }
-      setFormData({ date: new Date(), distributorId: "", areaId: "" });
+      setFormData({ date: new Date(), orderBookerId: "", areaId: "" });
       setEditingAssignment(null);
       setIsDialogOpen(false);
     } catch (error) {
@@ -115,7 +115,7 @@ export default function DailyAssignmentManagement() {
     }
     setFormData({ 
         date: assignmentDate, 
-        distributorId: assignment.distributorId, 
+        orderBookerId: assignment.orderBookerId, 
         areaId: assignment.areaId 
     });
     setIsDialogOpen(true);
@@ -137,7 +137,7 @@ export default function DailyAssignmentManagement() {
 
   const openAddDialog = () => {
     setEditingAssignment(null);
-    setFormData({ date: new Date(), distributorId: "", areaId: "" });
+    setFormData({ date: new Date(), orderBookerId: "", areaId: "" });
     setIsDialogOpen(true);
   };
   
@@ -150,7 +150,7 @@ export default function DailyAssignmentManagement() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><Route className="mr-2 h-6 w-6 text-primary" /> Daily Assignments</CardTitle>
-          <CardDescription>Assign distributors to areas for daily routes.</CardDescription>
+          <CardDescription>Assign order bookers to areas for daily routes.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -189,13 +189,13 @@ export default function DailyAssignmentManagement() {
                     </Popover>
                 </div>
               <div>
-                <Label htmlFor="distributorId">Select Distributor</Label>
-                <Select value={formData.distributorId} onValueChange={(value) => handleSelectChange('distributorId', value)}>
-                  <SelectTrigger id="distributorId">
-                    <SelectValue placeholder="Select Distributor" />
+                <Label htmlFor="orderBookerId">Select Order Booker</Label>
+                <Select value={formData.orderBookerId} onValueChange={(value) => handleSelectChange('orderBookerId', value)}>
+                  <SelectTrigger id="orderBookerId">
+                    <SelectValue placeholder="Select Order Booker" />
                   </SelectTrigger>
                   <SelectContent>
-                    {distributors.map(d => <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>)}
+                    {orderBookers.map(d => <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -235,7 +235,7 @@ export default function DailyAssignmentManagement() {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
-                <TableHead>Distributor</TableHead>
+                <TableHead>Order Booker</TableHead>
                 <TableHead>Area</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -244,7 +244,7 @@ export default function DailyAssignmentManagement() {
               {assignments.map((assignment) => (
                 <TableRow key={assignment.id}>
                   <TableCell>{new Date(assignment.date).toLocaleDateString()}</TableCell>
-                  <TableCell className="font-medium">{assignment.distributorName}</TableCell>
+                  <TableCell className="font-medium">{assignment.orderBookerName}</TableCell>
                   <TableCell>{assignment.areaName}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(assignment)} aria-label="Edit assignment" disabled={isSubmitting}>

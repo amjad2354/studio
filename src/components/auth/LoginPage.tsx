@@ -25,7 +25,7 @@ const signupSchema = z.object({
   displayName: z.string().min(2, { message: "Display name must be at least 2 characters" }),
   email: z.string().email({ message: "Invalid email address" }),
   password: z.string().min(6, { message: "Password must be at least 6 characters" }),
-  role: z.enum(['admin', 'distributor'], { required_error: "Role is required" }),
+  role: z.enum(['admin', 'order booker'], { required_error: "Role is required" }),
 });
 
 const resetPasswordSchema = z.object({
@@ -49,7 +49,7 @@ export default function LoginPage() {
 
   const signupForm = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
-    defaultValues: { displayName: "", email: "", password: "", role: "distributor" },
+    defaultValues: { displayName: "", email: "", password: "", role: "order booker" },
   });
 
   const resetPasswordForm = useForm<ResetPasswordFormValues>({
@@ -71,7 +71,7 @@ export default function LoginPage() {
   const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
     try {
-      // For distributor role, assignedStoreId would be null/undefined initially.
+      // For order booker role, assignedStoreId would be null/undefined initially.
       // Admin would assign it later if this simplified signup is used.
       await signUp(data.email, data.password, data.displayName, data.role as UserRole);
       // AuthProvider handles success toast
@@ -147,14 +147,14 @@ export default function LoginPage() {
                 <div className="space-y-2">
                   <Label htmlFor="signup-role">Desired Role</Label>
                   <Select
-                    defaultValue="distributor"
-                    onValueChange={(value) => signupForm.setValue("role", value as 'admin' | 'distributor')}
+                    defaultValue="order booker"
+                    onValueChange={(value) => signupForm.setValue("role", value as 'admin' | 'order booker')}
                   >
                     <SelectTrigger id="signup-role">
                       <SelectValue placeholder="Select a role" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="distributor">Distributor</SelectItem>
+                      <SelectItem value="order booker">Order Booker</SelectItem>
                       <SelectItem value="admin">Admin</SelectItem>
                     </SelectContent>
                   </Select>

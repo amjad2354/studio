@@ -14,10 +14,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
-const initialFormData: Omit<Shop, 'id' | 'distributorName' | 'areaName'> = { 
+const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = { 
   name: "", 
   location: "", 
-  distributorId: "", 
+  orderBookerId: "", 
   outstandingAmount: 0,
   contactPerson: "",
   contactPhone: "",
@@ -25,11 +25,11 @@ const initialFormData: Omit<Shop, 'id' | 'distributorName' | 'areaName'> = {
   areaId: ""
 };
 
-const NO_DISTRIBUTOR_VALUE = "---no-distributor-assigned---";
+const NO_ORDER_BOOKER_VALUE = "---no-order-booker-assigned---";
 
 export default function ShopManagement() {
   const [shops, setShops] = useState<Shop[]>([]);
-  const [distributors, setDistributors] = useState<UserProfile[]>([]);
+  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,16 +45,16 @@ export default function ShopManagement() {
         const shopsSnapshot = await getDocs(collection(db, "shops"));
         setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
 
-        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
-        const distributorsSnapshot = await getDocs(distQuery);
-        setDistributors(distributorsSnapshot.docs.map(docData => ({ uid: docData.id, ...docData.data() } as UserProfile)));
+        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
+        const orderBookersSnapshot = await getDocs(orderBookersQuery);
+        setOrderBookers(orderBookersSnapshot.docs.map(docData => ({ uid: docData.id, ...docData.data() } as UserProfile)));
 
         const areasSnapshot = await getDocs(collection(db, "areas"));
         setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
 
       } catch (error) {
         console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch shops, distributors, or areas.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch shops, order bookers, or areas.", variant: "destructive" });
       }
       setIsLoading(false);
     };
@@ -70,8 +70,8 @@ export default function ShopManagement() {
   };
 
   const handleSelectChange = (name: string, value: string) => {
-    if (name === 'distributorId') {
-        setFormData(prev => ({ ...prev, distributorId: value === NO_DISTRIBUTOR_VALUE ? "" : value }));
+    if (name === 'orderBookerId') {
+        setFormData(prev => ({ ...prev, orderBookerId: value === NO_ORDER_BOOKER_VALUE ? "" : value }));
     } else {
         setFormData(prev => ({ ...prev, [name]: value }));
     }
@@ -97,14 +97,14 @@ export default function ShopManagement() {
     }
 
     setIsSubmitting(true);
-    const selectedDistributor = distributors.find(d => d.uid === formData.distributorId);
+    const selectedOrderBooker = orderBookers.find(d => d.uid === formData.orderBookerId);
     const selectedArea = areas.find(a => a.id === formData.areaId);
 
     const shopData = {
       name: formData.name,
       location: formData.location,
-      distributorId: formData.distributorId || "",
-      distributorName: selectedDistributor?.displayName || '',
+      orderBookerId: formData.orderBookerId || "",
+      orderBookerName: selectedOrderBooker?.displayName || '',
       outstandingAmount: formData.outstandingAmount,
       contactPerson: formData.contactPerson,
       contactPhone: formData.contactPhone,
@@ -146,7 +146,7 @@ export default function ShopManagement() {
     setFormData({ 
       name: shop.name, 
       location: shop.location, 
-      distributorId: shop.distributorId || "", 
+      orderBookerId: shop.orderBookerId || "", 
       outstandingAmount: shop.outstandingAmount,
       contactPerson: shop.contactPerson || "",
       contactPhone: shop.contactPhone || "",
@@ -185,7 +185,7 @@ export default function ShopManagement() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> Shop Management</CardTitle>
-          <CardDescription>Manage shop details, locations, and assigned distributors.</CardDescription>
+          <CardDescription>Manage shop details, locations, and assigned order bookers.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -235,18 +235,18 @@ export default function ShopManagement() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="distributorId">Assign Distributor</Label>
+                <Label htmlFor="orderBookerId">Assign Order Booker</Label>
                 <Select 
-                    value={formData.distributorId || NO_DISTRIBUTOR_VALUE} 
-                    onValueChange={(value) => handleSelectChange('distributorId', value)}
+                    value={formData.orderBookerId || NO_ORDER_BOOKER_VALUE} 
+                    onValueChange={(value) => handleSelectChange('orderBookerId', value)}
                 >
-                  <SelectTrigger id="distributorId">
-                    <SelectValue placeholder="Select a distributor" />
+                  <SelectTrigger id="orderBookerId">
+                    <SelectValue placeholder="Select an order booker" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NO_DISTRIBUTOR_VALUE}>None</SelectItem>
-                    {distributors.map(distributor => (
-                        <SelectItem key={distributor.uid} value={distributor.uid}>{distributor.displayName}</SelectItem>
+                    <SelectItem value={NO_ORDER_BOOKER_VALUE}>None</SelectItem>
+                    {orderBookers.map(orderBooker => (
+                        <SelectItem key={orderBooker.uid} value={orderBooker.uid}>{orderBooker.displayName}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -285,7 +285,7 @@ export default function ShopManagement() {
                 <TableHead>Contact Person</TableHead>
                 <TableHead>Contact Phone</TableHead>
                 <TableHead>Shop Type</TableHead>
-                <TableHead>Assigned Distributor</TableHead>
+                <TableHead>Assigned Order Booker</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -299,7 +299,7 @@ export default function ShopManagement() {
                   <TableCell>{shop.contactPerson || '-'}</TableCell>
                   <TableCell>{shop.contactPhone || '-'}</TableCell>
                   <TableCell>{shop.shopType || '-'}</TableCell>
-                  <TableCell>{shop.distributorName || 'N/A'}</TableCell>
+                  <TableCell>{shop.orderBookerName || 'N/A'}</TableCell>
                   <TableCell className="text-right">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(shop)} aria-label="Edit shop" disabled={isSubmitting}>

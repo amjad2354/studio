@@ -25,7 +25,7 @@ export default function MyShopsView() {
       }
       setIsLoading(true);
       try {
-        const shopsQuery = query(collection(db, "shops"), where("distributorId", "==", currentUser.uid));
+        const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
         const shopsSnapshot = await getDocs(shopsQuery);
         const fetchedShops = shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop));
         setMyShops(fetchedShops);

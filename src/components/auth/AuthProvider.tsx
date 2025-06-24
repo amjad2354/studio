@@ -120,10 +120,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         displayName: displayName,
         role: role,
         photoURL: user.photoURL || null,
-        assignedStoreId: role === 'distributor' ? (assignedStoreId || null) : undefined,
-        assignedStoreName: role === 'distributor' ? (assignedStoreName || '') : undefined,
-        assignedAreaIds: role === 'distributor' ? [] : undefined,
-        assignedAreaNames: role === 'distributor' ? [] : undefined,
+        assignedStoreId: role === 'order booker' ? (assignedStoreId || null) : undefined,
+        assignedStoreName: role === 'order booker' ? (assignedStoreName || '') : undefined,
+        assignedAreaIds: role === 'order booker' ? [] : undefined,
+        assignedAreaNames: role === 'order booker' ? [] : undefined,
       };
       
       // Remove undefined fields before saving to Firestore

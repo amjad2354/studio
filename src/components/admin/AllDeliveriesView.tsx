@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 export default function AllDeliveriesView() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
-  const [distributors, setDistributors] = useState<UserProfile[]>([]);
+  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const [selectedBill, setSelectedBill] = useState<Delivery | null>(null);
@@ -33,7 +33,7 @@ export default function AllDeliveriesView() {
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDistributor, setSelectedDistributor] = useState('all');
+  const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
   const [selectedPaymentType, setSelectedPaymentType] = useState('all');
   const [date, setDate] = useState<DateRange | undefined>();
 
@@ -47,13 +47,13 @@ export default function AllDeliveriesView() {
         const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));
         setDeliveries(fetchedDeliveries);
 
-        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
-        const distributorsSnapshot = await getDocs(distQuery);
-        setDistributors(distributorsSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
+        const orderBookersSnapshot = await getDocs(orderBookersQuery);
+        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
 
       } catch (error) {
         console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch deliveries or distributors.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch deliveries or order bookers.", variant: "destructive" });
       }
       setIsLoading(false);
     };
@@ -67,7 +67,7 @@ export default function AllDeliveriesView() {
                           (delivery.shopName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (delivery.deliveryId || delivery.id).toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesDistributor = selectedDistributor === 'all' || delivery.distributorId === selectedDistributor;
+    const matchesOrderBooker = selectedOrderBooker === 'all' || delivery.orderBookerId === selectedOrderBooker;
     
     const matchesPaymentType = selectedPaymentType === 'all' || delivery.paymentType === selectedPaymentType;
     
@@ -82,7 +82,7 @@ export default function AllDeliveriesView() {
       matchesDate = isBefore(deliveryDate, toDate);
     }
 
-    return matchesSearch && matchesDistributor && matchesPaymentType && matchesDate;
+    return matchesSearch && matchesOrderBooker && matchesPaymentType && matchesDate;
   });
 
 
@@ -129,14 +129,14 @@ export default function AllDeliveriesView() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          <Select value={selectedDistributor} onValueChange={setSelectedDistributor}>
+          <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by distributor" />
+                <SelectValue placeholder="Filter by order booker" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All Distributors</SelectItem>
-                {distributors.map(d => (
+                <SelectItem value="all">All Order Bookers</SelectItem>
+                {orderBookers.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
                 ))}
             </SelectContent>
@@ -203,7 +203,7 @@ export default function AllDeliveriesView() {
               <TableRow>
                 <TableHead>Delivery ID</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead>Distributor</TableHead>
+                <TableHead>Order Booker</TableHead>
                 <TableHead>Shop</TableHead>
                 <TableHead className="text-right">Total Amount</TableHead>
                 <TableHead className="text-center">Payment Type</TableHead>
@@ -215,7 +215,7 @@ export default function AllDeliveriesView() {
                 <TableRow key={delivery.id}>
                   <TableCell className="font-mono text-xs">{delivery.deliveryId || delivery.id}</TableCell>
                   <TableCell>{new Date(delivery.date).toLocaleDateString()}</TableCell>
-                  <TableCell className="font-medium">{delivery.distributorName || delivery.distributorId}</TableCell>
+                  <TableCell className="font-medium">{delivery.orderBookerName || delivery.orderBookerId}</TableCell>
                   <TableCell>{delivery.shopName || delivery.shopId}</TableCell>
                   <TableCell className="text-right">Rs. {delivery.totalAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-center">

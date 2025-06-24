@@ -18,15 +18,15 @@ const initialFormData: Omit<UserProfile, 'uid' | 'assignedStoreName' | 'assigned
     displayName: "",
     email: "",
     // password: "", // Password field removed for adding new users, as Auth user creation is separate.
-    role: 'distributor', // Default role
+    role: 'order booker', // Default role
     assignedStoreId: null,
     assignedAreaIds: []
 };
 
 const NO_STORE_VALUE = "---no-store-assigned---";
 
-export default function DistributorManagement() {
-  const [distributors, setDistributors] = useState<UserProfile[]>([]);
+export default function OrderBookerManagement() {
+  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,9 +40,9 @@ export default function DistributorManagement() {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
-        const distributorsSnapshot = await getDocs(distQuery);
-        setDistributors(distributorsSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
+        const orderBookersSnapshot = await getDocs(orderBookersQuery);
+        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
 
         const storesSnapshot = await getDocs(collection(db, "stores"));
         setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
@@ -67,8 +67,8 @@ export default function DistributorManagement() {
     setFormData(prev => ({
       ...prev,
       role: value,
-      assignedStoreId: value === 'distributor' ? prev.assignedStoreId : null,
-      assignedAreaIds: value === 'distributor' ? prev.assignedAreaIds : [],
+      assignedStoreId: value === 'order booker' ? prev.assignedStoreId : null,
+      assignedAreaIds: value === 'order booker' ? prev.assignedAreaIds : [],
     }));
   };
 
@@ -113,7 +113,7 @@ export default function DistributorManagement() {
     }
 
 
-    if (formData.role === 'distributor') {
+    if (formData.role === 'order booker') {
       const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
       const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
       userProfileData = {
@@ -138,8 +138,8 @@ export default function DistributorManagement() {
         const userDocRef = doc(db, "users", editingUser.uid);
         await updateDoc(userDocRef, updateData);
         
-        setDistributors(prev => {
-            if (updateData.role === 'distributor') {
+        setOrderBookers(prev => {
+            if (updateData.role === 'order booker') {
                 const existing = prev.find(d => d.uid === editingUser.uid);
                 if (existing) {
                     return prev.map(d => d.uid === editingUser.uid ? { ...d, ...updateData, uid: editingUser.uid } : d);
@@ -165,8 +165,8 @@ export default function DistributorManagement() {
         const { password, ...profileDataForAdd } = userProfileData; // Explicitly remove password for addDoc
         
         const docRef = await addDoc(collection(db, "users"), profileDataForAdd);
-        if (profileDataForAdd.role === 'distributor') {
-            setDistributors(prev => [...prev, { ...profileDataForAdd, uid: docRef.id } as UserProfile]);
+        if (profileDataForAdd.role === 'order booker') {
+            setOrderBookers(prev => [...prev, { ...profileDataForAdd, uid: docRef.id } as UserProfile]);
         }
         toast({ 
             title: "Firestore Profile Record Added", 
@@ -190,7 +190,7 @@ export default function DistributorManagement() {
       displayName: user.displayName || "",
       email: user.email || "",
       password: "", // Don't prefill password, it's for the Firestore doc field if used.
-      role: user.role || 'distributor',
+      role: user.role || 'order booker',
       assignedStoreId: user.assignedStoreId || null,
       assignedAreaIds: user.assignedAreaIds || []
     });
@@ -202,7 +202,7 @@ export default function DistributorManagement() {
     setIsSubmitting(true);
     try {
       await deleteDoc(doc(db, "users", userId));
-      setDistributors(distributors.filter(d => d.uid !== userId));
+      setOrderBookers(orderBookers.filter(d => d.uid !== userId));
       toast({ title: "Success", description: "User profile deleted from Firestore." });
     } catch (error) {
       console.error("Error deleting user profile:", error);
@@ -218,15 +218,15 @@ export default function DistributorManagement() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading distributors...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order bookers...</p></div>;
   }
 
   return (
     <Card className="shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-2xl font-headline flex items-center"><Users2 className="mr-2 h-6 w-6 text-primary" /> Distributor Management</CardTitle>
-          <CardDescription>Manage distributor profiles in Firestore. Users create their own login accounts via the sign-up page.</CardDescription>
+          <CardTitle className="text-2xl font-headline flex items-center"><Users2 className="mr-2 h-6 w-6 text-primary" /> Order Booker Management</CardTitle>
+          <CardDescription>Manage order booker profiles in Firestore. Users create their own login accounts via the sign-up page.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -270,21 +270,21 @@ export default function DistributorManagement() {
               )}
               <div>
                 <Label htmlFor="role">Role</Label>
-                <Select value={formData.role || 'distributor'} onValueChange={(value: UserRole) => handleRoleChange(value)}>
+                <Select value={formData.role || 'order booker'} onValueChange={(value: UserRole) => handleRoleChange(value)}>
                   <SelectTrigger id="role">
                     <SelectValue placeholder="Select a role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="distributor"><Briefcase className="inline-block mr-2 h-4 w-4" />Distributor</SelectItem>
+                    <SelectItem value="order booker"><Briefcase className="inline-block mr-2 h-4 w-4" />Order Booker</SelectItem>
                     <SelectItem value="admin"><ShieldCheck className="inline-block mr-2 h-4 w-4" />Admin</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {formData.role === 'distributor' && (
+              {formData.role === 'order booker' && (
                 <>
                   <div>
-                    <Label htmlFor="assignedStoreId">Assign Store (for Distributors)</Label>
+                    <Label htmlFor="assignedStoreId">Assign Store (for Order Bookers)</Label>
                     <Select
                         value={formData.assignedStoreId || NO_STORE_VALUE}
                         onValueChange={handleStoreSelectChange}
@@ -301,7 +301,7 @@ export default function DistributorManagement() {
                     </Select>
                   </div>
                   <div>
-                    <Label>Assign Areas (for Distributors)</Label>
+                    <Label>Assign Areas (for Order Bookers)</Label>
                     <div className="grid grid-cols-2 gap-2 mt-1 max-h-32 overflow-y-auto p-1 border rounded-md">
                         {areas.map(area => (
                             <div key={area.id} className="flex items-center space-x-2 p-2 border rounded-md">
@@ -327,10 +327,10 @@ export default function DistributorManagement() {
         </Dialog>
       </CardHeader>
       <CardContent>
-        {distributors.length === 0 && !isLoading ? (
+        {orderBookers.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No distributors found. Users sign up with the 'distributor' role to appear here.</p>
+            <p>No order bookers found. Users sign up with the 'order booker' role to appear here.</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -345,7 +345,7 @@ export default function DistributorManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {distributors.map((user) => (
+              {orderBookers.map((user) => (
                 <TableRow key={user.uid}>
                   <TableCell className="font-medium">{user.displayName}</TableCell>
                   <TableCell>{user.email}</TableCell>

@@ -4,20 +4,20 @@ import React from 'react';
 import DeliveryInterface from './DeliveryInterface';
 import MyShopsView from './MyShopsView';
 import MyDeliveriesLogView from './MyDeliveriesLogView';
-import DistributorOverview from './DistributorOverview'; // New Overview component
+import OrderBookerOverview from './DistributorOverview'; // New Overview component
 import AddShopView from './AddShopView';
 
-interface DistributorDashboardProps {
+interface OrderBookerDashboardProps {
   activeView: string;
   setActiveView: (view: string) => void;
 }
 
-export default function DistributorDashboard({ activeView, setActiveView }: DistributorDashboardProps) {
+export default function OrderBookerDashboard({ activeView, setActiveView }: OrderBookerDashboardProps) {
   
   const renderActiveView = () => {
     switch (activeView) {
       case 'dashboard':
-        return <DistributorOverview setActiveView={setActiveView} />;
+        return <OrderBookerOverview setActiveView={setActiveView} />;
       case 'delivery':
         return <DeliveryInterface />;
       case 'myShops':
@@ -27,7 +27,7 @@ export default function DistributorDashboard({ activeView, setActiveView }: Dist
       case 'myDeliveries':
         return <MyDeliveriesLogView />;
       default:
-        return <DistributorOverview setActiveView={setActiveView} />; // Default to overview
+        return <OrderBookerOverview setActiveView={setActiveView} />; // Default to overview
     }
   };
 

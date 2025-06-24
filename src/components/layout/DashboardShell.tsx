@@ -16,7 +16,7 @@ interface DashboardShellProps {
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'products', label: 'Products', icon: Package },
-  { id: 'distributors', label: 'Distributors', icon: Users },
+  { id: 'orderBookers', label: 'Order Bookers', icon: Users },
   { id: 'shops', label: 'Shops', icon: ShoppingCart },
   { id: 'stores', label: 'Stores', icon: Landmark },
   { id: 'areas', label: 'Areas', icon: MapPin },
@@ -25,7 +25,7 @@ const adminNavItems = [
   { id: 'reports', label: 'Reports', icon: FileText },
 ];
 
-const distributorNavItems = [
+const orderBookerNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'delivery', label: 'New Delivery', icon: Truck },
   { id: 'myShops', label: 'My Shops', icon: ShoppingCart },
@@ -37,7 +37,7 @@ const distributorNavItems = [
 export default function DashboardShell({ children, activeView, setActiveView }: DashboardShellProps) {
   const { currentUser, signOut } = useAuth();
 
-  const navItems = currentUser?.role === 'admin' ? adminNavItems : distributorNavItems;
+  const navItems = currentUser?.role === 'admin' ? adminNavItems : orderBookerNavItems;
 
   return (
     <SidebarProvider defaultOpen={true}>
