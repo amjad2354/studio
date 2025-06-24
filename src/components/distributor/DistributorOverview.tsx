@@ -1,11 +1,26 @@
 
 "use client";
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ShoppingCart, Truck, BarChart3, UserCircle } from 'lucide-react';
+import { ShoppingCart, Truck, BarChart3, UserCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { collection, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 
-const StatCard = ({ title, value, icon: Icon }: { title: string; value: string | number; icon: React.ElementType }) => (
+
+interface DistributorOverviewProps {
+  setActiveView: (view: string) => void;
+}
+
+interface OverviewStats {
+  myShopsCount: number;
+  deliveriesToday: number;
+  totalOutstanding: number;
+}
+
+const StatCard = ({ title, value, icon: Icon, description }: { title: string; value: string | number; icon: React.ElementType; description?: string }) => (
   <Card className="shadow-md hover:shadow-lg transition-shadow">
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium">{title}</CardTitle>
@@ -13,19 +28,64 @@ const StatCard = ({ title, value, icon: Icon }: { title: string; value: string |
     </CardHeader>
     <CardContent>
       <div className="text-2xl font-bold">{value}</div>
+      {description && <p className="text-xs text-muted-foreground">{description}</p>}
     </CardContent>
   </Card>
 );
 
-export default function DistributorOverview() {
+export default function DistributorOverview({ setActiveView }: DistributorOverviewProps) {
   const { currentUser } = useAuth();
+  const [stats, setStats] = useState<OverviewStats>({
+    myShopsCount: 0,
+    deliveriesToday: 0,
+    totalOutstanding: 0,
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
 
-  // Dummy stats for demonstration
-  const stats = {
-    myShopsCount: 5,
-    deliveriesToday: 2,
-    totalOutstanding: 475.50,
-  };
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const fetchStats = async () => {
+      setIsLoading(true);
+      try {
+        // My Shops Count & Total Outstanding
+        const shopsQuery = query(collection(db, "shops"), where("distributorId", "==", currentUser.uid));
+        const shopsSnap = await getDocs(shopsQuery);
+        let outstandingSum = 0;
+        shopsSnap.forEach(doc => {
+            outstandingSum += doc.data().outstandingAmount || 0;
+        });
+        
+        // Deliveries Today
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(today.getDate() + 1);
+
+        const deliveriesTodayQuery = query(collection(db, "deliveries"), 
+            where("distributorId", "==", currentUser.uid),
+            where("date", ">=", today.toISOString()), 
+            where("date", "<", tomorrow.toISOString())
+        );
+        const deliveriesTodaySnap = await getCountFromServer(deliveriesTodayQuery);
+
+        setStats({
+          myShopsCount: shopsSnap.size,
+          totalOutstanding: outstandingSum,
+          deliveriesToday: deliveriesTodaySnap.data().count,
+        });
+
+      } catch (error) {
+        console.error("Error fetching distributor overview stats:", error);
+        toast({ title: "Error", description: "Could not fetch your dashboard statistics.", variant: "destructive" });
+      }
+      setIsLoading(false);
+    };
+
+    fetchStats();
+  }, [currentUser, toast]);
+
 
   return (
     <Card className="shadow-xl">
@@ -36,28 +96,37 @@ export default function DistributorOverview() {
         <CardDescription>Your personal dashboard for managing deliveries and shops.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <StatCard title="My Assigned Shops" value={stats.myShopsCount} icon={ShoppingCart} />
-          <StatCard title="Deliveries Today" value={stats.deliveriesToday} icon={Truck} />
-          <StatCard title="Total Outstanding from My Shops" value={`Rs. ${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} />
-        </div>
-        <Card className="mt-6 shadow-md">
-            <CardHeader>
-                <CardTitle className="text-xl font-headline">Quick Actions</CardTitle>
-                 <CardDescription>Common tasks at your fingertips (links are illustrative).</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-4">
-                <button className="p-3 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors text-sm">
-                    Record New Delivery
-                </button>
-                 <button className="p-3 bg-accent text-accent-foreground rounded-md hover:bg-accent/90 transition-colors text-sm">
-                    View My Shops
-                </button>
-                 <button className="p-3 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-colors text-sm">
-                    Check Delivery Log
-                </button>
-            </CardContent>
-        </Card>
+        {isLoading ? (
+           <div className="flex items-center justify-center p-10">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            <p className="ml-3 text-lg">Loading dashboard data...</p>
+          </div>
+        ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <StatCard title="My Assigned Shops" value={stats.myShopsCount} icon={ShoppingCart} description="Total shops you manage" />
+            <StatCard title="Deliveries Today" value={stats.deliveriesToday} icon={Truck} description="Deliveries made today" />
+            <StatCard title="Total Outstanding" value={`Rs. ${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} description="From all your shops" />
+          </div>
+          <Card className="mt-6 shadow-md">
+              <CardHeader>
+                  <CardTitle className="text-xl font-headline">Quick Actions</CardTitle>
+                   <CardDescription>Common tasks at your fingertips.</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-4">
+                  <Button onClick={() => setActiveView('delivery')} className="bg-primary hover:bg-primary/90">
+                      Record New Delivery
+                  </Button>
+                   <Button onClick={() => setActiveView('myShops')} className="bg-accent hover:bg-accent/90">
+                      View My Shops
+                  </Button>
+                   <Button onClick={() => setActiveView('myDeliveries')} className="bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                      Check Delivery Log
+                  </Button>
+              </CardContent>
+          </Card>
+        </>
+        )}
       </CardContent>
     </Card>
   );

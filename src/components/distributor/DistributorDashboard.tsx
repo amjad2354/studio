@@ -17,7 +17,7 @@ export default function DistributorDashboard({ activeView, setActiveView }: Dist
   const renderActiveView = () => {
     switch (activeView) {
       case 'dashboard':
-        return <DistributorOverview />;
+        return <DistributorOverview setActiveView={setActiveView} />;
       case 'delivery':
         return <DeliveryInterface />;
       case 'myShops':
@@ -27,7 +27,7 @@ export default function DistributorDashboard({ activeView, setActiveView }: Dist
       case 'myDeliveries':
         return <MyDeliveriesLogView />;
       default:
-        return <DistributorOverview />; // Default to overview
+        return <DistributorOverview setActiveView={setActiveView} />; // Default to overview
     }
   };
 
