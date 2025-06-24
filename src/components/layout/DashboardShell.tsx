@@ -1,11 +1,11 @@
-
 "use client";
 import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, Truck, FileText, Settings, LogOut, ShoppingCart, Landmark, Route, Store as StoreIcon } from 'lucide-react'; 
+import { LayoutDashboard, Package, Users, MapPin, Truck, FileText, Settings, LogOut, ShoppingCart, Landmark, Route, Store as StoreIcon, ArrowLeft } from 'lucide-react'; 
 import Link from 'next/link'; 
+import { Button } from '@/components/ui/button';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -67,6 +67,16 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
       <SidebarInset className="flex flex-col">
         <AppHeader />
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-background">
+          {activeView !== 'dashboard' && (
+            <Button
+              variant="outline"
+              onClick={() => setActiveView('dashboard')}
+              className="mb-6 flex items-center"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Dashboard
+            </Button>
+          )}
           {children}
         </main>
       </SidebarInset>
