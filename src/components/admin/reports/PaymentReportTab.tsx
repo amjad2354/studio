@@ -5,12 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DollarSign, TrendingUp, TrendingDown, Loader2, Download } from 'lucide-react';
 import type { Delivery, Shop } from '@/types';
-import { collection, getDocs, query } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { Input } from '@/components/ui/input';
 
 interface PaymentSummary {
   totalPaidFromDeliveries: number;
@@ -22,6 +23,7 @@ export default function PaymentReportTab() {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const fetchDataAndCalculateSummary = async () => {
@@ -39,20 +41,21 @@ export default function PaymentReportTab() {
 
         fetchedDeliveries.forEach(delivery => {
           totalPaid += delivery.amountPaid || 0;
-          const shopName = delivery.shopName || delivery.shopId || 'Unknown Shop';
-          if (!paymentsByShop[shopName]) {
-            paymentsByShop[shopName] = { paidFromDeliveries: 0, currentOutstanding: 0 };
-          }
-          paymentsByShop[shopName].paidFromDeliveries += delivery.amountPaid || 0;
+          // Paid amounts will be added to shops later
         });
 
         fetchedShops.forEach(shop => {
             totalOutstandingOverall += shop.outstandingAmount;
             const shopName = shop.name || shop.id || 'Unknown Shop';
+            
+            const deliveriesForShop = fetchedDeliveries.filter(d => d.shopId === shop.id);
+            const paidForShop = deliveriesForShop.reduce((sum, d) => sum + (d.amountPaid || 0), 0);
+
             if (!paymentsByShop[shopName]) {
                 paymentsByShop[shopName] = { paidFromDeliveries: 0, currentOutstanding: 0 };
             }
             paymentsByShop[shopName].currentOutstanding = shop.outstandingAmount;
+            paymentsByShop[shopName].paidFromDeliveries = paidForShop;
         });
         
         setSummary({ totalPaidFromDeliveries: totalPaid, totalShopOutstanding: totalOutstandingOverall, paymentsByShop });
@@ -69,11 +72,11 @@ export default function PaymentReportTab() {
   const handleDownloadPdf = () => {
     const input = document.getElementById('payment-report-card');
     if (input) {
-      const buttonToHide = input.querySelector('#download-pdf-button');
-      if (buttonToHide) (buttonToHide as HTMLElement).style.display = 'none';
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
 
       html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        if (buttonToHide) (buttonToHide as HTMLElement).style.display = '';
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
 
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('p', 'mm', 'a4');
@@ -91,26 +94,38 @@ export default function PaymentReportTab() {
     return <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-pulse text-primary" /> <p className="ml-2">Loading payment report...</p></div>;
   }
 
+  const filteredPaymentsByShop = Object.entries(summary.paymentsByShop)
+    .filter(([shopName]) => shopName.toLowerCase().includes(searchTerm.toLowerCase()))
+    .sort(([, a], [, b]) => b.currentOutstanding - a.currentOutstanding);
+
   return (
     <Card id="payment-report-card">
       <CardHeader>
-        <div className="flex justify-between items-start">
+        <div className="flex justify-between items-start no-print">
             <div>
                 <CardTitle className="text-xl font-headline flex items-center">
                 <DollarSign className="mr-2 h-5 w-5 text-primary" /> Payment & Receivables Summary
                 </CardTitle>
-                <CardDescription>Overview of payments and outstanding amounts.</CardDescription>
+                <CardDescription>Overview of payments and outstanding amounts. Summary cards show overall totals.</CardDescription>
             </div>
              <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline">
                 <Download className="mr-2 h-4 w-4" /> Download PDF
             </Button>
+        </div>
+         <div className="pt-4 no-print">
+             <Input 
+                placeholder="Search by shop name..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="max-w-sm"
+            />
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="bg-muted/30">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Amount Paid (from deliveries)</CardTitle>
+                    <CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Amount Paid (Overall)</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-green-600">Rs. {summary.totalPaidFromDeliveries.toFixed(2)}</p>
@@ -118,7 +133,7 @@ export default function PaymentReportTab() {
             </Card>
             <Card className="bg-muted/30">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-red-500 mr-2"/>Total Outstanding (all shops)</CardTitle>
+                    <CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-red-500 mr-2"/>Total Outstanding (Overall)</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-red-600">Rs. {summary.totalShopOutstanding.toFixed(2)}</p>
@@ -128,8 +143,8 @@ export default function PaymentReportTab() {
 
         <div>
             <h3 className="text-lg font-semibold mb-2">Receivables by Shop</h3>
-             {Object.keys(summary.paymentsByShop).length === 0 ? (
-                <p className="text-muted-foreground">No per-shop payment data available.</p>
+             {filteredPaymentsByShop.length === 0 ? (
+                <p className="text-muted-foreground text-center py-4">No shop data found for the current search.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>
@@ -141,7 +156,7 @@ export default function PaymentReportTab() {
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {Object.entries(summary.paymentsByShop).sort(([, a], [, b]) => b.currentOutstanding - a.currentOutstanding).map(([shopName, data]) => (
+                    {filteredPaymentsByShop.map(([shopName, data]) => (
                         <TableRow key={shopName}>
                         <TableCell className="font-medium">{shopName}</TableCell>
                         <TableCell className="text-right">Rs. {data.paidFromDeliveries.toFixed(2)}</TableCell>

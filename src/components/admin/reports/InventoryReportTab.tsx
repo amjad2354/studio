@@ -4,44 +4,62 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PackageSearch, Loader2, Landmark, Download } from 'lucide-react';
-import type { Product } from '@/types';
+import type { Product, Store } from '@/types';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function InventoryReportTab() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedStore, setSelectedStore] = useState('all');
+
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchData = async () => {
       setIsLoading(true);
       try {
         const productsQuery = query(collection(db, "products"), orderBy("name"));
         const productsSnapshot = await getDocs(productsQuery);
         const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
         setProducts(fetchedProducts);
+
+        const storesSnapshot = await getDocs(collection(db, "stores"));
+        const fetchedStores = storesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
+        setStores(fetchedStores);
+
       } catch (error) {
         console.error("Error fetching products for report:", error);
         toast({ title: "Error", description: "Could not fetch product inventory.", variant: "destructive" });
       }
       setIsLoading(false);
     };
-    fetchProducts();
+    fetchData();
   }, [toast]);
+
+  const filteredProducts = products.filter(product => {
+    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (product.sku || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStore = selectedStore === 'all' || product.assignedStoreId === selectedStore;
+    return matchesSearch && matchesStore;
+  });
 
   const handleDownloadPdf = () => {
     const input = document.getElementById('inventory-report-card');
     if (input) {
-      const buttonToHide = input.querySelector('#download-pdf-button');
-      if (buttonToHide) (buttonToHide as HTMLElement).style.display = 'none';
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
 
       html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        if (buttonToHide) (buttonToHide as HTMLElement).style.display = '';
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
 
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('p', 'mm', 'a4');
@@ -61,7 +79,7 @@ export default function InventoryReportTab() {
   return (
     <Card id="inventory-report-card">
       <CardHeader>
-        <div className="flex justify-between items-start">
+        <div className="flex justify-between items-start no-print">
           <div>
             <CardTitle className="text-xl font-headline flex items-center">
               <PackageSearch className="mr-2 h-5 w-5 text-primary" /> Product Stock Levels
@@ -72,10 +90,29 @@ export default function InventoryReportTab() {
             <Download className="mr-2 h-4 w-4" /> Download PDF
           </Button>
         </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 no-print">
+            <Input 
+                placeholder="Search by product name or SKU..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            <Select value={selectedStore} onValueChange={setSelectedStore}>
+                <SelectTrigger>
+                    <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <SelectValue placeholder="Filter by store" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">All Stores</SelectItem>
+                    {stores.map(store => (
+                        <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </div>
       </CardHeader>
       <CardContent>
-        {products.length === 0 ? (
-          <p className="text-muted-foreground text-center py-6">No product inventory data available.</p>
+        {filteredProducts.length === 0 ? (
+          <p className="text-muted-foreground text-center py-6">No products found matching your filters.</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -90,7 +127,7 @@ export default function InventoryReportTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {products.map((product) => (
+                {filteredProducts.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell className="font-medium">{product.name}</TableCell>
                     <TableCell>{product.sku || '-'}</TableCell>

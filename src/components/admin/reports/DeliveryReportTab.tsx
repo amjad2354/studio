@@ -3,45 +3,84 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Truck, Loader2, Download } from 'lucide-react';
-import type { Delivery } from '@/types';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { Truck, Loader2, Download, Calendar as CalendarIcon, User } from 'lucide-react';
+import type { Delivery, UserProfile } from '@/types';
+import { collection, getDocs, query, orderBy, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import type { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
 
 export default function DeliveryReportTab() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  const [distributors, setDistributors] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
+  // Filter states
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedDistributor, setSelectedDistributor] = useState('all');
+  const [date, setDate] = useState<DateRange | undefined>();
+
   useEffect(() => {
-    const fetchDeliveries = async () => {
+    const fetchData = async () => {
       setIsLoading(true);
       try {
         const deliveriesQuery = query(collection(db, "deliveries"), orderBy("date", "desc"));
         const deliveriesSnapshot = await getDocs(deliveriesQuery);
         const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));
         setDeliveries(fetchedDeliveries);
+
+        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
+        const distributorsSnapshot = await getDocs(distQuery);
+        setDistributors(distributorsSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+
       } catch (error) {
         console.error("Error fetching deliveries for report:", error);
-        toast({ title: "Error", description: "Could not fetch delivery data.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch report data.", variant: "destructive" });
       }
       setIsLoading(false);
     };
-    fetchDeliveries();
+    fetchData();
   }, [toast]);
+  
+  const filteredDeliveries = deliveries.filter(delivery => {
+    const deliveryDate = new Date(delivery.date);
+    const matchesSearch = (delivery.shopName || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesDistributor = selectedDistributor === 'all' || delivery.distributorId === selectedDistributor;
+    
+    // Date filtering logic
+    const fromDate = date?.from ? startOfDay(date.from) : null;
+    const toDate = date?.to ? endOfDay(date.to) : null;
+    let matchesDate = true;
+    if (fromDate && toDate) {
+      matchesDate = isWithinInterval(deliveryDate, { start: fromDate, end: toDate });
+    } else if (fromDate) {
+      matchesDate = isAfter(deliveryDate, fromDate);
+    } else if (toDate) {
+      matchesDate = isBefore(deliveryDate, toDate);
+    }
+
+    return matchesSearch && matchesDistributor && matchesDate;
+  });
+
 
   const handleDownloadPdf = () => {
     const input = document.getElementById('delivery-report-card');
     if (input) {
-      const buttonToHide = input.querySelector('#download-pdf-button');
-      if (buttonToHide) (buttonToHide as HTMLElement).style.display = 'none';
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
 
       html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        if (buttonToHide) (buttonToHide as HTMLElement).style.display = '';
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
 
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('p', 'mm', 'a4');
@@ -54,10 +93,10 @@ export default function DeliveryReportTab() {
     }
   };
 
-  const totalDeliveries = deliveries.length;
-  const totalDeliveryValue = deliveries.reduce((sum, d) => sum + d.totalAmount, 0);
+  const totalDeliveries = filteredDeliveries.length;
+  const totalDeliveryValue = filteredDeliveries.reduce((sum, d) => sum + d.totalAmount, 0);
 
-  const deliveriesByDistributor = deliveries.reduce((acc, delivery) => {
+  const deliveriesByDistributor = filteredDeliveries.reduce((acc, delivery) => {
     const distName = delivery.distributorName || delivery.distributorId || 'Unknown Distributor';
     if (!acc[distName]) {
         acc[distName] = { count: 0, totalValue: 0 };
@@ -74,7 +113,7 @@ export default function DeliveryReportTab() {
   return (
     <Card id="delivery-report-card">
       <CardHeader>
-        <div className="flex justify-between items-start">
+        <div className="flex justify-between items-start no-print">
           <div>
             <CardTitle className="text-xl font-headline flex items-center">
               <Truck className="mr-2 h-5 w-5 text-primary" /> Delivery Summary
@@ -85,12 +124,67 @@ export default function DeliveryReportTab() {
             <Download className="mr-2 h-4 w-4" /> Download PDF
           </Button>
         </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 no-print">
+          <Input 
+            placeholder="Search by shop name..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <Select value={selectedDistributor} onValueChange={setSelectedDistributor}>
+            <SelectTrigger>
+                <User className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Filter by distributor" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all">All Distributors</SelectItem>
+                {distributors.map(d => (
+                    <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+           <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id="date"
+                variant={"outline"}
+                className={cn(
+                  "justify-start text-left font-normal",
+                  !date && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {date?.from ? (
+                  date.to ? (
+                    <>
+                      {format(date.from, "LLL dd, y")} -{" "}
+                      {format(date.to, "LLL dd, y")}
+                    </>
+                  ) : (
+                    format(date.from, "LLL dd, y")
+                  )
+                ) : (
+                  <span>Pick a date range</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                initialFocus
+                mode="range"
+                defaultMonth={date?.from}
+                selected={date}
+                onSelect={setDate}
+                numberOfMonths={2}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="bg-muted/30">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium">Total Deliveries Made</CardTitle>
+                    <CardTitle className="text-base font-medium">Total Deliveries (Filtered)</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-primary">{totalDeliveries}</p>
@@ -98,7 +192,7 @@ export default function DeliveryReportTab() {
             </Card>
             <Card className="bg-muted/30">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium">Total Value of Deliveries</CardTitle>
+                    <CardTitle className="text-base font-medium">Total Value (Filtered)</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-accent">Rs. {totalDeliveryValue.toFixed(2)}</p>
@@ -108,10 +202,8 @@ export default function DeliveryReportTab() {
 
         <div>
             <h3 className="text-lg font-semibold mb-2">Deliveries by Distributor</h3>
-            {Object.keys(deliveriesByDistributor).length === 0 && !isLoading ? (
-                <p className="text-muted-foreground">No per-distributor data available.</p>
-            ) : Object.keys(deliveriesByDistributor).length === 0 && isLoading ? (
-                 <p className="text-muted-foreground">Loading distributor data...</p>
+            {Object.keys(deliveriesByDistributor).length === 0 ? (
+                <p className="text-muted-foreground text-center py-4">No delivery data found for the selected filters.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>
