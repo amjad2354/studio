@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -23,6 +22,7 @@ export default function AreaManagement() {
   const [editingArea, setEditingArea] = useState<Area | null>(null);
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const fetchAreas = async () => {
@@ -40,6 +40,10 @@ export default function AreaManagement() {
     };
     fetchAreas();
   }, [toast]);
+
+  const filteredAreas = areas.filter(area =>
+    area.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -146,10 +150,21 @@ export default function AreaManagement() {
         </Dialog>
       </CardHeader>
       <CardContent>
-        {areas.length === 0 && !isLoading ? (
+        <div className="mb-4">
+          <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                  placeholder="Search by area name..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-8 w-full md:w-1/3"
+              />
+          </div>
+        </div>
+        {filteredAreas.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No areas found. Add a new area to get started.</p>
+            <p>{areas.length === 0 ? "No areas found. Add a new area to get started." : "No areas found matching your search."}</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -162,7 +177,7 @@ export default function AreaManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {areas.map((area) => (
+              {filteredAreas.map((area) => (
                 <TableRow key={area.id}>
                   <TableCell className="font-mono text-xs">{area.id}</TableCell>
                   <TableCell className="font-medium">{area.name}</TableCell>
