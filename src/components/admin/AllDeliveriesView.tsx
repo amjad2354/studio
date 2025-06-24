@@ -4,23 +4,39 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Truck, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download } from 'lucide-react';
-import type { Delivery } from '@/types';
+import { Truck, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter } from 'lucide-react';
+import type { Delivery, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import BillView from '@/components/distributor/BillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import type { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
+
 export default function AllDeliveriesView() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  const [distributors, setDistributors] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const [selectedBill, setSelectedBill] = useState<Delivery | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+
+  // Filter states
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedDistributor, setSelectedDistributor] = useState('all');
+  const [selectedPaymentType, setSelectedPaymentType] = useState('all');
+  const [date, setDate] = useState<DateRange | undefined>();
+
 
   useEffect(() => {
     const fetchDeliveries = async () => {
@@ -30,14 +46,45 @@ export default function AllDeliveriesView() {
         const deliveriesSnapshot = await getDocs(deliveriesQuery);
         const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));
         setDeliveries(fetchedDeliveries);
+
+        const distQuery = query(collection(db, "users"), where("role", "==", "distributor"));
+        const distributorsSnapshot = await getDocs(distQuery);
+        setDistributors(distributorsSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+
       } catch (error) {
-        console.error("Error fetching deliveries:", error);
-        toast({ title: "Error", description: "Could not fetch deliveries.", variant: "destructive" });
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "Could not fetch deliveries or distributors.", variant: "destructive" });
       }
       setIsLoading(false);
     };
     fetchDeliveries();
   }, [toast]);
+  
+  const filteredDeliveries = deliveries.filter(delivery => {
+    const deliveryDate = new Date(delivery.date);
+    
+    const matchesSearch = searchTerm === '' || 
+                          (delivery.shopName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (delivery.deliveryId || delivery.id).toLowerCase().includes(searchTerm.toLowerCase());
+
+    const matchesDistributor = selectedDistributor === 'all' || delivery.distributorId === selectedDistributor;
+    
+    const matchesPaymentType = selectedPaymentType === 'all' || delivery.paymentType === selectedPaymentType;
+    
+    const fromDate = date?.from ? startOfDay(date.from) : null;
+    const toDate = date?.to ? endOfDay(date.to) : null;
+    let matchesDate = true;
+    if (fromDate && toDate) {
+      matchesDate = isWithinInterval(deliveryDate, { start: fromDate, end: toDate });
+    } else if (fromDate) {
+      matchesDate = isAfter(deliveryDate, fromDate);
+    } else if (toDate) {
+      matchesDate = isBefore(deliveryDate, toDate);
+    }
+
+    return matchesSearch && matchesDistributor && matchesPaymentType && matchesDate;
+  });
+
 
   const handleViewBill = (delivery: Delivery) => {
     setSelectedBill(delivery);
@@ -75,13 +122,79 @@ export default function AllDeliveriesView() {
     <Card className="shadow-lg">
       <CardHeader>
         <CardTitle className="text-2xl font-headline flex items-center"><Truck className="mr-2 h-6 w-6 text-primary" /> All Deliveries Log</CardTitle>
-        <CardDescription>View records of all deliveries made across the system.</CardDescription>
+        <CardDescription>View and filter records of all deliveries made across the system.</CardDescription>
+         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
+          <Input 
+            placeholder="Search by shop or ID..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <Select value={selectedDistributor} onValueChange={setSelectedDistributor}>
+            <SelectTrigger>
+                <User className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Filter by distributor" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all">All Distributors</SelectItem>
+                {distributors.map(d => (
+                    <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          <Select value={selectedPaymentType} onValueChange={setSelectedPaymentType}>
+            <SelectTrigger>
+                <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Filter by payment type" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all">All Payment Types</SelectItem>
+                <SelectItem value="full">Full Payment</SelectItem>
+                <SelectItem value="credit">Credit</SelectItem>
+            </SelectContent>
+          </Select>
+           <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id="date"
+                variant={"outline"}
+                className={cn(
+                  "justify-start text-left font-normal",
+                  !date && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {date?.from ? (
+                  date.to ? (
+                    <>
+                      {format(date.from, "LLL dd, y")} -{" "}
+                      {format(date.to, "LLL dd, y")}
+                    </>
+                  ) : (
+                    format(date.from, "LLL dd, y")
+                  )
+                ) : (
+                  <span>Pick a date range</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                initialFocus
+                mode="range"
+                defaultMonth={date?.from}
+                selected={date}
+                onSelect={setDate}
+                numberOfMonths={2}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
       </CardHeader>
       <CardContent>
-        {deliveries.length === 0 && !isLoading ? (
+        {filteredDeliveries.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             <FileSearch size={48} className="mx-auto mb-2" />
-            <p>No deliveries found in the system.</p>
+            <p>No deliveries found for the selected filters.</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -98,7 +211,7 @@ export default function AllDeliveriesView() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {deliveries.map((delivery) => (
+              {filteredDeliveries.map((delivery) => (
                 <TableRow key={delivery.id}>
                   <TableCell className="font-mono text-xs">{delivery.deliveryId || delivery.id}</TableCell>
                   <TableCell>{new Date(delivery.date).toLocaleDateString()}</TableCell>
