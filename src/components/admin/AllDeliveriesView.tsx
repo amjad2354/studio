@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Truck, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2 } from 'lucide-react';
+import { Truck, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download } from 'lucide-react';
 import type { Delivery } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,8 @@ import BillView from '@/components/distributor/BillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export default function AllDeliveriesView() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -42,6 +44,28 @@ export default function AllDeliveriesView() {
     setIsBillDialogOpen(true);
   };
   
+  const handleDownloadPdf = () => {
+    if (!selectedBill) return;
+    const input = document.getElementById(`bill-${selectedBill.id}`);
+    if (input) {
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`Bill-${selectedBill.deliveryId || selectedBill.id}.pdf`);
+      });
+    }
+  };
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading all deliveries...</p></div>;
   }
@@ -107,7 +131,10 @@ export default function AllDeliveriesView() {
             <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Delivery Bill</DialogTitle>
           </DialogHeader>
           {selectedBill && <BillView delivery={selectedBill} />}
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700 no-print">
+                <Download className="mr-2 h-4 w-4" /> Download PDF
+            </Button>
             <Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90 no-print">
               <Printer className="mr-2 h-4 w-4" /> Print Bill
             </Button>

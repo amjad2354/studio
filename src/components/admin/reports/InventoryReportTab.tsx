@@ -3,11 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PackageSearch, Loader2, Landmark } from 'lucide-react';
+import { PackageSearch, Loader2, Landmark, Download } from 'lucide-react';
 import type { Product } from '@/types';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export default function InventoryReportTab() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -31,17 +34,44 @@ export default function InventoryReportTab() {
     fetchProducts();
   }, [toast]);
 
+  const handleDownloadPdf = () => {
+    const input = document.getElementById('inventory-report-card');
+    if (input) {
+      const buttonToHide = input.querySelector('#download-pdf-button');
+      if (buttonToHide) (buttonToHide as HTMLElement).style.display = 'none';
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        if (buttonToHide) (buttonToHide as HTMLElement).style.display = '';
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save('Inventory_Report.pdf');
+      });
+    }
+  };
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-pulse text-primary" /> <p className="ml-2">Loading inventory report...</p></div>;
   }
 
   return (
-    <Card>
+    <Card id="inventory-report-card">
       <CardHeader>
-        <CardTitle className="text-xl font-headline flex items-center">
-          <PackageSearch className="mr-2 h-5 w-5 text-primary" /> Product Stock Levels
-        </CardTitle>
-        <CardDescription>Overview of stock for products in their assigned stores.</CardDescription>
+        <div className="flex justify-between items-start">
+          <div>
+            <CardTitle className="text-xl font-headline flex items-center">
+              <PackageSearch className="mr-2 h-5 w-5 text-primary" /> Product Stock Levels
+            </CardTitle>
+            <CardDescription>Overview of stock for products in their assigned stores.</CardDescription>
+          </div>
+          <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline">
+            <Download className="mr-2 h-4 w-4" /> Download PDF
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {products.length === 0 ? (

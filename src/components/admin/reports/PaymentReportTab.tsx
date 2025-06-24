@@ -3,11 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DollarSign, TrendingUp, TrendingDown, Loader2 } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Loader2, Download } from 'lucide-react';
 import type { Delivery, Shop } from '@/types';
 import { collection, getDocs, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface PaymentSummary {
   totalPaidFromDeliveries: number;
@@ -16,11 +19,9 @@ interface PaymentSummary {
 }
 
 export default function PaymentReportTab() {
-  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
-  const [shops, setShops] = useState<Shop[]>([]);
+  const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
-  const [summary, setSummary] = useState<PaymentSummary | null>(null);
 
   useEffect(() => {
     const fetchDataAndCalculateSummary = async () => {
@@ -28,13 +29,10 @@ export default function PaymentReportTab() {
       try {
         const deliveriesSnapshot = await getDocs(collection(db, "deliveries"));
         const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));
-        setDeliveries(fetchedDeliveries);
 
         const shopsSnapshot = await getDocs(collection(db, "shops"));
         const fetchedShops = shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop));
-        setShops(fetchedShops);
 
-        // Calculate Summary
         let totalPaid = 0;
         let totalOutstandingOverall = 0;
         const paymentsByShop: Record<string, { paidFromDeliveries: number, currentOutstanding: number }> = {};
@@ -67,6 +65,26 @@ export default function PaymentReportTab() {
     };
     fetchDataAndCalculateSummary();
   }, [toast]);
+  
+  const handleDownloadPdf = () => {
+    const input = document.getElementById('payment-report-card');
+    if (input) {
+      const buttonToHide = input.querySelector('#download-pdf-button');
+      if (buttonToHide) (buttonToHide as HTMLElement).style.display = 'none';
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        if (buttonToHide) (buttonToHide as HTMLElement).style.display = '';
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save('Payment_Receivables_Report.pdf');
+      });
+    }
+  };
 
 
   if (isLoading || !summary) {
@@ -74,12 +92,19 @@ export default function PaymentReportTab() {
   }
 
   return (
-    <Card>
+    <Card id="payment-report-card">
       <CardHeader>
-        <CardTitle className="text-xl font-headline flex items-center">
-          <DollarSign className="mr-2 h-5 w-5 text-primary" /> Payment & Receivables Summary
-        </CardTitle>
-        <CardDescription>Overview of payments and outstanding amounts.</CardDescription>
+        <div className="flex justify-between items-start">
+            <div>
+                <CardTitle className="text-xl font-headline flex items-center">
+                <DollarSign className="mr-2 h-5 w-5 text-primary" /> Payment & Receivables Summary
+                </CardTitle>
+                <CardDescription>Overview of payments and outstanding amounts.</CardDescription>
+            </div>
+             <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline">
+                <Download className="mr-2 h-4 w-4" /> Download PDF
+            </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -116,11 +141,11 @@ export default function PaymentReportTab() {
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {Object.entries(summary.paymentsByShop).map(([shopName, data]) => (
+                    {Object.entries(summary.paymentsByShop).sort(([, a], [, b]) => b.currentOutstanding - a.currentOutstanding).map(([shopName, data]) => (
                         <TableRow key={shopName}>
                         <TableCell className="font-medium">{shopName}</TableCell>
                         <TableCell className="text-right">Rs. {data.paidFromDeliveries.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">Rs. {data.currentOutstanding.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-semibold text-red-600">Rs. {data.currentOutstanding.toFixed(2)}</TableCell>
                         </TableRow>
                     ))}
                     </TableBody>

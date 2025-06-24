@@ -3,11 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Truck, ListChecks, DollarSign, Loader2 } from 'lucide-react';
+import { Truck, Loader2, Download } from 'lucide-react';
 import type { Delivery } from '@/types';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export default function DeliveryReportTab() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -31,6 +34,26 @@ export default function DeliveryReportTab() {
     fetchDeliveries();
   }, [toast]);
 
+  const handleDownloadPdf = () => {
+    const input = document.getElementById('delivery-report-card');
+    if (input) {
+      const buttonToHide = input.querySelector('#download-pdf-button');
+      if (buttonToHide) (buttonToHide as HTMLElement).style.display = 'none';
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        if (buttonToHide) (buttonToHide as HTMLElement).style.display = '';
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save('Delivery_Report.pdf');
+      });
+    }
+  };
+
   const totalDeliveries = deliveries.length;
   const totalDeliveryValue = deliveries.reduce((sum, d) => sum + d.totalAmount, 0);
 
@@ -49,12 +72,19 @@ export default function DeliveryReportTab() {
   }
 
   return (
-    <Card>
+    <Card id="delivery-report-card">
       <CardHeader>
-        <CardTitle className="text-xl font-headline flex items-center">
-          <Truck className="mr-2 h-5 w-5 text-primary" /> Delivery Summary
-        </CardTitle>
-        <CardDescription>Overview of delivery activities.</CardDescription>
+        <div className="flex justify-between items-start">
+          <div>
+            <CardTitle className="text-xl font-headline flex items-center">
+              <Truck className="mr-2 h-5 w-5 text-primary" /> Delivery Summary
+            </CardTitle>
+            <CardDescription>Overview of delivery activities.</CardDescription>
+          </div>
+          <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline">
+            <Download className="mr-2 h-4 w-4" /> Download PDF
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

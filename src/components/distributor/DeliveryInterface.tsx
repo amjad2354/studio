@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { PlusCircle, Trash2, Truck, DollarSign, Printer, Search, ShoppingBag, Store as StoreIcon, Loader2 } from 'lucide-react';
+import { PlusCircle, Trash2, Truck, DollarSign, Printer, Search, ShoppingBag, Store as StoreIcon, Loader2, Download } from 'lucide-react';
 import type { Product, Shop, Store, DeliveryItem, Delivery, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -20,6 +20,8 @@ import { calculateInventory as genAiCalculateInventory } from '@/ai/flows/calcul
 import { collection, getDocs, doc, getDoc, addDoc, updateDoc, runTransaction, Timestamp, where, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import BillView from './BillView';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const deliveryItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
@@ -52,10 +54,10 @@ type DeliveryFormValues = z.infer<typeof deliveryFormSchema>;
 export default function DeliveryInterface() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const [allProductsMasterList, setAllProductsMasterList] = useState<Product[]>([]); // All products from DB
+  const [allProductsMasterList, setAllProductsMasterList] = useState<Product[]>([]); 
   const [shops, setShops] = useState<Shop[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
-  const [productsForSelectedStore, setProductsForSelectedStore] = useState<Product[]>([]); // Products available in selected store
+  const [productsForSelectedStore, setProductsForSelectedStore] = useState<Product[]>([]); 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generatedBill, setGeneratedBill] = useState<Delivery | null>(null);
@@ -290,6 +292,28 @@ export default function DeliveryInterface() {
     }
     setIsSubmitting(false);
   };
+  
+  const handleDownloadPdf = () => {
+    if (!generatedBill) return;
+    const input = document.getElementById(`bill-${generatedBill.id}`);
+    if (input) {
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`Bill-${generatedBill.deliveryId || generatedBill.id}.pdf`);
+      });
+    }
+  };
 
 
   if (isLoading) {
@@ -510,7 +534,10 @@ export default function DeliveryInterface() {
             <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Generated Bill</DialogTitle>
           </DialogHeader>
           {generatedBill && <BillView delivery={generatedBill} />}
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700 no-print">
+              <Download className="mr-2 h-4 w-4" /> Download PDF
+            </Button>
             <Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90 no-print">
               <Printer className="mr-2 h-4 w-4" /> Print Bill
             </Button>
@@ -523,5 +550,3 @@ export default function DeliveryInterface() {
     </>
   );
 }
-
-    
