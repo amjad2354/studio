@@ -106,7 +106,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           errorMessage = "Login failed. Please try again later.";
       }
       toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
-      throw error;
     }
   };
 
@@ -153,7 +152,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } catch (error: any) {
       console.error("Error signing up:", error);
       toast({ title: "Sign Up Failed", description: error.message, variant: "destructive" });
-      throw error;
     }
   };
 
@@ -166,7 +164,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } catch (error: any) {
       console.error("Error signing out:", error);
       toast({ title: "Sign Out Failed", description: error.message, variant: "destructive" });
-      throw error;
     }
   };
 
@@ -188,7 +185,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           errorMessage = "Could not send password reset email. Please try again later.";
       }
       toast({ title: "Password Reset Failed", description: errorMessage, variant: "destructive" });
-      throw error;
     }
   };
 
