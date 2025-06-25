@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -11,9 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Loader2, PlusCircle, ShoppingCart } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, addDoc, query, where, getDocs } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Area } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const shopSchema = z.object({
@@ -35,8 +34,15 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [areas, setAreas] = useState<Area[]>([]);
-  const [isLoadingAreas, setIsLoadingAreas] = useState(true);
+
+  const assignedAreas = React.useMemo(() => {
+    if (!currentUser?.assignedAreaIds || !currentUser?.assignedAreaNames) return [];
+    return currentUser.assignedAreaIds.map((id, index) => ({
+      id,
+      name: currentUser.assignedAreaNames?.[index] || `Area ${id.substring(0, 5)}`,
+    }));
+  }, [currentUser]);
+
 
   const form = useForm<ShopFormValues>({
     resolver: zodResolver(shopSchema),
@@ -50,21 +56,6 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
     },
   });
 
-  useEffect(() => {
-    const fetchAreas = async () => {
-        setIsLoadingAreas(true);
-        try {
-            const areasSnapshot = await getDocs(collection(db, "areas"));
-            setAreas(areasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Area)));
-        } catch (error) {
-            console.error("Error fetching areas:", error);
-            toast({ title: "Error", description: "Could not fetch areas for selection.", variant: "destructive" });
-        }
-        setIsLoadingAreas(false);
-    };
-    fetchAreas();
-  }, [toast]);
-
   const onSubmit: SubmitHandler<ShopFormValues> = async (data) => {
     if (!currentUser) {
       toast({ title: "Error", description: "You must be logged in to add a shop.", variant: "destructive" });
@@ -73,17 +64,12 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
     setIsSubmitting(true);
     
     try {
-        const q = query(collection(db, "shops"), where("name", "==", data.name), where("location", "==", data.location));
-        const existing = await getDocs(q);
-        if (!existing.empty) {
-           toast({ title: "Error", description: `Shop with name "${data.name}" at "${data.location}" already exists.`, variant: "destructive" });
-           setIsSubmitting(false);
-           return;
-       }
+       // Note: The insecure client-side duplicate check has been removed.
+       // Duplicate prevention, if critical, should be handled by a backend function or Firestore security rules.
 
-      const selectedArea = areas.find(a => a.id === data.areaId);
+      const selectedArea = assignedAreas.find(a => a.id === data.areaId);
        if (!selectedArea) {
-         toast({ title: "Error", description: "Invalid area selected.", variant: "destructive" });
+         toast({ title: "Error", description: "Invalid area selected. Please choose from your assigned areas.", variant: "destructive" });
          setIsSubmitting(false);
          return;
        }
@@ -153,14 +139,18 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
                         name="areaId"
                         control={form.control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingAreas}>
+                            <Select onValueChange={field.onChange} value={field.value} disabled={assignedAreas.length === 0}>
                                 <SelectTrigger id="areaId">
-                                    <SelectValue placeholder="Select the shop's area" />
+                                    <SelectValue placeholder="Select from your assigned areas" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {areas.map(area => (
-                                        <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>
-                                    ))}
+                                    {assignedAreas.length > 0 ? (
+                                        assignedAreas.map(area => (
+                                            <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>
+                                        ))
+                                    ) : (
+                                        <div className="p-2 text-sm text-muted-foreground">No areas assigned to you.</div>
+                                    )}
                                 </SelectContent>
                             </Select>
                         )}
@@ -170,7 +160,7 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
             </div>
 
             <div className="flex justify-end pt-4">
-                 <Button type="submit" disabled={isSubmitting || isLoadingAreas} className="bg-primary hover:bg-primary/90">
+                 <Button type="submit" disabled={isSubmitting || assignedAreas.length === 0} className="bg-primary hover:bg-primary/90">
                     {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <PlusCircle className="mr-2 h-5 w-5" />}
                     {isSubmitting ? 'Adding Shop...' : 'Add Shop'}
                 </Button>
