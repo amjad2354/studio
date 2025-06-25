@@ -22,7 +22,7 @@ const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
   pricePerPiece: z.coerce.number().positive("Price must be a positive number"),
   pricePerBox: z.coerce.number().positive("Price must be a positive number"),
-  currentStock: z.coerce.number().int().min(0, "Stock cannot be negative"),
+  stockInBoxes: z.coerce.number().int().min(0, "Stock cannot be negative"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
@@ -48,7 +48,7 @@ export default function ProductManagement() {
       name: "",
       pricePerPiece: 0,
       pricePerBox: 0,
-      currentStock: 0,
+      stockInBoxes: 0,
       description: "",
       category: "",
       sku: "",
@@ -57,6 +57,19 @@ export default function ProductManagement() {
       assignedStoreId: "",
     },
   });
+
+  const { watch, setValue } = form;
+  const pricePerPiece = watch("pricePerPiece");
+  const piecesPerBox = watch("piecesPerBox");
+
+  useEffect(() => {
+    if (pricePerPiece > 0 && piecesPerBox > 0) {
+      setValue("pricePerBox", pricePerPiece * piecesPerBox);
+    } else {
+      setValue("pricePerBox", 0);
+    }
+  }, [pricePerPiece, piecesPerBox, setValue]);
+
 
   useEffect(() => {
     const fetchData = async () => {
@@ -95,7 +108,7 @@ export default function ProductManagement() {
         name: data.name,
         pricePerPiece: data.pricePerPiece,
         pricePerBox: data.pricePerBox,
-        currentStock: data.currentStock,
+        currentStock: data.stockInBoxes * data.piecesPerBox,
         description: data.description || '',
         category: data.category || '',
         sku: data.sku || '',
@@ -138,7 +151,7 @@ export default function ProductManagement() {
       name: product.name,
       pricePerPiece: product.pricePerPiece,
       pricePerBox: product.pricePerBox,
-      currentStock: product.currentStock,
+      stockInBoxes: Math.floor(product.currentStock / (product.piecesPerBox || 1)),
       description: product.description || "",
       category: product.category || "",
       sku: product.sku || "",
@@ -169,7 +182,7 @@ export default function ProductManagement() {
       name: "",
       pricePerPiece: 0,
       pricePerBox: 0,
-      currentStock: 0,
+      stockInBoxes: 0,
       description: "",
       category: "",
       sku: "",
@@ -240,35 +253,36 @@ export default function ProductManagement() {
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
+                  <Label htmlFor="piecesPerBox">Pieces Per Box</Label>
+                  <Input id="piecesPerBox" type="number" {...form.register("piecesPerBox")} placeholder="e.g., 12" />
+                  {form.formState.errors.piecesPerBox && <p className="text-sm text-destructive">{form.formState.errors.piecesPerBox.message}</p>}
+                </div>
+                 <div>
+                  <Label htmlFor="stockInBoxes">Stock (in Boxes)</Label>
+                  <Input id="stockInBoxes" type="number" {...form.register("stockInBoxes")} placeholder="e.g., 100" />
+                  {form.formState.errors.stockInBoxes && <p className="text-sm text-destructive">{form.formState.errors.stockInBoxes.message}</p>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
                   <Label htmlFor="pricePerPiece">Price Per Piece (Rs.)</Label>
                   <Input id="pricePerPiece" type="number" step="0.01" {...form.register("pricePerPiece")} placeholder="e.g., 150.00" />
                   {form.formState.errors.pricePerPiece && <p className="text-sm text-destructive">{form.formState.errors.pricePerPiece.message}</p>}
                 </div>
                 <div>
                   <Label htmlFor="pricePerBox">Price Per Box (Rs.)</Label>
-                  <Input id="pricePerBox" type="number" step="0.01" {...form.register("pricePerBox")} placeholder="e.g., 1800.00" />
+                  <Input id="pricePerBox" type="number" step="0.01" {...form.register("pricePerBox")} placeholder="e.g., 1800.00" readOnly className="bg-muted"/>
                   {form.formState.errors.pricePerBox && <p className="text-sm text-destructive">{form.formState.errors.pricePerBox.message}</p>}
                 </div>
               </div>
-
+              
               <div>
-                  <Label htmlFor="currentStock">Stock in Assigned Store</Label>
-                  <Input id="currentStock" type="number" {...form.register("currentStock")} placeholder="e.g., 100" />
-                  {form.formState.errors.currentStock && <p className="text-sm text-destructive">{form.formState.errors.currentStock.message}</p>}
+                <Label htmlFor="unitOfMeasure">Unit of Measure (for display)</Label>
+                <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., piece, pack" />
+                {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="unitOfMeasure">Unit of Measure</Label>
-                  <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., piece, pack" />
-                  {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
-                </div>
-                <div>
-                  <Label htmlFor="piecesPerBox">Pieces Per Box</Label>
-                  <Input id="piecesPerBox" type="number" {...form.register("piecesPerBox")} placeholder="e.g., 12" />
-                  {form.formState.errors.piecesPerBox && <p className="text-sm text-destructive">{form.formState.errors.piecesPerBox.message}</p>}
-                </div>
-              </div>
+              
               <div>
                 <Label htmlFor="description">Description (Optional)</Label>
                 <Textarea id="description" {...form.register("description")} placeholder="Brief description of the product" />
@@ -303,7 +317,7 @@ export default function ProductManagement() {
                 <TableHead>Pieces/Box</TableHead>
                 <TableHead className="text-right">Piece Price</TableHead>
                 <TableHead className="text-right">Box Price</TableHead>
-                <TableHead className="text-right">Stock</TableHead>
+                <TableHead className="text-right">Stock (Boxes)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -316,7 +330,7 @@ export default function ProductManagement() {
                   <TableCell>{product.piecesPerBox || '-'}</TableCell>
                   <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
-                  <TableCell className="text-right">{product.currentStock}</TableCell>
+                  <TableCell className="text-right">{Math.floor(product.currentStock / (product.piecesPerBox || 1))}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />

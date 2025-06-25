@@ -71,6 +71,16 @@ const orderFormSchema = z.object({
 
 type OrderFormValues = z.infer<typeof orderFormSchema>;
 
+const StockDisplay = ({ stock, piecesPerBox }: { stock?: number, piecesPerBox?: number }) => {
+    if (stock === undefined || piecesPerBox === undefined || piecesPerBox <= 0) {
+        return 'N/A';
+    }
+    const boxes = Math.floor(stock / piecesPerBox);
+    const pieces = stock % piecesPerBox;
+    return `${boxes}b, ${pieces}p`;
+};
+
+
 export default function OrderInterface() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -258,8 +268,15 @@ export default function OrderInterface() {
     // Client-side stock check for immediate feedback
     for (const item of data.items) {
         const product = productsForSelectedStore.find(p => p.id === item.productId);
-        if (!product || item.quantity > product.currentStock) {
-            toast({ title: "Stock Issue", description: `Not enough stock for ${item.productName}. Available: ${product?.currentStock || 0}. Required: ${item.quantity}`, variant: "destructive" });
+        if (!product) {
+            toast({ title: "Error", description: `Product ${item.productName} not found in available products.`, variant: "destructive"});
+            setIsSubmitting(false);
+            return;
+        }
+        const piecesPerBox = product.piecesPerBox || 1;
+        const requestedPieces = item.pricingUnit === 'box' ? item.quantity * piecesPerBox : item.quantity;
+        if (requestedPieces > product.currentStock) {
+            toast({ title: "Stock Issue", description: `Not enough stock for ${item.productName}. Available: ${product.currentStock} pieces. Requested: ${requestedPieces} pieces.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
@@ -491,7 +508,9 @@ export default function OrderInterface() {
                                 )}
                             />
                           </TableCell>
-                           <TableCell className="text-right">{selectedProductInfo?.currentStock ?? 'N/A'}</TableCell>
+                           <TableCell className="text-right">
+                                <StockDisplay stock={selectedProductInfo?.currentStock} piecesPerBox={selectedProductInfo?.piecesPerBox} />
+                           </TableCell>
                           <TableCell>
                             <Controller
                                 name={`items.${index}.quantity`}
@@ -500,16 +519,21 @@ export default function OrderInterface() {
                                     <Input
                                         type="number"
                                         min="1"
-                                        max={selectedProductInfo?.currentStock}
                                         className="text-right"
                                         disabled={!selectedProductInfo}
                                         {...controllerField}
                                         onChange={(e) => {
                                             let quantity = Number(e.target.value) || 0;
-                                            if (selectedProductInfo && quantity > selectedProductInfo.currentStock) {
-                                                toast({ title: "Stock Alert", description: `Only ${selectedProductInfo.currentStock} units of ${selectedProductInfo.name} available. Adjusting quantity.`, variant: "destructive" });
-                                                quantity = selectedProductInfo.currentStock;
-                                                e.target.value = String(quantity);
+                                            if (selectedProductInfo) {
+                                                const piecesPerBox = selectedProductInfo.piecesPerBox || 1;
+                                                const pricingUnit = form.getValues(`items.${index}.pricingUnit`);
+                                                const requestedPieces = pricingUnit === 'box' ? quantity * piecesPerBox : quantity;
+                                                if (requestedPieces > selectedProductInfo.currentStock) {
+                                                    const maxAllowed = Math.floor(selectedProductInfo.currentStock / (pricingUnit === 'box' ? piecesPerBox : 1));
+                                                    toast({ title: "Stock Alert", description: `Max ${maxAllowed} ${pricingUnit}s available. Adjusting quantity.`, variant: "destructive" });
+                                                    quantity = maxAllowed;
+                                                    e.target.value = String(quantity);
+                                                }
                                             }
                                             controllerField.onChange(quantity);
                                             const newTotalPrice = quantity * (item.unitPrice || 0);

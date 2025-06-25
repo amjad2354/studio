@@ -85,10 +85,13 @@ const processOrderFlow = ai.defineFlow(
                 throw new Error(`Product with ID ${item.productId} not found.`);
             }
             const productData = productDoc.data() as Product;
-            if (productData.currentStock < item.quantity) {
-                throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock}, Requested: ${item.quantity}`);
+            const piecesPerBox = productData.piecesPerBox || 1;
+            const piecesRequested = item.pricingUnit === 'box' ? item.quantity * piecesPerBox : item.quantity;
+            
+            if (productData.currentStock < piecesRequested) {
+                throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} pieces, Requested: ${piecesRequested} pieces`);
             }
-            const newStock = productData.currentStock - item.quantity;
+            const newStock = productData.currentStock - piecesRequested;
             productUpdates.push({ ref: productRef, newStock });
         }
 
