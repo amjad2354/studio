@@ -120,13 +120,6 @@ export default function ShopManagement() {
         setShops(shops.map(s => s.id === editingShop.id ? { id: editingShop.id, ...shopData } : s));
         toast({ title: "Success", description: "Shop updated successfully." });
       } else {
-         const q = query(collection(db, "shops"), where("name", "==", formData.name), where("location", "==", formData.location));
-         const existing = await getDocs(q);
-         if (!existing.empty) {
-            toast({ title: "Error", description: `Shop with name "${formData.name}" at "${formData.location}" already exists.`, variant: "destructive" });
-            setIsSubmitting(false);
-            return;
-        }
         const docRef = await addDoc(collection(db, "shops"), shopData);
         setShops([...shops, { id: docRef.id, ...shopData }]);
         toast({ title: "Success", description: "Shop added successfully." });
