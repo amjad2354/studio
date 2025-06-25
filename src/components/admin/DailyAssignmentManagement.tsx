@@ -3,21 +3,42 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PlusCircle, Edit3, Trash2, Route, ClipboardList, Search, Loader2, Calendar as CalendarIcon, User, UserSquare } from 'lucide-react';
-import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment } from '@/types';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download } from 'lucide-react';
+import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { format, isValid, startOfDay } from "date-fns";
+import { format, isValid, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, Timestamp, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import html2canvas from 'html2canvas';
+
+type ReportType = 'loadsheet' | 'billing';
+interface LoadsheetData {
+    productName: string;
+    boxes: number;
+    pieces: number;
+}
+interface BillingData {
+    orders: Order[];
+    totals: {
+        subtotal: number;
+        discount: number;
+        totalAmount: number;
+        amountPaid: number;
+        outstanding: number;
+    }
+}
+
 
 export default function DailyAssignmentManagement() {
   const [bookerAssignments, setBookerAssignments] = useState<DailyAssignment[]>([]);
@@ -25,6 +46,7 @@ export default function DailyAssignmentManagement() {
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [salesmen, setSalesmen] = useState<Salesman[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -47,15 +69,26 @@ export default function DailyAssignmentManagement() {
     assignedOrderBookerIds: []
   });
 
+  // State for Reports Dialog
+  const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
+  const [isReportLoading, setIsReportLoading] = useState(false);
+  const [reportData, setReportData] = useState<{
+    type: ReportType | null;
+    data: any;
+    assignment: SalesmanAssignment | null;
+  }>({ type: null, data: null, assignment: null });
+
+
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap] = await Promise.all([
+      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap] = await Promise.all([
         getDocs(collection(db, "assignments")),
         getDocs(collection(db, "salesmanAssignments")),
         getDocs(collection(db, "users")),
         getDocs(collection(db, "areas")),
         getDocs(collection(db, "salesmen")),
+        getDocs(collection(db, "products")),
       ]);
 
       setBookerAssignments(bookerAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment)));
@@ -63,6 +96,7 @@ export default function DailyAssignmentManagement() {
       setOrderBookers(usersSnap.docs.filter(d => d.data().role === 'order booker').map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
       setAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
       setSalesmen(salesmenSnap.docs.map(s => ({ id: s.id, ...s.data() } as Salesman)));
+      setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -198,80 +232,178 @@ export default function DailyAssignmentManagement() {
     });
   };
 
+  // --- Report Generation Logic ---
+  const handleViewReport = async (assignment: SalesmanAssignment, type: ReportType) => {
+      setIsReportLoading(true);
+      setIsReportDialogOpen(true);
+      setReportData({ type, data: null, assignment });
+      
+      try {
+        const startDate = new Date(assignment.date);
+        const endDate = endOfDay(startDate);
+
+        const ordersQuery = query(
+          collection(db, "orders"),
+          where("orderBookerId", "in", assignment.assignedOrderBookerIds),
+          where("date", ">=", startDate.toISOString()),
+          where("date", "<", endDate.toISOString())
+        );
+        const ordersSnapshot = await getDocs(ordersQuery);
+        const relevantOrders = ordersSnapshot.docs.map(d => d.data() as Order);
+
+        if (relevantOrders.length === 0) {
+            toast({ title: "No Data", description: "No orders found for this assignment's date and order bookers." });
+            setReportData({ type, data: type === 'loadsheet' ? [] : { orders: [], totals: {} }, assignment });
+            setIsReportLoading(false);
+            return;
+        }
+
+        if (type === 'loadsheet') {
+            const productLoad: Record<string, { productName: string, totalPieces: number }> = {};
+            relevantOrders.forEach(order => {
+                order.items.forEach(item => {
+                    const productInfo = products.find(p => p.id === item.productId);
+                    if (productInfo) {
+                        const pieces = item.pricingUnit === 'box'
+                            ? item.quantity * (productInfo.piecesPerBox || 1)
+                            : item.quantity;
+                        
+                        if (!productLoad[item.productId]) {
+                            productLoad[item.productId] = { productName: item.productName, totalPieces: 0 };
+                        }
+                        productLoad[item.productId].totalPieces += pieces;
+                    }
+                });
+            });
+
+            const loadSheetData: LoadsheetData[] = Object.values(productLoad).map(load => {
+                const productInfo = products.find(p => p.name === load.productName);
+                const piecesPerBox = productInfo?.piecesPerBox || 1;
+                return {
+                    productName: load.productName,
+                    boxes: Math.floor(load.totalPieces / piecesPerBox),
+                    pieces: load.totalPieces % piecesPerBox,
+                };
+            }).filter(item => item.boxes > 0 || item.pieces > 0);
+            setReportData({ type, data: loadSheetData, assignment });
+        } else if (type === 'billing') {
+            const totals = relevantOrders.reduce((acc, order) => {
+                acc.subtotal += order.subtotal;
+                acc.discount += order.discount || 0;
+                acc.totalAmount += order.totalAmount;
+                acc.amountPaid += order.amountPaid || 0;
+                acc.outstanding += order.outstandingAmountForThisOrder || 0;
+                return acc;
+            }, { subtotal: 0, discount: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
+
+            setReportData({ type, data: { orders: relevantOrders, totals }, assignment });
+        }
+      } catch (e) {
+          toast({ title: "Error", description: "Failed to generate report.", variant: "destructive" });
+          setIsReportDialogOpen(false);
+      }
+      setIsReportLoading(false);
+  }
+
+  const handleDownloadPdf = () => {
+    const input = document.getElementById('report-content');
+    if (!input || !reportData.assignment) return;
+    
+    const elementsToHide = input.querySelectorAll('.no-print');
+    elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+
+    html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`${reportData.type}_${reportData.assignment.salesmanName}_${format(new Date(reportData.assignment.date), 'yyyy-MM-dd')}.pdf`);
+    });
+  };
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading assignments...</p></div>;
   }
 
   return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <CardTitle className="text-2xl font-headline flex items-center"><Route className="mr-2 h-6 w-6 text-primary" /> Daily Assignments</CardTitle>
-        <CardDescription>Assign duties to order bookers and salesmen for daily routes.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Tabs defaultValue="booker">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="booker">Order Booker Duty</TabsTrigger>
-            <TabsTrigger value="salesman">Salesman Duty</TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="booker" className="mt-4">
-            <div className="flex justify-end mb-4">
-              <Button onClick={openNewBookerDialog} className="bg-accent hover:bg-accent/90">
-                <PlusCircle className="mr-2 h-5 w-5" /> Assign Order Booker
-              </Button>
-            </div>
-            {bookerAssignments.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4">No order booker assignments found.</p>
-            ) : (
-              <Table>
-                <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {bookerAssignments.map((a) => (
-                    <TableRow key={a.id}>
-                      <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
-                      <TableCell>{a.orderBookerName}</TableCell>
-                      <TableCell>{a.areaName}</TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button variant="outline" size="icon" onClick={() => handleBookerEdit(a)}><Edit3 className="h-4 w-4" /></Button>
-                        <Button variant="destructive" size="icon" onClick={() => handleBookerDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </TabsContent>
+    <>
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-2xl font-headline flex items-center"><Route className="mr-2 h-6 w-6 text-primary" /> Daily Assignments</CardTitle>
+          <CardDescription>Assign duties to order bookers and salesmen for daily routes.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="booker">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="booker">Order Booker Duty</TabsTrigger>
+              <TabsTrigger value="salesman">Salesman Duty</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="booker" className="mt-4">
+              <div className="flex justify-end mb-4">
+                <Button onClick={openNewBookerDialog} className="bg-accent hover:bg-accent/90">
+                  <PlusCircle className="mr-2 h-5 w-5" /> Assign Order Booker
+                </Button>
+              </div>
+              {bookerAssignments.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">No order booker assignments found.</p>
+              ) : (
+                <Table>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {bookerAssignments.map((a) => (
+                      <TableRow key={a.id}>
+                        <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
+                        <TableCell>{a.orderBookerName}</TableCell>
+                        <TableCell>{a.areaName}</TableCell>
+                        <TableCell className="text-right space-x-2">
+                          <Button variant="outline" size="icon" onClick={() => handleBookerEdit(a)}><Edit3 className="h-4 w-4" /></Button>
+                          <Button variant="destructive" size="icon" onClick={() => handleBookerDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </TabsContent>
 
-          <TabsContent value="salesman" className="mt-4">
-            <div className="flex justify-end mb-4">
-              <Button onClick={openNewSalesmanDialog} className="bg-accent hover:bg-accent/90">
-                <PlusCircle className="mr-2 h-5 w-5" /> Assign Salesman
-              </Button>
-            </div>
-            {salesmanAssignments.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4">No salesman assignments found.</p>
-            ) : (
-              <Table>
-                <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {salesmanAssignments.map((a) => (
-                    <TableRow key={a.id}>
-                      <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
-                      <TableCell>{a.salesmanName}</TableCell>
-                      <TableCell>{a.assignedOrderBookerNames.join(', ')}</TableCell>
-                       <TableCell className="text-right space-x-2">
-                        <Button variant="outline" size="icon" onClick={() => handleSalesmanEdit(a)}><Edit3 className="h-4 w-4" /></Button>
-                        <Button variant="destructive" size="icon" onClick={() => handleSalesmanDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </TabsContent>
-        </Tabs>
-      </CardContent>
+            <TabsContent value="salesman" className="mt-4">
+              <div className="flex justify-end mb-4">
+                <Button onClick={openNewSalesmanDialog} className="bg-accent hover:bg-accent/90">
+                  <PlusCircle className="mr-2 h-5 w-5" /> Assign Salesman
+                </Button>
+              </div>
+              {salesmanAssignments.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">No salesman assignments found.</p>
+              ) : (
+                <Table>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {salesmanAssignments.map((a) => (
+                      <TableRow key={a.id}>
+                        <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
+                        <TableCell>{a.salesmanName}</TableCell>
+                        <TableCell>{a.assignedOrderBookerNames.join(', ')}</TableCell>
+                         <TableCell className="text-right space-x-2">
+                          <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'loadsheet')}><ClipboardList className="mr-2 h-4 w-4"/>Loadsheet</Button>
+                          <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'billing')}><FileBarChart2 className="mr-2 h-4 w-4"/>Billing</Button>
+                          <Button variant="outline" size="icon" onClick={() => handleSalesmanEdit(a)}><Edit3 className="h-4 w-4" /></Button>
+                          <Button variant="destructive" size="icon" onClick={() => handleSalesmanDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
 
       {/* Order Booker Assignment Dialog */}
       <Dialog open={isBookerDialogOpen} onOpenChange={setIsBookerDialogOpen}>
@@ -312,6 +444,74 @@ export default function DailyAssignmentManagement() {
           <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleSalesmanFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+
+      {/* Report Dialog */}
+      <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>
+              {reportData.type === 'loadsheet' ? 'Loadsheet for ' : 'Billing Summary for '}
+              {reportData.assignment?.salesmanName} on {reportData.assignment ? format(new Date(reportData.assignment.date), 'PPP') : ''}
+            </DialogTitle>
+          </DialogHeader>
+          <div id="report-content" className="p-4 bg-white text-black max-h-[70vh] overflow-y-auto">
+            {isReportLoading ? (
+              <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
+            ) : (
+              <>
+                {reportData.type === 'loadsheet' && (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Product Name</TableHead><TableHead className="text-right">Boxes</TableHead><TableHead className="text-right">Pieces</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {(reportData.data as LoadsheetData[]).length === 0 ? (
+                          <TableRow><TableCell colSpan={3} className="text-center h-24">No load data.</TableCell></TableRow>
+                      ) : (reportData.data as LoadsheetData[]).map((item, i) => (
+                        <TableRow key={i}><TableCell>{item.productName}</TableCell><TableCell className="text-right">{item.boxes}</TableCell><TableCell className="text-right">{item.pieces}</TableCell></TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+
+                {reportData.type === 'billing' && (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Discount</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Paid</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                       {(reportData.data.orders as Order[]).length === 0 ? (
+                          <TableRow><TableCell colSpan={7} className="text-center h-24">No billing data.</TableCell></TableRow>
+                       ) : (reportData.data.orders as Order[]).map((order) => (
+                        <TableRow key={order.id}>
+                          <TableCell>{order.shopName}</TableCell>
+                          <TableCell>{order.orderBookerName}</TableCell>
+                          <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {order.discount.toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {order.amountPaid.toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {order.outstandingAmountForThisOrder.toFixed(2)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                     <TableFooter>
+                      <TableRow className="font-bold">
+                          <TableCell colSpan={2}>Total</TableCell>
+                          <TableCell className="text-right">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {(reportData.data.totals.discount || 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                      </TableRow>
+                     </TableFooter>
+                  </Table>
+                )}
+              </>
+            )}
+          </div>
+          <DialogFooter className="no-print">
+            <Button onClick={handleDownloadPdf} variant="secondary" disabled={isReportLoading || !reportData.data}><Download className="mr-2 h-4 w-4"/>Download PDF</Button>
+            <Button onClick={() => window.print()} disabled={isReportLoading || !reportData.data}><Printer className="mr-2 h-4 w-4"/>Print</Button>
+            <DialogClose asChild><Button variant="outline">Close</Button></DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
