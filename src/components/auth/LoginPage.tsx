@@ -59,38 +59,25 @@ export default function LoginPage() {
 
   const onLoginSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
-    try {
-      await signIn(data.email, data.password);
-      // AuthProvider handles success toast
-    } catch (error) {
-      // AuthProvider handles error toast
-    }
+    await signIn(data.email, data.password);
     setIsLoading(false);
   };
 
   const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
-    try {
-      // For order booker role, assignedStoreId would be null/undefined initially.
-      // Admin would assign it later if this simplified signup is used.
-      await signUp(data.email, data.password, data.displayName, data.role as UserRole);
-      // AuthProvider handles success toast
-      // Consider redirecting or changing view on successful signup
-      setActiveTab("login"); // Switch to login tab after successful signup
-    } catch (error: any) {
-      // AuthProvider handles error toast
-    }
+    await signUp(data.email, data.password, data.displayName, data.role as UserRole);
     setIsLoading(false);
+    // On successful signup, AuthProvider will show a toast and update the user state.
+    // We can switch the user to the login tab.
+    const errors = signupForm.formState.errors;
+    if (Object.keys(errors).length === 0) {
+      setActiveTab("login"); 
+    }
   };
 
   const onResetPasswordSubmit = async (data: ResetPasswordFormValues) => {
     setIsLoading(true);
-    try {
-      await sendPasswordResetEmail(data.email);
-      // AuthProvider handles success toast for password reset email
-    } catch (error: any) {
-      // AuthProvider handles error toast
-    }
+    await sendPasswordResetEmail(data.email);
     setIsLoading(false);
   };
 
@@ -123,7 +110,8 @@ export default function LoginPage() {
                   {loginForm.formState.errors.password && <p className="text-sm text-destructive">{loginForm.formState.errors.password.message}</p>}
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  <LogIn className="mr-2" /> {isLoading ? 'Logging in...' : 'Login'}
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2" />}
+                  {isLoading ? 'Logging in...' : 'Login'}
                 </Button>
               </form>
             </TabsContent>
@@ -161,7 +149,8 @@ export default function LoginPage() {
                   {signupForm.formState.errors.role && <p className="text-sm text-destructive">{signupForm.formState.errors.role.message}</p>}
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  <UserPlus className="mr-2" /> {isLoading ? 'Signing Up...' : 'Sign Up'}
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2" />}
+                  {isLoading ? 'Signing Up...' : 'Sign Up'}
                 </Button>
               </form>
             </TabsContent>
@@ -181,7 +170,8 @@ export default function LoginPage() {
                   {resetPasswordForm.formState.errors.email && <p className="text-sm text-destructive">{resetPasswordForm.formState.errors.email.message}</p>}
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                 <KeyRound className="mr-2" /> {isLoading ? 'Sending...' : 'Send Reset Link'}
+                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2" />}
+                 {isLoading ? 'Sending...' : 'Send Reset Link'}
                 </Button>
                 <Button variant="link" onClick={() => setActiveTab("login")} className="w-full">
                   Back to Login
