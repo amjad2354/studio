@@ -5,20 +5,19 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search, KeyRound, Loader2, ShieldCheck, Briefcase } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search, KeyRound, Loader2, ShieldCheck, Briefcase, UserCog } from 'lucide-react';
 import type { UserProfile, Store, Area, UserRole } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, setDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
-const initialFormData: Omit<UserProfile, 'uid' | 'assignedStoreName' | 'assignedAreaNames' | 'photoURL'> & { password?: string} = {
+const initialFormData: Omit<UserProfile, 'uid' | 'assignedStoreName' | 'assignedAreaNames' | 'photoURL'> = {
     displayName: "",
     email: "",
-    // password: "", // Password field removed for adding new users, as Auth user creation is separate.
-    role: 'order booker', // Default role
+    role: 'order booker',
     assignedStoreId: null,
     assignedAreaIds: []
 };
@@ -86,32 +85,22 @@ export default function OrderBookerManagement() {
   };
 
   const handleSubmit = async () => {
+    if (!editingUser) {
+        toast({ title: "Error", description: "No user selected for editing.", variant: "destructive" });
+        return;
+    }
     if (!formData.displayName || !formData.email || !formData.role) {
       toast({ title: "Validation Error", description: "Name, email, and role are required.", variant: "destructive" });
       return;
     }
-    // Password validation only if editing and password is provided
-    if (editingUser && formData.password && formData.password.length < 6) {
-        toast({ title: "Validation Error", description: "Password must be at least 6 characters long if you choose to set it.", variant: "destructive" });
-        return;
-    }
 
     setIsSubmitting(true);
     
-    let userProfileData: Omit<UserProfile, 'uid' | 'photoURL'> & { password?: string } = {
+    let userProfileData: Partial<UserProfile> = {
       displayName: formData.displayName,
       email: formData.email,
       role: formData.role,
-      assignedStoreId: null,
-      assignedStoreName: '',
-      assignedAreaIds: [],
-      assignedAreaNames: [],
     };
-    // Only include password in data if editing and it's provided
-    if (editingUser && formData.password) {
-        userProfileData.password = formData.password;
-    }
-
 
     if (formData.role === 'order booker') {
       const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
@@ -123,60 +112,27 @@ export default function OrderBookerManagement() {
         assignedAreaIds: formData.assignedAreaIds || [],
         assignedAreaNames: selectedAreas.map(a => a.name),
       };
+    } else {
+        userProfileData = {
+            ...userProfileData,
+            assignedStoreId: null,
+            assignedStoreName: '',
+            assignedAreaIds: [],
+            assignedAreaNames: [],
+        }
     }
 
 
     try {
-      if (editingUser) {
-        // For editing, password in formData is for the Firestore document's 'password' field (if used for anything)
-        // It does NOT change the Firebase Auth password.
-        const updateData = { ...userProfileData };
-        if (!formData.password) { // If password field is empty during edit, don't include it in the update
-            delete updateData.password;
-        }
-
         const userDocRef = doc(db, "users", editingUser.uid);
-        await updateDoc(userDocRef, updateData);
+        await updateDoc(userDocRef, userProfileData);
         
-        setOrderBookers(prev => {
-            if (updateData.role === 'order booker') {
-                const existing = prev.find(d => d.uid === editingUser.uid);
-                if (existing) {
-                    return prev.map(d => d.uid === editingUser.uid ? { ...d, ...updateData, uid: editingUser.uid } : d);
-                } else { 
-                    return [...prev, { ...updateData, uid: editingUser.uid } as UserProfile];
-                }
-            } else { 
-                return prev.filter(d => d.uid !== editingUser.uid);
-            }
-        });
+        setOrderBookers(prev => prev.map(d => d.uid === editingUser.uid ? { ...d, ...userProfileData } : d));
+        
         toast({ title: "Success", description: "User profile updated successfully." });
-
-      } else { // Adding new user profile (Firestore record only)
-        const q = query(collection(db, "users"), where("email", "==", formData.email));
-        const existing = await getDocs(q);
-        if (!existing.empty) {
-            toast({ title: "Error", description: `A user profile with email "${formData.email}" already exists in Firestore.`, variant: "destructive" });
-            setIsSubmitting(false);
-            return;
-        }
-        // This adds a Firestore document. It does NOT create a Firebase Auth user.
-        // The password field from initialFormData is not used here for 'add new' case.
-        const { password, ...profileDataForAdd } = userProfileData; // Explicitly remove password for addDoc
-        
-        const docRef = await addDoc(collection(db, "users"), profileDataForAdd);
-        if (profileDataForAdd.role === 'order booker') {
-            setOrderBookers(prev => [...prev, { ...profileDataForAdd, uid: docRef.id } as UserProfile]);
-        }
-        toast({ 
-            title: "Firestore Profile Record Added", 
-            description: `Profile for ${profileDataForAdd.email} added to Firestore. The user must still sign up via the main application page to create their login account.`,
-            duration: 7000,
-        });
-      }
-      setFormData(initialFormData);
-      setEditingUser(null);
-      setIsDialogOpen(false);
+        setFormData(initialFormData);
+        setEditingUser(null);
+        setIsDialogOpen(false);
     } catch (error: any) {
       console.error("Error saving user profile to Firestore:", error);
       toast({ title: "Firestore Error", description: `Could not save user profile: ${error.message}. This might be due to security rules.`, variant: "destructive" });
@@ -189,7 +145,6 @@ export default function OrderBookerManagement() {
     setFormData({
       displayName: user.displayName || "",
       email: user.email || "",
-      password: "", // Don't prefill password, it's for the Firestore doc field if used.
       role: user.role || 'order booker',
       assignedStoreId: user.assignedStoreId || null,
       assignedAreaIds: user.assignedAreaIds || []
@@ -198,7 +153,7 @@ export default function OrderBookerManagement() {
   };
 
   const handleDelete = async (userId: string) => {
-    if (!confirm("Are you sure you want to delete this user's profile from Firestore? This does not delete their auth account.")) return;
+    if (!confirm("Are you sure you want to delete this user's profile from Firestore? This does not delete their auth account and can cause issues. It's usually better to disable accounts.")) return;
     setIsSubmitting(true);
     try {
       await deleteDoc(doc(db, "users", userId));
@@ -210,13 +165,7 @@ export default function OrderBookerManagement() {
     }
     setIsSubmitting(false);
   };
-
-  const openAddDialog = () => {
-    setEditingUser(null);
-    setFormData(initialFormData); // This already omits password
-    setIsDialogOpen(true);
-  };
-
+  
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order bookers...</p></div>;
   }
@@ -226,17 +175,12 @@ export default function OrderBookerManagement() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><Users2 className="mr-2 h-6 w-6 text-primary" /> Order Booker Management</CardTitle>
-          <CardDescription>Manage order booker profiles in Firestore. Users create their own login accounts via the sign-up page.</CardDescription>
+          <CardDescription>Edit roles and assignments for existing order bookers. New users must be created via the Pending Approvals page.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={openAddDialog} className="bg-accent hover:bg-accent/90">
-              <PlusCircle className="mr-2 h-5 w-5" /> Add New User Profile
-            </Button>
-          </DialogTrigger>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle className="font-headline flex items-center"><UserPlus className="mr-2 h-6 w-6 text-primary"/>{editingUser ? 'Edit User Profile' : 'Add New User Profile (Firestore Record)'}</DialogTitle>
+              <DialogTitle className="font-headline flex items-center"><UserCog className="mr-2 h-6 w-6 text-primary"/>Edit User Profile</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
@@ -248,26 +192,6 @@ export default function OrderBookerManagement() {
                 <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="e.g., contact@johndoe.com" disabled={!!editingUser} />
                  {editingUser && <p className="text-xs text-muted-foreground mt-1">Email cannot be changed for existing profiles.</p>}
               </div>
-              {editingUser && (
-                <div>
-                  <Label htmlFor="password">Password Field (Firestore Profile)</Label>
-                  <div className="relative">
-                    <KeyRound className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="password"
-                      name="password"
-                      type="password"
-                      value={formData.password || ""}
-                      onChange={handleInputChange}
-                      placeholder="Leave blank if no change to this field"
-                      className="pl-8"
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    This field in Firestore is separate from the user's actual login password.
-                  </p>
-                </div>
-              )}
               <div>
                 <Label htmlFor="role">Role</Label>
                 <Select value={formData.role || 'order booker'} onValueChange={(value: UserRole) => handleRoleChange(value)}>
@@ -319,8 +243,8 @@ export default function OrderBookerManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingUser ? 'Saving Profile...' : 'Add Profile Record...')}
-                {isSubmitting ? '' : (editingUser ? 'Save Changes' : 'Add Profile Record to Firestore')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : 'Saving Profile...'}
+                {isSubmitting ? '' : 'Save Changes'}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -330,7 +254,7 @@ export default function OrderBookerManagement() {
         {orderBookers.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No order bookers found. Users sign up with the 'order booker' role to appear here.</p>
+            <p>No order bookers found. New users must be approved to appear here.</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -369,5 +293,3 @@ export default function OrderBookerManagement() {
     </Card>
   );
 }
-
-    

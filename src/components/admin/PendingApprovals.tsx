@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, getDocs, doc, deleteDoc, query, orderBy, where } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, query, orderBy, where, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth'; // For calling signUp
 
@@ -86,7 +86,12 @@ export default function PendingApprovals() {
     try {
       const selectedStore = stores.find(s => s.id === approvalFormData.assignedStoreId);
       
-      // Use the signUp function from AuthProvider
+      // First, update the status of the request to 'approved'. This happens while the admin is still logged in.
+      const pendingDocRef = doc(db, "pendingSignups", selectedSignup.id);
+      await updateDoc(pendingDocRef, { status: 'approved' });
+      
+      // Then, use the signUp function from AuthProvider to create the auth user and their firestore doc.
+      // This will cause the admin to be logged out and the new user logged in.
       await authContext.signUp(
         selectedSignup.email,
         approvalFormData.temporaryPassword,
@@ -96,7 +101,8 @@ export default function PendingApprovals() {
         selectedSignup.role === 'order booker' ? selectedStore?.name : undefined
       );
       
-      await deleteDoc(doc(db, "pendingSignups", selectedSignup.id));
+      // The pending request is now 'approved' and will no longer be fetched by the query.
+      // We optimistically remove it from the local state to update the UI immediately.
       setPendingSignups(prev => prev.filter(s => s.id !== selectedSignup.id));
       
       toast({ 
@@ -105,11 +111,16 @@ export default function PendingApprovals() {
         duration: 15000, // Longer duration for important message
         variant: "default",
       });
+
       setIsReviewDialogOpen(false);
       setSelectedSignup(null);
+
     } catch (error: any) {
       console.error("Error approving user:", error);
-      // Check if error is from signUp (e.g., email already exists in auth)
+      // Revert status on failure if possible, though the user might have been created.
+      const pendingDocRef = doc(db, "pendingSignups", selectedSignup.id);
+      await updateDoc(pendingDocRef, { status: 'pending' }).catch(revertError => console.error("Failed to revert status:", revertError));
+      
       if (error.message.includes("auth/email-already-in-use")) {
           toast({ title: "Approval Failed", description: "This email is already registered as an active user. You may need to delete the pending request if the user already exists.", variant: "destructive", duration: 7000 });
       } else {
@@ -119,12 +130,14 @@ export default function PendingApprovals() {
     setIsProcessing(false);
   };
 
-  const handleReject = async (signupId: string) => {
+  const handleReject = async (signup: PendingSignup) => {
     if (!confirm("Are you sure you want to reject this sign-up request?")) return;
     setIsProcessing(true);
     try {
-      await deleteDoc(doc(db, "pendingSignups", signupId));
-      setPendingSignups(prev => prev.filter(s => s.id !== signupId));
+      // Rejection can either delete the document or update status to 'rejected'.
+      // Deleting is cleaner if you don't need a rejection history.
+      await deleteDoc(doc(db, "pendingSignups", signup.id));
+      setPendingSignups(prev => prev.filter(s => s.id !== signup.id));
       toast({ title: "Request Rejected", description: "Sign-up request has been rejected and removed." });
     } catch (error) {
       console.error("Error rejecting request:", error);
@@ -176,7 +189,7 @@ export default function PendingApprovals() {
                     <Button variant="outline" size="sm" onClick={() => handleReview(signup)} disabled={isProcessing}>
                       Review
                     </Button>
-                    <Button variant="destructive" size="sm" onClick={() => handleReject(signup.id)} disabled={isProcessing}>
+                    <Button variant="destructive" size="sm" onClick={() => handleReject(signup)} disabled={isProcessing}>
                       <XCircle className="mr-1 h-4 w-4" /> Reject
                     </Button>
                   </TableCell>

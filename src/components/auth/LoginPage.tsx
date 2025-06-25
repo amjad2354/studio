@@ -14,6 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Building, LogIn, UserPlus, KeyRound, Loader2 } from 'lucide-react';
 import type { UserRole } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { addDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 
 const loginSchema = z.object({
@@ -37,7 +39,8 @@ type SignupFormValues = z.infer<typeof signupSchema>;
 type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export default function LoginPage() {
-  const { signIn, signUp, sendPasswordResetEmail } = useAuth();
+  const { signIn, sendPasswordResetEmail } = useAuth();
+  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
 
@@ -64,12 +67,42 @@ export default function LoginPage() {
 
   const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
-    await signUp(data.email, data.password, data.displayName, data.role as UserRole);
-    // On successful signup, AuthProvider will show a toast and update the user state.
-    // We can switch the user to the login tab.
-    const errors = signupForm.formState.errors;
-    if (Object.keys(errors).length === 0) {
-      setActiveTab("login"); 
+    try {
+        const userQuery = query(collection(db, "users"), where("email", "==", data.email));
+        const pendingQuery = query(collection(db, "pendingSignups"), where("email", "==", data.email), where("status", "==", "pending"));
+
+        const userSnap = await getDocs(userQuery);
+        const pendingSnap = await getDocs(pendingQuery);
+
+        if (!userSnap.empty) {
+            toast({ title: "Sign Up Failed", description: "An account with this email already exists.", variant: "destructive" });
+            setIsLoading(false);
+            return;
+        }
+
+        if (!pendingSnap.empty) {
+            toast({ title: "Request Pending", description: "A sign-up request for this email is already pending approval.", variant: "destructive" });
+            setIsLoading(false);
+            return;
+        }
+        
+        // Add to pendingSignups collection instead of creating a user directly
+        await addDoc(collection(db, "pendingSignups"), {
+            displayName: data.displayName,
+            email: data.email,
+            role: data.role,
+            // We DO NOT save the password. The admin will set a temporary one.
+            requestedAt: new Date().toISOString(),
+            status: 'pending'
+        });
+        
+        toast({ title: "Request Sent", description: "Your sign-up request has been sent for admin approval. You will be notified once it is reviewed." });
+        setActiveTab("login"); // Switch back to login
+        signupForm.reset();
+
+    } catch (error: any) {
+        console.error("Error creating signup request:", error);
+        toast({ title: "Sign Up Failed", description: "Could not send sign-up request. Please try again.", variant: "destructive" });
     }
     setIsLoading(false);
   };
@@ -149,7 +182,7 @@ export default function LoginPage() {
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2" />}
-                  {isLoading ? 'Signing Up...' : 'Sign Up'}
+                  {isLoading ? 'Sending Request...' : 'Request Sign Up'}
                 </Button>
               </form>
             </TabsContent>

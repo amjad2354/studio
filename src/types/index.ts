@@ -91,6 +91,16 @@ export interface Order {
   outstandingAmountForThisOrder: number;
 }
 
+export interface PendingSignup {
+  id: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  requestedAt: string; // ISO String
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+
 // For Reports
 export interface InventoryReportItem { 
   productId: string;
