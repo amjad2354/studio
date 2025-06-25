@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ShoppingCart, ShoppingBag, BarChart3, UserCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -57,29 +57,29 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
             outstandingSum += doc.data().outstandingAmount || 0;
         });
         
-        // Orders Today
+        // Orders Today (Optimized Query)
         const today = new Date();
         today.setHours(0,0,0,0);
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
 
-        const allMyOrdersQuery = query(collection(db, "orders"), where("orderBookerId", "==", currentUser.uid));
-        const allMyOrdersSnap = await getDocs(allMyOrdersQuery);
-
-        const ordersTodayCount = allMyOrdersSnap.docs.filter(doc => {
-          const orderDate = new Date(doc.data().date);
-          return orderDate >= today && orderDate < tomorrow;
-        }).length;
+        const ordersTodayQuery = query(
+            collection(db, "orders"), 
+            where("orderBookerId", "==", currentUser.uid),
+            where("date", ">=", today.toISOString()),
+            where("date", "<", tomorrow.toISOString())
+        );
+        const ordersTodaySnap = await getCountFromServer(ordersTodayQuery);
 
         setStats({
           myShopsCount: shopsSnap.size,
           totalOutstanding: outstandingSum,
-          ordersToday: ordersTodayCount,
+          ordersToday: ordersTodaySnap.data().count,
         });
 
       } catch (error) {
         console.error("Error fetching order booker overview stats:", error);
-        toast({ title: "Error", description: "Could not fetch your dashboard statistics.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch your dashboard statistics. This may require a database index to be created.", variant: "destructive" });
       }
       setIsLoading(false);
     };
