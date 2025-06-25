@@ -1,11 +1,10 @@
-
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search, KeyRound, Loader2, ShieldCheck, Briefcase, UserCog } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search, Loader2, ShieldCheck, Briefcase, UserCog } from 'lucide-react';
 import type { UserProfile, Store, Area, UserRole } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -13,13 +12,15 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { collection, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/useAuth';
 
-const initialFormData: Omit<UserProfile, 'uid' | 'assignedStoreName' | 'assignedAreaNames' | 'photoURL'> = {
+const initialFormData = {
     displayName: "",
     email: "",
-    role: 'order booker',
-    assignedStoreId: null,
-    assignedAreaIds: []
+    password: "",
+    role: 'order booker' as UserRole,
+    assignedStoreId: null as string | null,
+    assignedAreaIds: [] as string[]
 };
 
 const NO_STORE_VALUE = "---no-store-assigned---";
@@ -34,28 +35,30 @@ export default function OrderBookerManagement() {
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
+  const { createUser } = useAuth();
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const usersQuery = query(collection(db, "users"), where("role", "in", ["admin", "order booker"]));
+      const usersSnapshot = await getDocs(usersQuery);
+      setOrderBookers(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+
+      const storesSnapshot = await getDocs(collection(db, "stores"));
+      setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
+
+      const areasSnapshot = await getDocs(collection(db, "areas"));
+      setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast({ title: "Error", description: "Could not fetch initial data.", variant: "destructive" });
+    }
+    setIsLoading(false);
+  }, [toast]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
-        const orderBookersSnapshot = await getDocs(orderBookersQuery);
-        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
-
-        const storesSnapshot = await getDocs(collection(db, "stores"));
-        setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
-
-        const areasSnapshot = await getDocs(collection(db, "areas"));
-        setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch initial data.", variant: "destructive" });
-      }
-      setIsLoading(false);
-    };
     fetchData();
-  }, [toast]);
+  }, [fetchData]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -85,66 +88,85 @@ export default function OrderBookerManagement() {
   };
 
   const handleSubmit = async () => {
-    if (!editingUser) {
-        toast({ title: "Error", description: "No user selected for editing.", variant: "destructive" });
-        return;
-    }
     if (!formData.displayName || !formData.email || !formData.role) {
       toast({ title: "Validation Error", description: "Name, email, and role are required.", variant: "destructive" });
+      return;
+    }
+    if (!editingUser && (!formData.password || formData.password.length < 6)) {
+      toast({ title: "Validation Error", description: "A password of at least 6 characters is required for new users.", variant: "destructive" });
       return;
     }
 
     setIsSubmitting(true);
     
-    let userProfileData: Partial<UserProfile> = {
-      displayName: formData.displayName,
-      email: formData.email,
-      role: formData.role,
-    };
-
-    if (formData.role === 'order booker') {
-      const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
-      const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
-      userProfileData = {
-        ...userProfileData,
-        assignedStoreId: formData.assignedStoreId || null,
-        assignedStoreName: selectedStore?.name || '',
-        assignedAreaIds: formData.assignedAreaIds || [],
-        assignedAreaNames: selectedAreas.map(a => a.name),
+    if (editingUser) { // UPDATE EXISTING USER
+      let userProfileData: Partial<UserProfile> = {
+        displayName: formData.displayName,
+        email: formData.email,
+        role: formData.role,
       };
-    } else {
+  
+      if (formData.role === 'order booker') {
+        const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
+        const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
         userProfileData = {
-            ...userProfileData,
-            assignedStoreId: null,
-            assignedStoreName: '',
-            assignedAreaIds: [],
-            assignedAreaNames: [],
+          ...userProfileData,
+          assignedStoreId: formData.assignedStoreId || null,
+          assignedStoreName: selectedStore?.name || '',
+          assignedAreaIds: formData.assignedAreaIds || [],
+          assignedAreaNames: selectedAreas.map(a => a.name),
+        };
+      } else {
+          userProfileData = { ...userProfileData, assignedStoreId: null, assignedStoreName: '', assignedAreaIds: [], assignedAreaNames: [] }
+      }
+      try {
+          const userDocRef = doc(db, "users", editingUser.uid);
+          await updateDoc(userDocRef, userProfileData);
+          toast({ title: "Success", description: "User profile updated successfully." });
+          fetchData(); 
+          setIsDialogOpen(false);
+      } catch (error: any) {
+        console.error("Error saving user profile to Firestore:", error);
+        toast({ title: "Firestore Error", description: `Could not save user profile: ${error.message}.`, variant: "destructive" });
+      }
+
+    } else { // CREATE NEW USER
+        try {
+            const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
+            const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
+
+            await createUser({
+                email: formData.email,
+                password: formData.password,
+                displayName: formData.displayName,
+                role: formData.role,
+                assignedStoreId: formData.assignedStoreId,
+                assignedStoreName: selectedStore?.name,
+                assignedAreaIds: formData.assignedAreaIds,
+                assignedAreaNames: selectedAreas.map(a => a.name)
+            });
+
+            setIsDialogOpen(false);
+            fetchData();
+        } catch (error) {
+           // Error toast is handled in createUser function
         }
-    }
-
-
-    try {
-        const userDocRef = doc(db, "users", editingUser.uid);
-        await updateDoc(userDocRef, userProfileData);
-        
-        setOrderBookers(prev => prev.map(d => d.uid === editingUser.uid ? { ...d, ...userProfileData } : d));
-        
-        toast({ title: "Success", description: "User profile updated successfully." });
-        setFormData(initialFormData);
-        setEditingUser(null);
-        setIsDialogOpen(false);
-    } catch (error: any) {
-      console.error("Error saving user profile to Firestore:", error);
-      toast({ title: "Firestore Error", description: `Could not save user profile: ${error.message}. This might be due to security rules.`, variant: "destructive" });
     }
     setIsSubmitting(false);
   };
+  
+  const handleAddNew = () => {
+    setEditingUser(null);
+    setFormData(initialFormData);
+    setIsDialogOpen(true);
+  }
 
   const handleEdit = (user: UserProfile) => {
     setEditingUser(user);
     setFormData({
       displayName: user.displayName || "",
       email: user.email || "",
+      password: "", // Don't show password for editing
       role: user.role || 'order booker',
       assignedStoreId: user.assignedStoreId || null,
       assignedAreaIds: user.assignedAreaIds || []
@@ -153,36 +175,39 @@ export default function OrderBookerManagement() {
   };
 
   const handleDelete = async (userId: string) => {
-    if (!confirm("Are you sure you want to delete this user's profile from Firestore? This does not delete their auth account and can cause issues. It's usually better to disable accounts.")) return;
-    setIsSubmitting(true);
+    if (!confirm("Are you sure you want to delete this user's profile? This does NOT delete their auth account and can cause issues. It's better to disable accounts.")) return;
     try {
       await deleteDoc(doc(db, "users", userId));
-      setOrderBookers(orderBookers.filter(d => d.uid !== userId));
       toast({ title: "Success", description: "User profile deleted from Firestore." });
+      fetchData();
     } catch (error) {
       console.error("Error deleting user profile:", error);
       toast({ title: "Error", description: "Could not delete user profile.", variant: "destructive" });
     }
-    setIsSubmitting(false);
   };
   
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order bookers...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading users...</p></div>;
   }
 
   return (
     <Card className="shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-2xl font-headline flex items-center"><Users2 className="mr-2 h-6 w-6 text-primary" /> Order Booker Management</CardTitle>
-          <CardDescription>Edit roles and assignments for existing order bookers. New users must be created via the Pending Approvals page.</CardDescription>
+          <CardTitle className="text-2xl font-headline flex items-center"><Users2 className="mr-2 h-6 w-6 text-primary" /> User Management</CardTitle>
+          <CardDescription>Add, edit roles, and manage assignments for all users.</CardDescription>
         </div>
+        <Button onClick={handleAddNew} className="bg-accent hover:bg-accent/90">
+            <UserPlus className="mr-2 h-5 w-5" /> Add New User
+        </Button>
+      </CardHeader>
+      <CardContent>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle className="font-headline flex items-center"><UserCog className="mr-2 h-6 w-6 text-primary"/>Edit User Profile</DialogTitle>
+              <DialogTitle className="font-headline flex items-center"><UserCog className="mr-2 h-6 w-6 text-primary"/>{editingUser ? 'Edit User Profile' : 'Add New User'}</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
               <div>
                 <Label htmlFor="displayName">User's Name</Label>
                 <Input id="displayName" name="displayName" value={formData.displayName} onChange={handleInputChange} placeholder="e.g., John Doe" />
@@ -192,9 +217,15 @@ export default function OrderBookerManagement() {
                 <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="e.g., contact@johndoe.com" disabled={!!editingUser} />
                  {editingUser && <p className="text-xs text-muted-foreground mt-1">Email cannot be changed for existing profiles.</p>}
               </div>
+              {!editingUser && (
+                <div>
+                  <Label htmlFor="password">Password</Label>
+                  <Input id="password" name="password" type="password" value={formData.password} onChange={handleInputChange} placeholder="Min. 6 characters" />
+                </div>
+              )}
               <div>
                 <Label htmlFor="role">Role</Label>
-                <Select value={formData.role || 'order booker'} onValueChange={(value: UserRole) => handleRoleChange(value)}>
+                <Select value={formData.role} onValueChange={(value: UserRole) => handleRoleChange(value)}>
                   <SelectTrigger id="role">
                     <SelectValue placeholder="Select a role" />
                   </SelectTrigger>
@@ -209,18 +240,11 @@ export default function OrderBookerManagement() {
                 <>
                   <div>
                     <Label htmlFor="assignedStoreId">Assign Store (for Order Bookers)</Label>
-                    <Select
-                        value={formData.assignedStoreId || NO_STORE_VALUE}
-                        onValueChange={handleStoreSelectChange}
-                    >
-                      <SelectTrigger id="assignedStoreId">
-                        <SelectValue placeholder="Select a store" />
-                      </SelectTrigger>
+                    <Select value={formData.assignedStoreId || NO_STORE_VALUE} onValueChange={handleStoreSelectChange}>
+                      <SelectTrigger id="assignedStoreId"><SelectValue placeholder="Select a store" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value={NO_STORE_VALUE}>None</SelectItem>
-                        {stores.map(store => (
-                            <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
-                        ))}
+                        {stores.map(store => (<SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -239,23 +263,16 @@ export default function OrderBookerManagement() {
               )}
             </div>
             <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">Cancel</Button>
-              </DialogClose>
+              <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? <Loader2 className="animate-spin" /> : 'Saving Profile...'}
-                {isSubmitting ? '' : 'Save Changes'}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingUser ? 'Save Changes' : 'Create User')}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </CardHeader>
-      <CardContent>
+        
         {orderBookers.length === 0 && !isLoading ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <Search size={48} className="mx-auto mb-2" />
-            <p>No order bookers found. New users must be approved to appear here.</p>
-          </div>
+          <div className="text-center py-8 text-muted-foreground"><Search size={48} className="mx-auto mb-2" /><p>No users found.</p></div>
         ) : (
         <div className="overflow-x-auto">
           <Table>
@@ -263,6 +280,7 @@ export default function OrderBookerManagement() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
                 <TableHead>Assigned Store</TableHead>
                 <TableHead>Assigned Areas</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -273,15 +291,12 @@ export default function OrderBookerManagement() {
                 <TableRow key={user.uid}>
                   <TableCell className="font-medium">{user.displayName}</TableCell>
                   <TableCell>{user.email}</TableCell>
+                  <TableCell className="capitalize">{user.role}</TableCell>
                   <TableCell>{user.assignedStoreName || 'N/A'}</TableCell>
                   <TableCell>{user.assignedAreaNames?.join(', ') || 'N/A'}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(user)} aria-label="Edit user" disabled={isSubmitting}>
-                      <Edit3 className="h-4 w-4" />
-                    </Button>
-                    <Button variant="destructive" size="icon" onClick={() => handleDelete(user.uid)} aria-label="Delete user" disabled={isSubmitting}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <Button variant="outline" size="icon" onClick={() => handleEdit(user)} aria-label="Edit user" disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
+                    <Button variant="destructive" size="icon" onClick={() => handleDelete(user.uid)} aria-label="Delete user" disabled={isSubmitting}><Trash2 className="h-4 w-4" /></Button>
                   </TableCell>
                 </TableRow>
               ))}

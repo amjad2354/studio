@@ -1,19 +1,30 @@
-
 "use client";
 
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
-import { User, onAuthStateChanged, signOut as firebaseSignOut, signInWithEmailAndPassword, sendPasswordResetEmail as firebaseSendPasswordResetEmail, createUserWithEmailAndPassword } from 'firebase/auth';
+import { User, onAuthStateChanged, signOut as firebaseSignOut, signInWithEmailAndPassword, sendPasswordResetEmail as firebaseSendPasswordResetEmail, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
 import { auth, db, firebaseConfig } from '@/lib/firebase';
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import type { UserProfile, UserRole } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { initializeApp, deleteApp } from 'firebase/app';
 
+export interface CreateUserOptions {
+  email: string;
+  password: string;
+  displayName: string;
+  role: UserRole;
+  assignedStoreId?: string | null;
+  assignedStoreName?: string;
+  assignedAreaIds?: string[];
+  assignedAreaNames?: string[];
+}
+
 export interface AuthContextType {
   currentUser: UserProfile | null;
   loading: boolean;
   signIn: (email: string, pass: string) => Promise<void>;
   approveUser: (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string) => Promise<void>;
+  createUser: (options: CreateUserOptions) => Promise<void>;
   signOut: () => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
 }
@@ -120,22 +131,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const userCredential = await createUserWithEmailAndPassword(tempAuth, email, pass);
         const user = userCredential.user;
 
-        const profileDataForFirestore: Omit<UserProfile, 'uid' | 'password'> = {
+        const profileDataForFirestore: Partial<UserProfile> = {
             email: user.email,
             displayName: displayName,
             role: role,
             photoURL: user.photoURL || null,
-            assignedStoreId: role === 'order booker' ? (assignedStoreId || null) : undefined,
-            assignedStoreName: role === 'order booker' ? (assignedStoreName || '') : undefined,
-            assignedAreaIds: role === 'order booker' ? [] : undefined,
-            assignedAreaNames: role === 'order booker' ? [] : undefined,
         };
-
-        Object.keys(profileDataForFirestore).forEach(key => {
-            if ((profileDataForFirestore as any)[key] === undefined) {
-                delete (profileDataForFirestore as any)[key];
-            }
-        });
+        
+        if (role === 'order booker') {
+            profileDataForFirestore.assignedStoreId = assignedStoreId || null;
+            profileDataForFirestore.assignedStoreName = assignedStoreName || '';
+            profileDataForFirestore.assignedAreaIds = [];
+            profileDataForFirestore.assignedAreaNames = [];
+        }
         
         await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
         await deleteDoc(doc(db, "pendingSignups", pendingSignupId));
@@ -149,7 +157,47 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } finally {
         await deleteApp(tempApp);
     }
-};
+  };
+
+  const createUser = async (options: CreateUserOptions) => {
+    const { email, password, displayName, role, assignedStoreId, assignedStoreName, assignedAreaIds, assignedAreaNames } = options;
+    const tempAppName = `admin-user-creation-${Date.now()}`;
+    const tempApp = initializeApp(firebaseConfig, tempAppName);
+    const tempAuth = getAuth(tempApp);
+
+    try {
+        const userCredential = await createUserWithEmailAndPassword(tempAuth, email, password);
+        const user = userCredential.user;
+
+        const profileDataForFirestore: Omit<UserProfile, 'uid'> = {
+            email: user.email!,
+            displayName: displayName,
+            role: role,
+            photoURL: user.photoURL || null,
+            assignedStoreId: role === 'order booker' ? (assignedStoreId || null) : null,
+            assignedStoreName: role === 'order booker' ? (assignedStoreName || '') : '',
+            assignedAreaIds: role === 'order booker' ? (assignedAreaIds || []) : [],
+            assignedAreaNames: role === 'order booker' ? (assignedAreaNames || []) : [],
+        };
+        
+        await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
+
+        toast({ title: "User Created", description: `${displayName} has been created successfully and can now log in.` });
+
+    } catch (error: any) {
+        console.error("Error creating user:", error);
+        let errorMessage = "Could not create user.";
+        if (error.code === 'auth/email-already-in-use') {
+            errorMessage = "This email is already in use by an existing account.";
+        } else if (error.code === 'auth/weak-password') {
+            errorMessage = "The password is too weak. It must be at least 6 characters long.";
+        }
+        toast({ title: "Creation Failed", description: errorMessage, variant: "destructive" });
+        throw error;
+    } finally {
+        await deleteApp(tempApp);
+    }
+  };
 
 
   const signOut = async () => {
@@ -189,6 +237,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     loading,
     signIn,
     approveUser,
+    createUser,
     signOut,
     sendPasswordResetEmail,
   };
