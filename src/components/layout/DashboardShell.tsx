@@ -17,7 +17,7 @@ interface DashboardShellProps {
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'products', label: 'Products', icon: Package },
-  { id: 'orderBookers', label: 'Order Bookers', icon: Users },
+  { id: 'users', label: 'Users', icon: Users },
   { id: 'shops', label: 'Shops', icon: ShoppingCart },
   { id: 'stores', label: 'Stores', icon: Landmark },
   { id: 'areas', label: 'Areas', icon: MapPin },

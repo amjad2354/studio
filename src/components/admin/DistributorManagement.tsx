@@ -27,7 +27,7 @@ const initialFormData = {
 const NO_STORE_VALUE = "---no-store-assigned---";
 
 export default function OrderBookerManagement() {
-  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [users, setUsers] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,7 +54,7 @@ export default function OrderBookerManagement() {
       const adminUsers = adminSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
       const orderBookerUsers = orderBookerSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
       
-      setOrderBookers([...adminUsers, ...orderBookerUsers].sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')));
+      setUsers([...adminUsers, ...orderBookerUsers].sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')));
 
       setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
       setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
@@ -281,7 +281,7 @@ export default function OrderBookerManagement() {
           </DialogContent>
         </Dialog>
         
-        {orderBookers.length === 0 && !isLoading ? (
+        {users.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground"><Search size={48} className="mx-auto mb-2" /><p>No users found.</p></div>
         ) : (
         <div className="overflow-x-auto">
@@ -297,7 +297,7 @@ export default function OrderBookerManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {orderBookers.map((user) => (
+              {users.map((user) => (
                 <TableRow key={user.uid}>
                   <TableCell className="font-medium">{user.displayName}</TableCell>
                   <TableCell>{user.email}</TableCell>

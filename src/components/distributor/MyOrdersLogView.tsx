@@ -34,16 +34,18 @@ export default function MyOrdersLogView() {
       try {
         const ordersQuery = query(
           collection(db, "orders"), 
-          where("orderBookerId", "==", currentUser.uid),
-          orderBy("date", "desc")
+          where("orderBookerId", "==", currentUser.uid)
         );
         const ordersSnapshot = await getDocs(ordersQuery);
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         
+        // Sort on the client to avoid needing a composite index
+        fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        
         setMyOrders(fetchedOrders);
       } catch (error) {
         console.error("Error fetching your orders:", error);
-        toast({ title: "Error fetching orders", description: "Could not fetch your order history. If this persists, a database index may be required. Check the browser console for a link to create it.", variant: "destructive", duration: 10000 });
+        toast({ title: "Error", description: "Could not fetch your order history.", variant: "destructive" });
       }
       setIsLoading(false);
     };

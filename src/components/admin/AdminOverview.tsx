@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 
 interface OverviewStats {
   products: number;
-  orderBookers: number;
+  users: number;
   shops: number;
   stores: number;
   areas: number;
@@ -38,7 +38,7 @@ const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: s
 export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   const [stats, setStats] = useState<OverviewStats>({
     products: 0,
-    orderBookers: 0,
+    users: 0,
     shops: 0,
     stores: 0,
     areas: 0,
@@ -54,8 +54,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
       setIsLoading(true);
       try {
         const productsSnap = await getCountFromServer(collection(db, "products"));
-        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
-        const orderBookersSnap = await getCountFromServer(orderBookersQuery);
+        const usersSnap = await getCountFromServer(collection(db, "users"));
         const shopsSnap = await getCountFromServer(collection(db, "shops"));
         const storesSnap = await getCountFromServer(collection(db, "stores"));
         const areasSnap = await getCountFromServer(collection(db, "areas"));
@@ -94,7 +93,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
 
         setStats({
           products: productsSnap.data().count,
-          orderBookers: orderBookersSnap.data().count,
+          users: usersSnap.data().count,
           shops: shopsSnap.data().count,
           stores: storesSnap.data().count,
           areas: areasSnap.data().count,
@@ -131,7 +130,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
           <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
-            <StatCard title="Registered Order Bookers" value={stats.orderBookers} icon={Users} description="Total order booker accounts" onClick={() => setActiveView('orderBookers')} />
+            <StatCard title="Managed Users" value={stats.users} icon={Users} description="Admin & order booker accounts" onClick={() => setActiveView('users')} />
             <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving orders" onClick={() => setActiveView('shops')} />
             <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
             <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" onClick={() => setActiveView('areas')} />

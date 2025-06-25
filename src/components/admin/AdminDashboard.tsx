@@ -24,7 +24,7 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
         return <AdminOverview setActiveView={setActiveView} />;
       case 'products':
         return <ProductManagement />;
-      case 'orderBookers':
+      case 'users':
         return <OrderBookerManagement />;
       case 'shops':
         return <ShopManagement />;
