@@ -112,8 +112,6 @@ export interface Salesman {
   name: string;
   contactPhone: string;
   address: string;
-  assignedOrderBookerIds: string[];
-  assignedOrderBookerNames: string[];
 }
 
 

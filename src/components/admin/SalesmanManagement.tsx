@@ -5,25 +5,23 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, UserSquare, Search, Loader2, Briefcase } from 'lucide-react';
-import type { Salesman, UserProfile } from '@/types';
+import { PlusCircle, Edit3, Trash2, UserSquare, Search, Loader2 } from 'lucide-react';
+import type { Salesman } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Textarea } from '../ui/textarea';
 
-const initialFormData: Omit<Salesman, 'id' | 'assignedOrderBookerNames'> = {
+const initialFormData: Omit<Salesman, 'id'> = {
     name: "",
     contactPhone: "",
     address: "",
-    assignedOrderBookerIds: []
 };
 
 export default function SalesmanManagement() {
   const [salesmen, setSalesmen] = useState<Salesman[]>([]);
-  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -35,20 +33,12 @@ export default function SalesmanManagement() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-        const [salesmenSnapshot, orderBookersSnapshot] = await Promise.all([
-            getDocs(collection(db, "salesmen")),
-            getDocs(query(collection(db, "users"), where("role", "==", "order booker")))
-        ]);
-
+        const salesmenSnapshot = await getDocs(collection(db, "salesmen"));
         const salesmenList = salesmenSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Salesman));
         setSalesmen(salesmenList.sort((a,b) => a.name.localeCompare(b.name)));
-
-        const orderBookerList = orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
-        setOrderBookers(orderBookerList);
-
     } catch (error) {
       console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "Could not fetch salesmen or order bookers.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch salesmen.", variant: "destructive" });
     }
     setIsLoading(false);
   }, [toast]);
@@ -59,21 +49,12 @@ export default function SalesmanManagement() {
 
   const filteredSalesmen = salesmen.filter(salesman =>
     salesman.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    salesman.contactPhone.includes(searchTerm)
+    (salesman.contactPhone || '').includes(searchTerm)
   );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleOrderBookerAssignmentChange = (bookerId: string) => {
-    setFormData(prev => {
-      const newBookerIds = prev.assignedOrderBookerIds?.includes(bookerId)
-        ? prev.assignedOrderBookerIds.filter(id => id !== bookerId)
-        : [...(prev.assignedOrderBookerIds || []), bookerId];
-      return { ...prev, assignedOrderBookerIds: newBookerIds };
-    });
   };
 
   const handleSubmit = async () => {
@@ -83,14 +64,11 @@ export default function SalesmanManagement() {
     }
 
     setIsSubmitting(true);
-    const selectedBookers = orderBookers.filter(ob => formData.assignedOrderBookerIds.includes(ob.uid));
     
     const salesmanData: Omit<Salesman, 'id'> = {
         name: formData.name,
         contactPhone: formData.contactPhone,
         address: formData.address || "",
-        assignedOrderBookerIds: formData.assignedOrderBookerIds,
-        assignedOrderBookerNames: selectedBookers.map(b => b.displayName || b.email || b.uid)
     };
 
     try {
@@ -126,7 +104,6 @@ export default function SalesmanManagement() {
       name: salesman.name,
       contactPhone: salesman.contactPhone,
       address: salesman.address || "",
-      assignedOrderBookerIds: salesman.assignedOrderBookerIds || []
     });
     setIsDialogOpen(true);
   };
@@ -177,18 +154,6 @@ export default function SalesmanManagement() {
                 <Label htmlFor="address">Address (Optional)</Label>
                 <Textarea id="address" name="address" value={formData.address} onChange={handleInputChange} placeholder="Salesman's address" />
               </div>
-              <div>
-                <Label>Assign to Order Bookers</Label>
-                <div className="grid grid-cols-2 gap-2 mt-1 max-h-40 overflow-y-auto p-2 border rounded-md">
-                    {orderBookers.map(booker => (
-                        <div key={booker.uid} className="flex items-center space-x-2 p-2 border rounded-md">
-                            <input type="checkbox" id={`booker-${booker.uid}`} value={booker.uid} checked={formData.assignedOrderBookerIds.includes(booker.uid)} onChange={() => handleOrderBookerAssignmentChange(booker.uid)} className="form-checkbox h-4 w-4 text-primary border-gray-300 rounded focus:ring-primary"/>
-                            <Label htmlFor={`booker-${booker.uid}`} className="text-sm font-normal flex items-center gap-2"> <Briefcase className="h-4 w-4 text-muted-foreground"/> {booker.displayName}</Label>
-                        </div>
-                    ))}
-                    {orderBookers.length === 0 && <p className="text-sm text-muted-foreground col-span-2 text-center">No order bookers found.</p>}
-                </div>
-              </div>
             </div>
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
@@ -221,7 +186,6 @@ export default function SalesmanManagement() {
                 <TableHead>Name</TableHead>
                 <TableHead>Phone</TableHead>
                 <TableHead>Address</TableHead>
-                <TableHead>Assigned Order Bookers</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -231,7 +195,6 @@ export default function SalesmanManagement() {
                   <TableCell className="font-medium">{salesman.name}</TableCell>
                   <TableCell>{salesman.contactPhone}</TableCell>
                   <TableCell>{salesman.address || 'N/A'}</TableCell>
-                  <TableCell>{salesman.assignedOrderBookerNames?.join(', ') || 'N/A'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(salesman)} aria-label="Edit salesman" disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
                     <Button variant="destructive" size="icon" onClick={() => handleDelete(salesman.id)} aria-label="Delete salesman" disabled={isSubmitting}><Trash2 className="h-4 w-4" /></Button>
