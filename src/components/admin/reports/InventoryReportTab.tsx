@@ -121,7 +121,9 @@ export default function InventoryReportTab() {
                   <TableHead>Product Name</TableHead>
                   <TableHead>SKU</TableHead>
                   <TableHead>Assigned Store</TableHead>
-                  <TableHead className="text-right">Price (Rs.)</TableHead>
+                  <TableHead className="text-right">Piece Price</TableHead>
+                  <TableHead className="text-right">Box Price</TableHead>
+                  <TableHead className="text-right">Pieces/Box</TableHead>
                   <TableHead className="text-right">Current Stock</TableHead>
                   <TableHead>Unit</TableHead>
                 </TableRow>
@@ -137,7 +139,9 @@ export default function InventoryReportTab() {
                             {product.assignedStoreName || product.assignedStoreId}
                         </div>
                     </TableCell>
-                    <TableCell className="text-right">{product.price.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">{product.piecesPerBox || '-'}</TableCell>
                     <TableCell className={`text-right font-semibold ${product.currentStock < 50 ? 'text-destructive' : (product.currentStock < 200 ? 'text-orange-500' : 'text-green-600')}`}>
                       {product.currentStock}
                     </TableCell>

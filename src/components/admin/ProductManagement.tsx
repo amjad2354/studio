@@ -27,7 +27,7 @@ const productSchema = z.object({
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
   unitOfMeasure: z.string().min(1, "Unit of Measure is required").optional(),
-  piecesPerBox: z.coerce.number().int().min(0, "Cannot be negative").optional(),
+  piecesPerBox: z.coerce.number().int().positive("Pieces per box must be a positive number"),
   assignedStoreId: z.string().min(1, "An assigned store is required"),
 });
 
@@ -53,7 +53,7 @@ export default function ProductManagement() {
       category: "",
       sku: "",
       unitOfMeasure: "",
-      piecesPerBox: 0,
+      piecesPerBox: 1,
       assignedStoreId: "",
     },
   });
@@ -100,7 +100,7 @@ export default function ProductManagement() {
         category: data.category || '',
         sku: data.sku || '',
         unitOfMeasure: data.unitOfMeasure || '',
-        piecesPerBox: data.piecesPerBox || 0,
+        piecesPerBox: data.piecesPerBox,
         assignedStoreId: data.assignedStoreId,
         assignedStoreName: selectedStore.name,
       };
@@ -143,7 +143,7 @@ export default function ProductManagement() {
       category: product.category || "",
       sku: product.sku || "",
       unitOfMeasure: product.unitOfMeasure || "",
-      piecesPerBox: product.piecesPerBox || 0,
+      piecesPerBox: product.piecesPerBox || 1,
       assignedStoreId: product.assignedStoreId,
     });
     setIsDialogOpen(true);
@@ -174,7 +174,7 @@ export default function ProductManagement() {
       category: "",
       sku: "",
       unitOfMeasure: "",
-      piecesPerBox: 0,
+      piecesPerBox: 1,
       assignedStoreId: stores.length > 0 ? stores[0].id : ""
     });
     setIsDialogOpen(true);
@@ -264,7 +264,7 @@ export default function ProductManagement() {
                   {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
                 </div>
                 <div>
-                  <Label htmlFor="piecesPerBox">Pieces Per Box (Optional)</Label>
+                  <Label htmlFor="piecesPerBox">Pieces Per Box</Label>
                   <Input id="piecesPerBox" type="number" {...form.register("piecesPerBox")} placeholder="e.g., 12" />
                   {form.formState.errors.piecesPerBox && <p className="text-sm text-destructive">{form.formState.errors.piecesPerBox.message}</p>}
                 </div>
@@ -300,6 +300,7 @@ export default function ProductManagement() {
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Assigned Store</TableHead>
+                <TableHead>Pieces/Box</TableHead>
                 <TableHead className="text-right">Piece Price</TableHead>
                 <TableHead className="text-right">Box Price</TableHead>
                 <TableHead className="text-right">Stock</TableHead>
@@ -312,6 +313,7 @@ export default function ProductManagement() {
                   <TableCell className="font-medium">{product.name}</TableCell>
                   <TableCell>{product.sku || '-'}</TableCell>
                   <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
+                  <TableCell>{product.piecesPerBox || '-'}</TableCell>
                   <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">{product.currentStock}</TableCell>
