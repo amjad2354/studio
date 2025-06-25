@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { useForm, useFieldArray, SubmitHandler, Controller } from 'react-hook-form';
@@ -15,8 +14,6 @@ import { PlusCircle, Trash2, Truck, DollarSign, Printer, Search, ShoppingBag, St
 import type { Product, Shop, Store, DeliveryItem, Delivery, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { calculateOutstandingAmount as genAiCalculateOutstandingAmount } from '@/ai/flows/calculate-outstanding-amount';
-import { calculateInventory as genAiCalculateInventory } from '@/ai/flows/calculate-inventory';
 import { collection, getDocs, doc, getDoc, addDoc, updateDoc, runTransaction, Timestamp, where, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import BillView from './BillView';
@@ -191,6 +188,9 @@ export default function DeliveryInterface() {
     let newShopOutstandingAmount = selectedShop.outstandingAmount || 0;
 
     try {
+      const { calculateOutstandingAmount: genAiCalculateOutstandingAmount } = await import('@/ai/flows/calculate-outstanding-amount');
+      const { calculateInventory: genAiCalculateInventory } = await import('@/ai/flows/calculate-inventory');
+
       const outstandingAmountInput = {
         shopId: data.shopId,
         orderBookerId: currentUser.uid,
