@@ -10,12 +10,12 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Search, Store as StoreIcon, Loader2, Download } from 'lucide-react';
-import type { Product, Shop, Store, OrderItem, Order } from '@/types';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Store as StoreIcon, Loader2, Download } from 'lucide-react';
+import type { Product, Shop, Order, OrderItem } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, doc, getDoc, addDoc, updateDoc, runTransaction, Timestamp, where, query } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import OrderBillView from './OrderBillView';
 import jsPDF from 'jspdf';
@@ -54,7 +54,6 @@ export default function OrderInterface() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const [shops, setShops] = useState<Shop[]>([]);
-  const [stores, setStores] = useState<Store[]>([]);
   const [productsForSelectedStore, setProductsForSelectedStore] = useState<Product[]>([]); 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,7 +63,7 @@ export default function OrderInterface() {
   const form = useForm<OrderFormValues>({
     resolver: zodResolver(orderFormSchema),
     defaultValues: {
-      storeId: "",
+      storeId: currentUser?.assignedStoreId || "",
       shopId: "",
       paymentType: "full",
       items: [],
@@ -79,7 +78,6 @@ export default function OrderInterface() {
   });
 
   const watchItems = form.watch("items");
-  const watchStoreId = form.watch("storeId");
   const watchPaymentType = form.watch("paymentType");
   const watchShopId = form.watch("shopId");
 
@@ -89,30 +87,28 @@ export default function OrderInterface() {
       if (!currentUser) return;
       setIsLoading(true);
       try {
-        // Fetch stores and shops
-        const storesSnapshot = await getDocs(collection(db, "stores"));
-        const fetchedStores = storesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
-        setStores(fetchedStores);
-        if (fetchedStores.length > 0 && !form.getValues("storeId")) {
-           form.setValue("storeId", fetchedStores[0].id);
+        if (currentUser.assignedStoreId) {
+            form.setValue('storeId', currentUser.assignedStoreId);
         }
 
         const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
         const shopsSnapshot = await getDocs(shopsQuery);
         setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+
       } catch (error) {
         console.error("Error fetching initial data:", error);
-        toast({ title: "Error", description: "Could not fetch stores and shops.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch your shops.", variant: "destructive" });
       }
       setIsLoading(false);
     };
     fetchInitialData();
   }, [toast, form, currentUser]);
 
-  // Fetch products when a store is selected
+  // Fetch products when the assigned store is available
   useEffect(() => {
     const fetchProductsForStore = async () => {
-      if (!watchStoreId) {
+      const storeId = currentUser?.assignedStoreId;
+      if (!storeId) {
         setProductsForSelectedStore([]);
         form.setValue("items", [], { shouldValidate: true });
         return;
@@ -120,12 +116,11 @@ export default function OrderInterface() {
       
       setIsLoading(true);
       try {
-        const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", watchStoreId));
+        const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", storeId));
         const productsSnapshot = await getDocs(productsQuery);
         const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
         setProductsForSelectedStore(fetchedProducts);
 
-        // When store changes, remove items from the form that are no longer in the new store's product list
         const currentItems = form.getValues("items");
         const validProductIds = new Set(fetchedProducts.map(p => p.id));
         const itemsToKeep = currentItems.filter(item => validProductIds.has(item.productId));
@@ -135,15 +130,15 @@ export default function OrderInterface() {
 
       } catch (error) {
         console.error("Error fetching products for store:", error);
-        toast({ title: "Error", description: "Could not fetch products for the selected store.", variant: "destructive" });
-        setProductsForSelectedStore([]); // Clear products on error
+        toast({ title: "Error", description: "Could not fetch products for your assigned store.", variant: "destructive" });
+        setProductsForSelectedStore([]);
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchProductsForStore();
-  }, [watchStoreId, toast, form]);
+  }, [currentUser?.assignedStoreId, toast, form]);
 
 
   useEffect(() => {
@@ -171,7 +166,7 @@ export default function OrderInterface() {
         totalPrice: 0
       });
     } else {
-      toast({ title: "No More Products", description: "All available products from the selected store have been added or are out of stock.", variant: "default" });
+      toast({ title: "No More Products", description: "All available products from your assigned store have been added or are out of stock.", variant: "default" });
     }
   };
 
@@ -179,6 +174,10 @@ export default function OrderInterface() {
     if (!currentUser || !currentUser.uid) {
       toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
       return;
+    }
+    if (!data.storeId) {
+        toast({ title: "Configuration Error", description: "You do not have an assigned store. Please contact an admin.", variant: "destructive"});
+        return;
     }
     setIsSubmitting(true);
 
@@ -228,7 +227,7 @@ export default function OrderInterface() {
       );
 
       // Re-fetch products for the current store to get updated stock
-      const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", watchStoreId));
+      const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", data.storeId));
       const productsSnapshot = await getDocs(productsQuery);
       const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
       setProductsForSelectedStore(fetchedProducts);
@@ -276,7 +275,7 @@ export default function OrderInterface() {
   };
 
 
-  if (isLoading && stores.length === 0) {
+  if (isLoading && shops.length === 0) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order interface...</p></div>;
   }
   
@@ -291,18 +290,15 @@ export default function OrderInterface() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <Label htmlFor="storeId">Order From Store</Label>
-              <Select value={form.watch("storeId")} onValueChange={(value) => form.setValue("storeId", value, {shouldValidate: true})}>
-                <SelectTrigger id="storeId">
-                  <SelectValue placeholder="Select a store" />
-                </SelectTrigger>
-                <SelectContent>
-                  {stores.map(store => (
-                    <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>Order From Store</Label>
+              <div className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-muted px-3 py-2 text-sm">
+                <span className="font-medium text-muted-foreground">{currentUser?.assignedStoreName || 'No store assigned'}</span>
+                <StoreIcon className="h-4 w-4 text-muted-foreground" />
+              </div>
               {form.formState.errors.storeId && <p className="text-sm text-destructive">{form.formState.errors.storeId.message}</p>}
+               {!currentUser?.assignedStoreId && !isLoading && (
+                  <p className="text-sm text-destructive mt-1">You are not assigned to a store. Please contact an administrator.</p>
+              )}
             </div>
             <div>
               <Label htmlFor="shopId">Order For Shop</Label>
@@ -326,17 +322,17 @@ export default function OrderInterface() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5"/>Order Items</CardTitle>
-              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!watchStoreId || productsForSelectedStore.filter(p => p.currentStock > 0).length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id) && p.currentStock > 0).length === 0}>
+              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!currentUser?.assignedStoreId || productsForSelectedStore.filter(p => p.currentStock > 0).length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id) && p.currentStock > 0).length === 0}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Item
               </Button>
             </CardHeader>
             <CardContent>
-              {isLoading && watchStoreId ? (
+              {isLoading && currentUser?.assignedStoreId ? (
                  <div className="flex items-center justify-center h-24"><Loader2 className="w-8 h-8 animate-spin text-primary" /> <p className="ml-2">Loading products...</p></div>
-              ) : !watchStoreId ? (
-                 <p className="text-muted-foreground text-center py-4">Please select a store to see available products.</p>
+              ) : !currentUser?.assignedStoreId ? (
+                 <p className="text-muted-foreground text-center py-4">Please contact an admin to be assigned to a store.</p>
               ) : fields.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">No items added. Select a store and add products.</p>
+                <p className="text-muted-foreground text-center py-4">No items added. Add products to create an order.</p>
               ) : (
               <div className="overflow-x-auto">
                 <Table>
@@ -378,7 +374,7 @@ export default function OrderInterface() {
                                             }
                                         }}
                                         value={controllerField.value}
-                                        disabled={!watchStoreId}
+                                        disabled={!currentUser?.assignedStoreId}
                                     >
                                         <SelectTrigger>
                                             <SelectValue placeholder="Select product" />
@@ -481,7 +477,7 @@ export default function OrderInterface() {
             <div className="text-2xl font-bold font-headline">
               Total: Rs. {form.watch("totalAmount").toFixed(2)}
             </div>
-            <Button type="submit" className="w-full md:w-auto mt-4 md:mt-0 bg-primary hover:bg-primary/90" disabled={isSubmitting || fields.length === 0 || !watchStoreId || !watchShopId}>
+            <Button type="submit" className="w-full md:w-auto mt-4 md:mt-0 bg-primary hover:bg-primary/90" disabled={isSubmitting || fields.length === 0 || !currentUser?.assignedStoreId || !watchShopId}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : <DollarSign className="mr-2 h-5 w-5" />}
               {isSubmitting ? 'Processing...' : 'Create Order & Generate Bill'}
             </Button>
