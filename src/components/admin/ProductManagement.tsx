@@ -167,13 +167,14 @@ export default function ProductManagement() {
     setIsSubmitting(true);
     try {
       await deleteDoc(doc(db, "products", productId));
-      setProducts(products.filter(p => p.id !== productId));
+      setProducts(prevProducts => prevProducts.filter(p => p.id !== productId));
       toast({ title: "Success", description: "Product deleted successfully." });
     } catch (error) {
       console.error("Error deleting product:", error);
       toast({ title: "Error", description: "Could not delete product.", variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   const openAddDialog = () => {
@@ -291,8 +292,8 @@ export default function ProductManagement() {
                 <DialogClose asChild>
                   <Button type="button" variant="outline">Cancel</Button>
                 </DialogClose>
-                <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                  {isSubmitting ? <Loader2 className="animate-spin" /> : (editingProduct ? 'Save Changes' : 'Add Product')}
+                <Button type="submit" disabled={isSubmitting || form.formState.isSubmitting} className="bg-primary hover:bg-primary/90">
+                  {isSubmitting || form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : (editingProduct ? 'Save Changes' : 'Add Product')}
                 </Button>
               </DialogFooter>
             </form>
