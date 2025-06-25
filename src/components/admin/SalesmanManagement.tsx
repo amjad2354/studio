@@ -18,6 +18,7 @@ const initialFormData: Omit<Salesman, 'id'> = {
     name: "",
     contactPhone: "",
     address: "",
+    cnicNumber: "",
 };
 
 export default function SalesmanManagement() {
@@ -69,6 +70,7 @@ export default function SalesmanManagement() {
         name: formData.name,
         contactPhone: formData.contactPhone,
         address: formData.address || "",
+        cnicNumber: formData.cnicNumber || "",
     };
 
     try {
@@ -104,6 +106,7 @@ export default function SalesmanManagement() {
       name: salesman.name,
       contactPhone: salesman.contactPhone,
       address: salesman.address || "",
+      cnicNumber: salesman.cnicNumber || "",
     });
     setIsDialogOpen(true);
   };
@@ -151,6 +154,10 @@ export default function SalesmanManagement() {
                 <Input id="contactPhone" name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 03001234567" />
               </div>
               <div>
+                <Label htmlFor="cnicNumber">CNIC Number (Optional)</Label>
+                <Input id="cnicNumber" name="cnicNumber" value={formData.cnicNumber || ''} onChange={handleInputChange} placeholder="e.g., 12345-1234567-1" />
+              </div>
+              <div>
                 <Label htmlFor="address">Address (Optional)</Label>
                 <Textarea id="address" name="address" value={formData.address} onChange={handleInputChange} placeholder="Salesman's address" />
               </div>
@@ -185,6 +192,7 @@ export default function SalesmanManagement() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Phone</TableHead>
+                <TableHead>CNIC</TableHead>
                 <TableHead>Address</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -194,6 +202,7 @@ export default function SalesmanManagement() {
                 <TableRow key={salesman.id}>
                   <TableCell className="font-medium">{salesman.name}</TableCell>
                   <TableCell>{salesman.contactPhone}</TableCell>
+                  <TableCell>{salesman.cnicNumber || 'N/A'}</TableCell>
                   <TableCell>{salesman.address || 'N/A'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(salesman)} aria-label="Edit salesman" disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
