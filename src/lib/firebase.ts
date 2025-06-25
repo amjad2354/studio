@@ -15,7 +15,7 @@ import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 // NEXT_PUBLIC_FIREBASE_APP_ID="your-app-id"
 // NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID="your-measurement-id" // Optional
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyAkF1Xcy1SWLRnX42M02el8If-aHrAhzNo",
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "stockflow-hj38r.firebaseapp.com",
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "stockflow-hj38r",

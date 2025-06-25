@@ -3,16 +3,17 @@
 
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
 import { User, onAuthStateChanged, signOut as firebaseSignOut, signInWithEmailAndPassword, sendPasswordResetEmail as firebaseSendPasswordResetEmail, createUserWithEmailAndPassword } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db, firebaseConfig } from '@/lib/firebase';
+import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import type { UserProfile, UserRole } from '@/types';
 import { useToast } from '@/hooks/use-toast';
+import { initializeApp, deleteApp } from 'firebase/app';
 
 export interface AuthContextType {
   currentUser: UserProfile | null;
   loading: boolean;
   signIn: (email: string, pass: string) => Promise<void>;
-  signUp: (email: string, pass: string, displayName: string, role: UserRole, assignedStoreId?: string | null, assignedStoreName?: string) => Promise<void>;
+  approveUser: (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string) => Promise<void>;
   signOut: () => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
 }
@@ -106,54 +107,49 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           errorMessage = "Login failed. Please try again later.";
       }
       toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
+      throw error;
     }
   };
 
-  const signUp = async (email: string, pass: string, displayName: string, role: UserRole, assignedStoreId?: string | null, assignedStoreName?: string) => {
+  const approveUser = async (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string) => {
+    const tempAppName = `user-creation-${Date.now()}`;
+    const tempApp = initializeApp(firebaseConfig, tempAppName);
+    const tempAuth = getAuth(tempApp);
+
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
-      const user = userCredential.user;
+        const userCredential = await createUserWithEmailAndPassword(tempAuth, email, pass);
+        const user = userCredential.user;
 
-      const profileDataForFirestore: Omit<UserProfile, 'uid' | 'password'> = {
-        email: user.email,
-        displayName: displayName,
-        role: role,
-        photoURL: user.photoURL || null,
-        assignedStoreId: role === 'order booker' ? (assignedStoreId || null) : undefined,
-        assignedStoreName: role === 'order booker' ? (assignedStoreName || '') : undefined,
-        assignedAreaIds: role === 'order booker' ? [] : undefined,
-        assignedAreaNames: role === 'order booker' ? [] : undefined,
-      };
-      
-      // Remove undefined fields before saving to Firestore
-      Object.keys(profileDataForFirestore).forEach(key => {
-        if ((profileDataForFirestore as any)[key] === undefined) {
-          delete (profileDataForFirestore as any)[key];
-        }
-      });
+        const profileDataForFirestore: Omit<UserProfile, 'uid' | 'password'> = {
+            email: user.email,
+            displayName: displayName,
+            role: role,
+            photoURL: user.photoURL || null,
+            assignedStoreId: role === 'order booker' ? (assignedStoreId || null) : undefined,
+            assignedStoreName: role === 'order booker' ? (assignedStoreName || '') : undefined,
+            assignedAreaIds: role === 'order booker' ? [] : undefined,
+            assignedAreaNames: role === 'order booker' ? [] : undefined,
+        };
 
+        Object.keys(profileDataForFirestore).forEach(key => {
+            if ((profileDataForFirestore as any)[key] === undefined) {
+                delete (profileDataForFirestore as any)[key];
+            }
+        });
+        
+        await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
+        await deleteDoc(doc(db, "pendingSignups", pendingSignupId));
 
-      await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
-      
-      const fullUserProfile: UserProfile = {
-        uid: user.uid,
-        email: profileDataForFirestore.email,
-        displayName: profileDataForFirestore.displayName,
-        role: profileDataForFirestore.role,
-        photoURL: profileDataForFirestore.photoURL,
-        assignedStoreId: profileDataForFirestore.assignedStoreId ?? null,
-        assignedStoreName: profileDataForFirestore.assignedStoreName ?? '',
-        assignedAreaIds: profileDataForFirestore.assignedAreaIds ?? [],
-        assignedAreaNames: profileDataForFirestore.assignedAreaNames ?? [],
-      };
-      setCurrentUser(fullUserProfile);
+        toast({ title: "User Approved", description: `${displayName} can now log in.` });
 
-      toast({ title: "Sign Up Successful", description: "Welcome to StockFlow!" });
     } catch (error: any) {
-      console.error("Error signing up:", error);
-      toast({ title: "Sign Up Failed", description: error.message, variant: "destructive" });
+        console.error("Error approving user:", error);
+        toast({ title: "Approval Failed", description: error.message, variant: "destructive" });
+        throw error;
+    } finally {
+        await deleteApp(tempApp);
     }
-  };
+};
 
 
   const signOut = async () => {
@@ -192,7 +188,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     currentUser,
     loading,
     signIn,
-    signUp,
+    approveUser,
     signOut,
     sendPasswordResetEmail,
   };

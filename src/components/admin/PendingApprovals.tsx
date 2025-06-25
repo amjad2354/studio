@@ -6,14 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { CheckCircle, XCircle, UserCheck, Search, Loader2, ShieldCheck, Briefcase, KeyRound, Landmark } from 'lucide-react';
-import type { PendingSignup, UserRole, Store } from '@/types';
+import type { PendingSignup, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, getDocs, doc, deleteDoc, query, orderBy, where, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, query, orderBy, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { useAuth } from '@/hooks/useAuth'; // For calling signUp
+import { useAuth } from '@/hooks/useAuth';
 
 const approvalFormSchema = {
   assignedStoreId: "", // Only for order bookers
@@ -28,7 +28,7 @@ export default function PendingApprovals() {
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
   const [selectedSignup, setSelectedSignup] = useState<PendingSignup | null>(null);
   const { toast } = useToast();
-  const authContext = useAuth(); // Get auth context for signUp
+  const authContext = useAuth();
 
   const [approvalFormData, setApprovalFormData] = useState(approvalFormSchema);
 
@@ -86,45 +86,27 @@ export default function PendingApprovals() {
     try {
       const selectedStore = stores.find(s => s.id === approvalFormData.assignedStoreId);
       
-      // First, update the status of the request to 'approved'. This happens while the admin is still logged in.
-      const pendingDocRef = doc(db, "pendingSignups", selectedSignup.id);
-      await updateDoc(pendingDocRef, { status: 'approved' });
-      
-      // Then, use the signUp function from AuthProvider to create the auth user and their firestore doc.
-      // This will cause the admin to be logged out and the new user logged in.
-      await authContext.signUp(
+      await authContext.approveUser(
         selectedSignup.email,
         approvalFormData.temporaryPassword,
         selectedSignup.displayName,
         selectedSignup.role,
+        selectedSignup.id, // Pass the pending signup ID to be deleted
         selectedSignup.role === 'order booker' ? approvalFormData.assignedStoreId : null,
         selectedSignup.role === 'order booker' ? selectedStore?.name : undefined
       );
       
-      // The pending request is now 'approved' and will no longer be fetched by the query.
-      // We optimistically remove it from the local state to update the UI immediately.
+      // Optimistically remove from local state to update UI immediately
       setPendingSignups(prev => prev.filter(s => s.id !== selectedSignup.id));
       
-      toast({ 
-        title: "User Approved & Created", 
-        description: `${selectedSignup.displayName}'s account has been created. IMPORTANT: You (admin) are now logged in as this new user. Please sign out and log back in with your admin credentials. Inform the user of their temporary password: ${approvalFormData.temporaryPassword}`,
-        duration: 15000, // Longer duration for important message
-        variant: "default",
-      });
-
       setIsReviewDialogOpen(false);
       setSelectedSignup(null);
 
     } catch (error: any) {
       console.error("Error approving user:", error);
-      // Revert status on failure if possible, though the user might have been created.
-      const pendingDocRef = doc(db, "pendingSignups", selectedSignup.id);
-      await updateDoc(pendingDocRef, { status: 'pending' }).catch(revertError => console.error("Failed to revert status:", revertError));
-      
+      // The toast is already shown in the approveUser function
       if (error.message.includes("auth/email-already-in-use")) {
           toast({ title: "Approval Failed", description: "This email is already registered as an active user. You may need to delete the pending request if the user already exists.", variant: "destructive", duration: 7000 });
-      } else {
-          toast({ title: "Error", description: `Could not approve user: ${error.message}`, variant: "destructive" });
       }
     }
     setIsProcessing(false);
@@ -134,8 +116,6 @@ export default function PendingApprovals() {
     if (!confirm("Are you sure you want to reject this sign-up request?")) return;
     setIsProcessing(true);
     try {
-      // Rejection can either delete the document or update status to 'rejected'.
-      // Deleting is cleaner if you don't need a rejection history.
       await deleteDoc(doc(db, "pendingSignups", signup.id));
       setPendingSignups(prev => prev.filter(s => s.id !== signup.id));
       toast({ title: "Request Rejected", description: "Sign-up request has been rejected and removed." });
