@@ -29,6 +29,7 @@ export interface Product {
   category?: string;
   sku?: string;
   unitOfMeasure?: string;
+  piecesPerBox?: number;
   assignedStoreId: string; 
   assignedStoreName?: string; 
 }
@@ -88,7 +89,7 @@ export interface Order {
   paymentType: 'full' | 'credit';
   subtotal: number;
   discount?: number;
-  discountType?: 'fixed' | 'percentage' | 'per_unit';
+  discountType?: 'fixed' | 'percentage' | 'per_piece' | 'per_box';
   discountValue?: number;
   totalAmount: number;
   amountPaid?: number;

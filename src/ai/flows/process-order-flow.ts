@@ -32,7 +32,7 @@ const ProcessOrderInputSchema = z.object({
     paymentType: z.enum(['full', 'credit']),
     subtotal: z.number(),
     discount: z.number().optional(),
-    discountType: z.enum(['fixed', 'percentage', 'per_unit']).optional(),
+    discountType: z.enum(['fixed', 'percentage', 'per_piece', 'per_box']).optional(),
     discountValue: z.number().optional(),
     totalAmount: z.number(),
     amountPaid: z.number().optional(),

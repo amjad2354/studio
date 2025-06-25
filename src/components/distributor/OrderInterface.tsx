@@ -36,7 +36,7 @@ const orderFormSchema = z.object({
   paymentType: z.enum(['full', 'credit']),
   items: z.array(orderItemSchema).min(1, "At least one item must be added to the order"),
   subtotal: z.coerce.number(),
-  discountType: z.enum(['fixed', 'percentage', 'per_unit']).default('fixed'),
+  discountType: z.enum(['fixed', 'percentage', 'per_piece', 'per_box']).default('fixed'),
   discountValue: z.coerce.number().nonnegative("Discount value cannot be negative").optional().default(0),
   discount: z.coerce.number(),
   totalAmount: z.coerce.number(),
@@ -180,9 +180,20 @@ export default function OrderInterface() {
         case 'percentage':
           calculatedDiscount = subtotal * (discountValue / 100);
           break;
-        case 'per_unit':
+        case 'per_piece':
           const totalUnits = watchItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
           calculatedDiscount = discountValue * totalUnits;
+          break;
+        case 'per_box':
+          const totalBoxes = watchItems.reduce((sum, item) => {
+              const product = productsForSelectedStore.find(p => p.id === item.productId);
+              const piecesPerBox = product?.piecesPerBox;
+              if (piecesPerBox && piecesPerBox > 0) {
+                  return sum + Math.floor(item.quantity / piecesPerBox);
+              }
+              return sum;
+          }, 0);
+          calculatedDiscount = discountValue * totalBoxes;
           break;
         default:
           calculatedDiscount = 0;
@@ -203,7 +214,7 @@ export default function OrderInterface() {
     if (watchPaymentType === 'full') {
       form.setValue('amountPaid', finalTotal, { shouldValidate: true });
     }
-  }, [watchItems, watchPaymentType, watchDiscountType, watchDiscountValue, form]);
+  }, [watchItems, watchPaymentType, watchDiscountType, watchDiscountValue, form, productsForSelectedStore]);
 
 
   const handleAddProductItem = () => {
@@ -515,7 +526,8 @@ export default function OrderInterface() {
                         <SelectContent>
                             <SelectItem value="fixed">Fixed (Rs.)</SelectItem>
                             <SelectItem value="percentage">Percentage (%)</SelectItem>
-                            <SelectItem value="per_unit">Per Unit (Rs.)</SelectItem>
+                            <SelectItem value="per_piece">Per Piece (Rs.)</SelectItem>
+                            <SelectItem value="per_box">Per Box (Rs.)</SelectItem>
                         </SelectContent>
                     </Select>
                   )}

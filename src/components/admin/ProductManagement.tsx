@@ -26,6 +26,7 @@ const productSchema = z.object({
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
   unitOfMeasure: z.string().min(1, "Unit of Measure is required").optional(),
+  piecesPerBox: z.coerce.number().int().min(0, "Cannot be negative").optional(),
   assignedStoreId: z.string().min(1, "An assigned store is required"),
 });
 
@@ -50,6 +51,7 @@ export default function ProductManagement() {
       category: "",
       sku: "",
       unitOfMeasure: "",
+      piecesPerBox: 0,
       assignedStoreId: "",
     },
   });
@@ -95,6 +97,7 @@ export default function ProductManagement() {
         category: data.category || '',
         sku: data.sku || '',
         unitOfMeasure: data.unitOfMeasure || '',
+        piecesPerBox: data.piecesPerBox || 0,
         assignedStoreId: data.assignedStoreId,
         assignedStoreName: selectedStore.name,
       };
@@ -136,6 +139,7 @@ export default function ProductManagement() {
       category: product.category || "",
       sku: product.sku || "",
       unitOfMeasure: product.unitOfMeasure || "",
+      piecesPerBox: product.piecesPerBox || 0,
       assignedStoreId: product.assignedStoreId,
     });
     setIsDialogOpen(true);
@@ -165,6 +169,7 @@ export default function ProductManagement() {
       category: "",
       sku: "",
       unitOfMeasure: "",
+      piecesPerBox: 0,
       assignedStoreId: stores.length > 0 ? stores[0].id : "" // Default to first store if available
     });
     setIsDialogOpen(true);
@@ -228,7 +233,7 @@ export default function ProductManagement() {
                 {form.formState.errors.assignedStoreId && <p className="text-sm text-destructive">{form.formState.errors.assignedStoreId.message}</p>}
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="price">Price (Rs.)</Label>
                   <Input id="price" type="number" step="0.01" {...form.register("price")} placeholder="e.g., 150.00" />
@@ -239,10 +244,17 @@ export default function ProductManagement() {
                   <Input id="currentStock" type="number" {...form.register("currentStock")} placeholder="e.g., 100" />
                   {form.formState.errors.currentStock && <p className="text-sm text-destructive">{form.formState.errors.currentStock.message}</p>}
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="unitOfMeasure">Unit of Measure</Label>
                   <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., piece, pack" />
                   {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
+                </div>
+                <div>
+                  <Label htmlFor="piecesPerBox">Pieces Per Box (Optional)</Label>
+                  <Input id="piecesPerBox" type="number" {...form.register("piecesPerBox")} placeholder="e.g., 12" />
+                  {form.formState.errors.piecesPerBox && <p className="text-sm text-destructive">{form.formState.errors.piecesPerBox.message}</p>}
                 </div>
               </div>
               <div>
@@ -280,6 +292,7 @@ export default function ProductManagement() {
                 <TableHead className="text-right">Price</TableHead>
                 <TableHead className="text-right">Stock</TableHead>
                 <TableHead>Unit</TableHead>
+                <TableHead className="text-right">Pieces/Box</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -293,6 +306,7 @@ export default function ProductManagement() {
                   <TableCell className="text-right">Rs. {product.price.toFixed(2)}</TableCell>
                   <TableCell className="text-right">{product.currentStock}</TableCell>
                   <TableCell>{product.unitOfMeasure || '-'}</TableCell>
+                  <TableCell className="text-right">{product.piecesPerBox || '-'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />

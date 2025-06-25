@@ -18,8 +18,10 @@ function getDiscountLabel(order: Order): string {
     switch (order.discountType) {
         case 'percentage':
             return `Discount (${order.discountValue}%):`;
-        case 'per_unit':
-            return `Discount (Rs. ${order.discountValue}/unit):`;
+        case 'per_piece':
+            return `Discount (Rs. ${order.discountValue}/piece):`;
+        case 'per_box':
+            return `Discount (Rs. ${order.discountValue}/box):`;
         case 'fixed':
         default:
             return 'Discount:';
