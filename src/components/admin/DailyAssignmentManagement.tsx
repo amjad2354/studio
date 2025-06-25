@@ -449,16 +449,31 @@ export default function DailyAssignmentManagement() {
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
         <DialogContent className="max-w-4xl">
           <DialogHeader>
-            <DialogTitle>
-              {reportData.type === 'loadsheet' ? 'Loadsheet for ' : 'Billing Summary for '}
-              {reportData.assignment?.salesmanName} on {reportData.assignment ? format(new Date(reportData.assignment.date), 'PPP') : ''}
-            </DialogTitle>
+            <DialogTitle>Salesman Daily Report</DialogTitle>
           </DialogHeader>
-          <div id="report-content" className="p-4 bg-white text-black max-h-[70vh] overflow-y-auto">
+          <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
             ) : (
               <>
+                <header className="mb-8 text-center">
+                    <h1 className="text-2xl font-bold text-gray-800">StockFlow</h1>
+                    <p className="text-gray-600">Your Trusted Distribution Partner</p>
+                </header>
+                <div className="mb-6 grid grid-cols-2 gap-4">
+                    <div>
+                        <h3 className="font-semibold text-gray-700">Salesman:</h3>
+                        <p>{reportData.assignment?.salesmanName}</p>
+                    </div>
+                    <div className="text-right">
+                        <h3 className="font-semibold text-gray-700">Date:</h3>
+                        <p>{reportData.assignment ? format(new Date(reportData.assignment.date), 'PPP') : ''}</p>
+                    </div>
+                </div>
+                <h2 className="text-xl font-bold text-center mb-4 border-b-2 border-gray-300 pb-2 text-gray-800">
+                    {reportData.type === 'loadsheet' ? 'Vehicle Loadsheet' : 'Daily Billing Summary'}
+                </h2>
+
                 {reportData.type === 'loadsheet' && (
                   <Table>
                     <TableHeader><TableRow><TableHead>Product Name</TableHead><TableHead className="text-right">Boxes</TableHead><TableHead className="text-right">Pieces</TableHead></TableRow></TableHeader>
@@ -466,7 +481,7 @@ export default function DailyAssignmentManagement() {
                       {(reportData.data as LoadsheetData[]).length === 0 ? (
                           <TableRow><TableCell colSpan={3} className="text-center h-24">No load data.</TableCell></TableRow>
                       ) : (reportData.data as LoadsheetData[]).map((item, i) => (
-                        <TableRow key={i}><TableCell>{item.productName}</TableCell><TableCell className="text-right">{item.boxes}</TableCell><TableCell className="text-right">{item.pieces}</TableCell></TableRow>
+                        <TableRow key={i}><TableCell className="font-medium">{item.productName}</TableCell><TableCell className="text-right">{item.boxes}</TableCell><TableCell className="text-right">{item.pieces}</TableCell></TableRow>
                       ))}
                     </TableBody>
                   </Table>
@@ -484,24 +499,29 @@ export default function DailyAssignmentManagement() {
                           <TableCell>{order.orderBookerName}</TableCell>
                           <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {order.discount.toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                          <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {order.amountPaid.toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {order.outstandingAmountForThisOrder.toFixed(2)}</TableCell>
+                          <TableCell className="text-right text-red-600">Rs. {order.outstandingAmountForThisOrder.toFixed(2)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                      <TableFooter>
-                      <TableRow className="font-bold">
-                          <TableCell colSpan={2}>Total</TableCell>
+                      <TableRow className="font-bold bg-gray-100">
+                          <TableCell colSpan={2} className="text-right">Grand Total</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.discount || 0).toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right font-extrabold">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
                       </TableRow>
                      </TableFooter>
                   </Table>
                 )}
+
+                <footer className="mt-12 pt-6 border-t border-gray-300 text-center text-xs text-gray-500">
+                    <p>Generated on: {format(new Date(), 'PPP p')}</p>
+                    <p>This is a system-generated document.</p>
+                </footer>
               </>
             )}
           </div>
@@ -515,3 +535,4 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
