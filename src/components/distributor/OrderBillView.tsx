@@ -66,6 +66,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
           <TableRow className="bg-gray-100">
             <TableHead className="w-[50px]">#</TableHead>
             <TableHead>Product Name</TableHead>
+            <TableHead>Unit</TableHead>
             <TableHead className="text-right">Quantity</TableHead>
             <TableHead className="text-right">Unit Price</TableHead>
             <TableHead className="text-right">Total Price</TableHead>
@@ -76,6 +77,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
             <TableRow key={item.productId}>
               <TableCell>{index + 1}</TableCell>
               <TableCell className="font-medium">{item.productName}</TableCell>
+              <TableCell className="capitalize">{item.pricingUnit}</TableCell>
               <TableCell className="text-right">{item.quantity}</TableCell>
               <TableCell className="text-right">Rs. {item.unitPrice.toFixed(2)}</TableCell>
               <TableCell className="text-right">Rs. {item.totalPrice.toFixed(2)}</TableCell>

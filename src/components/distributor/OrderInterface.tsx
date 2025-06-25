@@ -26,6 +26,7 @@ const orderItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
   productName: z.string(),
   quantity: z.coerce.number().int().positive("Quantity must be a positive integer"),
+  pricingUnit: z.enum(['piece', 'box']),
   unitPrice: z.coerce.number(),
   totalPrice: z.coerce.number(),
 });
@@ -227,6 +228,7 @@ export default function OrderInterface() {
         productId: "",
         productName: "",
         quantity: 1,
+        pricingUnit: 'piece',
         unitPrice: 0,
         totalPrice: 0
       });
@@ -411,11 +413,12 @@ export default function OrderInterface() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[35%]">Product</TableHead>
-                      <TableHead className="w-[15%] text-right">Store Stock</TableHead>
+                      <TableHead className="w-[30%]">Product</TableHead>
+                      <TableHead className="w-[15%]">Pricing Unit</TableHead>
+                      <TableHead className="w-[10%] text-right">Stock</TableHead>
                       <TableHead className="w-[15%] text-right">Quantity</TableHead>
                       <TableHead className="w-[15%] text-right">Unit Price</TableHead>
-                      <TableHead className="w-[15%] text-right">Total</TableHead>
+                      <TableHead className="w-[10%] text-right">Total</TableHead>
                       <TableHead className="w-[5%]"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -442,27 +445,51 @@ export default function OrderInterface() {
                                             const product = productsForSelectedStore.find(p => p.id === value);
                                             if (product) {
                                                 form.setValue(`items.${index}.productName`, product.name);
-                                                form.setValue(`items.${index}.unitPrice`, product.price);
-                                                form.setValue(`items.${index}.totalPrice`, (form.getValues(`items.${index}.quantity`) || 1) * product.price);
+                                                form.setValue(`items.${index}.pricingUnit`, 'piece');
+                                                form.setValue(`items.${index}.unitPrice`, product.pricePerPiece);
+                                                form.setValue(`items.${index}.totalPrice`, (form.getValues(`items.${index}.quantity`) || 1) * product.pricePerPiece);
                                             }
                                         }}
                                         value={controllerField.value}
                                         disabled={!currentUser?.assignedStoreId}
                                     >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select product" />
-                                        </SelectTrigger>
+                                        <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
                                         <SelectContent>
                                             {availableProductsForDropdown.map(p => (
-                                                <SelectItem key={p.id} value={p.id}>
-                                                    {p.name}
-                                                </SelectItem>
+                                                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
                                 )}
                             />
                              {form.formState.errors.items?.[index]?.productId && <p className="text-sm text-destructive">{form.formState.errors.items[index]?.productId?.message}</p>}
+                          </TableCell>
+                          <TableCell>
+                            <Controller
+                                control={form.control}
+                                name={`items.${index}.pricingUnit`}
+                                render={({ field: controllerField }) => (
+                                    <Select
+                                        onValueChange={(value: 'piece' | 'box') => {
+                                            controllerField.onChange(value);
+                                            const product = productsForSelectedStore.find(p => p.id === item.productId);
+                                            if (product) {
+                                                const newUnitPrice = value === 'box' ? product.pricePerBox : product.pricePerPiece;
+                                                form.setValue(`items.${index}.unitPrice`, newUnitPrice);
+                                                form.setValue(`items.${index}.totalPrice`, item.quantity * newUnitPrice);
+                                            }
+                                        }}
+                                        value={controllerField.value}
+                                        disabled={!item.productId}
+                                    >
+                                        <SelectTrigger><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="piece">Piece</SelectItem>
+                                            <SelectItem value="box">Box</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
                           </TableCell>
                            <TableCell className="text-right">{selectedProductInfo?.currentStock ?? 'N/A'}</TableCell>
                           <TableCell>

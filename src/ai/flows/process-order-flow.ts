@@ -18,6 +18,7 @@ const OrderItemSchema = z.object({
   productId: z.string(),
   productName: z.string(),
   quantity: z.number(),
+  pricingUnit: z.enum(['piece', 'box']),
   unitPrice: z.number(),
   totalPrice: z.number(),
 });

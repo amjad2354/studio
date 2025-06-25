@@ -20,7 +20,8 @@ import { db } from '@/lib/firebase';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
-  price: z.coerce.number().positive("Price must be a positive number"),
+  pricePerPiece: z.coerce.number().positive("Price must be a positive number"),
+  pricePerBox: z.coerce.number().positive("Price must be a positive number"),
   currentStock: z.coerce.number().int().min(0, "Stock cannot be negative"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
@@ -45,7 +46,8 @@ export default function ProductManagement() {
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: "",
-      price: 0,
+      pricePerPiece: 0,
+      pricePerBox: 0,
       currentStock: 0,
       description: "",
       category: "",
@@ -91,7 +93,8 @@ export default function ProductManagement() {
     try {
       const productData: Omit<Product, 'id'> = {
         name: data.name,
-        price: data.price,
+        pricePerPiece: data.pricePerPiece,
+        pricePerBox: data.pricePerBox,
         currentStock: data.currentStock,
         description: data.description || '',
         category: data.category || '',
@@ -104,7 +107,7 @@ export default function ProductManagement() {
 
       if (editingProduct) {
         const productDocRef = doc(db, "products", editingProduct.id);
-        await updateDoc(productDocRef, productData);
+        await updateDoc(productDocRef, productData as any);
         setProducts(products.map(p => p.id === editingProduct.id ? { id: editingProduct.id, ...productData } : p));
         toast({ title: "Success", description: "Product updated successfully." });
       } else {
@@ -133,7 +136,8 @@ export default function ProductManagement() {
     setEditingProduct(product);
     form.reset({
       name: product.name,
-      price: product.price,
+      pricePerPiece: product.pricePerPiece,
+      pricePerBox: product.pricePerBox,
       currentStock: product.currentStock,
       description: product.description || "",
       category: product.category || "",
@@ -163,14 +167,15 @@ export default function ProductManagement() {
     setEditingProduct(null);
     form.reset({
       name: "",
-      price: 0,
+      pricePerPiece: 0,
+      pricePerBox: 0,
       currentStock: 0,
       description: "",
       category: "",
       sku: "",
       unitOfMeasure: "",
       piecesPerBox: 0,
-      assignedStoreId: stores.length > 0 ? stores[0].id : "" // Default to first store if available
+      assignedStoreId: stores.length > 0 ? stores[0].id : ""
     });
     setIsDialogOpen(true);
   };
@@ -232,19 +237,26 @@ export default function ProductManagement() {
                 </Select>
                 {form.formState.errors.assignedStoreId && <p className="text-sm text-destructive">{form.formState.errors.assignedStoreId.message}</p>}
               </div>
-
+              
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="price">Price (Rs.)</Label>
-                  <Input id="price" type="number" step="0.01" {...form.register("price")} placeholder="e.g., 150.00" />
-                  {form.formState.errors.price && <p className="text-sm text-destructive">{form.formState.errors.price.message}</p>}
+                  <Label htmlFor="pricePerPiece">Price Per Piece (Rs.)</Label>
+                  <Input id="pricePerPiece" type="number" step="0.01" {...form.register("pricePerPiece")} placeholder="e.g., 150.00" />
+                  {form.formState.errors.pricePerPiece && <p className="text-sm text-destructive">{form.formState.errors.pricePerPiece.message}</p>}
                 </div>
                 <div>
+                  <Label htmlFor="pricePerBox">Price Per Box (Rs.)</Label>
+                  <Input id="pricePerBox" type="number" step="0.01" {...form.register("pricePerBox")} placeholder="e.g., 1800.00" />
+                  {form.formState.errors.pricePerBox && <p className="text-sm text-destructive">{form.formState.errors.pricePerBox.message}</p>}
+                </div>
+              </div>
+
+              <div>
                   <Label htmlFor="currentStock">Stock in Assigned Store</Label>
                   <Input id="currentStock" type="number" {...form.register("currentStock")} placeholder="e.g., 100" />
                   {form.formState.errors.currentStock && <p className="text-sm text-destructive">{form.formState.errors.currentStock.message}</p>}
-                </div>
               </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="unitOfMeasure">Unit of Measure</Label>
@@ -287,12 +299,10 @@ export default function ProductManagement() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
-                <TableHead>Category</TableHead>
                 <TableHead>Assigned Store</TableHead>
-                <TableHead className="text-right">Price</TableHead>
+                <TableHead className="text-right">Piece Price</TableHead>
+                <TableHead className="text-right">Box Price</TableHead>
                 <TableHead className="text-right">Stock</TableHead>
-                <TableHead>Unit</TableHead>
-                <TableHead className="text-right">Pieces/Box</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -301,12 +311,10 @@ export default function ProductManagement() {
                 <TableRow key={product.id}>
                   <TableCell className="font-medium">{product.name}</TableCell>
                   <TableCell>{product.sku || '-'}</TableCell>
-                  <TableCell>{product.category || '-'}</TableCell>
                   <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
-                  <TableCell className="text-right">Rs. {product.price.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {product.pricePerPiece.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {product.pricePerBox.toFixed(2)}</TableCell>
                   <TableCell className="text-right">{product.currentStock}</TableCell>
-                  <TableCell>{product.unitOfMeasure || '-'}</TableCell>
-                  <TableCell className="text-right">{product.piecesPerBox || '-'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />

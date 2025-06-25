@@ -22,7 +22,8 @@ export interface OrderBooker extends UserProfile {
 export interface Product {
   id: string;
   name: string;
-  price: number;
+  pricePerPiece: number;
+  pricePerBox: number;
   description?: string;
   icon?: string; 
   currentStock: number; 
@@ -73,6 +74,7 @@ export interface OrderItem {
   productName: string;
   quantity: number;
   unitPrice: number;
+  pricingUnit: 'piece' | 'box';
   totalPrice: number;
 }
 
