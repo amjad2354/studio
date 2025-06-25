@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Processes a new order, updating inventory and shop balances in a transaction.
@@ -29,6 +30,8 @@ const ProcessOrderInputSchema = z.object({
     storeId: z.string(),
     items: z.array(OrderItemSchema),
     paymentType: z.enum(['full', 'credit']),
+    subtotal: z.number(),
+    discount: z.number().optional(),
     totalAmount: z.number(),
     amountPaid: z.number().optional(),
 });
@@ -106,6 +109,8 @@ const processOrderFlow = ai.defineFlow(
           date: Timestamp.now().toDate().toISOString(),
           items: input.items,
           paymentType: input.paymentType,
+          subtotal: input.subtotal,
+          discount: input.discount,
           totalAmount: input.totalAmount,
           amountPaid: paymentType === 'full' ? totalAmount : amountPaid,
           outstandingAmountForThisOrder,

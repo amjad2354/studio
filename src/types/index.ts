@@ -86,6 +86,8 @@ export interface Order {
   date: string; // ISO String
   items: OrderItem[];
   paymentType: 'full' | 'credit';
+  subtotal: number;
+  discount?: number;
   totalAmount: number;
   amountPaid?: number;
   outstandingAmountForThisOrder: number;

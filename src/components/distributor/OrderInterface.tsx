@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Store as StoreIcon, Loader2, Download } from 'lucide-react';
+import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Store as StoreIcon, Loader2, Download, MinusCircle, Percent } from 'lucide-react';
 import type { Product, Shop, Order, OrderItem } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -21,6 +21,7 @@ import OrderBillView from './OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import type { ProcessOrderInput } from '@/ai/flows/process-order-flow';
+import { Separator } from '../ui/separator';
 
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
@@ -35,6 +36,8 @@ const orderFormSchema = z.object({
   shopId: z.string().min(1, "Shop selection is required"),
   paymentType: z.enum(['full', 'credit'], { required_error: "Payment type is required" }),
   items: z.array(orderItemSchema).min(1, "At least one item must be added to the order"),
+  subtotal: z.coerce.number(),
+  discount: z.coerce.number().nonnegative("Discount cannot be negative").optional(),
   totalAmount: z.coerce.number(),
   amountPaid: z.coerce.number().nonnegative("Amount paid cannot be negative").optional(),
 }).refine(data => {
@@ -45,6 +48,14 @@ const orderFormSchema = z.object({
 }, {
     message: "Amount paid cannot exceed total amount for credit payment.",
     path: ["amountPaid"],
+}).refine(data => {
+  if(data.discount !== undefined) {
+    return data.discount <= data.subtotal
+  }
+  return true;
+}, {
+  message: "Discount cannot be greater than subtotal.",
+  path: ['discount'],
 });
 
 
@@ -67,6 +78,8 @@ export default function OrderInterface() {
       shopId: "",
       paymentType: "full",
       items: [],
+      subtotal: 0,
+      discount: 0,
       totalAmount: 0,
       amountPaid: 0,
     },
@@ -80,7 +93,7 @@ export default function OrderInterface() {
   const watchItems = form.watch("items");
   const watchPaymentType = form.watch("paymentType");
   const watchShopId = form.watch("shopId");
-
+  const watchDiscount = form.watch("discount");
 
   useEffect(() => {
     const fetchInitialData = async () => {
@@ -142,14 +155,18 @@ export default function OrderInterface() {
 
 
   useEffect(() => {
-    const total = watchItems.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
-    if (form.getValues('totalAmount') !== total) {
-      form.setValue('totalAmount', total);
+    const subtotal = watchItems.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+    const discount = watchDiscount || 0;
+    const totalAmount = subtotal - discount;
+    const finalTotal = totalAmount < 0 ? 0 : totalAmount;
+
+    form.setValue('subtotal', subtotal);
+    form.setValue('totalAmount', finalTotal);
+
+    if (watchPaymentType === 'full') {
+      form.setValue('amountPaid', finalTotal);
     }
-    if (watchPaymentType === 'full' && form.getValues('amountPaid') !== total) {
-      form.setValue('amountPaid', total);
-    }
-  }, [watchItems, watchPaymentType, form]);
+  }, [watchItems, watchPaymentType, watchDiscount, form]);
 
 
   const handleAddProductItem = () => {
@@ -209,6 +226,8 @@ export default function OrderInterface() {
         storeId: data.storeId,
         items: data.items,
         paymentType: data.paymentType,
+        subtotal: data.subtotal,
+        discount: data.discount || 0,
         totalAmount: data.totalAmount,
         amountPaid: data.amountPaid || 0,
       };
@@ -241,6 +260,8 @@ export default function OrderInterface() {
           shopId: "", 
           items:[], 
           paymentType: "full", 
+          subtotal: 0,
+          discount: 0,
           totalAmount:0, 
           amountPaid:0
       });
@@ -441,7 +462,23 @@ export default function OrderInterface() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+             <div>
+              <Label htmlFor="discount">Discount (Rs.)</Label>
+              <div className="relative">
+                <Input 
+                  id="discount" 
+                  type="number" 
+                  step="0.01" 
+                  min="0"
+                  className="pl-7"
+                  placeholder="0.00"
+                  {...form.register("discount")} 
+                />
+                 <MinusCircle className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              </div>
+              {form.formState.errors.discount && <p className="text-sm text-destructive">{form.formState.errors.discount.message}</p>}
+            </div>
             <div>
               <Label htmlFor="paymentType">Payment Type</Label>
               <Select value={form.watch("paymentType")} onValueChange={(value: 'full' | 'credit') => form.setValue("paymentType", value, {shouldValidate: true})}>
@@ -473,11 +510,14 @@ export default function OrderInterface() {
            {form.formState.errors.root && <p className="text-sm text-destructive mt-2">{form.formState.errors.root.message}</p>}
 
 
-          <CardFooter className="flex flex-col md:flex-row items-center justify-between p-0 pt-6">
-            <div className="text-2xl font-bold font-headline">
-              Total: Rs. {form.watch("totalAmount").toFixed(2)}
+          <CardFooter className="flex flex-col md:flex-row items-center justify-between gap-4 p-0 pt-6">
+            <div className="w-full md:w-auto text-right space-y-1">
+                <p className="text-muted-foreground">Subtotal: <span className="font-medium">Rs. {form.watch("subtotal").toFixed(2)}</span></p>
+                <p className="text-2xl font-bold font-headline">
+                  Total: Rs. {form.watch("totalAmount").toFixed(2)}
+                </p>
             </div>
-            <Button type="submit" className="w-full md:w-auto mt-4 md:mt-0 bg-primary hover:bg-primary/90" disabled={isSubmitting || fields.length === 0 || !currentUser?.assignedStoreId || !watchShopId}>
+            <Button type="submit" className="w-full md:w-auto bg-primary hover:bg-primary/90" disabled={isSubmitting || fields.length === 0 || !currentUser?.assignedStoreId || !watchShopId}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : <DollarSign className="mr-2 h-5 w-5" />}
               {isSubmitting ? 'Processing...' : 'Create Order & Generate Bill'}
             </Button>

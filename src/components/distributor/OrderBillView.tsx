@@ -68,14 +68,19 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
       </Table>
 
       <div className="flex justify-end mb-6">
-        <div className="w-full max-w-xs">
-          <div className="flex justify-between py-1">
+        <div className="w-full max-w-xs space-y-1">
+          <div className="flex justify-between">
             <span className="text-gray-600">Subtotal:</span>
-            <span className="font-medium">Rs. {order.totalAmount.toFixed(2)}</span>
+            <span className="font-medium">Rs. {order.subtotal.toFixed(2)}</span>
           </div>
-          {/* Add Tax/Discount if applicable */}
+          {order.discount && order.discount > 0 && (
+            <div className="flex justify-between">
+              <span className="text-gray-600">Discount:</span>
+              <span className="font-medium text-green-600">- Rs. {(order.discount).toFixed(2)}</span>
+            </div>
+          )}
           <Separator className="my-2" />
-          <div className="flex justify-between py-1 text-lg font-bold">
+          <div className="flex justify-between text-lg font-bold">
             <span>Total Amount Due:</span>
             <span>Rs. {order.totalAmount.toFixed(2)}</span>
           </div>
