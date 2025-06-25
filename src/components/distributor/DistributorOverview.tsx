@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ShoppingCart, ShoppingBag, BarChart3, UserCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -57,29 +57,33 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
             outstandingSum += doc.data().outstandingAmount || 0;
         });
         
-        // Orders Today (Optimized Query)
+        // Orders Today (Client-side filtering to avoid composite index)
         const today = new Date();
-        today.setHours(0,0,0,0);
+        today.setHours(0, 0, 0, 0);
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
 
-        const ordersTodayQuery = query(
-            collection(db, "orders"), 
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", ">=", today.toISOString()),
-            where("date", "<", tomorrow.toISOString())
-        );
-        const ordersTodaySnap = await getCountFromServer(ordersTodayQuery);
+        // Fetch all orders for the user, then filter by date on the client
+        const allOrdersQuery = query(collection(db, "orders"), where("orderBookerId", "==", currentUser.uid));
+        const allOrdersSnap = await getDocs(allOrdersQuery);
+
+        let ordersTodayCount = 0;
+        allOrdersSnap.forEach(doc => {
+            const orderDate = new Date(doc.data().date);
+            if (orderDate >= today && orderDate < tomorrow) {
+                ordersTodayCount++;
+            }
+        });
 
         setStats({
           myShopsCount: shopsSnap.size,
           totalOutstanding: outstandingSum,
-          ordersToday: ordersTodaySnap.data().count,
+          ordersToday: ordersTodayCount,
         });
 
       } catch (error) {
         console.error("Error fetching order booker overview stats:", error);
-        toast({ title: "Error", description: "Could not fetch your dashboard statistics. This may require a database index to be created.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch your dashboard statistics.", variant: "destructive" });
       }
       setIsLoading(false);
     };
