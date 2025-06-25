@@ -11,8 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Store as StoreIcon, Loader2, Download, MinusCircle, Percent } from 'lucide-react';
-import type { Product, Shop, Order, OrderItem } from '@/types';
+import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Store as StoreIcon, Loader2, Download, Percent } from 'lucide-react';
+import type { Product, Shop, Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, where } from 'firebase/firestore';
@@ -21,7 +21,6 @@ import OrderBillView from './OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import type { ProcessOrderInput } from '@/ai/flows/process-order-flow';
-import { Separator } from '../ui/separator';
 
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
@@ -34,10 +33,12 @@ const orderItemSchema = z.object({
 const orderFormSchema = z.object({
   storeId: z.string().min(1, "Store selection is required"),
   shopId: z.string().min(1, "Shop selection is required"),
-  paymentType: z.enum(['full', 'credit'], { required_error: "Payment type is required" }),
+  paymentType: z.enum(['full', 'credit']),
   items: z.array(orderItemSchema).min(1, "At least one item must be added to the order"),
   subtotal: z.coerce.number(),
-  discount: z.coerce.number().nonnegative("Discount cannot be negative").optional(),
+  discountType: z.enum(['fixed', 'percentage', 'per_unit']).default('fixed'),
+  discountValue: z.coerce.number().nonnegative("Discount value cannot be negative").optional().default(0),
+  discount: z.coerce.number(),
   totalAmount: z.coerce.number(),
   amountPaid: z.coerce.number().nonnegative("Amount paid cannot be negative").optional(),
 }).refine(data => {
@@ -49,13 +50,21 @@ const orderFormSchema = z.object({
     message: "Amount paid cannot exceed total amount for credit payment.",
     path: ["amountPaid"],
 }).refine(data => {
-  if(data.discount !== undefined) {
-    return data.discount <= data.subtotal
+  if (data.discountType === 'percentage') {
+    return (data.discountValue || 0) <= 100;
   }
   return true;
 }, {
-  message: "Discount cannot be greater than subtotal.",
-  path: ['discount'],
+  message: 'Percentage discount cannot exceed 100.',
+  path: ['discountValue'],
+}).refine(data => {
+  if (data.discountType === 'fixed' && (data.discountValue || 0) > data.subtotal && data.subtotal > 0) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Fixed discount cannot be greater than subtotal.",
+  path: ['discountValue']
 });
 
 
@@ -79,6 +88,8 @@ export default function OrderInterface() {
       paymentType: "full",
       items: [],
       subtotal: 0,
+      discountType: 'fixed',
+      discountValue: 0,
       discount: 0,
       totalAmount: 0,
       amountPaid: 0,
@@ -93,7 +104,8 @@ export default function OrderInterface() {
   const watchItems = form.watch("items");
   const watchPaymentType = form.watch("paymentType");
   const watchShopId = form.watch("shopId");
-  const watchDiscount = form.watch("discount");
+  const watchDiscountType = form.watch("discountType");
+  const watchDiscountValue = form.watch("discountValue");
 
   useEffect(() => {
     const fetchInitialData = async () => {
@@ -156,17 +168,42 @@ export default function OrderInterface() {
 
   useEffect(() => {
     const subtotal = watchItems.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
-    const discount = watchDiscount || 0;
-    const totalAmount = subtotal - discount;
+    
+    let calculatedDiscount = 0;
+    const discountValue = watchDiscountValue || 0;
+
+    if (discountValue > 0 && subtotal > 0) {
+      switch (watchDiscountType) {
+        case 'fixed':
+          calculatedDiscount = discountValue;
+          break;
+        case 'percentage':
+          calculatedDiscount = subtotal * (discountValue / 100);
+          break;
+        case 'per_unit':
+          const totalUnits = watchItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+          calculatedDiscount = discountValue * totalUnits;
+          break;
+        default:
+          calculatedDiscount = 0;
+      }
+    }
+
+    if (calculatedDiscount > subtotal) {
+      calculatedDiscount = subtotal;
+    }
+    
+    const totalAmount = subtotal - calculatedDiscount;
     const finalTotal = totalAmount < 0 ? 0 : totalAmount;
 
-    form.setValue('subtotal', subtotal);
-    form.setValue('totalAmount', finalTotal);
+    form.setValue('subtotal', subtotal, { shouldValidate: true });
+    form.setValue('discount', calculatedDiscount, { shouldValidate: true });
+    form.setValue('totalAmount', finalTotal, { shouldValidate: true });
 
     if (watchPaymentType === 'full') {
-      form.setValue('amountPaid', finalTotal);
+      form.setValue('amountPaid', finalTotal, { shouldValidate: true });
     }
-  }, [watchItems, watchPaymentType, watchDiscount, form]);
+  }, [watchItems, watchPaymentType, watchDiscountType, watchDiscountValue, form]);
 
 
   const handleAddProductItem = () => {
@@ -227,7 +264,9 @@ export default function OrderInterface() {
         items: data.items,
         paymentType: data.paymentType,
         subtotal: data.subtotal,
-        discount: data.discount || 0,
+        discount: data.discount,
+        discountType: data.discountType,
+        discountValue: data.discountValue,
         totalAmount: data.totalAmount,
         amountPaid: data.amountPaid || 0,
       };
@@ -261,6 +300,8 @@ export default function OrderInterface() {
           items:[], 
           paymentType: "full", 
           subtotal: 0,
+          discountType: 'fixed',
+          discountValue: 0,
           discount: 0,
           totalAmount:0, 
           amountPaid:0
@@ -462,22 +503,43 @@ export default function OrderInterface() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
-             <div>
-              <Label htmlFor="discount">Discount (Rs.)</Label>
-              <div className="relative">
-                <Input 
-                  id="discount" 
-                  type="number" 
-                  step="0.01" 
-                  min="0"
-                  className="pl-7"
-                  placeholder="0.00"
-                  {...form.register("discount")} 
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+            <div>
+              <Label htmlFor="discountType">Discount Type</Label>
+               <Controller
+                  control={form.control}
+                  name="discountType"
+                  render={({ field }) => (
+                    <Select onValueChange={field.onChange} value={field.value}>
+                        <SelectTrigger id="discountType"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="fixed">Fixed (Rs.)</SelectItem>
+                            <SelectItem value="percentage">Percentage (%)</SelectItem>
+                            <SelectItem value="per_unit">Per Unit (Rs.)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                  )}
                 />
-                 <MinusCircle className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              </div>
-              {form.formState.errors.discount && <p className="text-sm text-destructive">{form.formState.errors.discount.message}</p>}
+            </div>
+             <div>
+                <Label htmlFor="discountValue">Discount Value</Label>
+                <div className="relative">
+                    <Input 
+                        id="discountValue" 
+                        type="number" 
+                        step={watchDiscountType === 'percentage' ? '0.1' : '0.01'} 
+                        min="0"
+                        className="pl-8"
+                        placeholder="0.00"
+                        {...form.register("discountValue")} 
+                    />
+                    {watchDiscountType === 'percentage' ? (
+                        <Percent className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    ) : (
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rs.</span>
+                    )}
+                </div>
+                {form.formState.errors.discountValue && <p className="text-sm text-destructive">{form.formState.errors.discountValue.message}</p>}
             </div>
             <div>
               <Label htmlFor="paymentType">Payment Type</Label>
@@ -512,7 +574,10 @@ export default function OrderInterface() {
 
           <CardFooter className="flex flex-col md:flex-row items-center justify-between gap-4 p-0 pt-6">
             <div className="w-full md:w-auto text-right space-y-1">
-                <p className="text-muted-foreground">Subtotal: <span className="font-medium">Rs. {form.watch("subtotal").toFixed(2)}</span></p>
+                 <p className="text-muted-foreground">Subtotal: <span className="font-medium">Rs. {form.watch("subtotal").toFixed(2)}</span></p>
+                {form.watch("discount") > 0 && (
+                    <p className="text-muted-foreground text-green-600">Discount: <span className="font-medium">- Rs. {form.watch("discount").toFixed(2)}</span></p>
+                )}
                 <p className="text-2xl font-bold font-headline">
                   Total: Rs. {form.watch("totalAmount").toFixed(2)}
                 </p>

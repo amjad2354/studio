@@ -11,6 +11,21 @@ interface OrderBillViewProps {
   order: Order;
 }
 
+function getDiscountLabel(order: Order): string {
+    if (!order.discount || order.discount <= 0) {
+        return 'Discount:';
+    }
+    switch (order.discountType) {
+        case 'percentage':
+            return `Discount (${order.discountValue}%):`;
+        case 'per_unit':
+            return `Discount (Rs. ${order.discountValue}/unit):`;
+        case 'fixed':
+        default:
+            return 'Discount:';
+    }
+}
+
 export default function OrderBillView({ order }: OrderBillViewProps) {
   return (
     <div className="print-bill-container p-6 bg-white text-black" id={`bill-${order.id}`}>
@@ -75,7 +90,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
           </div>
           {order.discount && order.discount > 0 && (
             <div className="flex justify-between">
-              <span className="text-gray-600">Discount:</span>
+              <span className="text-gray-600">{getDiscountLabel(order)}</span>
               <span className="font-medium text-green-600">- Rs. {(order.discount).toFixed(2)}</span>
             </div>
           )}

@@ -88,6 +88,8 @@ export interface Order {
   paymentType: 'full' | 'credit';
   subtotal: number;
   discount?: number;
+  discountType?: 'fixed' | 'percentage' | 'per_unit';
+  discountValue?: number;
   totalAmount: number;
   amountPaid?: number;
   outstandingAmountForThisOrder: number;
