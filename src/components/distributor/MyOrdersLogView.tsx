@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/distributor/OrderBillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -34,18 +34,16 @@ export default function MyOrdersLogView() {
       try {
         const ordersQuery = query(
           collection(db, "orders"), 
-          where("orderBookerId", "==", currentUser.uid)
+          where("orderBookerId", "==", currentUser.uid),
+          orderBy("date", "desc")
         );
         const ordersSnapshot = await getDocs(ordersQuery);
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         
-        // Sort on the client to avoid composite index requirement
-        fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
         setMyOrders(fetchedOrders);
       } catch (error) {
         console.error("Error fetching your orders:", error);
-        toast({ title: "Error", description: "Could not fetch your order history.", variant: "destructive" });
+        toast({ title: "Error fetching orders", description: "Could not fetch your order history. If this persists, a database index may be required. Check the browser console for a link to create it.", variant: "destructive", duration: 10000 });
       }
       setIsLoading(false);
     };
