@@ -53,7 +53,6 @@ type OrderFormValues = z.infer<typeof orderFormSchema>;
 export default function OrderInterface() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const [allProductsMasterList, setAllProductsMasterList] = useState<Product[]>([]); 
   const [shops, setShops] = useState<Shop[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [productsForSelectedStore, setProductsForSelectedStore] = useState<Product[]>([]); 
@@ -86,10 +85,11 @@ export default function OrderInterface() {
 
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchInitialData = async () => {
       if (!currentUser) return;
       setIsLoading(true);
       try {
+        // Fetch stores and shops
         const storesSnapshot = await getDocs(collection(db, "stores"));
         const fetchedStores = storesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
         setStores(fetchedStores);
@@ -100,37 +100,51 @@ export default function OrderInterface() {
         const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
         const shopsSnapshot = await getDocs(shopsQuery);
         setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
-        
-        const productsSnapshot = await getDocs(collection(db, "products"));
-        const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-        setAllProductsMasterList(fetchedProducts);
-
       } catch (error) {
-        console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch necessary data.", variant: "destructive" });
+        console.error("Error fetching initial data:", error);
+        toast({ title: "Error", description: "Could not fetch stores and shops.", variant: "destructive" });
       }
       setIsLoading(false);
     };
-    fetchData();
+    fetchInitialData();
   }, [toast, form, currentUser]);
 
+  // Fetch products when a store is selected
   useEffect(() => {
-    if (watchStoreId && allProductsMasterList.length > 0) {
-      const filteredProducts = allProductsMasterList.filter(p => p.assignedStoreId === watchStoreId && p.currentStock > 0);
-      setProductsForSelectedStore(filteredProducts);
-      const currentItems = form.getValues("items");
-      const itemsToKeep = currentItems.filter(item => filteredProducts.some(fp => fp.id === item.productId));
-      if (itemsToKeep.length !== currentItems.length) {
-        form.setValue("items", itemsToKeep, { shouldValidate: true });
-      }
-
-    } else {
-      setProductsForSelectedStore([]);
+    const fetchProductsForStore = async () => {
       if (!watchStoreId) {
-        form.setValue("items", [], {shouldValidate: true});
+        setProductsForSelectedStore([]);
+        form.setValue("items", [], { shouldValidate: true });
+        return;
       }
-    }
-  }, [watchStoreId, allProductsMasterList, form]);
+      
+      setIsLoading(true);
+      try {
+        const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", watchStoreId));
+        const productsSnapshot = await getDocs(productsQuery);
+        const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+        setProductsForSelectedStore(fetchedProducts);
+
+        // When store changes, remove items from the form that are no longer in the new store's product list
+        const currentItems = form.getValues("items");
+        const validProductIds = new Set(fetchedProducts.map(p => p.id));
+        const itemsToKeep = currentItems.filter(item => validProductIds.has(item.productId));
+        if (itemsToKeep.length !== currentItems.length) {
+            form.setValue("items", itemsToKeep, { shouldValidate: true });
+        }
+
+      } catch (error) {
+        console.error("Error fetching products for store:", error);
+        toast({ title: "Error", description: "Could not fetch products for the selected store.", variant: "destructive" });
+        setProductsForSelectedStore([]); // Clear products on error
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchProductsForStore();
+  }, [watchStoreId, toast, form]);
+
 
   useEffect(() => {
     const total = watchItems.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
@@ -202,7 +216,7 @@ export default function OrderInterface() {
 
       const createdOrder = await processOrder(inputForFlow);
 
-      // Optimistically update client state
+      // Optimistically update client state for shop balance
       const newShopOutstandingAmount = (selectedShop.outstandingAmount || 0) + createdOrder.outstandingAmountForThisOrder;
       
       setShops(prevShops => 
@@ -213,16 +227,11 @@ export default function OrderInterface() {
         )
       );
 
-      setAllProductsMasterList(prevMasterList => {
-        const newMasterList = [...prevMasterList];
-        createdOrder.items.forEach(orderedItem => {
-            const productIndex = newMasterList.findIndex(p => p.id === orderedItem.productId);
-            if (productIndex !== -1) {
-                newMasterList[productIndex].currentStock -= orderedItem.quantity;
-            }
-        });
-        return newMasterList;
-      });
+      // Re-fetch products for the current store to get updated stock
+      const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", watchStoreId));
+      const productsSnapshot = await getDocs(productsQuery);
+      const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+      setProductsForSelectedStore(fetchedProducts);
 
       setGeneratedOrderBill(createdOrder);
       setIsBillDialogOpen(true);
@@ -267,7 +276,7 @@ export default function OrderInterface() {
   };
 
 
-  if (isLoading) {
+  if (isLoading && stores.length === 0) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order interface...</p></div>;
   }
   
@@ -317,12 +326,14 @@ export default function OrderInterface() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5"/>Order Items</CardTitle>
-              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!watchStoreId || productsForSelectedStore.length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id)).length === 0}>
+              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!watchStoreId || productsForSelectedStore.filter(p => p.currentStock > 0).length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id) && p.currentStock > 0).length === 0}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Item
               </Button>
             </CardHeader>
             <CardContent>
-              {!watchStoreId ? (
+              {isLoading && watchStoreId ? (
+                 <div className="flex items-center justify-center h-24"><Loader2 className="w-8 h-8 animate-spin text-primary" /> <p className="ml-2">Loading products...</p></div>
+              ) : !watchStoreId ? (
                  <p className="text-muted-foreground text-center py-4">Please select a store to see available products.</p>
               ) : fields.length === 0 ? (
                 <p className="text-muted-foreground text-center py-4">No items added. Select a store and add products.</p>
@@ -359,7 +370,7 @@ export default function OrderInterface() {
                                     <Select
                                         onValueChange={(value) => {
                                             controllerField.onChange(value);
-                                            const product = allProductsMasterList.find(p => p.id === value);
+                                            const product = productsForSelectedStore.find(p => p.id === value);
                                             if (product) {
                                                 form.setValue(`items.${index}.productName`, product.name);
                                                 form.setValue(`items.${index}.unitPrice`, product.price);
