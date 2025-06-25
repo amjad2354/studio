@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Building, LogIn, UserPlus, KeyRound, Loader2 } from 'lucide-react';
 import type { UserRole } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { addDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import { addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 
@@ -61,48 +61,34 @@ export default function LoginPage() {
 
   const onLoginSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
-    await signIn(data.email, data.password);
+    await signIn(data.email, data.password).catch(() => {
+        // Catch the error to prevent unhandled promise rejection, toast is shown in AuthProvider
+    });
     setIsLoading(false);
   };
 
   const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
     try {
-        const userQuery = query(collection(db, "users"), where("email", "==", data.email));
-        const pendingQuery = query(collection(db, "pendingSignups"), where("email", "==", data.email), where("status", "==", "pending"));
-
-        const userSnap = await getDocs(userQuery);
-        const pendingSnap = await getDocs(pendingQuery);
-
-        if (!userSnap.empty) {
-            toast({ title: "Sign Up Failed", description: "An account with this email already exists.", variant: "destructive" });
-            setIsLoading(false);
-            return;
-        }
-
-        if (!pendingSnap.empty) {
-            toast({ title: "Request Pending", description: "A sign-up request for this email is already pending approval.", variant: "destructive" });
-            setIsLoading(false);
-            return;
-        }
+      // REMOVED: Insecure pre-flight checks for existing users.
+      // The admin approval flow handles this validation securely.
         
-        // Add to pendingSignups collection instead of creating a user directly
-        await addDoc(collection(db, "pendingSignups"), {
-            displayName: data.displayName,
-            email: data.email,
-            role: data.role,
-            // We DO NOT save the password. The admin will set a temporary one.
-            requestedAt: new Date().toISOString(),
-            status: 'pending'
-        });
-        
-        toast({ title: "Request Sent", description: "Your sign-up request has been sent for admin approval. You will be notified once it is reviewed." });
-        setActiveTab("login"); // Switch back to login
-        signupForm.reset();
+      await addDoc(collection(db, "pendingSignups"), {
+          displayName: data.displayName,
+          email: data.email,
+          role: data.role,
+          // We DO NOT save the password. The admin will set a temporary one.
+          requestedAt: new Date().toISOString(),
+          status: 'pending'
+      });
+      
+      toast({ title: "Request Sent", description: "Your sign-up request has been sent for admin approval. You will be notified once it is reviewed." });
+      setActiveTab("login"); // Switch back to login
+      signupForm.reset();
 
     } catch (error: any) {
         console.error("Error creating signup request:", error);
-        toast({ title: "Sign Up Failed", description: "Could not send sign-up request. Please try again.", variant: "destructive" });
+        toast({ title: "Sign Up Failed", description: `Could not send sign-up request. Please ensure you have permission.`, variant: "destructive" });
     }
     setIsLoading(false);
   };
