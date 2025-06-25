@@ -4,8 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter } from 'lucide-react';
-import type { Order, UserProfile } from '@/types';
+import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter, Landmark } from 'lucide-react';
+import type { Order, UserProfile, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/distributor/OrderBillView';
@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 export default function AllOrdersView() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
@@ -35,6 +36,7 @@ export default function AllOrdersView() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
   const [selectedPaymentType, setSelectedPaymentType] = useState('all');
+  const [selectedStore, setSelectedStore] = useState('all');
   const [date, setDate] = useState<DateRange | undefined>();
 
 
@@ -50,10 +52,13 @@ export default function AllOrdersView() {
         const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
         const orderBookersSnapshot = await getDocs(orderBookersQuery);
         setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        
+        const storesSnapshot = await getDocs(collection(db, "stores"));
+        setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
 
       } catch (error) {
         console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch orders or order bookers.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch orders or other data.", variant: "destructive" });
       }
       setIsLoading(false);
     };
@@ -71,6 +76,8 @@ export default function AllOrdersView() {
     
     const matchesPaymentType = selectedPaymentType === 'all' || order.paymentType === selectedPaymentType;
     
+    const matchesStore = selectedStore === 'all' || order.storeId === selectedStore;
+
     const fromDate = date?.from ? startOfDay(date.from) : null;
     const toDate = date?.to ? endOfDay(date.to) : null;
     let matchesDate = true;
@@ -82,7 +89,7 @@ export default function AllOrdersView() {
       matchesDate = isBefore(orderDate, toDate);
     }
 
-    return matchesSearch && matchesOrderBooker && matchesPaymentType && matchesDate;
+    return matchesSearch && matchesOrderBooker && matchesPaymentType && matchesStore && matchesDate;
   });
 
 
@@ -123,12 +130,24 @@ export default function AllOrdersView() {
       <CardHeader>
         <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> All Orders Log</CardTitle>
         <CardDescription>View and filter records of all orders made across the system.</CardDescription>
-         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
+         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 pt-4">
           <Input 
             placeholder="Search by shop or ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
+           <Select value={selectedStore} onValueChange={setSelectedStore}>
+            <SelectTrigger>
+                <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Filter by store" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all">All Stores</SelectItem>
+                {stores.map(store => (
+                    <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
           <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
