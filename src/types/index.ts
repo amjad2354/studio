@@ -67,7 +67,7 @@ export interface DailyAssignment {
   areaName?: string; 
 }
 
-export interface DeliveryItem {
+export interface OrderItem {
   productId: string;
   productName: string;
   quantity: number;
@@ -75,20 +75,20 @@ export interface DeliveryItem {
   totalPrice: number;
 }
 
-export interface Delivery {
+export interface Order {
   id: string; 
-  deliveryId?: string; 
+  orderId?: string; 
   orderBookerId: string; 
   orderBookerName?: string; 
   shopId: string;
   shopName?: string;
   storeId?: string; 
   date: string; // ISO String
-  items: DeliveryItem[];
+  items: OrderItem[];
   paymentType: 'full' | 'credit';
   totalAmount: number;
   amountPaid?: number;
-  outstandingAmountForThisDelivery: number;
+  outstandingAmountForThisOrder: number;
 }
 
 // For Reports

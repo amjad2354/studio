@@ -7,7 +7,7 @@ import ShopManagement from './ShopManagement';
 import StoreManagement from './StoreManagement';
 import AreaManagement from './AreaManagement';
 import DailyAssignmentManagement from './DailyAssignmentManagement';
-import AllDeliveriesView from './AllDeliveriesView';
+import AllOrdersView from './AllOrdersView';
 import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
 
@@ -34,8 +34,8 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
         return <AreaManagement />;
       case 'assignments':
         return <DailyAssignmentManagement />;
-      case 'deliveries':
-        return <AllDeliveriesView />;
+      case 'orders':
+        return <AllOrdersView />;
       case 'reports':
         return <AdminReportsView />;
       default:

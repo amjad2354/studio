@@ -2,7 +2,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, Truck as TruckIcon, MapPin } from 'lucide-react';
+import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag } from 'lucide-react';
 import { collection, getCountFromServer, query, where, Timestamp, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -13,7 +13,7 @@ interface OverviewStats {
   shops: number;
   stores: number;
   areas: number;
-  deliveriesToday: number;
+  ordersToday: number;
   totalSalesMonth: number; 
   pendingAssignments: number;
 }
@@ -42,7 +42,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
     shops: 0,
     stores: 0,
     areas: 0,
-    deliveriesToday: 0,
+    ordersToday: 0,
     totalSalesMonth: 0,
     pendingAssignments: 0,
   });
@@ -60,29 +60,29 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
         const storesSnap = await getCountFromServer(collection(db, "stores"));
         const areasSnap = await getCountFromServer(collection(db, "areas"));
 
-        // Deliveries today
+        // Orders today
         const today = new Date();
         today.setHours(0,0,0,0);
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
         
-        const deliveriesTodayQuery = query(collection(db, "deliveries"), 
+        const ordersTodayQuery = query(collection(db, "orders"), 
             where("date", ">=", today.toISOString()), 
             where("date", "<", tomorrow.toISOString())
         );
-        const deliveriesTodaySnap = await getCountFromServer(deliveriesTodayQuery);
+        const ordersTodaySnap = await getCountFromServer(ordersTodayQuery);
 
         // Total Sales This Month
         const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
         const firstDayOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
 
-        const deliveriesMonthQuery = query(collection(db, "deliveries"),
+        const ordersMonthQuery = query(collection(db, "orders"),
             where("date", ">=", firstDayOfMonth.toISOString()),
             where("date", "<", firstDayOfNextMonth.toISOString())
         );
-        const deliveriesMonthSnap = await getDocs(deliveriesMonthQuery);
+        const ordersMonthSnap = await getDocs(ordersMonthQuery);
         let currentMonthSales = 0;
-        deliveriesMonthSnap.forEach(doc => {
+        ordersMonthSnap.forEach(doc => {
             currentMonthSales += doc.data().totalAmount || 0;
         });
 
@@ -98,7 +98,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
           shops: shopsSnap.data().count,
           stores: storesSnap.data().count,
           areas: areasSnap.data().count,
-          deliveriesToday: deliveriesTodaySnap.data().count,
+          ordersToday: ordersTodaySnap.data().count,
           totalSalesMonth: currentMonthSales,
           pendingAssignments: assignmentsSnap.data().count, 
         });
@@ -132,10 +132,10 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
             <StatCard title="Registered Order Bookers" value={stats.orderBookers} icon={Users} description="Total order booker accounts" onClick={() => setActiveView('orderBookers')} />
-            <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving deliveries" onClick={() => setActiveView('shops')} />
+            <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving orders" onClick={() => setActiveView('shops')} />
             <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
             <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" onClick={() => setActiveView('areas')} />
-            <StatCard title="Today's Deliveries" value={stats.deliveriesToday} icon={TruckIcon} description="Deliveries scheduled/made today" onClick={() => setActiveView('deliveries')} />
+            <StatCard title="Today's Orders" value={stats.ordersToday} icon={ShoppingBag} description="Orders created today" onClick={() => setActiveView('orders')} />
              <StatCard title="Sales This Month" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={DollarSign} description="Total sales value this month" onClick={() => setActiveView('reports')} />
             <StatCard title="Total Assignments" value={stats.pendingAssignments} icon={Route} description="Overall route assignments" onClick={() => setActiveView('assignments')} />
           </div>

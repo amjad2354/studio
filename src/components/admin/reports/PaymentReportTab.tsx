@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DollarSign, TrendingUp, TrendingDown, Loader2, Download } from 'lucide-react';
-import type { Delivery, Shop } from '@/types';
+import type { Order, Shop } from '@/types';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -14,9 +14,9 @@ import html2canvas from 'html2canvas';
 import { Input } from '@/components/ui/input';
 
 interface PaymentSummary {
-  totalPaidFromDeliveries: number;
+  totalPaidFromOrders: number;
   totalShopOutstanding: number;
-  paymentsByShop: Record<string, { paidFromDeliveries: number, currentOutstanding: number }>;
+  paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }>;
 }
 
 export default function PaymentReportTab() {
@@ -29,36 +29,35 @@ export default function PaymentReportTab() {
     const fetchDataAndCalculateSummary = async () => {
       setIsLoading(true);
       try {
-        const deliveriesSnapshot = await getDocs(collection(db, "deliveries"));
-        const fetchedDeliveries = deliveriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Delivery));
+        const ordersSnapshot = await getDocs(collection(db, "orders"));
+        const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
 
         const shopsSnapshot = await getDocs(collection(db, "shops"));
         const fetchedShops = shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop));
 
         let totalPaid = 0;
         let totalOutstandingOverall = 0;
-        const paymentsByShop: Record<string, { paidFromDeliveries: number, currentOutstanding: number }> = {};
+        const paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }> = {};
 
-        fetchedDeliveries.forEach(delivery => {
-          totalPaid += delivery.amountPaid || 0;
-          // Paid amounts will be added to shops later
+        fetchedOrders.forEach(order => {
+          totalPaid += order.amountPaid || 0;
         });
 
         fetchedShops.forEach(shop => {
             totalOutstandingOverall += shop.outstandingAmount;
             const shopName = shop.name || shop.id || 'Unknown Shop';
             
-            const deliveriesForShop = fetchedDeliveries.filter(d => d.shopId === shop.id);
-            const paidForShop = deliveriesForShop.reduce((sum, d) => sum + (d.amountPaid || 0), 0);
+            const ordersForShop = fetchedOrders.filter(d => d.shopId === shop.id);
+            const paidForShop = ordersForShop.reduce((sum, d) => sum + (d.amountPaid || 0), 0);
 
             if (!paymentsByShop[shopName]) {
-                paymentsByShop[shopName] = { paidFromDeliveries: 0, currentOutstanding: 0 };
+                paymentsByShop[shopName] = { paidFromOrders: 0, currentOutstanding: 0 };
             }
             paymentsByShop[shopName].currentOutstanding = shop.outstandingAmount;
-            paymentsByShop[shopName].paidFromDeliveries = paidForShop;
+            paymentsByShop[shopName].paidFromOrders = paidForShop;
         });
         
-        setSummary({ totalPaidFromDeliveries: totalPaid, totalShopOutstanding: totalOutstandingOverall, paymentsByShop });
+        setSummary({ totalPaidFromOrders: totalPaid, totalShopOutstanding: totalOutstandingOverall, paymentsByShop });
 
       } catch (error) {
         console.error("Error fetching payment data:", error);
@@ -128,7 +127,7 @@ export default function PaymentReportTab() {
                     <CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Amount Paid (Overall)</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-3xl font-bold text-green-600">Rs. {summary.totalPaidFromDeliveries.toFixed(2)}</p>
+                    <p className="text-3xl font-bold text-green-600">Rs. {summary.totalPaidFromOrders.toFixed(2)}</p>
                 </CardContent>
             </Card>
             <Card className="bg-muted/30">
@@ -151,7 +150,7 @@ export default function PaymentReportTab() {
                     <TableHeader>
                     <TableRow>
                         <TableHead>Shop Name</TableHead>
-                        <TableHead className="text-right">Total Paid (from deliveries)</TableHead>
+                        <TableHead className="text-right">Total Paid (from orders)</TableHead>
                         <TableHead className="text-right">Current Outstanding Balance</TableHead>
                     </TableRow>
                     </TableHeader>
@@ -159,7 +158,7 @@ export default function PaymentReportTab() {
                     {filteredPaymentsByShop.map(([shopName, data]) => (
                         <TableRow key={shopName}>
                         <TableCell className="font-medium">{shopName}</TableCell>
-                        <TableCell className="text-right">Rs. {data.paidFromDeliveries.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {data.paidFromOrders.toFixed(2)}</TableCell>
                         <TableCell className="text-right font-semibold text-red-600">Rs. {data.currentOutstanding.toFixed(2)}</TableCell>
                         </TableRow>
                     ))}

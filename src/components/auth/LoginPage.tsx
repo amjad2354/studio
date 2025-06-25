@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address" }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+  password: z.string().min(1, { message: "Password is required" }),
 });
 
 const signupSchema = z.object({
@@ -38,7 +38,6 @@ type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export default function LoginPage() {
   const { signIn, signUp, sendPasswordResetEmail } = useAuth();
-  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
 
@@ -66,13 +65,13 @@ export default function LoginPage() {
   const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
     await signUp(data.email, data.password, data.displayName, data.role as UserRole);
-    setIsLoading(false);
     // On successful signup, AuthProvider will show a toast and update the user state.
     // We can switch the user to the login tab.
     const errors = signupForm.formState.errors;
     if (Object.keys(errors).length === 0) {
       setActiveTab("login"); 
     }
+    setIsLoading(false);
   };
 
   const onResetPasswordSubmit = async (data: ResetPasswordFormValues) => {
@@ -89,7 +88,7 @@ export default function LoginPage() {
             <Building size={32} />
           </div>
           <CardTitle className="text-3xl font-headline">StockFlow</CardTitle>
-          <CardDescription>Manage your stock and distribution effortlessly.</CardDescription>
+          <CardDescription>Manage your stock and orders effortlessly.</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">

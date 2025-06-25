@@ -1,7 +1,8 @@
+
 'use server';
 
 /**
- * @fileOverview Calculates and updates store inventory based on distributor deliveries.
+ * @fileOverview Calculates and updates store inventory based on orders.
  *
  * - calculateInventory - A function that calculates the remaining stock and outstanding amounts.
  * - CalculateInventoryInput - The input type for the calculateInventory function.
@@ -13,15 +14,15 @@ import {z} from 'genkit';
 
 const CalculateInventoryInputSchema = z.object({
   storeId: z.string().describe('The ID of the store.'),
-  deliveries: z.array(
+  orders: z.array(
     z.object({
       productId: z.string().describe('The ID of the product.'),
       shopId: z.string().describe('The ID of the shop.'),
-      quantity: z.number().describe('The quantity of the product delivered.'),
+      quantity: z.number().describe('The quantity of the product ordered.'),
       paymentType: z.enum(['full', 'credit']).describe('Whether the shop paid in full or on credit.'),
       amountPaid: z.number().optional().describe('The amount paid by the shop, if any.'),
     })
-  ).describe('A list of deliveries made by the order booker.'),
+  ).describe('A list of orders made by the order booker.'),
   currentInventory: z.record(z.number()).describe('The current inventory levels for each product in the store (product ID -> quantity).'),
   outstandingAmounts: z.record(z.number()).optional().describe('The current outstanding amounts for each shop (shop ID -> amount).'),
 });
@@ -46,13 +47,13 @@ const calculateInventoryFlow = ai.defineFlow(
     outputSchema: CalculateInventoryOutputSchema,
   },
   async input => {
-    const {deliveries, currentInventory, outstandingAmounts = {}} = input;
+    const {orders, currentInventory, outstandingAmounts = {}} = input;
 
     const updatedInventory: Record<string, number> = {...currentInventory};
     const updatedOutstandingAmounts: Record<string, number> = {...outstandingAmounts};
 
-    for (const delivery of deliveries) {
-      const {productId, shopId, quantity, paymentType, amountPaid = 0} = delivery;
+    for (const order of orders) {
+      const {productId, shopId, quantity, paymentType, amountPaid = 0} = order;
 
       // Update inventory
       if (updatedInventory[productId] === undefined) {

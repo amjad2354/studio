@@ -3,9 +3,9 @@
 import React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { FileText, PackageSearch, Truck, DollarSign } from 'lucide-react';
+import { FileText, PackageSearch, ShoppingBag, DollarSign } from 'lucide-react';
 import InventoryReportTab from './reports/InventoryReportTab';
-import DeliveryReportTab from './reports/DeliveryReportTab';
+import OrderReportTab from './reports/OrderReportTab';
 import PaymentReportTab from './reports/PaymentReportTab';
 
 export default function AdminReportsView() {
@@ -15,7 +15,7 @@ export default function AdminReportsView() {
         <CardTitle className="text-2xl font-headline flex items-center">
           <FileText className="mr-2 h-6 w-6 text-primary" /> System Reports
         </CardTitle>
-        <CardDescription>Analyze inventory, deliveries, and financial data.</CardDescription>
+        <CardDescription>Analyze inventory, orders, and financial data.</CardDescription>
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="inventory" className="w-full">
@@ -23,8 +23,8 @@ export default function AdminReportsView() {
             <TabsTrigger value="inventory" className="flex items-center gap-2">
               <PackageSearch className="h-4 w-4" /> Inventory
             </TabsTrigger>
-            <TabsTrigger value="deliveries" className="flex items-center gap-2">
-              <Truck className="h-4 w-4" /> Deliveries
+            <TabsTrigger value="orders" className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4" /> Orders
             </TabsTrigger>
             <TabsTrigger value="payments" className="flex items-center gap-2">
               <DollarSign className="h-4 w-4" /> Payments
@@ -33,8 +33,8 @@ export default function AdminReportsView() {
           <TabsContent value="inventory">
             <InventoryReportTab />
           </TabsContent>
-          <TabsContent value="deliveries">
-            <DeliveryReportTab />
+          <TabsContent value="orders">
+            <OrderReportTab />
           </TabsContent>
           <TabsContent value="payments">
             <PaymentReportTab />

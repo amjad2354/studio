@@ -1,0 +1,262 @@
+
+"use client";
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter } from 'lucide-react';
+import type { Order, UserProfile } from '@/types';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from "@/components/ui/badge";
+import OrderBillView from '@/components/distributor/OrderBillView';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import type { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
+
+export default function AllOrdersView() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+  const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
+  const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+
+  // Filter states
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
+  const [selectedPaymentType, setSelectedPaymentType] = useState('all');
+  const [date, setDate] = useState<DateRange | undefined>();
+
+
+  useEffect(() => {
+    const fetchOrders = async () => {
+      setIsLoading(true);
+      try {
+        const ordersQuery = query(collection(db, "orders"), orderBy("date", "desc"));
+        const ordersSnapshot = await getDocs(ordersQuery);
+        const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+        setOrders(fetchedOrders);
+
+        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
+        const orderBookersSnapshot = await getDocs(orderBookersQuery);
+        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "Could not fetch orders or order bookers.", variant: "destructive" });
+      }
+      setIsLoading(false);
+    };
+    fetchOrders();
+  }, [toast]);
+  
+  const filteredOrders = orders.filter(order => {
+    const orderDate = new Date(order.date);
+    
+    const matchesSearch = searchTerm === '' || 
+                          (order.shopName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (order.orderId || order.id).toLowerCase().includes(searchTerm.toLowerCase());
+
+    const matchesOrderBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
+    
+    const matchesPaymentType = selectedPaymentType === 'all' || order.paymentType === selectedPaymentType;
+    
+    const fromDate = date?.from ? startOfDay(date.from) : null;
+    const toDate = date?.to ? endOfDay(date.to) : null;
+    let matchesDate = true;
+    if (fromDate && toDate) {
+      matchesDate = isWithinInterval(orderDate, { start: fromDate, end: toDate });
+    } else if (fromDate) {
+      matchesDate = isAfter(orderDate, fromDate);
+    } else if (toDate) {
+      matchesDate = isBefore(orderDate, toDate);
+    }
+
+    return matchesSearch && matchesOrderBooker && matchesPaymentType && matchesDate;
+  });
+
+
+  const handleViewBill = (order: Order) => {
+    setSelectedOrderBill(order);
+    setIsBillDialogOpen(true);
+  };
+  
+  const handleDownloadPdf = () => {
+    if (!selectedOrderBill) return;
+    const input = document.getElementById(`bill-${selectedOrderBill.id}`);
+    if (input) {
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`Bill-${selectedOrderBill.orderId || selectedOrderBill.id}.pdf`);
+      });
+    }
+  };
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading all orders...</p></div>;
+  }
+
+  return (
+    <>
+    <Card className="shadow-lg">
+      <CardHeader>
+        <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> All Orders Log</CardTitle>
+        <CardDescription>View and filter records of all orders made across the system.</CardDescription>
+         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
+          <Input 
+            placeholder="Search by shop or ID..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
+            <SelectTrigger>
+                <User className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Filter by order booker" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all">All Order Bookers</SelectItem>
+                {orderBookers.map(d => (
+                    <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          <Select value={selectedPaymentType} onValueChange={setSelectedPaymentType}>
+            <SelectTrigger>
+                <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Filter by payment type" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all">All Payment Types</SelectItem>
+                <SelectItem value="full">Full Payment</SelectItem>
+                <SelectItem value="credit">Credit</SelectItem>
+            </SelectContent>
+          </Select>
+           <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id="date"
+                variant={"outline"}
+                className={cn(
+                  "justify-start text-left font-normal",
+                  !date && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {date?.from ? (
+                  date.to ? (
+                    <>
+                      {format(date.from, "LLL dd, y")} -{" "}
+                      {format(date.to, "LLL dd, y")}
+                    </>
+                  ) : (
+                    format(date.from, "LLL dd, y")
+                  )
+                ) : (
+                  <span>Pick a date range</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                initialFocus
+                mode="range"
+                defaultMonth={date?.from}
+                selected={date}
+                onSelect={setDate}
+                numberOfMonths={2}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {filteredOrders.length === 0 && !isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <FileSearch size={48} className="mx-auto mb-2" />
+            <p>No orders found for the selected filters.</p>
+          </div>
+        ) : (
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Order ID</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Order Booker</TableHead>
+                <TableHead>Shop</TableHead>
+                <TableHead className="text-right">Total Amount</TableHead>
+                <TableHead className="text-center">Payment Type</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredOrders.map((order) => (
+                <TableRow key={order.id}>
+                  <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
+                  <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
+                  <TableCell className="font-medium">{order.orderBookerName || order.orderBookerId}</TableCell>
+                  <TableCell>{order.shopName || order.shopId}</TableCell>
+                  <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-center">
+                    <Badge variant={order.paymentType === 'credit' ? 'destructive' : 'default'} className="capitalize">
+                      {order.paymentType === 'credit' ? <CreditCard className="mr-1 h-3 w-3"/> : <BadgeDollarSign className="mr-1 h-3 w-3"/>}
+                      {order.paymentType}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button variant="outline" size="sm" onClick={() => handleViewBill(order)}>
+                      <Printer className="mr-2 h-4 w-4" /> View Bill
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        )}
+      </CardContent>
+    </Card>
+
+    <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
+          </DialogHeader>
+          {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700 no-print">
+                <Download className="mr-2 h-4 w-4" /> Download PDF
+            </Button>
+            <Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90 no-print">
+              <Printer className="mr-2 h-4 w-4" /> Print Bill
+            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" className="no-print">Close</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
