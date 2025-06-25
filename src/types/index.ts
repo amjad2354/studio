@@ -69,6 +69,15 @@ export interface DailyAssignment {
   areaName?: string; 
 }
 
+export interface SalesmanAssignment {
+  id: string;
+  date: string; // ISO string
+  salesmanId: string;
+  salesmanName: string;
+  assignedOrderBookerIds: string[];
+  assignedOrderBookerNames: string[];
+}
+
 export interface OrderItem {
   productId: string;
   productName: string;
