@@ -312,8 +312,8 @@ export default function ProductManagement() {
                   <TableCell className="font-medium">{product.name}</TableCell>
                   <TableCell>{product.sku || '-'}</TableCell>
                   <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
-                  <TableCell className="text-right">Rs. {product.pricePerPiece.toFixed(2)}</TableCell>
-                  <TableCell className="text-right">Rs. {product.pricePerBox.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
+                  <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">{product.currentStock}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
