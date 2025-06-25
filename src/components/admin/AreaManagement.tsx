@@ -142,8 +142,7 @@ export default function AreaManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingArea ? 'Saving...' : 'Adding...')}
-                {isSubmitting ? '' : (editingArea ? 'Save Changes' : 'Add Area')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingArea ? 'Save Changes' : 'Add Area')}
               </Button>
             </DialogFooter>
           </DialogContent>

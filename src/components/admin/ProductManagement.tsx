@@ -292,8 +292,7 @@ export default function ProductManagement() {
                   <Button type="button" variant="outline">Cancel</Button>
                 </DialogClose>
                 <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                  {isSubmitting ? <Loader2 className="animate-spin" /> : (editingProduct ? 'Saving...' : 'Adding...')}
-                  {isSubmitting ? '' : (editingProduct ? 'Save Changes' : 'Add Product')}
+                  {isSubmitting ? <Loader2 className="animate-spin" /> : (editingProduct ? 'Save Changes' : 'Add Product')}
                 </Button>
               </DialogFooter>
             </form>

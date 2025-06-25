@@ -254,8 +254,7 @@ export default function ShopManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingShop ? 'Saving...' : 'Adding...')}
-                {isSubmitting ? '' : (editingShop ? 'Save Changes' : 'Add Shop')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingShop ? 'Save Changes' : 'Add Shop')}
               </Button>
             </DialogFooter>
           </DialogContent>

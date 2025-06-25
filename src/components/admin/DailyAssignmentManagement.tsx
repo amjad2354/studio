@@ -216,8 +216,7 @@ export default function DailyAssignmentManagement() {
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
               <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
-                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingAssignment ? 'Saving...' : 'Creating...')}
-                {isSubmitting ? '' : (editingAssignment ? 'Save Changes' : 'Create Assignment')}
+                {isSubmitting ? <Loader2 className="animate-spin" /> : (editingAssignment ? 'Save Changes' : 'Create Assignment')}
               </Button>
             </DialogFooter>
           </DialogContent>

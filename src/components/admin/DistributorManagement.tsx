@@ -186,6 +186,7 @@ export default function OrderBookerManagement() {
 
   const handleDelete = async (userId: string) => {
     if (!confirm("Are you sure you want to delete this user's profile? This does NOT delete their auth account and can cause issues. It's better to disable accounts.")) return;
+    setIsSubmitting(true);
     try {
       await deleteDoc(doc(db, "users", userId));
       toast({ title: "Success", description: "User profile deleted from Firestore." });
@@ -194,6 +195,7 @@ export default function OrderBookerManagement() {
       console.error("Error deleting user profile:", error);
       toast({ title: "Error", description: "Could not delete user profile.", variant: "destructive" });
     }
+    setIsSubmitting(false);
   };
   
   if (isLoading) {
