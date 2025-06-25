@@ -30,7 +30,7 @@ export interface Product {
   category?: string;
   sku?: string;
   unitOfMeasure?: string;
-  piecesPerBox?: number;
+  piecesPerBox: number;
   assignedStoreId: string; 
   assignedStoreName?: string; 
 }
@@ -90,11 +90,11 @@ export interface Order {
   items: OrderItem[];
   paymentType: 'full' | 'credit';
   subtotal: number;
-  discount?: number;
-  discountType?: 'fixed' | 'percentage' | 'per_piece' | 'per_box';
-  discountValue?: number;
+  discount: number;
+  discountType: 'fixed' | 'percentage' | 'per_piece' | 'per_box';
+  discountValue: number;
   totalAmount: number;
-  amountPaid?: number;
+  amountPaid: number;
   outstandingAmountForThisOrder: number;
 }
 
@@ -105,6 +105,15 @@ export interface PendingSignup {
   role: UserRole;
   requestedAt: string; // ISO String
   status: 'pending' | 'approved' | 'rejected';
+}
+
+export interface Salesman {
+  id: string;
+  name: string;
+  contactPhone: string;
+  address: string;
+  assignedOrderBookerIds: string[];
+  assignedOrderBookerNames: string[];
 }
 
 

@@ -10,6 +10,7 @@ import DailyAssignmentManagement from './DailyAssignmentManagement';
 import AllOrdersView from './AllOrdersView';
 import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
+import SalesmanManagement from './SalesmanManagement';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -26,6 +27,8 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
         return <ProductManagement />;
       case 'users':
         return <OrderBookerManagement />;
+      case 'salesmen':
+        return <SalesmanManagement />;
       case 'shops':
         return <ShopManagement />;
       case 'stores':

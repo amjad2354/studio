@@ -2,7 +2,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag } from 'lucide-react';
+import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag, UserSquare } from 'lucide-react';
 import { collection, getCountFromServer, query, where, Timestamp, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 interface OverviewStats {
   products: number;
   users: number;
+  salesmen: number;
   shops: number;
   stores: number;
   areas: number;
@@ -39,6 +40,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   const [stats, setStats] = useState<OverviewStats>({
     products: 0,
     users: 0,
+    salesmen: 0,
     shops: 0,
     stores: 0,
     areas: 0,
@@ -55,6 +57,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
       try {
         const productsSnap = await getCountFromServer(collection(db, "products"));
         const usersSnap = await getCountFromServer(collection(db, "users"));
+        const salesmenSnap = await getCountFromServer(collection(db, "salesmen"));
         const shopsSnap = await getCountFromServer(collection(db, "shops"));
         const storesSnap = await getCountFromServer(collection(db, "stores"));
         const areasSnap = await getCountFromServer(collection(db, "areas"));
@@ -94,6 +97,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
         setStats({
           products: productsSnap.data().count,
           users: usersSnap.data().count,
+          salesmen: salesmenSnap.data().count,
           shops: shopsSnap.data().count,
           stores: storesSnap.data().count,
           areas: areasSnap.data().count,
@@ -131,6 +135,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
             <StatCard title="Managed Users" value={stats.users} icon={Users} description="Admin & order booker accounts" onClick={() => setActiveView('users')} />
+            <StatCard title="Total Salesmen" value={stats.salesmen} icon={UserSquare} description="Field staff for deliveries" onClick={() => setActiveView('salesmen')} />
             <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving orders" onClick={() => setActiveView('shops')} />
             <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
             <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" onClick={() => setActiveView('areas')} />
