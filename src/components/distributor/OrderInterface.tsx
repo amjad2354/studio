@@ -20,6 +20,7 @@ import { db } from '@/lib/firebase';
 import OrderBillView from './OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import type { ProcessOrderInput } from '@/ai/flows/process-order-flow';
 
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
@@ -174,107 +175,56 @@ export default function OrderInterface() {
       return;
     }
 
-    const currentInventoryForFlow: Record<string, number> = {};
+    // Client-side stock check for immediate feedback
     for (const item of data.items) {
         const product = productsForSelectedStore.find(p => p.id === item.productId);
         if (!product || item.quantity > product.currentStock) {
-            toast({ title: "Stock Issue", description: `Not enough stock for ${item.productName} in ${stores.find(s=>s.id === data.storeId)?.name}. Available: ${product?.currentStock || 0}. Required: ${item.quantity}`, variant: "destructive" });
+            toast({ title: "Stock Issue", description: `Not enough stock for ${item.productName}. Available: ${product?.currentStock || 0}. Required: ${item.quantity}`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
-        currentInventoryForFlow[item.productId] = product.currentStock;
     }
 
-    let orderRecordId = "";
-    let newShopOutstandingAmount = selectedShop.outstandingAmount || 0;
-
     try {
-      const { calculateOutstandingAmount: genAiCalculateOutstandingAmount } = await import('@/ai/flows/calculate-outstanding-amount');
-      const { calculateInventory: genAiCalculateInventory } = await import('@/ai/flows/calculate-inventory');
-
-      const outstandingAmountInput = {
-        shopId: data.shopId,
-        orderBookerId: currentUser.uid,
-        amount: data.totalAmount,
-        paymentType: data.paymentType,
-        previousOutstandingAmount: selectedShop.outstandingAmount || 0,
-      };
-      const outstandingResult = await genAiCalculateOutstandingAmount(outstandingAmountInput);
-      newShopOutstandingAmount = outstandingResult.newOutstandingAmount;
+      const { processOrder } = await import('@/ai/flows/process-order-flow');
       
-      const inventoryUpdateInput = {
-        storeId: data.storeId, 
-        orders: data.items.map(item => ({
-          productId: item.productId,
-          shopId: data.shopId,
-          quantity: item.quantity,
-          paymentType: data.paymentType,
-          amountPaid: data.paymentType === 'full' ? item.totalPrice : (data.amountPaid && data.items.length === 1 ? data.amountPaid : 0),
-        })),
-        currentInventory: currentInventoryForFlow,
-        outstandingAmounts: { [data.shopId]: selectedShop.outstandingAmount || 0 } 
-      };
-      const inventoryResult = await genAiCalculateInventory(inventoryUpdateInput);
-        
-      await runTransaction(db, async (transaction) => {
-        for (const item of data.items) {
-          const productRef = doc(db, "products", item.productId);
-          const newStock = inventoryResult.updatedInventory[item.productId]; 
-          if (newStock === undefined || newStock < 0) {
-            throw new Error(`Calculated invalid stock for ${item.productName}.`);
-          }
-          const productDoc = allProductsMasterList.find(p => p.id === item.productId);
-          if (productDoc && productDoc.assignedStoreId !== data.storeId) {
-            throw new Error(`Stock update error: Product ${item.productName} is not assigned to the order store ${stores.find(s=>s.id === data.storeId)?.name}.`);
-          }
-          transaction.update(productRef, { currentStock: newStock });
-        }
-
-        const shopRef = doc(db, "shops", data.shopId);
-        transaction.update(shopRef, { outstandingAmount: newShopOutstandingAmount });
-
-        const orderDocRef = doc(collection(db, "orders"));
-        orderRecordId = orderDocRef.id;
-        const outstandingForThisOrder = data.paymentType === 'credit' ? data.totalAmount - (data.amountPaid || 0) : 0;
-        
-        const orderDataToSave = {
-          orderBookerId: currentUser.uid,
-          orderBookerName: currentUser.displayName || 'N/A',
-          shopId: data.shopId,
-          shopName: selectedShop.name,
-          storeId: data.storeId, 
-          date: Timestamp.now().toDate().toISOString(),
-          items: data.items.map(i => ({...i})), 
-          paymentType: data.paymentType,
-          totalAmount: data.totalAmount,
-          amountPaid: data.paymentType === 'full' ? data.totalAmount : (data.amountPaid || 0),
-          outstandingAmountForThisOrder: outstandingForThisOrder,
-          orderId: `ORD-${orderRecordId.substring(0, 6).toUpperCase()}${Date.now().toString().slice(-4)}`
-        };
-        transaction.set(orderDocRef, orderDataToSave);
-      });
-
-      setAllProductsMasterList(prevMasterList => prevMasterList.map(p => {
-        const newStockLevel = inventoryResult.updatedInventory[p.id];
-        if (newStockLevel !== undefined && p.assignedStoreId === data.storeId) {
-          return { ...p, currentStock: newStockLevel };
-        }
-        return p;
-      }));
-      setShops(prevShops => prevShops.map(s => s.id === data.shopId ? { ...s, outstandingAmount: newShopOutstandingAmount } : s));
-      
-      const finalOrderRecord = {
-        id: orderRecordId,
-        orderId: `ORD-${orderRecordId.substring(0, 6).toUpperCase()}${Date.now().toString().slice(-4)}`,
-        ...data,
+      const inputForFlow: ProcessOrderInput = {
         orderBookerId: currentUser.uid,
         orderBookerName: currentUser.displayName || 'N/A',
+        shopId: data.shopId,
         shopName: selectedShop.name,
-        date: new Date().toISOString(),
-        outstandingAmountForThisOrder: data.paymentType === 'credit' ? data.totalAmount - (data.amountPaid || 0) : 0,
-        amountPaid: data.paymentType === 'full' ? data.totalAmount : (data.amountPaid || 0),
+        storeId: data.storeId,
+        items: data.items,
+        paymentType: data.paymentType,
+        totalAmount: data.totalAmount,
+        amountPaid: data.amountPaid || 0,
       };
-      setGeneratedOrderBill(finalOrderRecord as Order);
+
+      const createdOrder = await processOrder(inputForFlow);
+
+      // Optimistically update client state
+      const newShopOutstandingAmount = (selectedShop.outstandingAmount || 0) + createdOrder.outstandingAmountForThisOrder;
+      
+      setShops(prevShops => 
+        prevShops.map(s => 
+          s.id === data.shopId 
+            ? { ...s, outstandingAmount: newShopOutstandingAmount } 
+            : s
+        )
+      );
+
+      setAllProductsMasterList(prevMasterList => {
+        const newMasterList = [...prevMasterList];
+        createdOrder.items.forEach(orderedItem => {
+            const productIndex = newMasterList.findIndex(p => p.id === orderedItem.productId);
+            if (productIndex !== -1) {
+                newMasterList[productIndex].currentStock -= orderedItem.quantity;
+            }
+        });
+        return newMasterList;
+      });
+
+      setGeneratedOrderBill(createdOrder);
       setIsBillDialogOpen(true);
 
       toast({ title: "Success", description: "Order recorded and bill generated successfully." });

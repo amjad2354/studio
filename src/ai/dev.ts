@@ -1,5 +1,4 @@
 import { config } from 'dotenv';
 config();
 
-import '@/ai/flows/calculate-outstanding-amount.ts';
-import '@/ai/flows/calculate-inventory.ts';
+import '@/ai/flows/process-order-flow.ts';
