@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -40,15 +41,24 @@ export default function OrderBookerManagement() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const usersQuery = query(collection(db, "users"), where("role", "in", ["admin", "order booker"]));
-      const usersSnapshot = await getDocs(usersQuery);
-      setOrderBookers(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+      const adminQuery = query(collection(db, "users"), where("role", "==", "admin"));
+      const orderBookerQuery = query(collection(db, "users"), where("role", "==", "order booker"));
 
-      const storesSnapshot = await getDocs(collection(db, "stores"));
+      const [adminSnapshot, orderBookerSnapshot, storesSnapshot, areasSnapshot] = await Promise.all([
+        getDocs(adminQuery),
+        getDocs(orderBookerQuery),
+        getDocs(collection(db, "stores")),
+        getDocs(collection(db, "areas")),
+      ]);
+
+      const adminUsers = adminSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
+      const orderBookerUsers = orderBookerSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
+      
+      setOrderBookers([...adminUsers, ...orderBookerUsers].sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')));
+
       setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
-
-      const areasSnapshot = await getDocs(collection(db, "areas"));
       setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: "Error", description: "Could not fetch initial data.", variant: "destructive" });
