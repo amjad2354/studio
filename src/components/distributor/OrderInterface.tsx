@@ -522,8 +522,8 @@ export default function OrderInterface() {
                             />
                             {form.formState.errors.items?.[index]?.quantity && <p className="text-sm text-destructive">{form.formState.errors.items[index]?.quantity?.message}</p>}
                           </TableCell>
-                          <TableCell className="text-right">Rs. {watchItems[index]?.unitPrice.toFixed(2) || '0.00'}</TableCell>
-                          <TableCell className="text-right">Rs. {watchItems[index]?.totalPrice.toFixed(2) || '0.00'}</TableCell>
+                          <TableCell className="text-right">Rs. {(watchItems[index]?.unitPrice ?? 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {(watchItems[index]?.totalPrice ?? 0).toFixed(2)}</TableCell>
                           <TableCell>
                             <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
                               <Trash2 className="h-4 w-4 text-destructive" />
