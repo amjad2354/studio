@@ -454,6 +454,10 @@ export default function DailyAssignmentManagement() {
           <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
+            ) : !reportData.data ? (
+                <div className="flex items-center justify-center h-48">
+                    <p className="text-muted-foreground">No data available for this report.</p>
+                </div>
             ) : (
               <>
                 <header className="mb-8 text-center">
@@ -498,10 +502,10 @@ export default function DailyAssignmentManagement() {
                           <TableCell>{order.shopName}</TableCell>
                           <TableCell>{order.orderBookerName}</TableCell>
                           <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {order.discount.toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {(order.discount || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {order.amountPaid.toFixed(2)}</TableCell>
-                          <TableCell className="text-right text-red-600">Rs. {order.outstandingAmountForThisOrder.toFixed(2)}</TableCell>
+                          <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                          <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -535,4 +539,3 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
-
