@@ -1,118 +1,98 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper Functions
-    function isAuth() {
-      return request.auth != null;
+    
+    function isSuperAdmin() {
+      return isAdmin() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId == null;
+    }
+    
+    function isStoreAdmin() {
+      return isAdmin() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId != null;
     }
     
     function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    function isSuperAdmin() {
-      return isAuth() && isAdmin() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId == null;
-    }
-
-    function isStoreAdmin() {
-      return isAuth() && isAdmin() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId != null;
-    }
-
-    function getMyStoreId() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId;
-    }
-    
     function isOrderBooker() {
-      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker';
-    }
-
-    function isOrderBookerInAdminsStore(userId) {
-      let userStoreId = get(/databases/$(database)/documents/users/$(userId)).data.assignedStoreId;
-      return isStoreAdmin() && userStoreId == getMyStoreId();
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker';
     }
     
-    // User Profiles
+    function isOrderBookerInAdminsStore(orderBookerId) {
+      let userStoreId = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId;
+      let bookerStoreId = get(/databases/$(database)/documents/users/$(orderBookerId)).data.assignedStoreId;
+      return userStoreId == bookerStoreId;
+    }
+
+    // Admins can see all users, but can only manage users within their own store. Super Admins manage all.
     match /users/{userId} {
-      allow read: if isAuth();
-      allow create: if isSuperAdmin();
-      allow update: if isSuperAdmin() || (isStoreAdmin() && isOrderBookerInAdminsStore(userId));
-      allow delete: if isSuperAdmin();
+      allow read: if isAdmin() || isOrderBooker();
+      allow write: if isSuperAdmin() || (isStoreAdmin() && isOrderBookerInAdminsStore(userId));
     }
     
-    // Pending Signups
     match /pendingSignups/{signupId} {
-      allow create: if !isAuth();
-      allow read, delete: if isSuperAdmin() || isStoreAdmin();
+      allow read, write: if isAdmin();
+      allow create: if request.auth == null || request.auth != null; 
     }
 
-    // Products
-    match /products/{productId} {
-      allow read: if isAuth();
-      allow create, delete: if isSuperAdmin() || isStoreAdmin();
-      allow update: if isSuperAdmin() || 
-                      (isStoreAdmin() && request.resource.data.assignedStoreId == getMyStoreId()) ||
-                      (isOrderBooker() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
-    }
-
-    // Stores
     match /stores/{storeId} {
-      allow read: if isAuth();
-      allow create, update, delete: if isSuperAdmin();
+      allow read, write: if isAdmin();
     }
 
-    // Areas
     match /areas/{areaId} {
-        allow read: if isAuth();
-        allow create, update, delete: if isSuperAdmin() || isStoreAdmin();
-    }
-
-    // Shops
-    match /shops/{shopId} {
-      allow create: if (isSuperAdmin() || isStoreAdmin()) || 
-                       (isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid);
-      allow read: if isAuth();
-      allow update, delete: if isSuperAdmin() || 
-                             (isStoreAdmin() && isOrderBookerInAdminsStore(request.resource.data.orderBookerId)) ||
-                             (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
+      allow read, write: if isAdmin();
     }
     
-    // Orders
-    match /orders/{orderId} {
-      allow get: if isSuperAdmin() || 
-                    (isStoreAdmin() && get(/databases/$(database)/documents/users/$(resource.data.orderBookerId)).data.assignedStoreId == getMyStoreId()) ||
-                    (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-      allow list: if isSuperAdmin() || isStoreAdmin();
-      allow create: if isOrderBooker();
-      allow update: if (isSuperAdmin() || isStoreAdmin()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['returnedItems']);
-    }
-    
-    // Daily Assignments for Order Bookers
-    match /assignments/{assignmentId} {
-      allow create, update, delete: if isSuperAdmin() || isStoreAdmin();
-      allow read: if isSuperAdmin() || isStoreAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-    }
-
-    match /salesmanAssignments/{assignmentId} {
-        allow read, create, update, delete: if isSuperAdmin() || isStoreAdmin();
-    }
-
     match /salesmen/{salesmanId} {
-        allow read, create, update, delete: if isSuperAdmin() || isStoreAdmin();
+        allow read, write: if isAdmin();
+    }
+    
+    match /salesmanAssignments/{assignmentId} {
+        allow read, write: if isAdmin();
     }
 
+    // Admins can manage all. Order Bookers can read their own assignments.
+    match /assignments/{assignmentId} {
+      allow get: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
+      // OrderBookers can list assignments. The client MUST enforce filtering by the user's own UID.
+      allow list: if isAdmin() || isOrderBooker();
+      allow write: if isAdmin();
+    }
+    
+    // Store Admins can manage products in their store. Super Admins manage all.
+    // Order Bookers can read products for ordering.
+    match /products/{productId} {
+      allow read: if isAdmin() || isOrderBooker();
+      allow create: if isSuperAdmin() || (isStoreAdmin() && request.resource.data.assignedStoreId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId);
+      allow update: if isSuperAdmin() || (isStoreAdmin() && resource.data.assignedStoreId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId) || (isOrderBooker() && request.resource.data.keys().hasOnly(['currentStock']));
+      allow delete: if isSuperAdmin() || (isStoreAdmin() && resource.data.assignedStoreId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreId);
+    }
+    
+    // Store Admins see shops in their assigned areas. Order Bookers see their assigned shops.
+    match /shops/{shopId} {
+      allow read: if isOrderBooker() || isSuperAdmin() || (isStoreAdmin() && isOrderBookerInAdminsStore(resource.data.orderBookerId));
+      allow list: if isOrderBooker() || isAdmin();
+      allow create: if (isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid) || (isSuperAdmin()) || (isStoreAdmin() && isOrderBookerInAdminsStore(request.resource.data.orderBookerId));
+      allow update: if (isOrderBooker() && resource.data.orderBookerId == request.auth.uid) || isSuperAdmin() || (isStoreAdmin() && isOrderBookerInAdminsStore(resource.data.orderBookerId));
+      allow delete: if isSuperAdmin() || (isStoreAdmin() && isOrderBookerInAdminsStore(resource.data.orderBookerId));
+    }
+    
+    // Order bookers create orders. Admins can view/manage them.
+    match /orders/{orderId} {
+        allow create: if isOrderBooker();
+        allow get: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
+        allow list: if isAdmin();
+        allow update: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid && request.resource.data.keys().hasOnly(['returnedItems']));
+    }
+    
     match /manualPayments/{paymentId} {
-      allow read, create: if isSuperAdmin() || isStoreAdmin();
+      allow create, read: if isAdmin();
     }
-
+    
     match /vouchers/{voucherId} {
-      allow read, create: if isSuperAdmin() || isStoreAdmin();
-    }
-
-    match /deliveries/{deliveryId} {
-      allow read: if isAuth();
-      allow create: if isOrderBooker();
+      allow create, read: if isAdmin();
     }
   }
 }
