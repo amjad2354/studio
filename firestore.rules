@@ -4,94 +4,93 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- User & Auth Related ---
+    // Helper function to check if a user is authenticated.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if the requesting user's UID matches the document's owner ID.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Helper function to check if the user has the 'admin' role in their user profile.
+    // This requires the user to have read access to their own /users/{userId} document.
+    function isAdmin() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // == USER MANAGEMENT COLLECTIONS ==
     match /users/{userId} {
-      // Admins can read all user profiles.
-      // Authenticated users can read their own profile.
-      allow read: if request.auth.uid == userId || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      
-      // Only Admins can update user profiles (e.g., change roles, assignments).
-      allow update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      
-      // Do not allow client-side creation or deletion of user docs directly.
-      // This should be handled by secure backend functions (like approving a signup).
-      allow create, delete: if false; 
+      // Admins can read/write any user profile.
+      // A user can read/update their own profile.
+      allow read, update: if isAdmin() || isOwner(userId);
+      // Only admins can create or delete user profiles directly.
+      allow create, delete: if isAdmin();
     }
-
+    
     match /pendingSignups/{signupId} {
-      // Anyone can create a signup request.
+      // Anyone can create a signup request. This is publicly writable.
       allow create: if true;
-      
-      // Only Admins can read or delete pending signups.
-      allow read, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Only admins can read or delete pending requests.
+      allow read, delete: if isAdmin();
+    }
+
+    // == CORE DATA COLLECTIONS ==
+    // These collections are generally readable by any logged-in user but only managed by admins.
+    match /products/{doc} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /stores/{doc} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /areas/{doc} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /salesmen/{doc} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /assignments/{doc} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /salesmanAssignments/{doc} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
     
-    // --- Core Data Collections ---
-    match /products/{productId} {
-      // Any authenticated user can read product info.
-      allow read: if request.auth != null;
-      // Only Admins can create, update, or delete products.
-      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    match /stores/{storeId} {
-      // Any authenticated user can read store info.
-      allow read: if request.auth != null;
-      // Only Admins can write to stores.
-      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    match /areas/{areaId} {
-        // Any authenticated user can read area info.
-        allow read: if request.auth != null;
-        // Only Admins can write to areas.
-        allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
+    // == OPERATIONAL DATA COLLECTIONS ==
     match /shops/{shopId} {
-        // Any authenticated user can read shop data.
-        allow read: if request.auth != null;
-        
-        // Authenticated users can create shops, but must assign themselves as the order booker.
-        allow create: if request.auth != null && request.resource.data.orderBookerId == request.auth.uid;
-        
-        // Admins can update/delete any shop.
-        // Order bookers can only update/delete shops they are assigned to.
-        allow update, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || resource.data.orderBookerId == request.auth.uid;
-    }
-
-    // --- Operational Collections ---
-    match /orders/{orderId} {
-        // Order bookers can create orders for themselves.
-        allow create: if request.auth != null && request.resource.data.orderBookerId == request.auth.uid;
-        
-        // Admins can read all orders.
-        // Order bookers can only read their own orders.
-        allow read: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || resource.data.orderBookerId == request.auth.uid;
-        
-        // Only Admins can update or delete orders.
-        allow update, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Admins can manage all shops.
+      allow read, write: if isAdmin();
+      // An authenticated user (Order Booker) can create a shop, but only if they assign it to themselves.
+      allow create: if isAuthenticated() && request.resource.data.orderBookerId == request.auth.uid;
+      // Any authenticated user can read shop data.
+      // The app's queries MUST correctly filter to only show relevant shops (e.g., `where("orderBookerId", "==", uid)`).
+      allow read: if isAuthenticated();
     }
     
-    match /assignments/{assignmentId} {
-        // Any authenticated user can read assignments.
-        allow read: if request.auth != null;
-        // Only Admins can create, update, or delete assignments.
-        allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    match /orders/{orderId} {
+      // Admins can read all orders.
+      allow read: if isAdmin();
+      // Authenticated users can read orders. The app's queries must filter these to the current user.
+      allow read: if isAuthenticated();
+      // NOBODY can write orders from the client. This is enforced by the backend Genkit flow.
+      allow write: if false;
     }
-
-    match /salesmen/{salesmanId} {
-        // Any authenticated user can read salesman info.
-        allow read: if request.auth != null;
-        // Only Admins can create, update, or delete salesmen.
-        allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    match /salesmanAssignments/{assignmentId} {
-        // Any authenticated user can read assignments.
-        allow read: if request.auth != null;
-        // Only Admins can create, update, or delete assignments.
-        allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    
+    match /deliveries/{deliveryId} {
+        // Admins can read all deliveries.
+        allow read: if isAdmin();
+        // Authenticated users can read deliveries. The app's queries must filter these to the current user.
+        allow read: if isAuthenticated();
+        // Writes should ideally be through a backend flow. For now, allow authenticated users to create.
+        allow create: if isAuthenticated() && request.resource.data.orderBookerId == request.auth.uid;
+        allow update, delete: if false;
     }
   }
 }
