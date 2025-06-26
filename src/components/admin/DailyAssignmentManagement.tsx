@@ -39,6 +39,7 @@ interface BillingData {
     }
 }
 
+const NO_AREA_VALUE = "no-area-value-placeholder";
 
 export default function DailyAssignmentManagement() {
   const [bookerAssignments, setBookerAssignments] = useState<DailyAssignment[]>([]);
@@ -433,10 +434,13 @@ export default function DailyAssignmentManagement() {
             <div><Label>Salesman</Label><Select value={salesmanFormData.salesmanId} onValueChange={(v) => setSalesmanFormData(p => ({...p, salesmanId: v}))}><SelectTrigger><SelectValue placeholder="Select salesman..."/></SelectTrigger><SelectContent>{salesmen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
             <div>
                 <Label>Assign Area (Optional)</Label>
-                <Select value={salesmanFormData.areaId || ""} onValueChange={(v) => setSalesmanFormData(p => ({...p, areaId: v}))}>
+                <Select 
+                    value={salesmanFormData.areaId || NO_AREA_VALUE} 
+                    onValueChange={(v) => setSalesmanFormData(p => ({...p, areaId: v === NO_AREA_VALUE ? "" : v}))}
+                >
                     <SelectTrigger><SelectValue placeholder="Select area..."/></SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="">No Area</SelectItem>
+                        <SelectItem value={NO_AREA_VALUE}>No Area</SelectItem>
                         {areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
@@ -470,7 +474,7 @@ export default function DailyAssignmentManagement() {
           <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
-            ) : !reportData.data || (Array.isArray(reportData.data) && reportData.data.length === 0) || (typeof reportData.data === 'object' && Object.keys(reportData.data).length === 0) ? (
+            ) : !reportData.data || (Array.isArray(reportData.data) && reportData.data.length === 0) || (reportData.data && typeof reportData.data === 'object' && !Array.isArray(reportData.data) && Object.keys(reportData.data).length === 0) ? (
                 <div className="flex items-center justify-center h-48">
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
@@ -494,7 +498,7 @@ export default function DailyAssignmentManagement() {
                     {reportData.type === 'loadsheet' ? 'Vehicle Loadsheet' : 'Daily Billing Summary'}
                 </h2>
 
-                {reportData.type === 'loadsheet' && (
+                {reportData.type === 'loadsheet' && Array.isArray(reportData.data) && (
                   <Table>
                     <TableHeader><TableRow><TableHead>Product Name</TableHead><TableHead className="text-right">Boxes</TableHead><TableHead className="text-right">Pieces</TableHead></TableRow></TableHeader>
                     <TableBody>
