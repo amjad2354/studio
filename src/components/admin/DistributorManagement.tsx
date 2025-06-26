@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search, Loader2, ShieldCheck, Briefcase, UserCog } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Users2, UserPlus, Search, Loader2, ShieldCheck, Briefcase, UserCog, Landmark } from 'lucide-react';
 import type { UserProfile, Store, Area, UserRole } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -36,35 +36,36 @@ export default function OrderBookerManagement() {
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
-  const { createUser } = useAuth();
+  const { createUser, currentUser } = useAuth();
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const adminQuery = query(collection(db, "users"), where("role", "==", "admin"));
-      const orderBookerQuery = query(collection(db, "users"), where("role", "==", "order booker"));
+      const storeId = currentUser?.assignedStoreId;
 
-      const [adminSnapshot, orderBookerSnapshot, storesSnapshot, areasSnapshot] = await Promise.all([
-        getDocs(adminQuery),
-        getDocs(orderBookerQuery),
+      // Admins can only see users within their own store. Super Admins see all.
+      const usersQuery = storeId 
+        ? query(collection(db, "users"), where("assignedStoreId", "==", storeId))
+        : collection(db, "users");
+        
+      const [usersSnapshot, storesSnapshot, areasSnapshot] = await Promise.all([
+        getDocs(usersQuery),
         getDocs(collection(db, "stores")),
         getDocs(collection(db, "areas")),
       ]);
 
-      const adminUsers = adminSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
-      const orderBookerUsers = orderBookerSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
-      
-      setUsers([...adminUsers, ...orderBookerUsers].sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')));
+      const fetchedUsers = usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile));
+      setUsers(fetchedUsers.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')));
 
       setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
       setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "Could not fetch initial data.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch user data.", variant: "destructive" });
     }
     setIsLoading(false);
-  }, [toast]);
+  }, [toast, currentUser]);
 
   useEffect(() => {
     fetchData();
@@ -79,8 +80,8 @@ export default function OrderBookerManagement() {
     setFormData(prev => ({
       ...prev,
       role: value,
-      assignedStoreId: value === 'order booker' ? prev.assignedStoreId : null,
-      assignedAreaIds: value === 'order booker' ? prev.assignedAreaIds : [],
+      // If role is admin, clear area assignments
+      assignedAreaIds: value === 'admin' ? [] : prev.assignedAreaIds,
     }));
   };
 
@@ -102,6 +103,10 @@ export default function OrderBookerManagement() {
       toast({ title: "Validation Error", description: "Name, email, and role are required.", variant: "destructive" });
       return;
     }
+     if ((formData.role === 'admin' || formData.role === 'order booker') && !formData.assignedStoreId) {
+      toast({ title: "Validation Error", description: "A store must be assigned to Admins and Order Bookers.", variant: "destructive" });
+      return;
+    }
     if (!editingUser && (!formData.password || formData.password.length < 6)) {
       toast({ title: "Validation Error", description: "A password of at least 6 characters is required for new users.", variant: "destructive" });
       return;
@@ -110,25 +115,19 @@ export default function OrderBookerManagement() {
     setIsSubmitting(true);
     
     if (editingUser) { // UPDATE EXISTING USER
+      const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
+      const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
+      
       let userProfileData: Partial<UserProfile> = {
         displayName: formData.displayName,
         email: formData.email,
         role: formData.role,
+        assignedStoreId: formData.assignedStoreId || null,
+        assignedStoreName: selectedStore?.name || '',
+        assignedAreaIds: formData.role === 'order booker' ? (formData.assignedAreaIds || []) : [],
+        assignedAreaNames: formData.role === 'order booker' ? selectedAreas.map(a => a.name) : [],
       };
-  
-      if (formData.role === 'order booker') {
-        const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
-        const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
-        userProfileData = {
-          ...userProfileData,
-          assignedStoreId: formData.assignedStoreId || null,
-          assignedStoreName: selectedStore?.name || '',
-          assignedAreaIds: formData.assignedAreaIds || [],
-          assignedAreaNames: selectedAreas.map(a => a.name),
-        };
-      } else {
-          userProfileData = { ...userProfileData, assignedStoreId: null, assignedStoreName: '', assignedAreaIds: [], assignedAreaNames: [] }
-      }
+      
       try {
           const userDocRef = doc(db, "users", editingUser.uid);
           await updateDoc(userDocRef, userProfileData);
@@ -246,18 +245,20 @@ export default function OrderBookerManagement() {
                 </Select>
               </div>
 
+              {(formData.role === 'order booker' || formData.role === 'admin') && (
+                <div>
+                  <Label htmlFor="assignedStoreId">Assign Store</Label>
+                  <Select value={formData.assignedStoreId || NO_STORE_VALUE} onValueChange={handleStoreSelectChange}>
+                    <SelectTrigger id="assignedStoreId"><SelectValue placeholder="Select a store" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_STORE_VALUE}>None (Super Admin)</SelectItem>
+                      {stores.map(store => (<SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
               {formData.role === 'order booker' && (
-                <>
-                  <div>
-                    <Label htmlFor="assignedStoreId">Assign Store (for Order Bookers)</Label>
-                    <Select value={formData.assignedStoreId || NO_STORE_VALUE} onValueChange={handleStoreSelectChange}>
-                      <SelectTrigger id="assignedStoreId"><SelectValue placeholder="Select a store" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NO_STORE_VALUE}>None</SelectItem>
-                        {stores.map(store => (<SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>))}
-                      </SelectContent>
-                    </Select>
-                  </div>
                   <div>
                     <Label>Assign Areas (for Order Bookers)</Label>
                     <div className="grid grid-cols-2 gap-2 mt-1 max-h-32 overflow-y-auto p-1 border rounded-md">
@@ -269,7 +270,6 @@ export default function OrderBookerManagement() {
                         ))}
                     </div>
                   </div>
-                </>
               )}
             </div>
             <DialogFooter>
@@ -303,7 +303,7 @@ export default function OrderBookerManagement() {
                   <TableCell>{user.email}</TableCell>
                   <TableCell className="capitalize">{user.role}</TableCell>
                   <TableCell>{user.assignedStoreName || 'N/A'}</TableCell>
-                  <TableCell>{user.assignedAreaNames?.join(', ') || 'N/A'}</TableCell>
+                  <TableCell>{user.role === 'order booker' ? (user.assignedAreaNames?.join(', ') || 'N/A') : 'N/A'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(user)} aria-label="Edit user" disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
                     <Button variant="destructive" size="icon" onClick={() => handleDelete(user.uid)} aria-label="Delete user" disabled={isSubmitting}><Trash2 className="h-4 w-4" /></Button>

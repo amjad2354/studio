@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
@@ -138,9 +139,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             photoURL: user.photoURL || null,
         };
         
-        if (role === 'order booker') {
+        if (role === 'order booker' || role === 'admin') {
             profileDataForFirestore.assignedStoreId = assignedStoreId || null;
             profileDataForFirestore.assignedStoreName = assignedStoreName || '';
+        }
+        if (role === 'order booker') {
             profileDataForFirestore.assignedAreaIds = [];
             profileDataForFirestore.assignedAreaNames = [];
         }
@@ -180,8 +183,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             displayName: displayName,
             role: role,
             photoURL: user.photoURL || null,
-            assignedStoreId: role === 'order booker' ? (assignedStoreId || null) : null,
-            assignedStoreName: role === 'order booker' ? (assignedStoreName || '') : '',
+            assignedStoreId: (role === 'order booker' || role === 'admin') ? (assignedStoreId || null) : null,
+            assignedStoreName: (role === 'order booker' || role === 'admin') ? (assignedStoreName || '') : '',
             assignedAreaIds: role === 'order booker' ? (assignedAreaIds || []) : [],
             assignedAreaNames: role === 'order booker' ? (assignedAreaNames || []) : [],
         };
