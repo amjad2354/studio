@@ -146,6 +146,16 @@ export interface Payment {
   recordedByName: string;
 }
 
+export interface Voucher {
+  id: string;
+  date: string; // ISO String
+  amount: number;
+  type: 'Company Payment' | 'Other Expense';
+  details: string;
+  recordedById: string;
+  recordedByName: string;
+}
+
 
 // For Reports
 export interface InventoryReportItem { 
