@@ -63,10 +63,11 @@ export default function DailyAssignmentManagement() {
   // State for Salesman Assignment Dialog
   const [isSalesmanDialogOpen, setIsSalesmanDialogOpen] = useState(false);
   const [editingSalesmanAssignment, setEditingSalesmanAssignment] = useState<SalesmanAssignment | null>(null);
-  const [salesmanFormData, setSalesmanFormData] = useState<{ date: Date | undefined, salesmanId: string, assignedOrderBookerIds: string[] }>({
+  const [salesmanFormData, setSalesmanFormData] = useState<{ date: Date | undefined, salesmanId: string, assignedOrderBookerIds: string[], areaId?: string }>({
     date: new Date(),
     salesmanId: "",
-    assignedOrderBookerIds: []
+    assignedOrderBookerIds: [],
+    areaId: "",
   });
 
   // State for Reports Dialog
@@ -175,6 +176,7 @@ export default function DailyAssignmentManagement() {
     setIsSubmitting(true);
     const selectedSalesman = salesmen.find(s => s.id === salesmanFormData.salesmanId);
     const selectedBookers = orderBookers.filter(b => salesmanFormData.assignedOrderBookerIds.includes(b.uid));
+    const selectedArea = salesmanFormData.areaId ? areas.find(a => a.id === salesmanFormData.areaId) : null;
 
     const assignmentData = {
       date: startOfDay(salesmanFormData.date).toISOString(),
@@ -182,6 +184,8 @@ export default function DailyAssignmentManagement() {
       salesmanName: selectedSalesman?.name || '',
       assignedOrderBookerIds: selectedBookers.map(b => b.uid),
       assignedOrderBookerNames: selectedBookers.map(b => b.displayName || ''),
+      areaId: selectedArea?.id || '',
+      areaName: selectedArea?.name || '',
     };
 
     try {
@@ -205,7 +209,8 @@ export default function DailyAssignmentManagement() {
     setSalesmanFormData({
         date: new Date(assignment.date),
         salesmanId: assignment.salesmanId,
-        assignedOrderBookerIds: assignment.assignedOrderBookerIds
+        assignedOrderBookerIds: assignment.assignedOrderBookerIds,
+        areaId: assignment.areaId || ""
     });
     setIsSalesmanDialogOpen(true);
   };
@@ -219,7 +224,7 @@ export default function DailyAssignmentManagement() {
 
   const openNewSalesmanDialog = () => {
     setEditingSalesmanAssignment(null);
-    setSalesmanFormData({ date: new Date(), salesmanId: "", assignedOrderBookerIds: [] });
+    setSalesmanFormData({ date: new Date(), salesmanId: "", assignedOrderBookerIds: [], areaId: "" });
     setIsSalesmanDialogOpen(true);
   };
 
@@ -382,12 +387,13 @@ export default function DailyAssignmentManagement() {
                 <p className="text-center text-muted-foreground py-4">No salesman assignments found.</p>
               ) : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned Area</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {salesmanAssignments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
                         <TableCell>{a.salesmanName}</TableCell>
+                        <TableCell>{a.areaName || 'N/A'}</TableCell>
                         <TableCell>{a.assignedOrderBookerNames.join(', ')}</TableCell>
                          <TableCell className="text-right space-x-2">
                           <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'loadsheet')}><ClipboardList className="mr-2 h-4 w-4"/>Loadsheet</Button>
@@ -426,6 +432,16 @@ export default function DailyAssignmentManagement() {
             <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{salesmanFormData.date ? format(salesmanFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={salesmanFormData.date} onSelect={(d) => setSalesmanFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
             <div><Label>Salesman</Label><Select value={salesmanFormData.salesmanId} onValueChange={(v) => setSalesmanFormData(p => ({...p, salesmanId: v}))}><SelectTrigger><SelectValue placeholder="Select salesman..."/></SelectTrigger><SelectContent>{salesmen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
             <div>
+                <Label>Assign Area (Optional)</Label>
+                <Select value={salesmanFormData.areaId || ""} onValueChange={(v) => setSalesmanFormData(p => ({...p, areaId: v}))}>
+                    <SelectTrigger><SelectValue placeholder="Select area..."/></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="">No Area</SelectItem>
+                        {areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div>
                 <Label>Assign to Order Bookers</Label>
                 <div className="grid grid-cols-2 gap-2 mt-2 p-2 border rounded-md max-h-48 overflow-y-auto">
                     {orderBookers.map(b => (
@@ -454,7 +470,7 @@ export default function DailyAssignmentManagement() {
           <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
-            ) : !reportData.data ? (
+            ) : !reportData.data || (Array.isArray(reportData.data) && reportData.data.length === 0) || (typeof reportData.data === 'object' && Object.keys(reportData.data).length === 0) ? (
                 <div className="flex items-center justify-center h-48">
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
@@ -491,7 +507,7 @@ export default function DailyAssignmentManagement() {
                   </Table>
                 )}
 
-                {reportData.type === 'billing' && (
+                {reportData.type === 'billing' && reportData.data.orders && (
                   <Table>
                     <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Discount</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Paid</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader>
                     <TableBody>

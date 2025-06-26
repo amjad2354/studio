@@ -76,6 +76,8 @@ export interface SalesmanAssignment {
   salesmanName: string;
   assignedOrderBookerIds: string[];
   assignedOrderBookerNames: string[];
+  areaId?: string;
+  areaName?: string;
 }
 
 export interface OrderItem {
