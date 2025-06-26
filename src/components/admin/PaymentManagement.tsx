@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine } from 'lucide-react';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download } from 'lucide-react';
 import type { Shop, Payment, Order, Voucher } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -21,6 +21,8 @@ import { db } from '@/lib/firebase';
 import { recordPayment } from '@/ai/flows/record-payment-flow';
 import { recordVoucher } from '@/ai/flows/record-voucher-flow';
 import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 
 const paymentSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
@@ -142,6 +144,56 @@ export default function PaymentManagement() {
 
   const filteredShops = shops.filter(shop => shop.name.toLowerCase().includes(searchTerm.toLowerCase()) || (shop.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()));
 
+  const handleDownloadVouchers = () => {
+    const doc = new jsPDF();
+    doc.text("Recent Vouchers / Expenses", 14, 15);
+    (doc as any).autoTable({
+        head: [['Date', 'Type', 'Details', 'Amount (Rs.)']],
+        body: vouchers.map(v => [
+            new Date(v.date).toLocaleString(),
+            v.type,
+            v.details,
+            v.amount.toFixed(2)
+        ]),
+        startY: 20
+    });
+    doc.save(`vouchers_report_${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
+  const handleDownloadOrderPayments = () => {
+    const doc = new jsPDF();
+    doc.text("Recent Payments from Orders", 14, 15);
+    (doc as any).autoTable({
+        head: [['Date', 'Shop', 'Order ID', 'Order Total (Rs.)', 'Amount Paid (Rs.)']],
+        body: orders.map(o => [
+            new Date(o.date).toLocaleString(),
+            o.shopName,
+            o.orderId,
+            o.totalAmount.toFixed(2),
+            (o.amountPaid || 0).toFixed(2)
+        ]),
+        startY: 20
+    });
+    doc.save(`order_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+  
+  const handleDownloadManualPayments = () => {
+    const doc = new jsPDF();
+    doc.text("Recent Manual Payments", 14, 15);
+    (doc as any).autoTable({
+        head: [['Date', 'Shop', 'Method', 'Recorded By', 'Amount (Rs.)']],
+        body: payments.map(p => [
+            new Date(p.date).toLocaleString(),
+            p.shopName,
+            p.paymentMethod,
+            p.recordedByName,
+            p.amount.toFixed(2)
+        ]),
+        startY: 20
+    });
+    doc.save(`manual_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -165,9 +217,59 @@ export default function PaymentManagement() {
         </Card>
       </div>
 
-      <Card><CardHeader><CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle><CardDescription>A log of the most recent company payments and other expenses.</CardDescription></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.details}</TableCell><TableCell className="text-right font-medium">Rs. {v.amount.toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
-      <Card><CardHeader><CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle><CardDescription>A log of the most recent payments collected as part of an order. Date-wise.</CardDescription></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader><TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.shopName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
-      <Card><CardHeader><CardTitle className="text-xl font-headline flex items-center"><ReceiptText className="mr-2 h-5 w-5" /> Recent Manual Payments</CardTitle><CardDescription>A log of the most recent payments recorded outside of orders.</CardDescription></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.shopName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {p.amount.toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
+      <Card>
+        <CardHeader>
+          <div className="flex justify-between items-center">
+            <div className="flex-1">
+                <CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle>
+                <CardDescription>A log of the most recent company payments and other expenses.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
+            <TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.details}</TableCell><TableCell className="text-right font-medium">Rs. {v.amount.toFixed(2)}</TableCell></TableRow>))}</TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardHeader>
+           <div className="flex justify-between items-center">
+            <div className="flex-1">
+              <CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle>
+              <CardDescription>A log of the most recent payments collected as part of an order. Date-wise.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleDownloadOrderPayments}><Download className="mr-2 h-4 w-4"/>Download</Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
+            <TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.shopName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+           <div className="flex justify-between items-center">
+            <div className="flex-1">
+              <CardTitle className="text-xl font-headline flex items-center"><ReceiptText className="mr-2 h-5 w-5" /> Recent Manual Payments</CardTitle>
+              <CardDescription>A log of the most recent payments recorded outside of orders.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleDownloadManualPayments}><Download className="mr-2 h-4 w-4"/>Download</Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
+            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.shopName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {p.amount.toFixed(2)}</TableCell></TableRow>))}</TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent><DialogHeader><DialogTitle>Record Payment for {selectedShop?.name}</DialogTitle></DialogHeader><form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4 py-2"><div><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...paymentForm.register("amount")} placeholder="0.00" />{paymentForm.formState.errors.amount && <p className="text-sm text-destructive">{paymentForm.formState.errors.amount.message}</p>}</div><div><Label htmlFor="paymentMethod">Payment Method</Label><Controller name="paymentMethod" control={paymentForm.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="paymentMethod"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Online">Online</SelectItem><SelectItem value="Cheque">Cheque</SelectItem></SelectContent></Select>)} /></div><div><Label htmlFor="notes">Notes (Optional)</Label><Textarea id="notes" {...paymentForm.register("notes")} placeholder="e.g., Cheque #12345" /></div><DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <DollarSign className="mr-2 h-4 w-4" />}Confirm Payment</Button></DialogFooter></form></DialogContent>
