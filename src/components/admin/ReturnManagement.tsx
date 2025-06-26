@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -184,10 +184,13 @@ export default function ReturnManagement() {
         const orderReturns = returns[order.id] || {};
         return total + Object.entries(orderReturns).reduce((orderTotal, [productId, quantity]) => {
             const item = order.items.find(i => i.productId === productId);
-            return orderTotal + (item ? item.unitPrice * quantity : 0);
+            const productInfo = products.find(p => p.id === productId);
+            if (!item || !productInfo) return orderTotal;
+            const unitPrice = item.pricingUnit === 'box' ? productInfo.pricePerBox : productInfo.pricePerPiece;
+            return orderTotal + (unitPrice * quantity);
         }, 0);
     }, 0);
-  }, [returns, ordersForAssignment]);
+  }, [returns, ordersForAssignment, products]);
 
 
   return (
