@@ -1,114 +1,104 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- Helper Functions ---
-    function isAuth() {
+    
+    function isSignedIn() {
       return request.auth != null;
     }
-
-    // Checks if the user's profile document exists and their role matches.
-    function isUserRole(role) {
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
-      return isAuth() && userDoc.data.role == role;
+    
+    function isUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      return isAuth() && isUserRole('admin');
+    // Safely get user data only if the user document exists.
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
     }
 
-    function isOrderBooker() {
-      return isAuth() && isUserRole('order booker');
+    // Check if the user document exists for the given UID.
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
     }
     
-    // --- Collection Rules ---
+    function isAdmin() {
+      return isSignedIn() && userExists(request.auth.uid) && getUserData(request.auth.uid).role == 'admin';
+    }
+    
+    function isOrderBooker() {
+      return isSignedIn() && userExists(request.auth.uid) && getUserData(request.auth.uid).role == 'order booker';
+    }
 
     match /users/{userId} {
-      // Any authenticated user can read user profiles (for names, etc.).
-      allow read: if isAuth();
-      // Only an admin can create a user document directly.
-      allow create: if isAdmin();
-      // A user can update their own profile, or an admin can update any profile.
-      allow update: if isAuth() && (request.auth.uid == userId || isAdmin());
-      // Only an admin can delete a user document.
-      allow delete: if isAdmin();
+      allow get: if isUser(userId) || isAdmin();
+      allow list, create, update: if isAdmin();
+      // No one can delete a user doc except through the console/admin sdk for safety.
+      allow delete: if false; 
     }
-
+    
     match /pendingSignups/{signupId} {
-      // Anyone can submit a request to sign up.
-      allow create: if true;
-      // Only an admin can view, approve (by deleting), or reject signup requests.
-      allow read, update, delete: if isAdmin();
+      allow read, list, delete: if isAdmin();
+      allow create: if !isSignedIn();
     }
-    
+
     match /products/{productId} {
-      allow read: if isAuth();
-      allow write: if isAdmin();
-    }
-
-    match /stores/{storeId} {
-      allow read: if isAuth();
-      allow write: if isAdmin();
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin(); // Only admins should change product details. Stock is updated via transactions in flows.
     }
     
-    match /areas/{areaId} {
-      allow read: if isAuth();
-      allow write: if isAdmin();
-    }
-
     match /shops/{shopId} {
-      // Any authenticated user can read shop data.
-      // The app needs this to filter shops by area for the 'My Areas' view.
-      allow read: if isAuth();
-      
-      // An order booker can create a shop, but only for themselves.
-      // An admin can also create shops.
-      allow create: if (isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid) || isAdmin();
-      
-      // Only an admin can update or delete shop information.
+      allow read: if isSignedIn();
+      // Order booker can create shops, admin can create/update/delete.
+      allow create: if isOrderBooker() || isAdmin();
       allow update, delete: if isAdmin();
     }
 
-    match /assignments/{assignmentId} {
-      // An admin can read any assignment. An order booker can only read their own.
-      // This rule works for both get (single doc) and list (query) requests.
-      allow read: if isAdmin() || (isAuth() && resource.data.orderBookerId == request.auth.uid);
-      
-      // Only admins can manage assignments.
-      allow write: if isAdmin();
-    }
-
     match /orders/{orderId} {
-      // Admins can read any order. Order bookers can only read their own.
-      allow read: if isAdmin() || (isAuth() && resource.data.orderBookerId == request.auth.uid);
-      
-      // An order booker can create an order and must assign it to themself.
       allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
       
-      // Only an admin can update an order (e.g., for returns).
-      allow update: if isAdmin();
+      // An admin can read any order. An order booker can only query for their own orders.
+      // The application code MUST enforce the where('orderBookerId', '==', request.auth.uid) clause.
+      allow list: if isAdmin() || isOrderBooker();
+      allow get: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
       
-      // Deleting orders is restricted to admins.
-      allow delete: if isAdmin();
+      // Allow returns flow to update an order.
+      allow update: if isAdmin() || (isOrderBooker() && request.resource.data.keys().hasAny(['returnedItems']));
     }
 
-    // Lock down all other admin-managed collections
+    match /assignments/{assignmentId} {
+      // An admin can manage all assignments.
+      allow read, list, create, update, delete: if isAdmin();
+      
+      // An order booker must be able to query the collection to find their assignment for the day.
+      // The application MUST enforce filtering by the booker's own UID.
+      allow list: if isOrderBooker();
+      // An order booker can get their own specific assignment document.
+      allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+    }
+    
     match /salesmen/{salesmanId} {
-        allow read, write: if isAdmin();
+      allow read, list, create, update, delete: if isAdmin();
     }
     
     match /salesmanAssignments/{assignmentId} {
-        allow read, write: if isAdmin();
+      allow read, list, create, update, delete: if isAdmin();
     }
     
-    match /vouchers/{voucherId} {
-        allow read, write: if isAdmin();
+    match /stores/{storeId} {
+       allow read, list, create, update, delete: if isAdmin();
+    }
+
+    match /areas/{areaId} {
+       allow read, list, create, update, delete: if isAdmin();
     }
     
     match /manualPayments/{paymentId} {
-        allow read, write: if isAdmin();
+      allow read, list, create: if isAdmin();
+    }
+    
+    match /vouchers/{voucherId} {
+      allow read, list, create: if isAdmin();
     }
   }
 }

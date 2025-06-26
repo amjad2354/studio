@@ -8,6 +8,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { startOfDay } from 'date-fns';
 
 
 interface OrderBookerOverviewProps {
@@ -44,29 +45,47 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !currentUser.uid) {
+      setIsLoading(false);
+      return;
+    };
 
     const fetchStats = async () => {
       setIsLoading(true);
       try {
-        // My Shops Count & Total Outstanding
-        const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
-        const shopsSnap = await getDocs(shopsQuery);
+        let shopsCount = 0;
         let outstandingSum = 0;
-        shopsSnap.forEach(doc => {
-            outstandingSum += doc.data().outstandingAmount || 0;
-        });
         
-        // Orders Today (Client-side filtering to avoid composite index)
+        // Fetch TODAY's assignment first.
+        const todayStr = startOfDay(new Date()).toISOString();
+        const assignmentsQuery = query(
+            collection(db, "assignments"),
+            where("orderBookerId", "==", currentUser.uid),
+            where("date", "==", todayStr)
+        );
+        const assignmentSnap = await getDocs(assignmentsQuery);
+
+        if (!assignmentSnap.empty) {
+            const assignment = assignmentSnap.docs[0].data();
+            // Now fetch shops for that daily assigned area.
+            if (assignment.areaId) {
+                const shopsQuery = query(collection(db, "shops"), where("areaId", "==", assignment.areaId));
+                const shopsSnap = await getDocs(shopsQuery);
+                shopsSnap.forEach(doc => {
+                    outstandingSum += doc.data().outstandingAmount || 0;
+                });
+                shopsCount = shopsSnap.size;
+            }
+        }
+        
+        // Orders Today
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
 
-        // Fetch all orders for the user, then filter by date on the client
         const allOrdersQuery = query(collection(db, "orders"), where("orderBookerId", "==", currentUser.uid));
         const allOrdersSnap = await getDocs(allOrdersQuery);
-
         let ordersTodayCount = 0;
         allOrdersSnap.forEach(doc => {
             const orderDate = new Date(doc.data().date);
@@ -76,12 +95,12 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
         });
 
         setStats({
-          myShopsCount: shopsSnap.size,
+          myShopsCount: shopsCount,
           totalOutstanding: outstandingSum,
           ordersToday: ordersTodayCount,
         });
 
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error fetching order booker overview stats:", error);
         toast({ title: "Error", description: "Could not fetch your dashboard statistics.", variant: "destructive" });
       }
@@ -109,9 +128,9 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
         ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <StatCard title="My Assigned Shops" value={stats.myShopsCount} icon={ShoppingCart} description="Total shops you manage" onClick={() => setActiveView('myShops')} />
+            <StatCard title="Shops in Today's Area" value={stats.myShopsCount} icon={ShoppingCart} description="Total shops in your daily area" onClick={() => setActiveView('myAreas')} />
             <StatCard title="Orders Today" value={stats.ordersToday} icon={ShoppingBag} description="Orders created today" onClick={() => setActiveView('myOrders')} />
-            <StatCard title="Total Outstanding" value={`Rs. ${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} description="From all your shops" onClick={() => setActiveView('myShops')} />
+            <StatCard title="Outstanding in Area" value={`Rs. ${stats.totalOutstanding.toFixed(2)}`} icon={BarChart3} description="From shops in today's area" onClick={() => setActiveView('myAreas')} />
           </div>
           <Card className="mt-6 shadow-md">
               <CardHeader>
@@ -122,8 +141,8 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
                   <Button onClick={() => setActiveView('newOrder')} className="bg-primary hover:bg-primary/90">
                       Create New Order
                   </Button>
-                   <Button onClick={() => setActiveView('myShops')} className="bg-accent hover:bg-accent/90">
-                      View My Shops
+                   <Button onClick={() => setActiveView('myAreas')} className="bg-accent hover:bg-accent/90">
+                      View My Areas
                   </Button>
                    <Button onClick={() => setActiveView('myOrders')} className="bg-secondary text-secondary-foreground hover:bg-secondary/80">
                       Check Order Log
