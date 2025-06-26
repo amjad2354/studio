@@ -19,7 +19,6 @@ interface OverviewStats {
   ordersToday: number;
   totalSalesMonth: number; 
   pendingAssignments: number;
-  pendingSignupsCount: number;
 }
 
 interface AdminOverviewProps {
@@ -50,7 +49,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
     ordersToday: 0,
     totalSalesMonth: 0,
     pendingAssignments: 0,
-    pendingSignupsCount: 0,
   });
   const [pendingSignups, setPendingSignups] = useState<PendingSignup[]>([]);
   const [availableStores, setAvailableStores] = useState<Store[]>([]);
@@ -117,7 +115,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
         ordersToday: ordersTodaySnap.data().count,
         totalSalesMonth: currentMonthSales,
         pendingAssignments: assignmentsCount.data().count, 
-        pendingSignupsCount: pendingSignupsSnap.size,
       });
 
     } catch (error: any) {
@@ -158,7 +155,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
             )}
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <StatCard title="Pending Sign-ups" value={stats.pendingSignupsCount} icon={UserCheck} description="New user requests to review" />
               <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
               <StatCard title="Managed Users" value={stats.users} icon={Users} description="Admin & order booker accounts" onClick={() => setActiveView('users')} />
               <StatCard title="Total Salesmen" value={stats.salesmen} icon={UserSquare} description="Field staff for deliveries" onClick={() => setActiveView('salesmen')} />
