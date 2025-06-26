@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
@@ -12,8 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText } from 'lucide-react';
-import type { Shop, Payment } from '@/types';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag } from 'lucide-react';
+import type { Shop, Payment, Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
@@ -32,6 +31,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 export default function PaymentManagement() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -52,12 +52,14 @@ export default function PaymentManagement() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [shopsSnap, paymentsSnap] = await Promise.all([
+      const [shopsSnap, paymentsSnap, ordersSnap] = await Promise.all([
         getDocs(query(collection(db, 'shops'), orderBy('name'))),
-        getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc')))
+        getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
+        getDocs(query(collection(db, 'orders'), orderBy('date', 'desc')))
       ]);
       setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
+      setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: 'Error', description: 'Failed to fetch payment data.', variant: 'destructive' });
@@ -98,14 +100,16 @@ export default function PaymentManagement() {
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
     
-    const paymentsToday = payments.filter(p => isWithinInterval(new Date(p.date), { start: todayStart, end: todayEnd }));
-    
+    const manualPaymentsToday = payments.filter(p => isWithinInterval(new Date(p.date), { start: todayStart, end: todayEnd }));
+    const ordersToday = orders.filter(o => isWithinInterval(new Date(o.date), { start: todayStart, end: todayEnd }));
+
     return {
       totalOutstanding: shops.reduce((acc, shop) => acc + (shop.outstandingAmount || 0), 0),
-      onlineToday: paymentsToday.filter(p => p.paymentMethod === 'Online').reduce((acc, p) => acc + p.amount, 0),
-      cashToday: paymentsToday.filter(p => p.paymentMethod === 'Cash').reduce((acc, p) => acc + p.amount, 0),
+      onlineToday: manualPaymentsToday.filter(p => p.paymentMethod === 'Online').reduce((acc, p) => acc + p.amount, 0),
+      cashToday: manualPaymentsToday.filter(p => p.paymentMethod === 'Cash').reduce((acc, p) => acc + p.amount, 0),
+      fromOrdersToday: ordersToday.reduce((acc, o) => acc + (o.amountPaid || 0), 0),
     };
-  }, [shops, payments]);
+  }, [shops, payments, orders]);
 
   const filteredShops = shops.filter(shop => 
     shop.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -119,7 +123,7 @@ export default function PaymentManagement() {
           <CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle>
           <CardDescription>Overall summary of receivables and payments received today.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-3">
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800">
                 <CardHeader className="pb-2">
                     <CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle>
@@ -130,7 +134,7 @@ export default function PaymentManagement() {
             </Card>
             <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium flex items-center"><Banknote className="text-green-500 mr-2"/>Cash Payments Today</CardTitle>
+                    <CardTitle className="text-base font-medium flex items-center"><Banknote className="text-green-500 mr-2"/>Manual Cash Today</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-green-600">Rs. {summary.cashToday.toFixed(2)}</p>
@@ -138,10 +142,18 @@ export default function PaymentManagement() {
             </Card>
             <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium flex items-center"><Landmark className="text-blue-500 mr-2"/>Online Payments Today</CardTitle>
+                    <CardTitle className="text-base font-medium flex items-center"><Landmark className="text-blue-500 mr-2"/>Manual Online Today</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-blue-600">Rs. {summary.onlineToday.toFixed(2)}</p>
+                </CardContent>
+            </Card>
+            <Card className="bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800">
+                <CardHeader className="pb-2">
+                    <CardTitle className="text-base font-medium flex items-center"><ShoppingBag className="text-purple-500 mr-2"/>Collected from Orders Today</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-3xl font-bold text-purple-600">Rs. {summary.fromOrdersToday.toFixed(2)}</p>
                 </CardContent>
             </Card>
         </CardContent>
@@ -190,6 +202,31 @@ export default function PaymentManagement() {
               </TableBody>
             </Table>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl font-headline flex items-center">
+            <ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders
+          </CardTitle>
+          <CardDescription>A log of the most recent payments collected as part of an order. Date-wise.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {orders.slice(0, 10).map(o => (
+                <TableRow key={o.id}>
+                  <TableCell>{new Date(o.date).toLocaleString()}</TableCell>
+                  <TableCell>{o.shopName}</TableCell>
+                  <TableCell className="font-mono text-xs">{o.orderId}</TableCell>
+                  <TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
       
