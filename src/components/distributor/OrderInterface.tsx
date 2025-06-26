@@ -92,13 +92,13 @@ export default function OrderInterface() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generatedOrderBill, setGeneratedOrderBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
-  const [assignedArea, setAssignedArea] = useState<{ id: string; name: string } | null>(null);
+  const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
   const [assignmentError, setAssignmentError] = useState<string | null>(null);
 
   const form = useForm<OrderFormValues>({
     resolver: zodResolver(orderFormSchema),
     defaultValues: {
-      storeId: currentUser?.assignedStoreId || "",
+      storeId: "",
       shopId: "",
       paymentType: "full",
       items: [],
@@ -123,83 +123,69 @@ export default function OrderInterface() {
   const watchDiscountValue = form.watch("discountValue");
 
   useEffect(() => {
-    const fetchAssignmentAndShops = async () => {
-      if (!currentUser) return;
-      setIsLoading(true);
-      setAssignmentError(null);
-      setShops([]); // Reset shops on each fetch
-      
-      try {
-        const todayStr = startOfDay(new Date()).toISOString();
-        const assignmentsQuery = query(
-            collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", "==", todayStr)
-        );
-        const assignmentSnap = await getDocs(assignmentsQuery);
+    const fetchDailyData = async () => {
+        if (!currentUser) return;
+        setIsLoading(true);
+        setAssignmentError(null);
+        setAssignment(null);
+        setShops([]);
+        setProductsForSelectedStore([]);
+        form.reset({
+            storeId: "",
+            shopId: "",
+            paymentType: "full",
+            items: [],
+            subtotal: 0,
+            discountType: 'fixed',
+            discountValue: 0,
+            discount: 0,
+            totalAmount: 0,
+            amountPaid: 0,
+        });
 
-        if (assignmentSnap.empty) {
-            setAssignmentError("No area assigned for today. Please contact an admin to create orders.");
+        try {
+            // 1. Fetch today's assignment
+            const todayStr = startOfDay(new Date()).toISOString();
+            const assignmentsQuery = query(
+                collection(db, "assignments"),
+                where("orderBookerId", "==", currentUser.uid),
+                where("date", "==", todayStr)
+            );
+            const assignmentSnap = await getDocs(assignmentsQuery);
+
+            if (assignmentSnap.empty) {
+                setAssignmentError("No area assigned for today. Please contact an admin to create orders.");
+                setIsLoading(false);
+                return;
+            }
+
+            const dailyAssignment = assignmentSnap.docs[0].data() as DailyAssignment;
+            setAssignment(dailyAssignment);
+            form.setValue('storeId', dailyAssignment.storeId, { shouldValidate: true });
+
+            // 2. Fetch shops and products in parallel based on assignment
+            const shopsQuery = query(collection(db, "shops"), where("areaId", "==", dailyAssignment.areaId));
+            const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", dailyAssignment.storeId));
+            
+            const [shopsSnapshot, productsSnapshot] = await Promise.all([
+                getDocs(shopsQuery),
+                getDocs(productsQuery)
+            ]);
+            
+            setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+            setProductsForSelectedStore(productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+
+        } catch (error) {
+            console.error("Error fetching daily data:", error);
+            toast({ title: "Error", description: "Could not fetch your assignment and shop data for today.", variant: "destructive" });
+            setAssignmentError("An error occurred while fetching your daily data.");
+        } finally {
             setIsLoading(false);
-            return;
         }
-
-        const assignment = assignmentSnap.docs[0].data() as DailyAssignment;
-        setAssignedArea({ id: assignment.areaId, name: assignment.areaName || 'Unnamed Area' });
-
-        const shopsQuery = query(collection(db, "shops"), where("areaId", "==", assignment.areaId));
-        const shopsSnapshot = await getDocs(shopsQuery);
-        setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
-
-      } catch (error) {
-        console.error("Error fetching assignment and shops:", error);
-        toast({ title: "Error", description: "Could not fetch your assignment for today.", variant: "destructive" });
-        setAssignmentError("An error occurred while fetching your daily assignment.");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchAssignmentAndShops();
-  }, [currentUser, toast]);
-
-  // Fetch products when the assigned store is available
-  useEffect(() => {
-    const fetchProductsForStore = async () => {
-      const storeId = currentUser?.assignedStoreId;
-      if (!storeId) {
-        setProductsForSelectedStore([]);
-        form.setValue("items", [], { shouldValidate: true });
-        return;
-      }
-      
-      setIsLoading(true);
-      try {
-        const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", storeId));
-        const productsSnapshot = await getDocs(productsQuery);
-        const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-        setProductsForSelectedStore(fetchedProducts);
-
-        const currentItems = form.getValues("items");
-        const validProductIds = new Set(fetchedProducts.map(p => p.id));
-        const itemsToKeep = currentItems.filter(item => validProductIds.has(item.productId));
-        if (itemsToKeep.length !== currentItems.length) {
-            form.setValue("items", itemsToKeep, { shouldValidate: true });
-        }
-
-      } catch (error) {
-        console.error("Error fetching products for store:", error);
-        toast({ title: "Error", description: "Could not fetch products for your assigned store.", variant: "destructive" });
-        setProductsForSelectedStore([]);
-      } finally {
-        setIsLoading(false);
-      }
     };
 
-    if (currentUser?.assignedStoreId) {
-        form.setValue('storeId', currentUser.assignedStoreId);
-        fetchProductsForStore();
-    }
-  }, [currentUser?.assignedStoreId, toast, form]);
+    fetchDailyData();
+  }, [currentUser, toast, form]);
 
 
   useEffect(() => {
@@ -415,18 +401,18 @@ export default function OrderInterface() {
             <div>
               <Label>Order From Store</Label>
               <div className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-muted px-3 py-2 text-sm">
-                <span className="font-medium text-muted-foreground">{currentUser?.assignedStoreName || 'No store assigned'}</span>
+                <span className="font-medium text-muted-foreground">{assignment?.storeName || 'No store assigned'}</span>
                 <StoreIcon className="h-4 w-4 text-muted-foreground" />
               </div>
               {form.formState.errors.storeId && <p className="text-sm text-destructive">{form.formState.errors.storeId.message}</p>}
-               {!currentUser?.assignedStoreId && !isLoading && (
-                  <p className="text-sm text-destructive mt-1">You are not assigned to a store. Please contact an administrator.</p>
+               {!assignment?.storeId && !isLoading && !assignmentError && (
+                  <p className="text-sm text-destructive mt-1">No store assigned for today. Please contact an administrator.</p>
               )}
             </div>
              <div>
               <Label>Assigned Area for Today</Label>
               <div className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-muted px-3 py-2 text-sm">
-                  <span className="font-medium text-muted-foreground">{assignedArea?.name || (isLoading ? 'Checking...' : 'None')}</span>
+                  <span className="font-medium text-muted-foreground">{assignment?.areaName || (isLoading ? 'Checking...' : 'None')}</span>
                   <MapPin className="h-4 w-4 text-muted-foreground" />
               </div>
             </div>
@@ -456,14 +442,14 @@ export default function OrderInterface() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5"/>Order Items</CardTitle>
-              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!!assignmentError || !currentUser?.assignedStoreId || productsForSelectedStore.filter(p => p.currentStock > 0).length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id) && p.currentStock > 0).length === 0}>
+              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!!assignmentError || !assignment?.storeId || productsForSelectedStore.filter(p => p.currentStock > 0).length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id) && p.currentStock > 0).length === 0}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Item
               </Button>
             </CardHeader>
             <CardContent>
-              {isLoading && currentUser?.assignedStoreId ? (
+              {isLoading && assignment?.storeId ? (
                  <div className="flex items-center justify-center h-24"><Loader2 className="w-8 h-8 animate-spin text-primary" /> <p className="ml-2">Loading products...</p></div>
-              ) : !currentUser?.assignedStoreId ? (
+              ) : !assignment?.storeId && !assignmentError ? (
                  <p className="text-muted-foreground text-center py-4">Please contact an admin to be assigned to a store.</p>
               ) : fields.length === 0 ? (
                 <p className="text-muted-foreground text-center py-4">No items added. Add products to create an order.</p>
@@ -510,7 +496,7 @@ export default function OrderInterface() {
                                             }
                                         }}
                                         value={controllerField.value}
-                                        disabled={!currentUser?.assignedStoreId}
+                                        disabled={!assignment?.storeId}
                                     >
                                         <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
                                         <SelectContent>
@@ -687,7 +673,7 @@ export default function OrderInterface() {
                   Total: Rs. {form.watch("totalAmount").toFixed(2)}
                 </p>
             </div>
-            <Button type="submit" className="w-full md:w-auto bg-primary hover:bg-primary/90" disabled={isSubmitting || !!assignmentError || fields.length === 0 || !currentUser?.assignedStoreId || !watchShopId}>
+            <Button type="submit" className="w-full md:w-auto bg-primary hover:bg-primary/90" disabled={isSubmitting || !!assignmentError || fields.length === 0 || !assignment?.storeId || !watchShopId}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : <DollarSign className="mr-2 h-5 w-5" />}
               {isSubmitting ? 'Processing...' : 'Create Order & Generate Bill'}
             </Button>
