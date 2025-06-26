@@ -3,106 +3,98 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper functions
+
+    // Helper function to check if a user is an admin
     function isAdmin() {
       return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    
+
+    // Helper function to check if a user is an order booker
     function isOrderBooker() {
       return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker';
     }
-
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    
+    // Helper function to check if user is the assigned order booker for a resource
+    function isAssignedOrderBooker(resource) {
+        return isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
     }
 
-    // Admins can manage users, but not delete their own account info through this rule
+    // Users collection:
+    // - Admins can read/write any user profile.
+    // - Authenticated users can read their own profile.
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow create, update: if isAdmin();
-      // Prevent self-deletion via these rules for safety
-      allow delete: if isAdmin() && request.auth.uid != userId;
+      allow read: if request.auth.uid == userId || isAdmin();
+      allow write: if isAdmin();
     }
-
-    // Pending signups can be created by anyone, but only managed by admins
+    
+    // Pending signups can be created by anyone, but only read/deleted by admins
     match /pendingSignups/{signupId} {
-      allow create: if true;
-      allow read, delete: if isAdmin();
+        allow create: if true;
+        allow read, delete: if isAdmin();
     }
-    
-    // Products can be managed by admins
+
+    // Products can be managed by admins. Read by authenticated users.
+    // Order bookers can only update stock levels.
     match /products/{productId} {
-      allow read: if request.auth != null; // All authenticated users can read products
-      allow create, update, delete: if isAdmin();
+      allow read: if request.auth != null;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isOrderBooker() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
+    }
+
+    // Stores can be managed by admins. Read by authenticated users.
+    match /stores/{storeId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
     
-    // Stores can be managed by admins
-    match /stores/{storeId} {
-        allow read: if request.auth != null; // All users can see stores
-        allow create, update, delete: if isAdmin();
-    }
-
-    // Areas can be managed by admins
+    // Areas can be managed by admins. Read by authenticated users.
     match /areas/{areaId} {
+       allow read: if request.auth != null;
+       allow write: if isAdmin();
+    }
+    
+    // Salesmen can be managed by admins. Read by authenticated users.
+    match /salesmen/{salesmanId} {
         allow read: if request.auth != null;
-        allow create, update, delete: if isAdmin();
+        allow write: if isAdmin();
     }
 
-    // Shops can be created/updated by their assigned order booker or any admin
+    // Shops can be read by any authenticated user.
+    // Created by order bookers.
+    // Updated/Deleted by admins or the assigned order booker.
     match /shops/{shopId} {
-        allow read: if request.auth != null;
-        allow create: if isOrderBooker() || isAdmin();
-        allow update: if (isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid));
-        allow delete: if isAdmin();
+      allow read: if request.auth != null;
+      allow create: if isOrderBooker();
+      allow update, delete: if isAdmin() || isAssignedOrderBooker(resource);
     }
-
-    // Orders can be created by order bookers, but only read by their creator or an admin
+    
+    // Orders can be created by order bookers.
+    // Admins can read/update/delete any order.
+    // Order bookers can only read their own orders.
     match /orders/{orderId} {
-        allow read: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-        // Creation/update is complex and handled by transactional flows. 
-        // These rules are a safety net. The flows themselves run with admin-like privileges.
-        allow create: if isOrderBooker();
-        allow update: if isAdmin(); // Only admin can update (e.g. for returns)
-        allow delete: if isAdmin();
-    }
-
-    // Deliveries have similar rules to orders
-     match /deliveries/{deliveryId} {
-        allow read: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
+        allow read: if isAdmin() || isAssignedOrderBooker(resource);
         allow create: if isOrderBooker();
         allow update, delete: if isAdmin();
     }
     
-    // Admins can manage assignments
+    // Daily Assignments can be managed by admins
     match /assignments/{assignmentId} {
-        allow read: if isAdmin();
-        allow create, update, delete: if isAdmin();
+      allow read, write: if isAdmin();
     }
     
-    // Admins can manage salesman assignments
-     match /salesmanAssignments/{assignmentId} {
-        allow read: if isAdmin();
-        allow create, update, delete: if isAdmin();
-    }
-
-    // Admins can manage salesmen profiles
-    match /salesmen/{salesmanId} {
-        allow read: if isAdmin();
-        allow create, update, delete: if isAdmin();
+     // Salesman Assignments can be managed by admins
+    match /salesmanAssignments/{assignmentId} {
+      allow read, write: if isAdmin();
     }
     
-    // Admins can manage manual payments
+    // Manual Payments can be created and read by admins
     match /manualPayments/{paymentId} {
       allow read, create: if isAdmin();
-      allow update, delete: if false; // Payments should be immutable for audit trail
     }
 
-    // Admins can manage vouchers/expenses
+    // Vouchers can be created and read by admins
     match /vouchers/{voucherId} {
       allow read, create: if isAdmin();
-      allow update, delete: if false; // Vouchers should be immutable
     }
-
   }
 }
