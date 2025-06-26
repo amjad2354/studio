@@ -2,7 +2,7 @@
 "use client";
 import React from 'react';
 import OrderInterface from './OrderInterface';
-import MyShopsView from './MyShopsView';
+import MyAreasView from './MyAreasView';
 import MyOrdersLogView from './MyOrdersLogView';
 import OrderBookerOverview from './DistributorOverview'; // New Overview component
 import AddShopView from './AddShopView';
@@ -20,8 +20,8 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
         return <OrderBookerOverview setActiveView={setActiveView} />;
       case 'newOrder':
         return <OrderInterface />;
-      case 'myShops':
-        return <MyShopsView />;
+      case 'myAreas':
+        return <MyAreasView />;
       case 'addShop':
         return <AddShopView setActiveView={setActiveView} />;
       case 'myOrders':

@@ -32,7 +32,7 @@ const adminNavItems = [
 const orderBookerNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'newOrder', label: 'New Order', icon: ShoppingBag },
-  { id: 'myShops', label: 'My Shops', icon: ShoppingCart },
+  { id: 'myAreas', label: 'My Areas', icon: MapPin },
   { id: 'addShop', label: 'Add New Shop', icon: StoreIcon },
   { id: 'myOrders', label: 'My Orders', icon: FileText },
 ];
