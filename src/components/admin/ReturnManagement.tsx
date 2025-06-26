@@ -10,7 +10,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { endOfDay, startOfDay } from 'date-fns';
 import { db } from '@/lib/firebase';
 import type { Salesman, SalesmanAssignment, Order, ReturnedItem, Product } from '@/types';
@@ -62,17 +62,26 @@ export default function ReturnManagement() {
     }
     const fetchAssignments = async () => {
       setIsLoading(true);
-      const q = query(
-        collection(db, 'salesmanAssignments'),
-        where('salesmanId', '==', selectedSalesmanId),
-        orderBy('date', 'desc')
-      );
-      const assignmentsSnap = await getDocs(q);
-      setAssignments(assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalesmanAssignment)));
+      try {
+        const q = query(
+          collection(db, 'salesmanAssignments'),
+          where('salesmanId', '==', selectedSalesmanId)
+        );
+        const assignmentsSnap = await getDocs(q);
+        const fetchedAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalesmanAssignment));
+        
+        // Sort on the client side to avoid composite index
+        fetchedAssignments.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        
+        setAssignments(fetchedAssignments);
+      } catch (error) {
+        console.error("Error fetching assignments:", error);
+        toast({ title: 'Error', description: 'Could not fetch salesman assignments.', variant: 'destructive' });
+      }
       setIsLoading(false);
     };
     fetchAssignments();
-  }, [selectedSalesmanId]);
+  }, [selectedSalesmanId, toast]);
 
   const handleOpenReturnDialog = async (assignment: SalesmanAssignment) => {
     setSelectedAssignment(assignment);
