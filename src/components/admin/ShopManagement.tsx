@@ -228,7 +228,7 @@ export default function ShopManagement() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="orderBookerId">Assign Order Booker</Label>
+                <Label htmlFor="orderBookerId">Assign Order Booker (Optional)</Label>
                 <Select 
                     value={formData.orderBookerId || NO_ORDER_BOOKER_VALUE} 
                     onValueChange={(value) => handleSelectChange('orderBookerId', value)}
