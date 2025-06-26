@@ -1,110 +1,111 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // == Helper Functions ==
+    // --- Helper Functions ---
     function isSignedIn() {
       return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
     }
 
     function getUserData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
+    
+    function userDocExists() {
+        return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
 
     function isRole(role) {
-      return isSignedIn() && getUserData().role == role;
+      return isSignedIn() && userDocExists() && getUserData().role == role;
+    }
+
+    function isOrderBooker() {
+      return isRole('order booker');
     }
 
     function isAdmin() {
       return isRole('admin');
     }
 
-    // == Collection Rules ==
+    // --- Collection-Specific Rules ---
 
     match /users/{userId} {
-      // Any signed in user can read user profiles (e.g. for names)
-      // Only admins can modify users.
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
     
     match /pendingSignups/{signupId} {
-        // Admins can manage signups. Anyone can create a request.
-        allow read, write: if isAdmin();
-        allow create: if true;
-    }
-
-    match /products/{productId} {
-      // Any signed in user can read products.
-      allow read: if isSignedIn();
-      // Only admins can create/delete products.
-      allow create, delete: if isAdmin();
-      // Admins can update anything. Order bookers can only update stock count.
-      allow update: if isAdmin() || (isRole('order booker') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']));
+      allow create: if !isSignedIn();
+      allow read, write, delete: if isAdmin();
     }
 
     match /stores/{storeId} {
-      // Any signed in user can read stores. Only admins can modify them.
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
-    
+
     match /areas/{areaId} {
-      // Any signed in user can read areas. Only admins can modify them.
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
     
-    match /shops/{shopId} {
-      // Any signed in user can read shops.
-      allow read: if isSignedIn();
-      // Admins can create. Order bookers can create and must assign to themselves.
-      allow create: if isAdmin() || (isRole('order booker') && request.resource.data.orderBookerId == request.auth.uid);
-      // Admins can update. Order bookers can only update outstanding amount on their own shops.
-      allow update: if isAdmin() || (isRole('order booker') && resource.data.orderBookerId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']));
-      // Only admins can delete.
-      allow delete: if isAdmin();
-    }
-    
-    match /orders/{orderId} {
-      // User can read their own orders. Admins can read any order.
-      allow get: if isAdmin() || (isSignedIn() && resource.data.orderBookerId == request.auth.uid);
-      allow list: if isAdmin();
-      // Order bookers can create orders for themselves.
-      allow create: if isRole('order booker') && request.resource.data.orderBookerId == request.auth.uid;
-      // Admins can update orders (e.g., for returns).
-      allow update: if isAdmin();
-    }
-    
-    match /assignments/{assignmentId} {
-      // Any signed-in user can read assignments. The app filters them on the client.
-      // This is necessary because we can't inspect 'where' clauses in rules.
-      allow read: if isSignedIn();
-      // Only admins can manage assignments.
-      allow write: if isAdmin();
-    }
-    
-    // Admins manage all of these collections fully.
     match /salesmen/{salesmanId} {
-        allow read, write: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /assignments/{assignmentId} {
+      // Order Bookers need to query (list) assignments to find their own for the day.
+      allow list: if isSignedIn(); 
+      allow get: if isSignedIn() && (isOwner(resource.data.orderBookerId) || isAdmin());
+      allow write: if isAdmin();
     }
     
     match /salesmanAssignments/{assignmentId} {
-        allow read, write: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
 
-    match /manualPayments/{paymentId} {
-        allow read, create: if isAdmin();
+    match /shops/{shopId} {
+      // Order bookers need to query (list) shops to filter by their assigned area.
+      allow read: if isSignedIn(); 
+      allow create: if (isOrderBooker() && isOwner(request.resource.data.orderBookerId)) || isAdmin();
+      allow update, delete: if isAdmin();
     }
 
-    match /vouchers/{voucherId} {
-        allow read, create: if isAdmin();
+    match /products/{productId} {
+      // Order bookers need to query (list) products to see what's in their assigned store.
+      allow read: if isSignedIn(); 
+      allow create, delete: if isAdmin();
+      allow update: if (isAdmin() || (isOrderBooker() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock'])));
+    }
+
+    match /orders/{orderId} {
+      // Users query their own order history. Admins can query all.
+      allow list: if isSignedIn();
+      allow get: if isSignedIn() && (isOwner(resource.data.orderBookerId) || isAdmin());
+      allow create: if (isOrderBooker() && isOwner(request.resource.data.orderBookerId)) || isAdmin();
+      // Only Admins can modify existing orders (e.g., for returns processing).
+      allow update: if isAdmin(); 
+      allow delete: if isAdmin();
     }
     
-    match /deliveries/{deliveryId} {
-        allow read, write: if isSignedIn();
+    match /manualPayments/{paymentId} {
+      allow read, write: if isAdmin();
+    }
+    
+    match /vouchers/{voucherId} {
+      allow read, write: if isAdmin();
+    }
+    
+     match /deliveries/{deliveryId} {
+      allow read: if isSignedIn();
+      allow write: if isOrderBooker() || isAdmin();
     }
   }
 }
