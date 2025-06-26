@@ -291,8 +291,6 @@ export default function OrderBookerManagement() {
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Role</TableHead>
-                <TableHead>Assigned Store</TableHead>
-                <TableHead>Assigned Areas</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -302,8 +300,6 @@ export default function OrderBookerManagement() {
                   <TableCell className="font-medium">{user.displayName}</TableCell>
                   <TableCell>{user.email}</TableCell>
                   <TableCell className="capitalize">{user.role}</TableCell>
-                  <TableCell>{user.assignedStoreName || 'N/A'}</TableCell>
-                  <TableCell>{user.role === 'order booker' ? (user.assignedAreaNames?.join(', ') || 'N/A') : 'N/A'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(user)} aria-label="Edit user" disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
                     <Button variant="destructive" size="icon" onClick={() => handleDelete(user.uid)} aria-label="Delete user" disabled={isSubmitting}><Trash2 className="h-4 w-4" /></Button>
