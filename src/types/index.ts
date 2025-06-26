@@ -1,4 +1,5 @@
 
+
 export type UserRole = 'admin' | 'order booker';
 
 export interface UserProfile {
@@ -131,6 +132,18 @@ export interface Salesman {
   contactPhone: string;
   address: string;
   cnicNumber?: string;
+}
+
+export interface Payment {
+  id: string;
+  shopId: string;
+  shopName: string;
+  amount: number;
+  paymentMethod: 'Online' | 'Cash' | 'Cheque';
+  date: string; // ISO String
+  notes?: string;
+  recordedById: string; // Admin UID
+  recordedByName: string;
 }
 
 

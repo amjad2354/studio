@@ -12,6 +12,7 @@ import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
 import SalesmanManagement from './SalesmanManagement';
 import ReturnManagement from './ReturnManagement';
+import PaymentManagement from './PaymentManagement';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -40,6 +41,8 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
         return <DailyAssignmentManagement />;
       case 'orders':
         return <AllOrdersView />;
+      case 'payments':
+        return <PaymentManagement />;
       case 'reports':
         return <AdminReportsView />;
       case 'returns':
