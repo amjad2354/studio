@@ -1,62 +1,41 @@
 
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { CheckCircle, XCircle, UserCheck, Search, Loader2, ShieldCheck, Briefcase, KeyRound, Landmark } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { CheckCircle, XCircle, UserCheck, Loader2, KeyRound, Landmark } from 'lucide-react';
 import type { PendingSignup, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, getDocs, doc, deleteDoc, query, orderBy, where } from 'firebase/firestore';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { doc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 
-const approvalFormSchema = {
-  assignedStoreId: "", // Only for order bookers
-  temporaryPassword: "",
-};
+interface PendingApprovalsProps {
+  pendingSignups: PendingSignup[];
+  stores: Store[];
+  onAction: () => void;
+}
 
-export default function PendingApprovals() {
-  const [pendingSignups, setPendingSignups] = useState<PendingSignup[]>([]);
-  const [stores, setStores] = useState<Store[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+export default function PendingApprovals({ pendingSignups, stores, onAction }: PendingApprovalsProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
   const [selectedSignup, setSelectedSignup] = useState<PendingSignup | null>(null);
   const { toast } = useToast();
   const authContext = useAuth();
-
-  const [approvalFormData, setApprovalFormData] = useState(approvalFormSchema);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const pendingQuery = query(collection(db, "pendingSignups"), where("status", "==", "pending"), orderBy("requestedAt", "desc"));
-        const pendingSnapshot = await getDocs(pendingQuery);
-        const pendingList = pendingSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PendingSignup));
-        setPendingSignups(pendingList);
-
-        const storesSnapshot = await getDocs(collection(db, "stores"));
-        setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
-
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch pending signups or stores.", variant: "destructive" });
-      }
-      setIsLoading(false);
-    };
-    fetchData();
-  }, [toast]);
+  
+  const [approvalFormData, setApprovalFormData] = useState({
+    assignedStoreId: "",
+    temporaryPassword: "",
+  });
 
   const handleReview = (signup: PendingSignup) => {
     setSelectedSignup(signup);
     setApprovalFormData({
-      assignedStoreId: signup.role === 'order booker' && stores.length > 0 ? stores[0].id : "", // Default for order booker
+      assignedStoreId: signup.role === 'order booker' && stores.length > 0 ? stores[0].id : "",
       temporaryPassword: ""
     });
     setIsReviewDialogOpen(true);
@@ -91,20 +70,16 @@ export default function PendingApprovals() {
         approvalFormData.temporaryPassword,
         selectedSignup.displayName,
         selectedSignup.role,
-        selectedSignup.id, // Pass the pending signup ID to be deleted
+        selectedSignup.id,
         selectedSignup.role === 'order booker' ? approvalFormData.assignedStoreId : null,
         selectedSignup.role === 'order booker' ? selectedStore?.name : undefined
       );
       
-      // Optimistically remove from local state to update UI immediately
-      setPendingSignups(prev => prev.filter(s => s.id !== selectedSignup.id));
-      
       setIsReviewDialogOpen(false);
       setSelectedSignup(null);
+      onAction();
 
     } catch (error: any) {
-      console.error("Error approving user:", error);
-      // The toast is already shown in the approveUser function
       if (error.message.includes("auth/email-already-in-use")) {
           toast({ title: "Approval Failed", description: "This email is already registered as an active user. You may need to delete the pending request if the user already exists.", variant: "destructive", duration: 7000 });
       }
@@ -113,81 +88,50 @@ export default function PendingApprovals() {
   };
 
   const handleReject = async (signup: PendingSignup) => {
-    if (!confirm("Are you sure you want to reject this sign-up request?")) return;
+    if (!confirm(`Are you sure you want to reject this sign-up request for ${signup.displayName}?`)) return;
     setIsProcessing(true);
     try {
       await deleteDoc(doc(db, "pendingSignups", signup.id));
-      setPendingSignups(prev => prev.filter(s => s.id !== signup.id));
-      toast({ title: "Request Rejected", description: "Sign-up request has been rejected and removed." });
+      toast({ title: "Request Rejected", description: `Sign-up request for ${signup.displayName} has been rejected and removed.` });
+      onAction();
     } catch (error) {
       console.error("Error rejecting request:", error);
       toast({ title: "Error", description: "Could not reject request.", variant: "destructive" });
     }
     setIsProcessing(false);
   };
-  
-  if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading pending approvals...</p></div>;
-  }
 
   return (
     <>
-    <Card className="shadow-lg">
-      <CardHeader>
-        <CardTitle className="text-2xl font-headline flex items-center"><UserCheck className="mr-2 h-6 w-6 text-primary" /> Pending Sign-Up Approvals</CardTitle>
-        <CardDescription>Review and approve or reject new user sign-up requests.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {pendingSignups.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <Search size={48} className="mx-auto mb-2" />
-            <p>No pending sign-up requests.</p>
-          </div>
-        ) : (
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Display Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Requested Role</TableHead>
-                <TableHead>Requested At</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pendingSignups.map((signup) => (
-                <TableRow key={signup.id}>
-                  <TableCell className="font-medium">{signup.displayName}</TableCell>
-                  <TableCell>{signup.email}</TableCell>
-                  <TableCell className="capitalize">
-                    {signup.role === 'admin' ? <ShieldCheck className="inline-block mr-1 h-4 w-4 text-primary" /> : <Briefcase className="inline-block mr-1 h-4 w-4 text-primary" />}
-                    {signup.role}
-                  </TableCell>
-                  <TableCell>{new Date(signup.requestedAt).toLocaleString()}</TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="sm" onClick={() => handleReview(signup)} disabled={isProcessing}>
-                      Review
-                    </Button>
-                    <Button variant="destructive" size="sm" onClick={() => handleReject(signup)} disabled={isProcessing}>
-                      <XCircle className="mr-1 h-4 w-4" /> Reject
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-4 mb-6">
+      {pendingSignups.map((signup) => (
+        <Alert key={signup.id} className="border-primary">
+          <UserCheck className="h-4 w-4" />
+          <AlertTitle>New Sign-Up Request</AlertTitle>
+          <AlertDescription className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <p><strong>{signup.displayName}</strong> ({signup.email}) has requested to join as an <strong className="capitalize">{signup.role}</strong>.</p>
+              <p className="text-xs text-muted-foreground mt-1">Requested on: {new Date(signup.requestedAt).toLocaleString()}</p>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <Button size="sm" onClick={() => handleReview(signup)} disabled={isProcessing} className="bg-accent hover:bg-accent/90">
+                <CheckCircle className="mr-1 h-4 w-4" /> Approve
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => handleReject(signup)} disabled={isProcessing}>
+                <XCircle className="mr-1 h-4 w-4" /> Reject
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      ))}
+    </div>
 
     {selectedSignup && (
       <Dialog open={isReviewDialogOpen} onOpenChange={setIsReviewDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-headline flex items-center">Review Sign-Up: {selectedSignup.displayName}</DialogTitle>
-            <CardDescription>Email: {selectedSignup.email} | Role: {selectedSignup.role}</CardDescription>
+            <p className="text-sm text-muted-foreground">Email: {selectedSignup.email} | Role: {selectedSignup.role}</p>
           </DialogHeader>
           <div className="space-y-4 py-4">
             {selectedSignup.role === 'order booker' && (
