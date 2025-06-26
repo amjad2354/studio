@@ -1,4 +1,3 @@
-
 "use client";
 import React from 'react';
 import ProductManagement from './ProductManagement';
@@ -13,6 +12,7 @@ import AdminOverview from './AdminOverview';
 import SalesmanManagement from './SalesmanManagement';
 import ReturnManagement from './ReturnManagement';
 import PaymentManagement from './PaymentManagement';
+import PerformanceManagement from './PerformanceManagement';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -47,6 +47,8 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
         return <AdminReportsView />;
       case 'returns':
         return <ReturnManagement />;
+      case 'performance':
+        return <PerformanceManagement />;
       default:
         return <AdminOverview setActiveView={setActiveView} />; 
     }

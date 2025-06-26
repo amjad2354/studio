@@ -1,0 +1,192 @@
+"use client";
+import React, { useState, useEffect, useMemo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
+import { Loader2, Download, Calendar as CalendarIcon } from 'lucide-react';
+import type { Order, Product } from '@/types';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format, startOfDay, endOfDay } from "date-fns";
+import { cn } from "@/lib/utils";
+
+interface PerformanceData {
+    bookerId: string;
+    bookerName: string;
+    totalOrders: number;
+    totalItemsBooked: number;
+    totalLoadInBoxes: number;
+    totalBillingAmount: number;
+}
+
+export default function OrderBookerPerformanceTab() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+
+  const [date, setDate] = useState<Date | undefined>(new Date());
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+        try {
+            const productsSnapshot = await getDocs(collection(db, "products"));
+            setProducts(productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+        } catch (error) {
+            toast({ title: "Error", description: "Could not fetch products data.", variant: "destructive" });
+        }
+    }
+    fetchProducts();
+  }, [toast]);
+
+  useEffect(() => {
+    if (!date) return;
+    const fetchOrdersForDate = async () => {
+      setIsLoading(true);
+      try {
+        const startDate = startOfDay(date).toISOString();
+        const endDate = endOfDay(date).toISOString();
+
+        const ordersQuery = query(
+            collection(db, "orders"), 
+            where("date", ">=", startDate),
+            where("date", "<=", endDate)
+        );
+        const ordersSnapshot = await getDocs(ordersQuery);
+        setOrders(ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
+      } catch (error) {
+        toast({ title: "Error", description: "Could not fetch orders for the selected date.", variant: "destructive" });
+        setOrders([]);
+      }
+      setIsLoading(false);
+    };
+    fetchOrdersForDate();
+  }, [date, toast]);
+  
+  const performanceData = useMemo((): PerformanceData[] => {
+    if (orders.length === 0 || products.length === 0) return [];
+    
+    const dataByBooker: Record<string, PerformanceData> = {};
+
+    orders.forEach(order => {
+        const bookerId = order.orderBookerId;
+        if (!dataByBooker[bookerId]) {
+            dataByBooker[bookerId] = {
+                bookerId,
+                bookerName: order.orderBookerName || 'Unknown',
+                totalOrders: 0,
+                totalItemsBooked: 0,
+                totalLoadInBoxes: 0,
+                totalBillingAmount: 0
+            };
+        }
+
+        const bookerData = dataByBooker[bookerId];
+        bookerData.totalOrders += 1;
+        bookerData.totalBillingAmount += order.totalAmount;
+
+        order.items.forEach(item => {
+            bookerData.totalItemsBooked += item.quantity;
+            
+            const product = products.find(p => p.id === item.productId);
+            if (product && product.piecesPerBox > 0) {
+                const piecesInItem = item.pricingUnit === 'box' 
+                    ? item.quantity * product.piecesPerBox
+                    : item.quantity;
+                bookerData.totalLoadInBoxes += piecesInItem / product.piecesPerBox;
+            }
+        });
+    });
+
+    return Object.values(dataByBooker).sort((a,b) => b.totalBillingAmount - a.totalBillingAmount);
+  }, [orders, products]);
+  
+  const handleDownloadPdf = () => {
+    const doc = new jsPDF();
+    doc.text(`Order Booker Performance Report - ${date ? format(date, 'PPP') : ''}`, 14, 15);
+    (doc as any).autoTable({
+        head: [['Booker Name', 'Orders', 'Items Booked', 'Load (Boxes)', 'Billing (Rs.)']],
+        body: performanceData.map(d => [
+            d.bookerName,
+            d.totalOrders,
+            d.totalItemsBooked,
+            d.totalLoadInBoxes.toFixed(2),
+            d.totalBillingAmount.toFixed(2)
+        ]),
+        startY: 20
+    });
+    doc.save(`order_booker_performance_${date ? format(date, 'yyyy-MM-dd') : ''}.pdf`);
+  };
+
+  if (isLoading && products.length === 0) {
+    return <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-pulse text-primary" /></div>;
+  }
+
+  return (
+    <Card id="performance-report-card">
+      <CardHeader>
+        <div className="flex justify-between items-start no-print">
+          <div>
+            <CardTitle className="text-xl font-headline flex items-center">
+              Daily Booker Performance
+            </CardTitle>
+            <CardDescription>Performance metrics for all order bookers for the selected day.</CardDescription>
+          </div>
+          <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={performanceData.length === 0}><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
+        </div>
+        <div className="pt-4 no-print">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button id="date" variant={"outline"} className={cn("w-[240px] justify-start text-left font-normal", !date && "text-muted-foreground")}>
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {date ? format(date, "PPP") : <span>Pick a date</span>}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar initialFocus mode="single" selected={date} onSelect={setDate} />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+             <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /></div>
+        ) : (
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Booker Name</TableHead>
+                <TableHead className="text-right">Total Orders</TableHead>
+                <TableHead className="text-right">Total Items Booked</TableHead>
+                <TableHead className="text-right">Total Load (Boxes)</TableHead>
+                <TableHead className="text-right">Total Billing (Rs.)</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {performanceData.length === 0 ? (
+                <TableRow><TableCell colSpan={5} className="text-center h-24">No orders found for the selected date.</TableCell></TableRow>
+              ) : (
+                performanceData.map(data => (
+                  <TableRow key={data.bookerId}>
+                    <TableCell className="font-medium">{data.bookerName}</TableCell>
+                    <TableCell className="text-right">{data.totalOrders}</TableCell>
+                    <TableCell className="text-right">{data.totalItemsBooked}</TableCell>
+                    <TableCell className="text-right">{data.totalLoadInBoxes.toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-semibold">{data.totalBillingAmount.toFixed(2)}</TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
