@@ -87,6 +87,12 @@ export interface OrderItem {
   totalPrice: number;
 }
 
+export interface ReturnedItem {
+  productId: string;
+  returnedQuantity: number;
+  unitPrice: number;
+}
+
 export interface Order {
   id: string; 
   orderId?: string; 
@@ -97,6 +103,7 @@ export interface Order {
   storeId?: string; 
   date: string; // ISO String
   items: OrderItem[];
+  returnedItems?: ReturnedItem[];
   paymentType: 'full' | 'credit';
   subtotal: number;
   discount: number;

@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, Settings, LogOut, ShoppingCart, Landmark, Route, Store as StoreIcon, ArrowLeft, UserSquare } from 'lucide-react'; 
+import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, Settings, LogOut, ShoppingCart, Landmark, Route, Store as StoreIcon, ArrowLeft, UserSquare, ArrowLeftRight } from 'lucide-react'; 
 import Link from 'next/link'; 
 import { Button } from '@/components/ui/button';
 
@@ -25,6 +25,7 @@ const adminNavItems = [
   { id: 'assignments', label: 'Daily Assignments', icon: Route },
   { id: 'orders', label: 'All Orders', icon: ShoppingBag },
   { id: 'reports', label: 'Reports', icon: FileText },
+  { id: 'returns', label: 'Returns', icon: ArrowLeftRight },
 ];
 
 const orderBookerNavItems = [
