@@ -62,28 +62,25 @@ export default function PendingApprovals({ pendingSignups, stores, onAction }: P
     }
 
     setIsProcessing(true);
-    try {
-      const selectedStore = stores.find(s => s.id === approvalFormData.assignedStoreId);
+    
+    const selectedStore = stores.find(s => s.id === approvalFormData.assignedStoreId);
+    
+    const success = await authContext.approveUser(
+      selectedSignup.email,
+      approvalFormData.temporaryPassword,
+      selectedSignup.displayName,
+      selectedSignup.role,
+      selectedSignup.id,
+      selectedSignup.role === 'order booker' ? approvalFormData.assignedStoreId : null,
+      selectedSignup.role === 'order booker' ? selectedStore?.name : undefined
+    );
       
-      await authContext.approveUser(
-        selectedSignup.email,
-        approvalFormData.temporaryPassword,
-        selectedSignup.displayName,
-        selectedSignup.role,
-        selectedSignup.id,
-        selectedSignup.role === 'order booker' ? approvalFormData.assignedStoreId : null,
-        selectedSignup.role === 'order booker' ? selectedStore?.name : undefined
-      );
-      
+    if (success) {
       setIsReviewDialogOpen(false);
       setSelectedSignup(null);
       onAction();
-
-    } catch (error: any) {
-      if (error.message.includes("auth/email-already-in-use")) {
-          toast({ title: "Approval Failed", description: "This email is already registered as an active user. You may need to delete the pending request if the user already exists.", variant: "destructive", duration: 7000 });
-      }
     }
+
     setIsProcessing(false);
   };
 

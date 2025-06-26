@@ -23,8 +23,8 @@ export interface AuthContextType {
   currentUser: UserProfile | null;
   loading: boolean;
   signIn: (email: string, pass: string) => Promise<void>;
-  approveUser: (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string) => Promise<void>;
-  createUser: (options: CreateUserOptions) => Promise<void>;
+  approveUser: (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string) => Promise<boolean>;
+  createUser: (options: CreateUserOptions) => Promise<boolean>;
   signOut: () => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
 }
@@ -122,7 +122,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const approveUser = async (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string) => {
+  const approveUser = async (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string): Promise<boolean> => {
     const tempAppName = `user-creation-${Date.now()}`;
     const tempApp = initializeApp(firebaseConfig, tempAppName);
     const tempAuth = getAuth(tempApp);
@@ -149,17 +149,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await deleteDoc(doc(db, "pendingSignups", pendingSignupId));
 
         toast({ title: "User Approved", description: `${displayName} can now log in.` });
-
+        return true;
     } catch (error: any) {
         console.error("Error approving user:", error);
-        toast({ title: "Approval Failed", description: error.message, variant: "destructive" });
-        throw error;
+        let errorMessage = "Could not approve user.";
+        if (error.code === 'auth/email-already-in-use') {
+            errorMessage = "This email is already registered as an active user. You may need to delete the pending request if the user already exists.";
+        } else if (error.code === 'auth/weak-password') {
+            errorMessage = "The temporary password is too weak. It must be at least 6 characters long.";
+        }
+        toast({ title: "Approval Failed", description: errorMessage, variant: "destructive", duration: 7000 });
+        return false;
     } finally {
         await deleteApp(tempApp);
     }
   };
 
-  const createUser = async (options: CreateUserOptions) => {
+  const createUser = async (options: CreateUserOptions): Promise<boolean> => {
     const { email, password, displayName, role, assignedStoreId, assignedStoreName, assignedAreaIds, assignedAreaNames } = options;
     const tempAppName = `admin-user-creation-${Date.now()}`;
     const tempApp = initializeApp(firebaseConfig, tempAppName);
@@ -183,7 +189,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
 
         toast({ title: "User Created", description: `${displayName} has been created successfully and can now log in.` });
-
+        return true;
     } catch (error: any) {
         console.error("Error creating user:", error);
         let errorMessage = "Could not create user.";
@@ -193,7 +199,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             errorMessage = "The password is too weak. It must be at least 6 characters long.";
         }
         toast({ title: "Creation Failed", description: errorMessage, variant: "destructive" });
-        throw error;
+        return false;
     } finally {
         await deleteApp(tempApp);
     }

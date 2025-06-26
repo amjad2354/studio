@@ -141,25 +141,23 @@ export default function OrderBookerManagement() {
       }
 
     } else { // CREATE NEW USER
-        try {
-            const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
-            const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
+        const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
+        const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
 
-            await createUser({
-                email: formData.email,
-                password: formData.password,
-                displayName: formData.displayName,
-                role: formData.role,
-                assignedStoreId: formData.assignedStoreId,
-                assignedStoreName: selectedStore?.name,
-                assignedAreaIds: formData.assignedAreaIds,
-                assignedAreaNames: selectedAreas.map(a => a.name)
-            });
+        const success = await createUser({
+            email: formData.email,
+            password: formData.password,
+            displayName: formData.displayName,
+            role: formData.role,
+            assignedStoreId: formData.assignedStoreId,
+            assignedStoreName: selectedStore?.name,
+            assignedAreaIds: formData.assignedAreaIds,
+            assignedAreaNames: selectedAreas.map(a => a.name)
+        });
 
+        if (success) {
             setIsDialogOpen(false);
             fetchData();
-        } catch (error) {
-           // Error toast is handled in createUser function
         }
     }
     setIsSubmitting(false);
