@@ -68,21 +68,21 @@ export default function LoadPassReportTab() {
     }, 0);
   }, [products]);
 
-  const loadByDistributor = useMemo(() => {
-    const distributorLoad: Record<string, { load: number, name: string }> = {};
+  const loadByOrderBooker = useMemo(() => {
+    const orderBookerLoad: Record<string, { load: number, name: string }> = {};
     filteredOrders.forEach(order => {
       const bookerId = order.orderBookerId;
-      if (!distributorLoad[bookerId]) {
-        distributorLoad[bookerId] = { load: 0, name: order.orderBookerName || 'Unknown' };
+      if (!orderBookerLoad[bookerId]) {
+        orderBookerLoad[bookerId] = { load: 0, name: order.orderBookerName || 'Unknown' };
       }
-      distributorLoad[bookerId].load += getLoadForOrder(order);
+      orderBookerLoad[bookerId].load += getLoadForOrder(order);
     });
-    return Object.values(distributorLoad).sort((a, b) => b.load - a.load);
+    return Object.values(orderBookerLoad).sort((a, b) => b.load - a.load);
   }, [filteredOrders, getLoadForOrder]);
 
   const totalLoad = useMemo(() => {
-    return loadByDistributor.reduce((sum, distributor) => sum + distributor.load, 0);
-  }, [loadByDistributor]);
+    return loadByOrderBooker.reduce((sum, orderBooker) => sum + orderBooker.load, 0);
+  }, [loadByOrderBooker]);
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF();
@@ -93,8 +93,8 @@ export default function LoadPassReportTab() {
     
     (doc as any).autoTable({
         startY: 35,
-        head: [['Distributor Name', 'Total Load (Boxes)']],
-        body: loadByDistributor.map(d => [d.name, d.load.toFixed(2)]),
+        head: [['Order Booker Name', 'Total Load (Boxes)']],
+        body: loadByOrderBooker.map(d => [d.name, d.load.toFixed(2)]),
         foot: [['Total', totalLoad.toFixed(2)]],
         footStyles: { fontStyle: 'bold' }
     });
@@ -114,7 +114,7 @@ export default function LoadPassReportTab() {
             <CardTitle className="text-xl font-headline flex items-center">
               <Truck className="mr-2 h-5 w-5 text-primary" /> Load Pass Summary
             </CardTitle>
-            <CardDescription>Total load (in boxes) booked by distributors.</CardDescription>
+            <CardDescription>Total load (in boxes) booked by order bookers.</CardDescription>
           </div>
           <Button onClick={handleDownloadPdf} size="sm" variant="outline"><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
         </div>
@@ -133,23 +133,23 @@ export default function LoadPassReportTab() {
         </div>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="distributor-wise">
+        <Tabs defaultValue="order-booker-wise">
             <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="distributor-wise">Distributor Wise Load</TabsTrigger>
+                <TabsTrigger value="order-booker-wise">Order Booker Wise Load</TabsTrigger>
                 <TabsTrigger value="total-load">Total Load</TabsTrigger>
             </TabsList>
-            <TabsContent value="distributor-wise" className="mt-4">
+            <TabsContent value="order-booker-wise" className="mt-4">
                  <div className="overflow-x-auto">
                     <Table>
-                        <TableHeader><TableRow><TableHead>Distributor Name</TableHead><TableHead className="text-right">Total Load (Boxes)</TableHead></TableRow></TableHeader>
+                        <TableHeader><TableRow><TableHead>Order Booker Name</TableHead><TableHead className="text-right">Total Load (Boxes)</TableHead></TableRow></TableHeader>
                         <TableBody>
-                            {loadByDistributor.length === 0 ? (
+                            {loadByOrderBooker.length === 0 ? (
                                 <TableRow><TableCell colSpan={2} className="text-center h-24">No load data found for this period.</TableCell></TableRow>
                             ) : (
-                                loadByDistributor.map(distributor => (
-                                    <TableRow key={distributor.name}>
-                                        <TableCell className="font-medium">{distributor.name}</TableCell>
-                                        <TableCell className="text-right">{distributor.load.toFixed(2)}</TableCell>
+                                loadByOrderBooker.map(orderBooker => (
+                                    <TableRow key={orderBooker.name}>
+                                        <TableCell className="font-medium">{orderBooker.name}</TableCell>
+                                        <TableCell className="text-right">{orderBooker.load.toFixed(2)}</TableCell>
                                     </TableRow>
                                 ))
                             )}

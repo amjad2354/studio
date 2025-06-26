@@ -39,9 +39,8 @@ export default function BillView({ delivery }: BillViewProps) {
           {/* <p>123 Main Street, Anytown, USA</p> */}
         </div>
         <div className="text-right">
-          <h3 className="font-semibold text-gray-700 mb-1">Distributor:</h3>
-          <p className="font-medium">Distributor ID: {delivery.distributorId}</p>
-          {/* Add distributor name/details if available */}
+          <h3 className="font-semibold text-gray-700 mb-1">Order Booker:</h3>
+          <p className="font-medium">{delivery.orderBookerName || `ID: ${delivery.orderBookerId}`}</p>
         </div>
       </div>
 
