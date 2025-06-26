@@ -11,8 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Store as StoreIcon, Loader2, Download, Percent } from 'lucide-react';
-import type { Product, Shop, Order } from '@/types';
+import { PlusCircle, Trash2, ShoppingBag, DollarSign, Printer, Store as StoreIcon, Loader2, Download, Percent, MapPin, AlertCircle } from 'lucide-react';
+import type { Product, Shop, Order, DailyAssignment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, where } from 'firebase/firestore';
@@ -21,6 +21,8 @@ import OrderBillView from './OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import type { ProcessOrderInput } from '@/ai/flows/process-order-flow';
+import { startOfDay } from 'date-fns';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
@@ -90,6 +92,8 @@ export default function OrderInterface() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generatedOrderBill, setGeneratedOrderBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+  const [assignedArea, setAssignedArea] = useState<{ id: string; name: string } | null>(null);
+  const [assignmentError, setAssignmentError] = useState<string | null>(null);
 
   const form = useForm<OrderFormValues>({
     resolver: zodResolver(orderFormSchema),
@@ -119,26 +123,44 @@ export default function OrderInterface() {
   const watchDiscountValue = form.watch("discountValue");
 
   useEffect(() => {
-    const fetchInitialData = async () => {
+    const fetchAssignmentAndShops = async () => {
       if (!currentUser) return;
       setIsLoading(true);
+      setAssignmentError(null);
+      setShops([]); // Reset shops on each fetch
+      
       try {
-        if (currentUser.assignedStoreId) {
-            form.setValue('storeId', currentUser.assignedStoreId);
+        const todayStr = startOfDay(new Date()).toISOString();
+        const assignmentsQuery = query(
+            collection(db, "assignments"),
+            where("orderBookerId", "==", currentUser.uid),
+            where("date", "==", todayStr)
+        );
+        const assignmentSnap = await getDocs(assignmentsQuery);
+
+        if (assignmentSnap.empty) {
+            setAssignmentError("No area assigned for today. Please contact an admin to create orders.");
+            setIsLoading(false);
+            return;
         }
 
-        const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
+        const assignment = assignmentSnap.docs[0].data() as DailyAssignment;
+        setAssignedArea({ id: assignment.areaId, name: assignment.areaName || 'Unnamed Area' });
+
+        const shopsQuery = query(collection(db, "shops"), where("areaId", "==", assignment.areaId));
         const shopsSnapshot = await getDocs(shopsQuery);
         setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
 
       } catch (error) {
-        console.error("Error fetching initial data:", error);
-        toast({ title: "Error", description: "Could not fetch your shops.", variant: "destructive" });
+        console.error("Error fetching assignment and shops:", error);
+        toast({ title: "Error", description: "Could not fetch your assignment for today.", variant: "destructive" });
+        setAssignmentError("An error occurred while fetching your daily assignment.");
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     };
-    fetchInitialData();
-  }, [toast, form, currentUser]);
+    fetchAssignmentAndShops();
+  }, [currentUser, toast]);
 
   // Fetch products when the assigned store is available
   useEffect(() => {
@@ -173,7 +195,10 @@ export default function OrderInterface() {
       }
     };
 
-    fetchProductsForStore();
+    if (currentUser?.assignedStoreId) {
+        form.setValue('storeId', currentUser.assignedStoreId);
+        fetchProductsForStore();
+    }
   }, [currentUser?.assignedStoreId, toast, form]);
 
 
@@ -367,7 +392,7 @@ export default function OrderInterface() {
   };
 
 
-  if (isLoading && shops.length === 0) {
+  if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order interface...</p></div>;
   }
   
@@ -379,8 +404,15 @@ export default function OrderInterface() {
         <CardDescription>Select products, specify quantities, and record order details.</CardDescription>
       </CardHeader>
       <CardContent>
+        {assignmentError && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Action Required</AlertTitle>
+            <AlertDescription>{assignmentError}</AlertDescription>
+          </Alert>
+        )}
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
               <Label>Order From Store</Label>
               <div className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-muted px-3 py-2 text-sm">
@@ -392,11 +424,22 @@ export default function OrderInterface() {
                   <p className="text-sm text-destructive mt-1">You are not assigned to a store. Please contact an administrator.</p>
               )}
             </div>
+             <div>
+              <Label>Assigned Area for Today</Label>
+              <div className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-muted px-3 py-2 text-sm">
+                  <span className="font-medium text-muted-foreground">{assignedArea?.name || (isLoading ? 'Checking...' : 'None')}</span>
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+              </div>
+            </div>
             <div>
               <Label htmlFor="shopId">Order For Shop</Label>
-              <Select value={form.watch("shopId")} onValueChange={(value) => form.setValue("shopId", value, {shouldValidate: true})}>
+              <Select 
+                value={form.watch("shopId")} 
+                onValueChange={(value) => form.setValue("shopId", value, {shouldValidate: true})}
+                disabled={!!assignmentError || shops.length === 0}
+              >
                 <SelectTrigger id="shopId">
-                  <SelectValue placeholder="Select one of your shops" />
+                  <SelectValue placeholder="Select a shop in your area" />
                 </SelectTrigger>
                 <SelectContent>
                   {shops.map(shop => (
@@ -404,8 +447,8 @@ export default function OrderInterface() {
                   ))}
                 </SelectContent>
               </Select>
-              {shops.length === 0 && !isLoading && (
-                  <p className="text-sm text-muted-foreground mt-1">No shops assigned to you. Add one from the 'Add New Shop' tab.</p>
+              {shops.length === 0 && !assignmentError && !isLoading && (
+                  <p className="text-sm text-muted-foreground mt-1">No shops found in your assigned area.</p>
               )}
               {form.formState.errors.shopId && <p className="text-sm text-destructive">{form.formState.errors.shopId.message}</p>}
             </div>
@@ -414,7 +457,7 @@ export default function OrderInterface() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5"/>Order Items</CardTitle>
-              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!currentUser?.assignedStoreId || productsForSelectedStore.filter(p => p.currentStock > 0).length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id) && p.currentStock > 0).length === 0}>
+              <Button type="button" size="sm" variant="outline" onClick={handleAddProductItem} disabled={!!assignmentError || !currentUser?.assignedStoreId || productsForSelectedStore.filter(p => p.currentStock > 0).length === 0 || productsForSelectedStore.filter(p => !watchItems.some(item => item.productId === p.id) && p.currentStock > 0).length === 0}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Item
               </Button>
             </CardHeader>
@@ -645,7 +688,7 @@ export default function OrderInterface() {
                   Total: Rs. {form.watch("totalAmount").toFixed(2)}
                 </p>
             </div>
-            <Button type="submit" className="w-full md:w-auto bg-primary hover:bg-primary/90" disabled={isSubmitting || fields.length === 0 || !currentUser?.assignedStoreId || !watchShopId}>
+            <Button type="submit" className="w-full md:w-auto bg-primary hover:bg-primary/90" disabled={isSubmitting || !!assignmentError || fields.length === 0 || !currentUser?.assignedStoreId || !watchShopId}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : <DollarSign className="mr-2 h-5 w-5" />}
               {isSubmitting ? 'Processing...' : 'Create Order & Generate Bill'}
             </Button>
