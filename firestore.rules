@@ -4,93 +4,77 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is authenticated.
-    function isAuthenticated() {
+    function isAuth() {
       return request.auth != null;
     }
 
-    // Helper function to check if the requesting user's UID matches the document's owner ID.
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-    
-    // Helper function to check if the user has the 'admin' role in their user profile.
-    // This requires the user to have read access to their own /users/{userId} document.
     function isAdmin() {
-      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // == USER MANAGEMENT COLLECTIONS ==
-    match /users/{userId} {
-      // Admins can read/write any user profile.
-      // A user can read/update their own profile.
-      allow read, update: if isAdmin() || isOwner(userId);
-      // Only admins can create or delete user profiles directly.
-      allow create, delete: if isAdmin();
+    function isOrderBooker() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker';
     }
-    
+
+    match /users/{userId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
     match /pendingSignups/{signupId} {
-      // Anyone can create a signup request. This is publicly writable.
-      allow create: if true;
-      // Only admins can read or delete pending requests.
+      allow create: if !isAuth(); // Anyone can create a signup request
       allow read, delete: if isAdmin();
     }
-
-    // == CORE DATA COLLECTIONS ==
-    // These collections are generally readable by any logged-in user but only managed by admins.
-    match /products/{doc} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-    }
-    match /stores/{doc} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-    }
-    match /areas/{doc} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-    }
-    match /salesmen/{doc} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-    }
-    match /assignments/{doc} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-    }
-    match /salesmanAssignments/{doc} {
-      allow read: if isAuthenticated();
+    
+    match /products/{productId} {
+      allow read: if isAuth();
       allow write: if isAdmin();
     }
     
-    // == OPERATIONAL DATA COLLECTIONS ==
+    match /stores/{storeId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    match /areas/{areaId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
     match /shops/{shopId} {
-      // Admins can manage all shops.
-      allow read, write: if isAdmin();
-      // An authenticated user (Order Booker) can create a shop, but only if they assign it to themselves.
-      allow create: if isAuthenticated() && request.resource.data.orderBookerId == request.auth.uid;
-      // Any authenticated user can read shop data.
-      // The app's queries MUST correctly filter to only show relevant shops (e.g., `where("orderBookerId", "==", uid)`).
-      allow read: if isAuthenticated();
+      allow read: if isAuth();
+      allow write: if isAuth(); // Order bookers can create/update their shops, admins can manage all
     }
     
     match /orders/{orderId} {
-      // Admins can read all orders.
-      allow read: if isAdmin();
-      // Authenticated users can read orders. The app's queries must filter these to the current user.
-      allow read: if isAuthenticated();
-      // NOBODY can write orders from the client. This is enforced by the backend Genkit flow.
-      allow write: if false;
+      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
+      allow read: if isAuth();
+      allow update: if isAdmin(); // Only admin can update (e.g. for returns)
+    }
+
+    match /salesmen/{salesmanId} {
+        allow read: if isAuth();
+        allow write: if isAdmin();
+    }
+
+    match /assignments/{assignmentId} {
+        allow read: if isAuth();
+        allow write: if isAdmin();
+    }
+
+    match /salesmanAssignments/{assignmentId} {
+        allow read: if isAuth();
+        allow write: if isAdmin();
     }
     
     match /deliveries/{deliveryId} {
-        // Admins can read all deliveries.
-        allow read: if isAdmin();
-        // Authenticated users can read deliveries. The app's queries must filter these to the current user.
-        allow read: if isAuthenticated();
-        // Writes should ideally be through a backend flow. For now, allow authenticated users to create.
-        allow create: if isAuthenticated() && request.resource.data.orderBookerId == request.auth.uid;
-        allow update, delete: if false;
+        allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
+        allow read: if isAuth();
     }
+
+    match /manualPayments/{paymentId} {
+      allow read, create: if isAdmin();
+    }
+
   }
 }
