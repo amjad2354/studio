@@ -68,6 +68,8 @@ export interface DailyAssignment {
   orderBookerName?: string; 
   areaId: string;
   areaName?: string; 
+  storeId: string;
+  storeName?: string;
 }
 
 export interface SalesmanAssignment {

@@ -6,8 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download } from 'lucide-react';
-import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order } from '@/types';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark } from 'lucide-react';
+import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -48,6 +48,7 @@ export default function DailyAssignmentManagement() {
   const [areas, setAreas] = useState<Area[]>([]);
   const [salesmen, setSalesmen] = useState<Salesman[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -55,10 +56,11 @@ export default function DailyAssignmentManagement() {
   // State for Order Booker Assignment Dialog
   const [isBookerDialogOpen, setIsBookerDialogOpen] = useState(false);
   const [editingBookerAssignment, setEditingBookerAssignment] = useState<DailyAssignment | null>(null);
-  const [bookerFormData, setBookerFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaId: string }>({
+  const [bookerFormData, setBookerFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaId: string, storeId: string }>({
     date: new Date(),
     orderBookerId: "",
-    areaId: ""
+    areaId: "",
+    storeId: ""
   });
 
   // State for Salesman Assignment Dialog
@@ -84,13 +86,14 @@ export default function DailyAssignmentManagement() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap] = await Promise.all([
+      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap] = await Promise.all([
         getDocs(collection(db, "assignments")),
         getDocs(collection(db, "salesmanAssignments")),
         getDocs(collection(db, "users")),
         getDocs(collection(db, "areas")),
         getDocs(collection(db, "salesmen")),
         getDocs(collection(db, "products")),
+        getDocs(collection(db, "stores")),
       ]);
 
       setBookerAssignments(bookerAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment)));
@@ -99,6 +102,7 @@ export default function DailyAssignmentManagement() {
       setAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
       setSalesmen(salesmenSnap.docs.map(s => ({ id: s.id, ...s.data() } as Salesman)));
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
+      setStores(storesSnap.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -113,13 +117,14 @@ export default function DailyAssignmentManagement() {
 
   // --- Order Booker Assignment Logic ---
   const handleBookerFormSubmit = async () => {
-    if (!bookerFormData.date || !bookerFormData.orderBookerId || !bookerFormData.areaId) {
-      toast({ title: "Validation Error", description: "Date, order booker, and area are required.", variant: "destructive" });
+    if (!bookerFormData.date || !bookerFormData.orderBookerId || !bookerFormData.areaId || !bookerFormData.storeId) {
+      toast({ title: "Validation Error", description: "Date, order booker, area, and store are required.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
     const selectedBooker = orderBookers.find(d => d.uid === bookerFormData.orderBookerId);
     const selectedArea = areas.find(a => a.id === bookerFormData.areaId);
+    const selectedStore = stores.find(s => s.id === bookerFormData.storeId);
 
     const assignmentData = {
       date: startOfDay(bookerFormData.date).toISOString(),
@@ -127,6 +132,8 @@ export default function DailyAssignmentManagement() {
       orderBookerName: selectedBooker?.displayName || '',
       areaId: bookerFormData.areaId,
       areaName: selectedArea?.name || '',
+      storeId: bookerFormData.storeId,
+      storeName: selectedStore?.name || '',
     };
 
     try {
@@ -150,7 +157,8 @@ export default function DailyAssignmentManagement() {
     setBookerFormData({
         date: new Date(assignment.date),
         orderBookerId: assignment.orderBookerId,
-        areaId: assignment.areaId
+        areaId: assignment.areaId,
+        storeId: assignment.storeId || ""
     });
     setIsBookerDialogOpen(true);
   };
@@ -164,7 +172,7 @@ export default function DailyAssignmentManagement() {
 
   const openNewBookerDialog = () => {
     setEditingBookerAssignment(null);
-    setBookerFormData({ date: new Date(), orderBookerId: "", areaId: "" });
+    setBookerFormData({ date: new Date(), orderBookerId: "", areaId: "", storeId: "" });
     setIsBookerDialogOpen(true);
   };
   
@@ -360,13 +368,14 @@ export default function DailyAssignmentManagement() {
                 <p className="text-center text-muted-foreground py-4">No order booker assignments found.</p>
               ) : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area</TableHead><TableHead>Store</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {bookerAssignments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
                         <TableCell>{a.orderBookerName}</TableCell>
                         <TableCell>{a.areaName}</TableCell>
+                        <TableCell>{a.storeName || 'N/A'}</TableCell>
                         <TableCell className="text-right space-x-2">
                           <Button variant="outline" size="icon" onClick={() => handleBookerEdit(a)}><Edit3 className="h-4 w-4" /></Button>
                           <Button variant="destructive" size="icon" onClick={() => handleBookerDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
@@ -420,6 +429,15 @@ export default function DailyAssignmentManagement() {
             <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{bookerFormData.date ? format(bookerFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={bookerFormData.date} onSelect={(d) => setBookerFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
             <div><Label>Order Booker</Label><Select value={bookerFormData.orderBookerId} onValueChange={(v) => setBookerFormData(p => ({...p, orderBookerId: v}))}><SelectTrigger><SelectValue placeholder="Select booker..."/></SelectTrigger><SelectContent>{orderBookers.map(b => <SelectItem key={b.uid} value={b.uid}>{b.displayName}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>Area</Label><Select value={bookerFormData.areaId} onValueChange={(v) => setBookerFormData(p => ({...p, areaId: v}))}><SelectTrigger><SelectValue placeholder="Select area..."/></SelectTrigger><SelectContent>{areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
+            <div>
+              <Label>Store</Label>
+              <Select value={bookerFormData.storeId} onValueChange={(v) => setBookerFormData(p => ({...p, storeId: v}))}>
+                  <SelectTrigger><SelectValue placeholder="Select store..."/></SelectTrigger>
+                  <SelectContent>
+                      {stores.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                  </SelectContent>
+              </Select>
+            </div>
           </div>
           <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleBookerFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
         </DialogContent>
