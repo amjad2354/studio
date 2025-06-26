@@ -20,7 +20,7 @@ import { db } from '@/lib/firebase';
 import OrderBillView from './OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import type { ProcessOrderInput } from '@/ai/flows/process-order-flow';
+import { processOrder, type ProcessOrderInput } from '@/ai/flows/process-order-flow';
 import { startOfDay } from 'date-fns';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -308,7 +308,6 @@ export default function OrderInterface() {
     }
 
     try {
-      const { processOrder } = await import('@/ai/flows/process-order-flow');
       
       const inputForFlow: ProcessOrderInput = {
         orderBookerId: currentUser.uid,

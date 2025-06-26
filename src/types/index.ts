@@ -110,8 +110,8 @@ export interface Order {
   paymentType: 'full' | 'credit';
   subtotal: number;
   discount: number;
-  discountType: 'fixed' | 'percentage' | 'per_piece' | 'per_box';
-  discountValue: number;
+  discountType?: 'fixed' | 'percentage' | 'per_piece' | 'per_box';
+  discountValue?: number;
   totalAmount: number;
   amountPaid: number;
   outstandingAmountForThisOrder: number;
@@ -154,30 +154,6 @@ export interface Voucher {
   details: string;
   recordedById: string;
   recordedByName: string;
-}
-
-export interface DeliveryItem {
-  productId: string;
-  productName: string;
-  quantity: number;
-  unitPrice: number;
-  totalPrice: number;
-}
-
-export interface Delivery {
-  id: string;
-  deliveryId?: string;
-  orderBookerId: string;
-  orderBookerName: string;
-  shopId: string;
-  shopName?: string;
-  storeId?: string;
-  date: string; // ISO String
-  items: DeliveryItem[];
-  paymentType: 'full' | 'credit';
-  totalAmount: number;
-  amountPaid?: number;
-  outstandingAmountForThisDelivery: number;
 }
 
 // For Reports
