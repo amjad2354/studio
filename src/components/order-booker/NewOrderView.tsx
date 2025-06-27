@@ -12,13 +12,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, Percent } from 'lucide-react';
-import type { Shop, Product, DailyAssignment } from '@/types';
+import type { Shop, Product, Store, Area } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { collection, query, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { processOrder } from '@/ai/flows/process-order-flow';
-import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 
 const orderItemSchema = z.object({
   productId: z.string().min(1),
@@ -42,10 +41,14 @@ export default function NewOrderView() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
   
-  const [shops, setShops] = useState<Shop[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [todaysAssignment, setTodaysAssignment] = useState<DailyAssignment | null>(null);
+  const [allShops, setAllShops] = useState<Shop[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
 
+  const [selectedStoreId, setSelectedStoreId] = useState<string>('');
+  const [selectedAreaId, setSelectedAreaId] = useState<string>('');
+  
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -67,85 +70,56 @@ export default function NewOrderView() {
     return { subtotal, totalAmount, discountAmount };
   }, [watchItems, watchDiscount]);
 
+  const filteredShops = useMemo(() => {
+    if (!selectedAreaId) return [];
+    return allShops.filter(shop => shop.areaId === selectedAreaId);
+  }, [allShops, selectedAreaId]);
+
+  const filteredProducts = useMemo(() => {
+    if (!selectedStoreId) return [];
+    return allProducts.filter(product => product.assignedStoreId === selectedStoreId);
+  }, [allProducts, selectedStoreId]);
+
+
   useEffect(() => {
     if (watchPaymentType === 'full') {
         setValue('amountPaid', summary.totalAmount);
     }
   }, [watchPaymentType, summary.totalAmount, setValue]);
   
-  const fetchAssignment = useCallback(async () => {
-    if (!currentUser) return;
-    setIsLoading(true);
-    try {
-      const q = query(
-        collection(db, "assignments"),
-        where("orderBookerId", "==", currentUser.uid)
-      );
-      
-      const querySnapshot = await getDocs(q);
-      const allAssignments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
-
-      const todayStart = startOfDay(new Date());
-      const todayEnd = endOfDay(new Date());
-
-      const currentAssignment = allAssignments.find(a => {
-        const assignmentDate = new Date(a.date);
-        return isWithinInterval(assignmentDate, { start: todayStart, end: todayEnd });
-      });
-
-      if (!currentAssignment) {
-        setTodaysAssignment(null);
-        toast({ title: "No Assignment Today", description: "You don't have an assignment for today. Please contact your administrator.", variant: "destructive", duration: 7000 });
-      } else {
-        setTodaysAssignment(currentAssignment);
-      }
-    } catch (error: any) {
-      console.error("Error fetching assignment:", error);
-      toast({ title: "Error", description: `Could not fetch your daily assignment: ${error.message}`, variant: "destructive" });
-    }
-    setIsLoading(false);
-  }, [currentUser, toast]);
 
   useEffect(() => {
-    fetchAssignment();
-  }, [fetchAssignment]);
-
-  useEffect(() => {
-    if (!todaysAssignment) {
-      setShops([]);
-      setProducts([]);
-      return;
-    }
-    
-    const fetchShopsAndProducts = async () => {
+    const fetchData = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
-        const shopsQuery = query(collection(db, "shops"), where("areaId", "==", todaysAssignment.areaId));
-        const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId));
-
-        const [shopsSnap, productsSnap] = await Promise.all([
-            getDocs(shopsQuery),
-            getDocs(productsQuery)
+        const [shopsSnap, productsSnap, storesSnap, areasSnap] = await Promise.all([
+          getDocs(collection(db, "shops")),
+          getDocs(collection(db, "products")),
+          getDocs(collection(db, "stores")),
+          getDocs(collection(db, "areas")),
         ]);
+        
+        setAllShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+        setAllProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+        setStores(storesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store)));
+        setAreas(areasSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Area)));
 
-        setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
-        setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
-      } catch (error) {
-          console.error("Error fetching shops/products:", error);
-          toast({ title: "Data Loading Error", description: "Could not load shops or products for your assigned area/store.", variant: "destructive"});
+      } catch (error: any) {
+        console.error("Error fetching data:", error);
+        toast({ title: "Data Loading Error", description: `Could not load required data: ${error.message}`, variant: "destructive" });
       }
       setIsLoading(false);
     };
-
-    fetchShopsAndProducts();
-  }, [todaysAssignment, toast]);
+    fetchData();
+  }, [currentUser, toast]);
   
   const handleAddProduct = () => {
-      if (products.length === 0) {
-        toast({ title: "No Products", description: "There are no products available from your assigned store.", variant: "destructive"});
+      if (filteredProducts.length === 0) {
+        toast({ title: "No Products Available", description: "Please select a store to see available products.", variant: "destructive"});
         return;
       };
-      const firstProduct = products[0];
+      const firstProduct = filteredProducts[0];
       append({
           productId: firstProduct.id,
           productName: firstProduct.name,
@@ -157,7 +131,7 @@ export default function NewOrderView() {
   }
 
   const handleProductChange = (index: number, productId: string) => {
-    const product = products.find(p => p.id === productId);
+    const product = filteredProducts.find(p => p.id === productId);
     if (product) {
         const currentItem = watch(`items.${index}`);
         const newUnitPrice = currentItem.pricingUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
@@ -170,7 +144,7 @@ export default function NewOrderView() {
 
   const handleUnitChange = (index: number, newUnit: 'piece' | 'box') => {
       const currentItem = watch(`items.${index}`);
-      const product = products.find(p => p.id === currentItem.productId);
+      const product = filteredProducts.find(p => p.id === currentItem.productId);
       if(product) {
           const newUnitPrice = newUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
           setValue(`items.${index}.pricingUnit`, newUnit);
@@ -186,13 +160,13 @@ export default function NewOrderView() {
   }
 
   const onSubmit = async (data: NewOrderFormValues) => {
-    if (!currentUser || !todaysAssignment) {
-        toast({title: "Cannot Create Order", description: "Missing user authentication or daily assignment.", variant: "destructive"});
+    if (!currentUser || !selectedStoreId) {
+        toast({title: "Cannot Create Order", description: "Missing user authentication or store selection.", variant: "destructive"});
         return;
     };
     setIsSubmitting(true);
     try {
-        const selectedShop = shops.find(s => s.id === data.shopId);
+        const selectedShop = allShops.find(s => s.id === data.shopId);
         if (!selectedShop) throw new Error("Shop not found");
 
         await processOrder({
@@ -201,7 +175,7 @@ export default function NewOrderView() {
             orderBookerName: currentUser.displayName || '',
             shopId: selectedShop.id,
             shopName: selectedShop.name,
-            storeId: todaysAssignment.storeId,
+            storeId: selectedStoreId,
             subtotal: summary.subtotal,
             discountPercentage: data.discountPercentage,
             discountAmount: summary.discountAmount,
@@ -211,6 +185,8 @@ export default function NewOrderView() {
 
         toast({title: "Success", description: "Order has been created successfully."});
         form.reset();
+        setSelectedAreaId('');
+        setSelectedStoreId('');
     } catch (error: any) {
         console.error("Order submission error:", error);
         toast({ title: "Order Failed", description: error.message, variant: "destructive" });
@@ -219,7 +195,7 @@ export default function NewOrderView() {
   }
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your assignment...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
   }
   
   return (
@@ -228,30 +204,48 @@ export default function NewOrderView() {
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center"><PlusCircle className="mr-2 h-6 w-6 text-primary" /> New Order</CardTitle>
           <CardDescription>
-            {todaysAssignment 
-              ? `Creating orders for Area: ${todaysAssignment.areaName} | Store: ${todaysAssignment.storeName}`
-              : "No assignment found for today. You cannot create orders."
-            }
+            Select a store and area to begin creating an order.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className={!todaysAssignment ? 'opacity-50 pointer-events-none' : ''}>
-            <div>
-              <Label htmlFor="shopId">Select Shop</Label>
-              <Controller name="shopId" control={control} render={({ field }) => (
-                <Select onValueChange={field.onChange} value={field.value} disabled={!todaysAssignment}>
-                  <SelectTrigger>
-                    <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
-                    <SelectValue placeholder={shops.length > 0 ? "Choose a shop from your area..." : "No shops available in this area"} />
-                  </SelectTrigger>
-                  <SelectContent>{shops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-                </Select>
-              )} />
-              {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                  <Label>Select Store</Label>
+                  <Select onValueChange={setSelectedStoreId} value={selectedStoreId}>
+                      <SelectTrigger>
+                          <Landmark className="mr-2 h-4 w-4 text-muted-foreground"/>
+                          <SelectValue placeholder="Choose a store..." />
+                      </SelectTrigger>
+                      <SelectContent>{stores.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+              </div>
+              <div>
+                  <Label>Select Area</Label>
+                   <Select onValueChange={setSelectedAreaId} value={selectedAreaId}>
+                      <SelectTrigger>
+                          <MapPin className="mr-2 h-4 w-4 text-muted-foreground"/>
+                          <SelectValue placeholder="Choose an area..." />
+                      </SelectTrigger>
+                      <SelectContent>{areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                  </Select>
+              </div>
+              <div>
+                <Label htmlFor="shopId">Select Shop</Label>
+                <Controller name="shopId" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value} disabled={!selectedAreaId}>
+                    <SelectTrigger>
+                      <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
+                      <SelectValue placeholder={filteredShops.length > 0 ? "Choose a shop..." : "No shops in area"} />
+                    </SelectTrigger>
+                    <SelectContent>{filteredShops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                )} />
+                {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
+              </div>
+          </div>
 
-            <Card className="mt-6">
-              <CardHeader><CardTitle className="text-lg flex items-center justify-between">Order Items <Button type="button" size="sm" onClick={handleAddProduct}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button></CardTitle></CardHeader>
+          <Card className="mt-6">
+              <CardHeader><CardTitle className="text-lg flex items-center justify-between">Order Items <Button type="button" size="sm" onClick={handleAddProduct} disabled={!selectedStoreId}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button></CardTitle></CardHeader>
               <CardContent>
                 <Table>
                   <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Unit</TableHead><TableHead>Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
@@ -266,7 +260,7 @@ export default function NewOrderView() {
                                   <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
                                       <SelectTrigger><SelectValue/></SelectTrigger>
                                       <SelectContent>
-                                          {products.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                          {filteredProducts.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                                       </SelectContent>
                                   </Select>
                               )}
@@ -343,10 +337,10 @@ export default function NewOrderView() {
                 )}
               </div>
             </div>
-          </div>
+          
         </CardContent>
         <CardFooter>
-          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || !todaysAssignment}>
+          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? <><Loader2 className="mr-2 h-5 w-5 animate-spin"/> Processing...</> : <><ShoppingCart className="mr-2 h-5 w-5"/> Create Order</>}
           </Button>
         </CardFooter>

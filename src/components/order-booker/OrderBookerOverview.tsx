@@ -2,12 +2,12 @@
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ShoppingCart, Package, Loader2, FileText, PlusCircle, BookUser } from 'lucide-react';
+import { ShoppingCart, Package, Loader2, FileText, PlusCircle } from 'lucide-react';
 import { collection, query, where, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import type { Order, DailyAssignment } from '@/types';
+import type { Order } from '@/types';
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 
 const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
@@ -32,7 +32,6 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const [stats, setStats] = useState({ ordersToday: 0, shopsCreated: 0 });
-  const [todaysAssignment, setTodaysAssignment] = useState<DailyAssignment | null>(null);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -53,16 +52,10 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
             collection(db, "shops"),
             where("orderBookerId", "==", currentUser.uid)
         );
-
-        const assignmentsQuery = query(
-            collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid)
-        );
         
-        const [ordersSnap, shopsCountSnap, assignmentsSnap] = await Promise.all([
+        const [ordersSnap, shopsCountSnap] = await Promise.all([
             getDocs(ordersQuery),
             getCountFromServer(shopsCreatedQuery),
-            getDocs(assignmentsQuery)
         ]);
         
         const allOrders = ordersSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Order));
@@ -74,14 +67,6 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
         
         allOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         setRecentOrders(allOrders.slice(0, 5));
-
-        const allAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
-        const currentAssignment = allAssignments.find(a => {
-             const assignmentDate = new Date(a.date);
-             return isWithinInterval(assignmentDate, { start: todayStart, end: todayEnd });
-        });
-        setTodaysAssignment(currentAssignment || null);
-
 
         setStats({
             ordersToday: ordersToday.length,
@@ -117,18 +102,10 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
             </CardHeader>
         </Card>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <StatCard title="Create an Order" value={<PlusCircle className="h-8 w-8 text-accent"/>} icon={PlusCircle} description="Start a new order for a shop." onClick={() => setActiveView('new-order')} cta="Create Order"/>
             <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} description="Total orders you've created today." onClick={() => setActiveView('my-orders')} cta="View My Orders"/>
             <StatCard title="My Shops" value={stats.shopsCreated} icon={Package} description="Total shops you have added." onClick={() => setActiveView('my-shops')} cta="View My Shops"/>
-            <StatCard 
-              title="Today's Assignment" 
-              value={todaysAssignment ? `${todaysAssignment.areaName}` : 'None'} 
-              icon={BookUser} 
-              description={todaysAssignment ? `Store: ${todaysAssignment.storeName}` : "No assignment for today"} 
-              onClick={() => setActiveView('my-assignments')} 
-              cta="View All Assignments"
-            />
         </div>
 
         <Card>
