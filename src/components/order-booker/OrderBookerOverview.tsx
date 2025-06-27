@@ -2,12 +2,12 @@
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ShoppingCart, Route, CalendarCheck, Package, Loader2, FileText, PlusCircle } from 'lucide-react';
+import { ShoppingCart, CalendarCheck, Package, Loader2, FileText, PlusCircle } from 'lucide-react';
 import { collection, query, where, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import type { Order, Shop, DailyAssignment } from '@/types';
+import type { Order } from '@/types';
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 
 const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
@@ -32,7 +32,6 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const [stats, setStats] = useState({ ordersToday: 0, shopsCreated: 0 });
-  const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -43,12 +42,6 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
     try {
         const todayStart = startOfDay(new Date());
         const todayEnd = endOfDay(new Date());
-
-        // Fetch ALL assignments and orders for the user to avoid composite indexes
-        const assignmentQuery = query(
-            collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid)
-        );
         
         const ordersQuery = query(
             collection(db, "orders"),
@@ -60,19 +53,10 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
             where("orderBookerId", "==", currentUser.uid)
         );
         
-        const [assignmentSnap, ordersSnap, shopsCountSnap] = await Promise.all([
-            getDocs(assignmentQuery),
+        const [ordersSnap, shopsCountSnap] = await Promise.all([
             getDocs(ordersQuery),
             getCountFromServer(shopsCreatedQuery)
         ]);
-
-        // Process assignments client-side
-        const allAssignments = assignmentSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as DailyAssignment));
-        const currentAssignment = allAssignments.find(assgn => {
-            const assgnDate = new Date(assgn.date);
-            return isWithinInterval(assgnDate, { start: todayStart, end: todayEnd });
-        }) || null;
-        setAssignment(currentAssignment);
         
         // Process orders client-side
         const allOrders = ordersSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Order));
@@ -118,23 +102,22 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
                 <CardTitle className="text-3xl font-headline">Welcome, {currentUser?.displayName}!</CardTitle>
                 <CardDescription>Here's a quick look at your activity for today, {format(new Date(), 'PPP')}.</CardDescription>
             </CardHeader>
-            {assignment && (
+            {currentUser && (currentUser.assignedAreaNames?.length > 0 || currentUser.assignedStoreName) && (
                  <CardContent>
                     <div className="p-4 bg-green-100 dark:bg-green-900/30 rounded-lg border border-green-300 dark:border-green-700">
-                        <h3 className="font-semibold text-lg text-green-800 dark:text-green-200 flex items-center"><CalendarCheck className="mr-2 h-5 w-5"/> Today's Assignment</h3>
+                        <h3 className="font-semibold text-lg text-green-800 dark:text-green-200 flex items-center"><CalendarCheck className="mr-2 h-5 w-5"/> Your Assignments</h3>
                         <p className="text-green-700 dark:text-green-300">
-                            You are assigned to <strong className="font-bold">{assignment.areaName}</strong>, taking stock from the <strong className="font-bold">{assignment.storeName}</strong> store.
+                            You are assigned to the <strong className="font-bold">{currentUser.assignedStoreName}</strong> store and the following areas: <strong className="font-bold">{(currentUser.assignedAreaNames || []).join(', ')}</strong>.
                         </p>
                     </div>
                 </CardContent>
             )}
         </Card>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <StatCard title="Create an Order" value={<PlusCircle className="h-8 w-8 text-accent"/>} icon={PlusCircle} description="Start a new order for a shop." onClick={() => setActiveView('new-order')} cta="Create Order"/>
             <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} description="Total orders you've created today." onClick={() => setActiveView('my-orders')} cta="View My Orders"/>
             <StatCard title="My Shops" value={stats.shopsCreated} icon={Package} description="Total shops you have added." onClick={() => setActiveView('my-shops')} cta="View My Shops"/>
-            <StatCard title="My Assignments" value={<Route className="h-8 w-8"/>} icon={Route} description="View your assigned routes." onClick={() => setActiveView('my-assignments')} cta="View Assignments"/>
         </div>
 
         <Card>

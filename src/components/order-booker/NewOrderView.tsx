@@ -12,11 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, PlusCircle, Trash2, ShoppingCart } from 'lucide-react';
-import type { DailyAssignment, Shop, Product } from '@/types';
+import type { Shop, Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { db } from '@/lib/firebase';
 import { processOrder } from '@/ai/flows/process-order-flow';
 
@@ -42,7 +41,6 @@ export default function NewOrderView() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
   const [shops, setShops] = useState<Shop[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
 
@@ -71,37 +69,21 @@ export default function NewOrderView() {
   }, [watchPaymentType, summary.totalAmount, setValue]);
 
   const fetchInitialData = useCallback(async () => {
-    if (!currentUser) return;
-    setIsLoading(true);
-    try {
-      // Find today's assignment by filtering on the client side
-      const todayStart = startOfDay(new Date());
-      const todayEnd = endOfDay(new Date());
-
-      const assignmentQuery = query(
-        collection(db, "assignments"),
-        where("orderBookerId", "==", currentUser.uid)
-      );
-      const assignmentSnap = await getDocs(assignmentQuery);
-
-      const todaysAssignment = assignmentSnap.docs
-        .map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment))
-        .find(assgn => {
-          const assgnDate = new Date(assgn.date);
-          return isWithinInterval(assgnDate, { start: todayStart, end: todayEnd });
-        });
-
-      if (!todaysAssignment) {
-        toast({ title: "No Assignment Found", description: "You do not have an active assignment for today. Please contact your administrator.", variant: "destructive" });
+    if (!currentUser) {
+      setIsLoading(false);
+      return;
+    }
+    
+    if (!currentUser.assignedStoreId || !currentUser.assignedAreaIds || currentUser.assignedAreaIds.length === 0) {
         setIsLoading(false);
         return;
-      }
+    }
 
-      setAssignment(todaysAssignment);
-
+    setIsLoading(true);
+    try {
       const [shopsSnap, productsSnap] = await Promise.all([
-        getDocs(query(collection(db, "shops"), where("areaId", "==", todaysAssignment.areaId))),
-        getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId)))
+        getDocs(query(collection(db, "shops"), where("areaId", "in", currentUser.assignedAreaIds))),
+        getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId)))
       ]);
       setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
       setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
@@ -111,6 +93,7 @@ export default function NewOrderView() {
     }
     setIsLoading(false);
   }, [currentUser, toast]);
+
 
   useEffect(() => {
     fetchInitialData();
@@ -162,7 +145,7 @@ export default function NewOrderView() {
   }
 
   const onSubmit = async (data: NewOrderFormValues) => {
-    if (!currentUser || !assignment) return;
+    if (!currentUser || !currentUser.assignedStoreId) return;
     setIsSubmitting(true);
     try {
         const selectedShop = shops.find(s => s.id === data.shopId);
@@ -174,7 +157,7 @@ export default function NewOrderView() {
             orderBookerName: currentUser.displayName || '',
             shopId: selectedShop.id,
             shopName: selectedShop.name,
-            storeId: assignment.storeId,
+            storeId: currentUser.assignedStoreId,
             subtotal: summary.subtotal,
             discount: summary.discount,
             totalAmount: summary.totalAmount,
@@ -193,16 +176,30 @@ export default function NewOrderView() {
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order form...</p></div>;
   }
-  if (!assignment) {
-    return <Card><CardContent className="p-6 text-center text-muted-foreground">You do not have an active assignment for today. The order form cannot be loaded.</CardContent></Card>;
+  
+  if (!currentUser?.assignedStoreId || !currentUser?.assignedAreaIds || currentUser.assignedAreaIds.length === 0) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Assignment Missing</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p className="text-center text-muted-foreground p-6">
+                    Your user profile does not have a store or area assigned to it.
+                    Please contact an administrator to get set up before you can create an order.
+                </p>
+            </CardContent>
+        </Card>
+    );
   }
+
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center"><PlusCircle className="mr-2 h-6 w-6 text-primary" /> New Order</CardTitle>
-          <CardDescription>Create a new order for a shop in your assigned area: <strong>{assignment.areaName}</strong></CardDescription>
+          <CardDescription>Create a new order for a shop in one of your assigned areas. You are taking stock from the <strong>{currentUser?.assignedStoreName}</strong> store.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div>
