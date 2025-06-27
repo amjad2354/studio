@@ -102,16 +102,6 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
                 <CardTitle className="text-3xl font-headline">Welcome, {currentUser?.displayName}!</CardTitle>
                 <CardDescription>Here's a quick look at your activity for today, {format(new Date(), 'PPP')}.</CardDescription>
             </CardHeader>
-            {currentUser && (currentUser.assignedAreaNames?.length > 0 || currentUser.assignedStoreName) && (
-                 <CardContent>
-                    <div className="p-4 bg-green-100 dark:bg-green-900/30 rounded-lg border border-green-300 dark:border-green-700">
-                        <h3 className="font-semibold text-lg text-green-800 dark:text-green-200 flex items-center"><CalendarCheck className="mr-2 h-5 w-5"/> Your Assignments</h3>
-                        <p className="text-green-700 dark:text-green-300">
-                            You are assigned to the <strong className="font-bold">{currentUser.assignedStoreName}</strong> store and the following areas: <strong className="font-bold">{(currentUser.assignedAreaNames || []).join(', ')}</strong>.
-                        </p>
-                    </div>
-                </CardContent>
-            )}
         </Card>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -149,3 +139,5 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
     </div>
   )
 }
+
+    

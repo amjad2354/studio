@@ -11,8 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart } from 'lucide-react';
-import type { Shop, Product } from '@/types';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin } from 'lucide-react';
+import type { Shop, Product, Area, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -29,6 +29,8 @@ const orderItemSchema = z.object({
 });
 
 const newOrderSchema = z.object({
+  storeId: z.string().min(1, "Please select a store."),
+  areaId: z.string().min(1, "Please select an area."),
   shopId: z.string().min(1, "Please select a shop."),
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
   paymentType: z.enum(['full', 'credit']),
@@ -39,24 +41,31 @@ type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 export default function NewOrderView() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
 
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isShopsLoading, setIsShopsLoading] = useState(false);
+  const [isProductsLoading, setIsProductsLoading] = useState(false);
+
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
-    defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0 },
+    defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0, areaId: '', storeId: '' },
   });
   const { register, control, watch, setValue, handleSubmit, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchItems = watch('items');
   const watchPaymentType = watch('paymentType');
+  const watchStoreId = watch('storeId');
+  const watchAreaId = watch('areaId');
 
   const summary = useMemo(() => {
     const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
-    // Simple discount for now, can be expanded later.
     const discount = 0;
     const totalAmount = subtotal - discount;
     return { subtotal, discount, totalAmount };
@@ -68,40 +77,72 @@ export default function NewOrderView() {
     }
   }, [watchPaymentType, summary.totalAmount, setValue]);
 
-  const fetchInitialData = useCallback(async () => {
-    if (!currentUser) {
-      setIsLoading(false);
-      return;
-    }
-    
-    if (!currentUser.assignedStoreId || !currentUser.assignedAreaIds || currentUser.assignedAreaIds.length === 0) {
-        setIsLoading(false);
-        return;
-    }
-
+  const fetchMasterData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [shopsSnap, productsSnap] = await Promise.all([
-        getDocs(query(collection(db, "shops"), where("areaId", "in", currentUser.assignedAreaIds))),
-        getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId)))
+      const [areasSnap, storesSnap] = await Promise.all([
+        getDocs(collection(db, "areas")),
+        getDocs(collection(db, "stores"))
       ]);
-      setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
-      setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+      setAreas(areasSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Area)));
+      setStores(storesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store)));
     } catch (error: any) {
-      console.error("Error fetching data for new order:", error);
-      toast({ title: "Error", description: `Could not fetch required data: ${error.message}`, variant: "destructive" });
+      console.error("Error fetching master data:", error);
+      toast({ title: "Error", description: `Could not fetch areas and stores: ${error.message}`, variant: "destructive" });
     }
     setIsLoading(false);
   }, [currentUser, toast]);
 
+  useEffect(() => {
+    fetchMasterData();
+  }, [fetchMasterData]);
 
   useEffect(() => {
-    fetchInitialData();
-  }, [fetchInitialData]);
+    if (!watchAreaId) {
+        setShops([]);
+        setValue('shopId', '');
+        return;
+    }
+    const fetchShopsByArea = async () => {
+        setIsShopsLoading(true);
+        try {
+            const shopsQuery = query(collection(db, "shops"), where("areaId", "==", watchAreaId));
+            const shopsSnap = await getDocs(shopsQuery);
+            setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+        } catch (error) {
+            console.error("Error fetching shops:", error);
+            toast({ title: "Error fetching shops", description: "Could not load shops for the selected area.", variant: "destructive" });
+        }
+        setIsShopsLoading(false);
+    };
+    fetchShopsByArea();
+  }, [watchAreaId, setValue, toast]);
+  
+  useEffect(() => {
+    if (!watchStoreId) {
+        setProducts([]);
+        setValue('items', []);
+        return;
+    }
+    const fetchProductsByStore = async () => {
+        setIsProductsLoading(true);
+        try {
+            const productsQuery = query(collection(db, "products"), where("assignedStoreId", "==", watchStoreId));
+            const productsSnap = await getDocs(productsQuery);
+            setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+        } catch (error) {
+            console.error("Error fetching products:", error);
+            toast({ title: "Error fetching products", description: "Could not load products for the selected store.", variant: "destructive" });
+        }
+        setIsProductsLoading(false);
+    };
+    fetchProductsByStore();
+  }, [watchStoreId, setValue, toast]);
   
   const handleAddProduct = () => {
       if (products.length === 0) {
-        toast({ title: "No Products", description: "There are no products available from your assigned store.", variant: "destructive"});
+        toast({ title: "No Products", description: "There are no products available from your selected store.", variant: "destructive"});
         return;
       };
       const firstProduct = products[0];
@@ -145,7 +186,7 @@ export default function NewOrderView() {
   }
 
   const onSubmit = async (data: NewOrderFormValues) => {
-    if (!currentUser || !currentUser.assignedStoreId) return;
+    if (!currentUser) return;
     setIsSubmitting(true);
     try {
         const selectedShop = shops.find(s => s.id === data.shopId);
@@ -157,7 +198,7 @@ export default function NewOrderView() {
             orderBookerName: currentUser.displayName || '',
             shopId: selectedShop.id,
             shopName: selectedShop.name,
-            storeId: currentUser.assignedStoreId,
+            storeId: data.storeId,
             subtotal: summary.subtotal,
             discount: summary.discount,
             totalAmount: summary.totalAmount,
@@ -177,44 +218,52 @@ export default function NewOrderView() {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order form...</p></div>;
   }
   
-  if (!currentUser?.assignedStoreId || !currentUser?.assignedAreaIds || currentUser.assignedAreaIds.length === 0) {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Assignment Missing</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-center text-muted-foreground p-6">
-                    Your user profile does not have a store or area assigned to it.
-                    Please contact an administrator to get set up before you can create an order.
-                </p>
-            </CardContent>
-        </Card>
-    );
-  }
-
-
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center"><PlusCircle className="mr-2 h-6 w-6 text-primary" /> New Order</CardTitle>
-          <CardDescription>Create a new order for a shop in one of your assigned areas. You are taking stock from the <strong>{currentUser?.assignedStoreName}</strong> store.</CardDescription>
+          <CardDescription>Select a store and an area to begin creating an order.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <Label htmlFor="storeId">Select Store</Label>
+                 <Controller name="storeId" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger><Landmark className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Choose a store..." /></SelectTrigger>
+                    <SelectContent>{stores.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                 )} />
+                 {errors.storeId && <p className="text-sm text-destructive mt-1">{errors.storeId.message}</p>}
+              </div>
+               <div>
+                <Label htmlFor="areaId">Select Area</Label>
+                 <Controller name="areaId" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger><MapPin className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Choose an area..." /></SelectTrigger>
+                    <SelectContent>{areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                 )} />
+                 {errors.areaId && <p className="text-sm text-destructive mt-1">{errors.areaId.message}</p>}
+              </div>
+          </div>
           <div>
             <Label htmlFor="shopId">Select Shop</Label>
             <Controller name="shopId" control={control} render={({ field }) => (
-              <Select onValueChange={field.onChange} value={field.value}>
-                <SelectTrigger><SelectValue placeholder="Choose a shop..." /></SelectTrigger>
+              <Select onValueChange={field.onChange} value={field.value} disabled={!watchAreaId || isShopsLoading}>
+                <SelectTrigger>
+                  <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
+                  <SelectValue placeholder={isShopsLoading ? "Loading shops..." : "Choose a shop..."} />
+                </SelectTrigger>
                 <SelectContent>{shops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
             )} />
             {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
           </div>
 
-          <Card>
-            <CardHeader><CardTitle className="text-lg flex items-center justify-between">Order Items <Button type="button" size="sm" onClick={handleAddProduct}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button></CardTitle></CardHeader>
+          <Card className={!watchStoreId ? 'opacity-50 pointer-events-none' : ''}>
+            <CardHeader><CardTitle className="text-lg flex items-center justify-between">Order Items <Button type="button" size="sm" onClick={handleAddProduct} disabled={!watchStoreId || isProductsLoading}><PlusCircle className="mr-2 h-4 w-4"/>{isProductsLoading ? "Loading..." : "Add Product"}</Button></CardTitle></CardHeader>
             <CardContent>
               <Table>
                 <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Unit</TableHead><TableHead>Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
@@ -301,3 +350,5 @@ export default function NewOrderView() {
     </form>
   );
 }
+
+    
