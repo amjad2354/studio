@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -49,12 +50,14 @@ export default function NewOrderView() {
     resolver: zodResolver(newOrderSchema),
     defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0 },
   });
-  const { fields, append, remove, control } = useFieldArray({ control: form.control, name: "items" });
-  const watchItems = form.watch('items');
-  const watchPaymentType = form.watch('paymentType');
+  const { register, control, watch, setValue, handleSubmit, formState: { errors } } = form;
+  const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  
+  const watchItems = watch('items');
+  const watchPaymentType = watch('paymentType');
 
   const summary = useMemo(() => {
-    const subtotal = watchItems.reduce((acc, item) => acc + item.totalPrice, 0);
+    const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
     // Simple discount for now, can be expanded later.
     const discount = 0;
     const totalAmount = subtotal - discount;
@@ -63,9 +66,9 @@ export default function NewOrderView() {
 
   useEffect(() => {
     if (watchPaymentType === 'full') {
-        form.setValue('amountPaid', summary.totalAmount);
+        setValue('amountPaid', summary.totalAmount);
     }
-  }, [watchPaymentType, summary.totalAmount, form.setValue]);
+  }, [watchPaymentType, summary.totalAmount, setValue]);
 
   const fetchInitialData = useCallback(async () => {
     if (!currentUser) return;
@@ -114,7 +117,10 @@ export default function NewOrderView() {
   }, [fetchInitialData]);
   
   const handleAddProduct = () => {
-      if (products.length === 0) return;
+      if (products.length === 0) {
+        toast({ title: "No Products", description: "There are no products available from your assigned store.", variant: "destructive"});
+        return;
+      };
       const firstProduct = products[0];
       append({
           productId: firstProduct.id,
@@ -129,30 +135,30 @@ export default function NewOrderView() {
   const handleProductChange = (index: number, productId: string) => {
     const product = products.find(p => p.id === productId);
     if (product) {
-        const currentItem = form.watch(`items.${index}`);
+        const currentItem = watch(`items.${index}`);
         const newUnitPrice = currentItem.pricingUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
-        form.setValue(`items.${index}.productName`, product.name);
-        form.setValue(`items.${index}.productId`, product.id);
-        form.setValue(`items.${index}.unitPrice`, newUnitPrice);
-        form.setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
+        setValue(`items.${index}.productName`, product.name);
+        setValue(`items.${index}.productId`, product.id);
+        setValue(`items.${index}.unitPrice`, newUnitPrice);
+        setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
     }
   };
 
   const handleUnitChange = (index: number, newUnit: 'piece' | 'box') => {
-      const currentItem = form.watch(`items.${index}`);
+      const currentItem = watch(`items.${index}`);
       const product = products.find(p => p.id === currentItem.productId);
       if(product) {
           const newUnitPrice = newUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
-          form.setValue(`items.${index}.pricingUnit`, newUnit);
-          form.setValue(`items.${index}.unitPrice`, newUnitPrice);
-          form.setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
+          setValue(`items.${index}.pricingUnit`, newUnit);
+          setValue(`items.${index}.unitPrice`, newUnitPrice);
+          setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
       }
   }
 
   const handleQuantityChange = (index: number, quantity: number) => {
-      const currentItem = form.watch(`items.${index}`);
-      form.setValue(`items.${index}.quantity`, quantity);
-      form.setValue(`items.${index}.totalPrice`, currentItem.unitPrice * quantity);
+      const currentItem = watch(`items.${index}`);
+      setValue(`items.${index}.quantity`, quantity);
+      setValue(`items.${index}.totalPrice`, (currentItem.unitPrice || 0) * quantity);
   }
 
   const onSubmit = async (data: NewOrderFormValues) => {
@@ -172,6 +178,7 @@ export default function NewOrderView() {
             subtotal: summary.subtotal,
             discount: summary.discount,
             totalAmount: summary.totalAmount,
+            amountPaid: data.paymentType === 'full' ? summary.totalAmount : (data.amountPaid || 0),
         });
 
         toast({title: "Success", description: "Order has been created successfully."});
@@ -191,7 +198,7 @@ export default function NewOrderView() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)}>
+    <form onSubmit={handleSubmit(onSubmit)}>
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center"><PlusCircle className="mr-2 h-6 w-6 text-primary" /> New Order</CardTitle>
@@ -200,13 +207,13 @@ export default function NewOrderView() {
         <CardContent className="space-y-6">
           <div>
             <Label htmlFor="shopId">Select Shop</Label>
-            <Controller name="shopId" control={form.control} render={({ field }) => (
+            <Controller name="shopId" control={control} render={({ field }) => (
               <Select onValueChange={field.onChange} value={field.value}>
                 <SelectTrigger><SelectValue placeholder="Choose a shop..." /></SelectTrigger>
                 <SelectContent>{shops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
             )} />
-            {form.formState.errors.shopId && <p className="text-sm text-destructive mt-1">{form.formState.errors.shopId.message}</p>}
+            {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
           </div>
 
           <Card>
@@ -217,16 +224,51 @@ export default function NewOrderView() {
                 <TableBody>
                   {fields.map((field, index) => (
                     <TableRow key={field.id}>
-                      <TableCell><Select value={field.productId} onValueChange={(v) => handleProductChange(index, v)}>{products.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</Select></TableCell>
-                      <TableCell><Select value={field.pricingUnit} onValueChange={(v) => handleUnitChange(index, v as any)}><SelectItem value="piece">Piece</SelectItem><SelectItem value="box">Box</SelectItem></Select></TableCell>
-                      <TableCell><Input type="number" value={field.quantity} onChange={e=>handleQuantityChange(index, parseInt(e.target.value))} min={1}/></TableCell>
-                      <TableCell className="text-right font-medium">Rs. {field.totalPrice.toFixed(2)}</TableCell>
+                      <TableCell>
+                        <Controller
+                            name={`items.${index}.productId`}
+                            control={control}
+                            render={({field}) => (
+                                <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
+                                    <SelectTrigger><SelectValue/></SelectTrigger>
+                                    <SelectContent>
+                                        {products.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        />
+                      </TableCell>
+                      <TableCell>
+                         <Controller
+                            name={`items.${index}.pricingUnit`}
+                            control={control}
+                            render={({field}) => (
+                                <Select value={field.value} onValueChange={(v) => handleUnitChange(index, v as any)}>
+                                    <SelectTrigger><SelectValue/></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="piece">Piece</SelectItem>
+                                        <SelectItem value="box">Box</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Controller
+                            name={`items.${index}.quantity`}
+                            control={control}
+                            render={({field}) => (
+                                <Input type="number" {...field} onChange={e=>handleQuantityChange(index, parseInt(e.target.value) || 0)} min={1}/>
+                            )}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right font-medium">Rs. {(watch(`items.${index}.totalPrice`) || 0).toFixed(2)}</TableCell>
                       <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-              {form.formState.errors.items && <p className="text-sm text-destructive mt-2">{form.formState.errors.items.message || form.formState.errors.items.root?.message}</p>}
+              {errors.items && <p className="text-sm text-destructive mt-2">{errors.items.message || errors.items.root?.message}</p>}
             </CardContent>
           </Card>
           
@@ -234,7 +276,7 @@ export default function NewOrderView() {
             <div>
               <Label>Payment Method</Label>
               <Controller name="paymentType" control={control} render={({ field }) => (
-                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex gap-4 mt-2">
+                <RadioGroup onValueChange={field.onChange} value={field.value} className="flex gap-4 mt-2">
                   <div className="flex items-center space-x-2"><RadioGroupItem value="full" id="full" /><Label htmlFor="full">Full Payment</Label></div>
                   <div className="flex items-center space-x-2"><RadioGroupItem value="credit" id="credit" /><Label htmlFor="credit">Credit</Label></div>
                 </RadioGroup>
@@ -247,7 +289,7 @@ export default function NewOrderView() {
               {watchPaymentType === 'credit' && (
                   <div>
                       <Label htmlFor="amountPaid">Amount Paid Now</Label>
-                      <Input id="amountPaid" type="number" {...form.register('amountPaid')} placeholder="0.00" />
+                      <Input id="amountPaid" type="number" {...register('amountPaid')} placeholder="0.00" />
                   </div>
               )}
             </div>
