@@ -12,7 +12,6 @@ interface OrderBookerDashboardProps {
   setActiveView: (view: string) => void;
 }
 
-// This component orchestrates the views for the "Order Booker" role.
 export default function OrderBookerDashboard({ activeView, setActiveView }: OrderBookerDashboardProps) {
   
   const renderActiveView = () => {
@@ -28,7 +27,6 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
       case 'myOrders':
         return <MyOrdersLogView />;
       default:
-        // Default to the overview for safety.
         return <OrderBookerOverview setActiveView={setActiveView} />;
     }
   };
@@ -39,5 +37,3 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
     </div>
   );
 }
-
-    

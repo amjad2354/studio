@@ -10,10 +10,9 @@ import { Loader2 } from 'lucide-react';
 
 export default function HomePage() {
   const { currentUser, loading } = useAuth();
-  const [activeView, setActiveView] = useState('dashboard'); // Default view for both roles
+  const [activeView, setActiveView] = useState('dashboard'); 
 
   useEffect(() => {
-    // Reset activeView if user or role changes, or on initial load
     if (currentUser) {
       setActiveView('dashboard');
     }

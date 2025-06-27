@@ -39,11 +39,11 @@ export default function UserManagement() {
   const { createUser, currentUser } = useAuth();
 
   const fetchData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
     try {
       const storeId = currentUser?.assignedStoreId;
 
-      // Admins can only see users within their own store. Super Admins see all.
       const usersQuery = storeId 
         ? query(collection(db, "users"), where("assignedStoreId", "==", storeId))
         : collection(db, "users");
@@ -80,7 +80,6 @@ export default function UserManagement() {
     setFormData(prev => ({
       ...prev,
       role: value,
-      // If role is admin, clear area assignments
       assignedAreaIds: value === 'admin' ? [] : prev.assignedAreaIds,
     }));
   };
@@ -114,7 +113,7 @@ export default function UserManagement() {
 
     setIsSubmitting(true);
     
-    if (editingUser) { // UPDATE EXISTING USER
+    if (editingUser) { 
       const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
       const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
       
@@ -139,7 +138,7 @@ export default function UserManagement() {
         toast({ title: "Firestore Error", description: `Could not save user profile: ${error.message}.`, variant: "destructive" });
       }
 
-    } else { // CREATE NEW USER
+    } else { 
         const selectedStore = stores.find(s => s.id === formData.assignedStoreId);
         const selectedAreas = areas.filter(a => formData.assignedAreaIds?.includes(a.id));
 
@@ -173,7 +172,7 @@ export default function UserManagement() {
     setFormData({
       displayName: user.displayName || "",
       email: user.email || "",
-      password: "", // Don't show password for editing
+      password: "", 
       role: user.role || 'order booker',
       assignedStoreId: user.assignedStoreId || null,
       assignedAreaIds: user.assignedAreaIds || []
@@ -183,6 +182,7 @@ export default function UserManagement() {
 
   const handleDelete = async (userId: string) => {
     if (!confirm("Are you sure you want to delete this user's profile? This does NOT delete their auth account and can cause issues. It's better to disable accounts.")) return;
+    if (!currentUser) return;
     setIsSubmitting(true);
     try {
       await deleteDoc(doc(db, "users", userId));
@@ -314,5 +314,3 @@ export default function UserManagement() {
     </Card>
   );
 }
-
-    

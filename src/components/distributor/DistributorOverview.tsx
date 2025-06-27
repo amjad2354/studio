@@ -1,5 +1,6 @@
+
 "use client";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ShoppingCart, ShoppingBag, BarChart3, UserCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -43,72 +44,66 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  useEffect(() => {
+  const fetchStats = useCallback(async () => {
     if (!currentUser?.uid) {
-      setIsLoading(false);
-      return;
-    };
+        setIsLoading(false);
+        return;
+    }
+    setIsLoading(true);
+    try {
+      let shopsCount = 0;
+      let outstandingSum = 0;
+      let ordersTodayCount = 0;
+      
+      const todayStr = startOfDay(new Date()).toISOString();
+      const assignmentsQuery = query(
+          collection(db, "assignments"),
+          where("orderBookerId", "==", currentUser.uid),
+          where("date", "==", todayStr)
+      );
+      const assignmentSnap = await getDocs(assignmentsQuery);
 
-    const fetchStats = async () => {
-      setIsLoading(true);
-      try {
-        let shopsCount = 0;
-        let outstandingSum = 0;
-        
-        // Fetch TODAY's assignment first.
-        const todayStr = startOfDay(new Date()).toISOString();
-        const assignmentsQuery = query(
-            collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", "==", todayStr)
-        );
-        const assignmentSnap = await getDocs(assignmentsQuery);
-
-        if (!assignmentSnap.empty) {
-            const assignment = assignmentSnap.docs[0].data();
-            // Now fetch shops for that daily assigned area.
-            if (assignment.areaId) {
-                const shopsQuery = query(collection(db, "shops"), where("areaId", "==", assignment.areaId));
-                const shopsSnap = await getDocs(shopsQuery);
-                shopsSnap.forEach(doc => {
-                    outstandingSum += doc.data().outstandingAmount || 0;
-                });
-                shopsCount = shopsSnap.size;
-            }
-        }
-        
-        // Fetch all orders for the user
-        const allUserOrdersQuery = query(
-            collection(db, "orders"),
-            where("orderBookerId", "==", currentUser.uid)
-        );
-        const allUserOrdersSnap = await getDocs(allUserOrdersQuery);
-
-        // Filter for today's orders on the client
-        const todayStart = startOfDay(new Date());
-
-        const ordersTodayCount = allUserOrdersSnap.docs.filter(doc => {
-            const orderDate = new Date(doc.data().date);
-            // Check if orderDate is on or after the start of today
-            return orderDate.getTime() >= todayStart.getTime();
-        }).length;
-        
-        setStats({
-          myShopsCount: shopsCount,
-          totalOutstanding: outstandingSum,
-          ordersToday: ordersTodayCount,
-        });
-
-      } catch (error: any) {
-        console.error("Error fetching order booker overview stats:", error);
-        toast({ title: "Error", description: "Could not fetch your dashboard statistics.", variant: "destructive" });
+      if (!assignmentSnap.empty) {
+          const assignment = assignmentSnap.docs[0].data();
+          if (assignment.areaId) {
+              const shopsQuery = query(collection(db, "shops"), where("areaId", "==", assignment.areaId));
+              const shopsSnap = await getDocs(shopsQuery);
+              shopsSnap.forEach(doc => {
+                  outstandingSum += doc.data().outstandingAmount || 0;
+              });
+              shopsCount = shopsSnap.size;
+          }
       }
-      setIsLoading(false);
-    };
+      
+      const allUserOrdersQuery = query(
+          collection(db, "orders"),
+          where("orderBookerId", "==", currentUser.uid)
+      );
+      const allUserOrdersSnap = await getDocs(allUserOrdersQuery);
 
-    fetchStats();
+      const todayStart = startOfDay(new Date());
+      ordersTodayCount = allUserOrdersSnap.docs.filter(doc => {
+          const orderDate = new Date(doc.data().date);
+          return orderDate.getTime() >= todayStart.getTime();
+      }).length;
+      
+      setStats({
+        myShopsCount: shopsCount,
+        totalOutstanding: outstandingSum,
+        ordersToday: ordersTodayCount,
+      });
+
+    } catch (error: any) {
+      console.error("Error fetching order booker overview stats:", error);
+      toast({ title: "Error", description: "Could not fetch your dashboard statistics.", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
   }, [currentUser, toast]);
 
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
 
   return (
     <Card className="shadow-xl">
