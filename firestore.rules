@@ -3,106 +3,69 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper Functions
-    function isSignedIn() {
+
+    // Helper function to check for a specific role safely.
+    // It verifies the user's document exists before checking the role field.
+    function hasRole(role) {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
+    // Helper function to check if the user is authenticated.
+    function isAuthenticated() {
       return request.auth != null;
     }
-    
-    function isUser(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+
+    // Global rule: Admins have full read/write access to all data for management.
+    match /{document=**} {
+      allow read, write: if hasRole('admin');
     }
 
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
+    // ===================================
+    // Specific Rules for Non-Admins
+    // ===================================
 
-    function hasRole(role) {
-      // Safely check for role. First, ensure the user document exists.
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData(request.auth.uid).role == role;
-    }
-    
-    function isAdmin() {
-      return hasRole('admin');
-    }
-
-    // Global Admin Override: Admins can read/write anything.
-    match /{path=**} {
-      allow read, write: if isAdmin();
-    }
-    
-    // --- Specific Collection Rules for Order Bookers ---
-    
-    // Users: Can read their own profile. Cannot write.
+    // A user can get their own user profile document.
     match /users/{userId} {
-      allow get: if isUser(userId);
-      allow list: if isSignedIn(); // For admin panel to list users
-      allow create, update, delete: if isAdmin();
+      allow get: if request.auth.uid == userId;
     }
-    
-    // Pending Signups: Logged out users can create requests. Only admins can manage them.
+
+    // Any authenticated user can create a signup request.
     match /pendingSignups/{signupId} {
-       allow create: if !isSignedIn();
-       allow read, delete: if isAdmin();
+        allow create: if isAuthenticated();
     }
-    
-    // Products, Stores, Areas: Publicly readable by any signed-in user. Writable only by admins.
+
+    // Any authenticated user can read data needed for the UI to function.
+    // Writes are restricted to admins via the global rule above.
     match /products/{productId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow get, list: if isAuthenticated();
     }
     match /stores/{storeId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow get, list: if isAuthenticated();
     }
     match /areas/{areaId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow get, list: if isAuthenticated();
     }
     match /salesmen/{salesmanId} {
-       allow read: if isSignedIn();
-       allow write: if isAdmin();
+      allow get, list: if isAuthenticated();
     }
 
-    // Shops: Any authenticated user can create one. Any authenticated user can read them (for area lookups).
-    // Only admins can update/delete.
+    // Shops can be read or created by any authenticated user.
     match /shops/{shopId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.name is string && request.resource.data.areaId is string;
-      allow update, delete: if isAdmin();
+      allow create, get, list: if isAuthenticated();
     }
     
-    // Assignments: Users can query for their own assignments. Admins manage them.
+    // Order bookers can only query/read their own assignments.
+    // The check for `orderBookerId` in `resource.data` makes the rule resilient.
     match /assignments/{assignmentId} {
-        allow get: if isSignedIn() && resource.data.orderBookerId == request.auth.uid;
-        allow list: if isSignedIn(); // Allow querying the collection
-        allow create, update, delete: if isAdmin();
+        allow get, list: if 'orderBookerId' in resource.data && resource.data.orderBookerId == request.auth.uid;
     }
 
-    match /salesmanAssignments/{assignmentId} {
-        allow read: if isSignedIn();
-        allow create, update, delete: if isAdmin();
-    }
-    
-    // Orders: Users can create orders and query their own.
+    // Orders can only be created by an order booker for themselves.
+    // They can only read/query orders that belong to them.
     match /orders/{orderId} {
-      allow get: if isSignedIn() && resource.data.orderBookerId == request.auth.uid;
-      allow list: if isSignedIn(); // Allow querying, client must enforce where() clause.
-      
-      // Order booker can create if the orderBookerId in the document matches their own UID.
-      allow create: if isSignedIn() && request.resource.data.orderBookerId == request.auth.uid;
-
-      // Only admins can update/delete orders.
-      allow update, delete: if isAdmin();
-    }
-    
-    // Payments & Vouchers: Writable only by admin-side flows (which bypass rules via admin SDK).
-    // Readable by admins. Order bookers should not see these directly.
-    match /manualPayments/{paymentId} {
-        allow read, write: if isAdmin();
-    }
-    match /vouchers/{voucherId} {
-        allow read, write: if isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.orderBookerId == request.auth.uid;
+      allow get, list: if 'orderBookerId' in resource.data && resource.data.orderBookerId == request.auth.uid;
     }
   }
 }
