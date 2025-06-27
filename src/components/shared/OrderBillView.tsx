@@ -23,7 +23,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
       </style>
       <header className="text-center mb-4">
         <h1 className="text-2xl font-bold uppercase tracking-wider">Invoice</h1>
-        <p className="text-gray-600">StockFlow Distribution</p>
+        <p className="text-gray-600">StockFlow</p>
       </header>
       <Separator className="my-4 bg-gray-300" />
       <div className="grid grid-cols-2 gap-4 mb-4">

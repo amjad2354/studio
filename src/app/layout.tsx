@@ -5,7 +5,7 @@ import { AuthProvider } from '@/components/auth/AuthProvider';
 
 export const metadata: Metadata = {
   title: 'StockFlow',
-  description: 'Manage your stock and distribution effortlessly with StockFlow.',
+  description: 'Manage your stock and sales effortlessly with StockFlow.',
 };
 
 export default function RootLayout({

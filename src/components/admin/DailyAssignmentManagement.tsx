@@ -507,7 +507,7 @@ export default function DailyAssignmentManagement() {
               <>
                 <header className="mb-8 text-center">
                     <h1 className="text-2xl font-bold text-gray-800">StockFlow</h1>
-                    <p className="text-gray-600">Your Trusted Distribution Partner</p>
+                    <p className="text-gray-600">Your Trusted Sales Partner</p>
                 </header>
                 <div className="mb-6 grid grid-cols-2 gap-4">
                     <div>

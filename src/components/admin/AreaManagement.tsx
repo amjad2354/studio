@@ -123,7 +123,7 @@ export default function AreaManagement() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><MapPin className="mr-2 h-6 w-6 text-primary" /> Area Management</CardTitle>
-          <CardDescription>Define and manage geographical areas for distribution.</CardDescription>
+          <CardDescription>Define and manage geographical areas for sales routes.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
