@@ -10,7 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Order, Shop, DailyAssignment } from '@/types';
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 
-const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: string | number; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
+const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
   <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium">{title}</CardTitle>
@@ -131,10 +131,10 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
         </Card>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <StatCard title="Create an Order" value={<PlusCircle className="h-8 w-8 text-accent"/>} description="Start a new order for a shop." onClick={() => setActiveView('new-order')} cta="Create Order"/>
+            <StatCard title="Create an Order" value={<PlusCircle className="h-8 w-8 text-accent"/>} icon={PlusCircle} description="Start a new order for a shop." onClick={() => setActiveView('new-order')} cta="Create Order"/>
             <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} description="Total orders you've created today." onClick={() => setActiveView('my-orders')} cta="View My Orders"/>
             <StatCard title="My Shops" value={stats.shopsCreated} icon={Package} description="Total shops you have added." onClick={() => setActiveView('my-shops')} cta="View My Shops"/>
-            <StatCard title="My Assignments" value={<Route className="h-8 w-8"/>} description="View your assigned routes." onClick={() => setActiveView('my-assignments')} cta="View Assignments"/>
+            <StatCard title="My Assignments" value={<Route className="h-8 w-8"/>} icon={Route} description="View your assigned routes." onClick={() => setActiveView('my-assignments')} cta="View Assignments"/>
         </div>
 
         <Card>
