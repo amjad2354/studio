@@ -28,7 +28,7 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
       case 'myOrders':
         return <MyOrdersLogView />;
       default:
-        // Default to the overview dashboard for safety.
+        // Default to the overview for safety.
         return <OrderBookerOverview setActiveView={setActiveView} />;
     }
   };
@@ -39,3 +39,5 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
     </div>
   );
 }
+
+    
