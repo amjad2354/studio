@@ -101,13 +101,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       await signInWithEmailAndPassword(auth, email, pass);
       toast({ title: "Login Successful", description: "Welcome back!" });
     } catch (error: any) {
-      console.error("Error signing in:", error);
       let errorMessage = "An unknown error occurred during login.";
+      let logError = true;
+
       switch (error.code) {
         case 'auth/user-not-found':
         case 'auth/wrong-password':
         case 'auth/invalid-credential':
           errorMessage = "Invalid email or password. Please check your credentials and try again.";
+          logError = false; // This is a common user error, not a system crash.
           break;
         case 'auth/invalid-email':
           errorMessage = "The email address you entered is not valid.";
@@ -118,6 +120,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         default:
           errorMessage = "Login failed. Please try again later.";
       }
+      
+      if (logError) {
+          console.error("Error signing in:", error);
+      }
+
       toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
     }
   };
