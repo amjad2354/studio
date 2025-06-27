@@ -94,12 +94,18 @@ export default function ReturnManagement() {
       const endDate = endOfDay(new Date(assignment.date));
       const ordersQuery = query(
         collection(db, 'orders'),
-        where('orderBookerId', 'in', assignment.assignedOrderBookerIds),
-        where('date', '>=', startDate.toISOString()),
-        where('date', '<=', endDate.toISOString())
+        where('orderBookerId', 'in', assignment.assignedOrderBookerIds)
       );
       const ordersSnap = await getDocs(ordersQuery);
-      setOrdersForAssignment(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
+      
+      const filteredOrders = ordersSnap.docs
+        .map(doc => ({ id: doc.id, ...doc.data() } as Order))
+        .filter(order => {
+            const orderDate = new Date(order.date);
+            return orderDate >= startDate && orderDate <= endDate;
+        });
+
+      setOrdersForAssignment(filteredOrders);
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to fetch orders for this assignment.', variant: 'destructive' });
       setIsReturnDialogOpen(false);
@@ -339,3 +345,5 @@ export default function ReturnManagement() {
     </Card>
   );
 }
+
+    

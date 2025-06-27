@@ -253,17 +253,21 @@ export default function DailyAssignmentManagement() {
       setReportData({ type, data: null, assignment });
       
       try {
-        const startDate = new Date(assignment.date);
-        const endDate = endOfDay(startDate);
+        const startDate = startOfDay(new Date(assignment.date));
+        const endDate = endOfDay(new Date(assignment.date));
 
         const ordersQuery = query(
           collection(db, "orders"),
-          where("orderBookerId", "in", assignment.assignedOrderBookerIds),
-          where("date", ">=", startDate.toISOString()),
-          where("date", "<", endDate.toISOString())
+          where("orderBookerId", "in", assignment.assignedOrderBookerIds)
         );
         const ordersSnapshot = await getDocs(ordersQuery);
-        const relevantOrders = ordersSnapshot.docs.map(d => d.data() as Order);
+        
+        const relevantOrders = ordersSnapshot.docs
+            .map(d => d.data() as Order)
+            .filter(order => {
+                const orderDate = new Date(order.date);
+                return orderDate >= startDate && orderDate <= endDate;
+            });
 
         if (relevantOrders.length === 0) {
             toast({ title: "No Data", description: "No orders found for this assignment's date and order bookers." });
@@ -577,3 +581,5 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+    
