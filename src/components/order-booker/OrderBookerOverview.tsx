@@ -3,12 +3,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ShoppingCart, Route, CalendarCheck, Package, Loader2, FileText, PlusCircle } from 'lucide-react';
-import { collection, query, where, getCountFromServer, getDocs, limit, orderBy } from 'firebase/firestore';
+import { collection, query, where, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import type { Order, Shop, DailyAssignment } from '@/types';
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 
 const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: string | number; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
   <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
@@ -41,50 +41,55 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
     setIsLoading(true);
 
     try {
-        const todayStart = startOfDay(new Date()).toISOString();
-        const todayEnd = endOfDay(new Date()).toISOString();
+        const todayStart = startOfDay(new Date());
+        const todayEnd = endOfDay(new Date());
 
-        // Fetch today's assignment
+        // Fetch ALL assignments and orders for the user to avoid composite indexes
         const assignmentQuery = query(
             collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", ">=", todayStart),
-            where("date", "<=", todayEnd),
-            limit(1)
+            where("orderBookerId", "==", currentUser.uid)
         );
-        const assignmentSnap = await getDocs(assignmentQuery);
-        const currentAssignment = assignmentSnap.empty ? null : {id: assignmentSnap.docs[0].id, ...assignmentSnap.docs[0].data()} as DailyAssignment;
-        setAssignment(currentAssignment);
-
-        // Fetch stats
-        const ordersTodayQuery = query(
+        
+        const ordersQuery = query(
             collection(db, "orders"),
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", ">=", todayStart),
-            where("date", "<=", todayEnd)
+            where("orderBookerId", "==", currentUser.uid)
         );
+
         const shopsCreatedQuery = query(
             collection(db, "shops"),
             where("orderBookerId", "==", currentUser.uid)
         );
-        const recentOrdersQuery = query(
-            collection(db, 'orders'),
-            where("orderBookerId", '==', currentUser.uid),
-            orderBy('date', 'desc'),
-            limit(5)
-        );
-
-        const [ordersCountSnap, shopsCountSnap, recentOrdersSnap] = await Promise.all([
-            getCountFromServer(ordersTodayQuery),
-            getCountFromServer(shopsCreatedQuery),
-            getDocs(recentOrdersQuery)
+        
+        const [assignmentSnap, ordersSnap, shopsCountSnap] = await Promise.all([
+            getDocs(assignmentQuery),
+            getDocs(ordersQuery),
+            getCountFromServer(shopsCreatedQuery)
         ]);
 
+        // Process assignments client-side
+        const allAssignments = assignmentSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as DailyAssignment));
+        const currentAssignment = allAssignments.find(assgn => {
+            const assgnDate = new Date(assgn.date);
+            return isWithinInterval(assgnDate, { start: todayStart, end: todayEnd });
+        }) || null;
+        setAssignment(currentAssignment);
+        
+        // Process orders client-side
+        const allOrders = ordersSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Order));
+        
+        const ordersToday = allOrders.filter(order => {
+            const orderDate = new Date(order.date);
+            return isWithinInterval(orderDate, { start: todayStart, end: todayEnd });
+        });
+        
+        // Sort for recent orders
+        allOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        setRecentOrders(allOrders.slice(0, 5));
+
         setStats({
-            ordersToday: ordersCountSnap.data().count,
+            ordersToday: ordersToday.length,
             shopsCreated: shopsCountSnap.data().count,
         });
-        setRecentOrders(recentOrdersSnap.docs.map(d => d.data() as Order));
 
     } catch (error) {
         console.error("Error fetching overview:", error);
