@@ -1,23 +1,21 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper function to check if the user exists and has the role of 'admin' or 'order booker'.
-    // This function is designed to be resilient and avoid errors if a user document doesn't exist.
+    // Helper function to safely check if the user is an Admin or Order Booker.
+    // It verifies the user's profile document exists before checking the role.
     function isAuthorized() {
-      return request.auth != null && (
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        (
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker'
-        )
-      );
+      // Check if the user is authenticated and their profile document exists.
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             // Check if the role is either 'admin' or 'order booker'.
+             (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker');
     }
-
-    // Generic rule: Grant full read and write access to any collection 
-    // for any user who is an admin or an order booker.
+    
+    // Global rule: Allow any authorized user (Admin or Order Booker) to read and write any document.
+    // This is a broad permission set as requested to resolve permission issues.
     match /{document=**} {
       allow read, write: if isAuthorized();
     }
