@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
-const initialFormData: Omit<Shop, 'id' | 'orderBookerId' | 'orderBookerName' | 'areaName'> = { 
+const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = { 
   name: "", 
   location: "", 
   outstandingAmount: 0,
@@ -114,7 +114,6 @@ export default function ShopManagement() {
           shopType: formData.shopType,
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
-          orderBookerId: "", // Empty as it's created by an admin
           orderBookerName: "Admin", // Indicates creator is an admin
         };
         const docRef = await addDoc(collection(db, "shops"), newShopData);

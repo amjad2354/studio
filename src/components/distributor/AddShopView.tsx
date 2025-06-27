@@ -76,7 +76,6 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
 
       const newShopData = {
         ...data,
-        orderBookerId: currentUser.uid,
         orderBookerName: currentUser.displayName || '',
         outstandingAmount: 0,
         areaName: selectedArea.name,

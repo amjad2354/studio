@@ -46,8 +46,7 @@ export interface Shop {
   id: string;
   name: string;
   location: string;
-  orderBookerId?: string; 
-  orderBookerName?: string; 
+  orderBookerName?: string;
   outstandingAmount: number;
   contactPerson?: string;
   contactPhone?: string;
