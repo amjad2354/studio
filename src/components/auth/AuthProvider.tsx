@@ -119,7 +119,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           errorMessage = "Login failed. Please try again later.";
       }
       toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
-      throw error;
     }
   };
 
