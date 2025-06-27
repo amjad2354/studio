@@ -4,7 +4,7 @@ import React from 'react';
 import OrderInterface from './OrderInterface';
 import MyAreasView from './MyAreasView';
 import MyOrdersLogView from './MyOrdersLogView';
-import OrderBookerOverview from './DistributorOverview'; // The filename is DistributorOverview but component is OrderBookerOverview
+import OrderBookerOverview from './DistributorOverview';
 import AddShopView from './AddShopView';
 
 interface OrderBookerDashboardProps {
@@ -12,6 +12,7 @@ interface OrderBookerDashboardProps {
   setActiveView: (view: string) => void;
 }
 
+// This component orchestrates the views for the "Order Booker" role.
 export default function OrderBookerDashboard({ activeView, setActiveView }: OrderBookerDashboardProps) {
   
   const renderActiveView = () => {
@@ -27,7 +28,8 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
       case 'myOrders':
         return <MyOrdersLogView />;
       default:
-        return <OrderBookerOverview setActiveView={setActiveView} />; // Default to overview
+        // Default to the overview dashboard for safety.
+        return <OrderBookerOverview setActiveView={setActiveView} />;
     }
   };
 

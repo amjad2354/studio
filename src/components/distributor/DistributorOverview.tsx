@@ -45,7 +45,7 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!currentUser || !currentUser.uid) {
+    if (!currentUser?.uid) {
       setIsLoading(false);
       return;
     };
@@ -84,20 +84,18 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
         const tomorrow = new Date(today);
         tomorrow.setDate(today.getDate() + 1);
 
-        const allOrdersQuery = query(collection(db, "orders"), where("orderBookerId", "==", currentUser.uid));
-        const allOrdersSnap = await getDocs(allOrdersQuery);
-        let ordersTodayCount = 0;
-        allOrdersSnap.forEach(doc => {
-            const orderDate = new Date(doc.data().date);
-            if (orderDate >= today && orderDate < tomorrow) {
-                ordersTodayCount++;
-            }
-        });
-
+        const ordersTodayQuery = query(
+            collection(db, "orders"), 
+            where("orderBookerId", "==", currentUser.uid),
+            where("date", ">=", today.toISOString()),
+            where("date", "<", tomorrow.toISOString())
+        );
+        const ordersTodaySnap = await getDocs(ordersTodayQuery);
+        
         setStats({
           myShopsCount: shopsCount,
           totalOutstanding: outstandingSum,
-          ordersToday: ordersTodayCount,
+          ordersToday: ordersTodaySnap.size,
         });
 
       } catch (error: any) {
