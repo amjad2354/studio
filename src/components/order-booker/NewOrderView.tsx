@@ -49,9 +49,9 @@ export default function NewOrderView() {
     resolver: zodResolver(newOrderSchema),
     defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0 },
   });
-  const { fields, append, remove, control, watch, setValue } = useFieldArray({ control: form.control, name: "items" });
-  const watchItems = watch('items');
-  const watchPaymentType = watch('paymentType');
+  const { fields, append, remove, control } = useFieldArray({ control: form.control, name: "items" });
+  const watchItems = form.watch('items');
+  const watchPaymentType = form.watch('paymentType');
 
   const summary = useMemo(() => {
     const subtotal = watchItems.reduce((acc, item) => acc + item.totalPrice, 0);
@@ -63,9 +63,9 @@ export default function NewOrderView() {
 
   useEffect(() => {
     if (watchPaymentType === 'full') {
-        setValue('amountPaid', summary.totalAmount);
+        form.setValue('amountPaid', summary.totalAmount);
     }
-  }, [watchPaymentType, summary.totalAmount, setValue]);
+  }, [watchPaymentType, summary.totalAmount, form.setValue]);
 
   const fetchInitialData = useCallback(async () => {
     if (!currentUser) return;
@@ -129,30 +129,30 @@ export default function NewOrderView() {
   const handleProductChange = (index: number, productId: string) => {
     const product = products.find(p => p.id === productId);
     if (product) {
-        const currentItem = watch(`items.${index}`);
+        const currentItem = form.watch(`items.${index}`);
         const newUnitPrice = currentItem.pricingUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
-        setValue(`items.${index}.productName`, product.name);
-        setValue(`items.${index}.productId`, product.id);
-        setValue(`items.${index}.unitPrice`, newUnitPrice);
-        setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
+        form.setValue(`items.${index}.productName`, product.name);
+        form.setValue(`items.${index}.productId`, product.id);
+        form.setValue(`items.${index}.unitPrice`, newUnitPrice);
+        form.setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
     }
   };
 
   const handleUnitChange = (index: number, newUnit: 'piece' | 'box') => {
-      const currentItem = watch(`items.${index}`);
+      const currentItem = form.watch(`items.${index}`);
       const product = products.find(p => p.id === currentItem.productId);
       if(product) {
           const newUnitPrice = newUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
-          setValue(`items.${index}.pricingUnit`, newUnit);
-          setValue(`items.${index}.unitPrice`, newUnitPrice);
-          setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
+          form.setValue(`items.${index}.pricingUnit`, newUnit);
+          form.setValue(`items.${index}.unitPrice`, newUnitPrice);
+          form.setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
       }
   }
 
   const handleQuantityChange = (index: number, quantity: number) => {
-      const currentItem = watch(`items.${index}`);
-      setValue(`items.${index}.quantity`, quantity);
-      setValue(`items.${index}.totalPrice`, currentItem.unitPrice * quantity);
+      const currentItem = form.watch(`items.${index}`);
+      form.setValue(`items.${index}.quantity`, quantity);
+      form.setValue(`items.${index}.totalPrice`, currentItem.unitPrice * quantity);
   }
 
   const onSubmit = async (data: NewOrderFormValues) => {
