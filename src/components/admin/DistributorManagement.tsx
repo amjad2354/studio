@@ -26,7 +26,7 @@ const initialFormData = {
 
 const NO_STORE_VALUE = "---no-store-assigned---";
 
-export default function OrderBookerManagement() {
+export default function UserManagement() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
