@@ -32,8 +32,6 @@ const ProcessOrderInputSchema = z.object({
     items: z.array(OrderItemSchema),
     paymentType: z.enum(['full', 'credit']),
     subtotal: z.number(),
-    discountPercentage: z.number().optional(),
-    discountAmount: z.number().optional(),
     totalAmount: z.number(),
     amountPaid: z.number().optional(),
 });
@@ -115,8 +113,6 @@ const processOrderFlow = ai.defineFlow(
           items: input.items,
           paymentType: input.paymentType,
           subtotal: input.subtotal,
-          discountPercentage: input.discountPercentage,
-          discountAmount: input.discountAmount,
           totalAmount: input.totalAmount,
           amountPaid: paymentType === 'full' ? totalAmount : amountPaid,
           outstandingAmountForThisOrder,

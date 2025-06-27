@@ -64,12 +64,6 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
               <TableCell colSpan={4} className="text-right font-semibold text-gray-700">Subtotal</TableCell>
               <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
             </TableRow>
-            {order.discountAmount && order.discountAmount > 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-right font-semibold text-gray-700">Discount ({order.discountPercentage || 0}%)</TableCell>
-                <TableCell className="text-right">- Rs. {order.discountAmount.toFixed(2)}</TableCell>
-              </TableRow>
-            ) : null}
             <TableRow className="font-bold text-base bg-gray-100">
               <TableCell colSpan={4} className="text-right text-gray-800">Grand Total</TableCell>
               <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>

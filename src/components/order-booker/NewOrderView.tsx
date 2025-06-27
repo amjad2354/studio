@@ -9,10 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, Percent } from 'lucide-react';
-import type { Shop, Product, Store, Area, DailyAssignment } from '@/types';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin } from 'lucide-react';
+import type { Shop, Product, DailyAssignment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where } from 'firebase/firestore';
@@ -32,9 +31,6 @@ const orderItemSchema = z.object({
 const newOrderSchema = z.object({
   shopId: z.string().min(1, "Please select a shop."),
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
-  paymentType: z.enum(['full', 'credit']),
-  amountPaid: z.coerce.number().min(0).optional(),
-  discountPercentage: z.coerce.number().min(0, "Discount cannot be negative.").max(2, "Discount cannot exceed 2%.").optional(),
 });
 type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 
@@ -51,21 +47,17 @@ export default function NewOrderView() {
 
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
-    defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0, discountPercentage: 0 },
+    defaultValues: { shopId: '', items: [] },
   });
-  const { register, control, watch, setValue, handleSubmit, formState: { errors } } = form;
+  const { control, watch, setValue, handleSubmit, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchItems = watch('items');
-  const watchPaymentType = watch('paymentType');
-  const watchDiscount = watch('discountPercentage');
 
   const summary = useMemo(() => {
     const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
-    const discountAmount = subtotal * ((watchDiscount || 0) / 100);
-    const totalAmount = subtotal - discountAmount;
-    return { subtotal, totalAmount, discountAmount };
-  }, [watchItems, watchDiscount]);
+    return { subtotal, totalAmount: subtotal };
+  }, [watchItems]);
 
   useEffect(() => {
     const fetchAssignmentAndData = async () => {
@@ -106,13 +98,6 @@ export default function NewOrderView() {
     };
     fetchAssignmentAndData();
   }, [currentUser, toast]);
-
-  useEffect(() => {
-    if (watchPaymentType === 'full') {
-        setValue('amountPaid', summary.totalAmount);
-    }
-  }, [watchPaymentType, summary.totalAmount, setValue]);
-  
   
   const handleAddProduct = () => {
       if (products.length === 0) {
@@ -170,17 +155,16 @@ export default function NewOrderView() {
         if (!selectedShop) throw new Error("Shop not found");
 
         await processOrder({
-            ...data,
+            items: data.items,
             orderBookerId: currentUser.uid,
             orderBookerName: currentUser.displayName || '',
             shopId: selectedShop.id,
             shopName: selectedShop.name,
             storeId: assignment.storeId,
             subtotal: summary.subtotal,
-            discountPercentage: data.discountPercentage,
-            discountAmount: summary.discountAmount,
             totalAmount: summary.totalAmount,
-            amountPaid: data.paymentType === 'full' ? summary.totalAmount : (data.amountPaid || 0),
+            paymentType: 'credit',
+            amountPaid: 0,
         });
 
         toast({title: "Success", description: "Order has been created successfully."});
@@ -238,94 +222,65 @@ export default function NewOrderView() {
           <Card className="mt-6">
               <CardHeader><CardTitle className="text-lg flex items-center justify-between">Order Items <Button type="button" size="sm" onClick={handleAddProduct}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button></CardTitle></CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Unit</TableHead><TableHead>Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {fields.map((field, index) => (
-                      <TableRow key={field.id}>
-                        <TableCell>
-                          <Controller
-                              name={`items.${index}.productId`}
-                              control={control}
-                              render={({field}) => (
-                                  <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
-                                      <SelectTrigger><SelectValue/></SelectTrigger>
-                                      <SelectContent>
-                                          {products.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                                      </SelectContent>
-                                  </Select>
-                              )}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Controller
-                              name={`items.${index}.pricingUnit`}
-                              control={control}
-                              render={({field}) => (
-                                  <Select value={field.value} onValueChange={(v) => handleUnitChange(index, v as any)}>
-                                      <SelectTrigger><SelectValue/></SelectTrigger>
-                                      <SelectContent>
-                                          <SelectItem value="piece">Piece</SelectItem>
-                                          <SelectItem value="box">Box</SelectItem>
-                                      </SelectContent>
-                                  </Select>
-                              )}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Controller
-                              name={`items.${index}.quantity`}
-                              control={control}
-                              render={({field}) => (
-                                  <Input type="number" {...field} onChange={e=>handleQuantityChange(index, parseInt(e.target.value) || 0)} min={1}/>
-                              )}
-                          />
-                        </TableCell>
-                        <TableCell className="text-right font-medium">Rs. {(watch(`items.${index}.totalPrice`) || 0).toFixed(2)}</TableCell>
-                        <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Unit</TableHead><TableHead>Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {fields.map((field, index) => (
+                        <TableRow key={field.id}>
+                          <TableCell className="min-w-[200px]">
+                            <Controller
+                                name={`items.${index}.productId`}
+                                control={control}
+                                render={({field}) => (
+                                    <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
+                                        <SelectTrigger><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            {products.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
+                          </TableCell>
+                          <TableCell className="min-w-[120px]">
+                            <Controller
+                                name={`items.${index}.pricingUnit`}
+                                control={control}
+                                render={({field}) => (
+                                    <Select value={field.value} onValueChange={(v) => handleUnitChange(index, v as any)}>
+                                        <SelectTrigger><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="piece">Piece</SelectItem>
+                                            <SelectItem value="box">Box</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
+                          </TableCell>
+                          <TableCell className="min-w-[100px]">
+                            <Controller
+                                name={`items.${index}.quantity`}
+                                control={control}
+                                render={({field}) => (
+                                    <Input type="number" {...field} onChange={e=>handleQuantityChange(index, parseInt(e.target.value) || 0)} min={1}/>
+                                )}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right font-medium min-w-[120px]">Rs. {(watch(`items.${index}.totalPrice`) || 0).toFixed(2)}</TableCell>
+                          <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
                 {errors.items && <p className="text-sm text-destructive mt-2">{errors.items.message || errors.items.root?.message}</p>}
               </CardContent>
             </Card>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-              <div>
-                <Label>Payment Method</Label>
-                <Controller name="paymentType" control={control} render={({ field }) => (
-                  <RadioGroup onValueChange={field.onChange} value={field.value} className="flex gap-4 mt-2">
-                    <div className="flex items-center space-x-2"><RadioGroupItem value="full" id="full" /><Label htmlFor="full">Full Payment</Label></div>
-                    <div className="flex items-center space-x-2"><RadioGroupItem value="credit" id="credit" /><Label htmlFor="credit">Credit</Label></div>
-                  </RadioGroup>
-                )} />
-              </div>
-              <div className="space-y-2">
+            <div className="flex justify-end mt-6">
+              <div className="w-full max-w-sm space-y-2">
                 <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
-                
-                 <div>
-                    <Label htmlFor="discountPercentage">Discount (%)</Label>
-                    <div className="relative">
-                        <Percent className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/>
-                        <Input id="discountPercentage" type="number" step="0.1" {...register('discountPercentage')} placeholder="0" className="pl-8"/>
-                    </div>
-                    {errors.discountPercentage && <p className="text-sm text-destructive mt-1">{errors.discountPercentage.message}</p>}
-                 </div>
-
-                <div className="flex justify-between items-center text-muted-foreground">
-                    <span>Discount Amount</span>
-                    <span>- Rs. {summary.discountAmount.toFixed(2)}</span>
-                </div>
-                
                 <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
-                
-                {watchPaymentType === 'credit' && (
-                    <div>
-                        <Label htmlFor="amountPaid">Amount Paid Now</Label>
-                        <Input id="amountPaid" type="number" {...register('amountPaid')} placeholder="0.00" />
-                    </div>
-                )}
               </div>
             </div>
           

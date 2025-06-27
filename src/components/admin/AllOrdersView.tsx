@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter, Landmark, Percent } from 'lucide-react';
+import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter, Landmark } from 'lucide-react';
 import type { Order, UserProfile, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
@@ -227,7 +227,6 @@ export default function AllOrdersView() {
                 <TableHead>Date</TableHead>
                 <TableHead>Order Booker</TableHead>
                 <TableHead>Shop</TableHead>
-                <TableHead className="text-right">Discount</TableHead>
                 <TableHead className="text-right">Total Amount</TableHead>
                 <TableHead className="text-center">Payment Type</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -240,9 +239,6 @@ export default function AllOrdersView() {
                   <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
                   <TableCell className="font-medium">{order.orderBookerName || order.orderBookerId}</TableCell>
                   <TableCell>{order.shopName || order.shopId}</TableCell>
-                  <TableCell className="text-right text-green-600">
-                    {order.discountAmount ? `Rs. ${order.discountAmount.toFixed(2)}` : '-'}
-                  </TableCell>
                   <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-center">
                     <Badge variant={order.paymentType === 'credit' ? 'destructive' : 'default'} className="capitalize">
