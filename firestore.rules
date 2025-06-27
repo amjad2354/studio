@@ -1,70 +1,95 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is authenticated.
-    function isAuthenticated() {
+    // --- Helper Functions ---
+    function isAuth() {
       return request.auth != null;
     }
 
-    // Helper function to check if the user has the 'admin' role.
+    function isOwner(userId) {
+      return isAuth() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     function isAdmin() {
-      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Use exists() for safety against race conditions or missing documents.
+      return isAuth() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             getUserData().role == 'admin';
+    }
+
+    // --- User Management ---
+    match /users/{userId} {
+      allow get, update: if isAdmin() || isOwner(userId);
+      allow list, create, delete: if isAdmin();
+    }
+
+    match /pendingSignups/{signupId} {
+      allow create: if true; // Anyone can request to sign up
+      allow read, write, delete: if isAdmin();
+    }
+
+    // --- Core Data Collections ---
+    // These are read by everyone authenticated, and written only by admins.
+    match /products/{docId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /stores/{docId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /areas/{docId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /salesmen/{docId} {
+        allow read: if isAuth();
+        allow write: if isAdmin();
+    }
+
+    // --- Shop Management ---
+    match /shops/{shopId} {
+      allow read: if isAuth();
+      // Any authenticated user can add a new shop
+      allow create: if isAuth();
+      // Only admins can update or delete shops
+      allow update, delete: if isAdmin();
+    }
+
+    // --- Transactional Data (Ownership-based & Admin Access) ---
+    match /assignments/{assignmentId} {
+      // Admins can read any. Order bookers can only read their own.
+      // This covers both get and list operations.
+      allow read: if isAdmin() || (isAuth() && resource.data.orderBookerId == request.auth.uid);
+      // Only admins can create/modify assignments.
+      allow write: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      // Admins can read any. Order bookers can only read their own.
+      allow read: if isAdmin() || (isAuth() && resource.data.orderBookerId == request.auth.uid);
+      // Order booker can create an order if they are the owner of the new document.
+      allow create: if isAuth() && request.resource.data.orderBookerId == request.auth.uid;
+      // Only admins can update/delete orders to preserve history.
+      allow update, delete: if isAdmin();
     }
     
-    // Helper function to check if a user is an 'order booker'.
-    function isOrderBooker() {
-        return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker';
-    }
-
-    // Helper function to check if the requesting user is the owner of a document.
-    function isOwner(docData) {
-        return isAuthenticated() && docData.orderBookerId == request.auth.uid;
-    }
-
-    // Default deny all reads and writes unless explicitly allowed.
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    // Admins can read and write to all collections.
-    match /{document=**} {
+    // --- Salesman & Financial Data (Admin only) ---
+    match /salesmanAssignments/{docId} {
         allow read, write: if isAdmin();
     }
-
-    // Users can read their own profile.
-    match /users/{userId} {
-      allow read: if isAuthenticated() && request.auth.uid == userId;
+    match /manualPayments/{docId} {
+        allow read, write: if isAdmin();
     }
-
-    // Anyone can submit a signup request.
-    match /pendingSignups/{signupId} {
-        allow create: if true;
-    }
-    
-    // Authenticated users can read collections needed for the UI to function.
-    // The application logic on the client-side will filter this data as needed.
-    match /{collectionName}/{docId}
-        where collectionName in ['products', 'stores', 'areas', 'salesmen', 'shops'] {
-        allow read: if isAuthenticated();
-    }
-
-    // Authenticated users can create new shops.
-    match /shops/{shopId} {
-        allow create: if isAuthenticated();
-    }
-    
-    // An order booker can only read assignments that belong to them.
-    match /assignments/{assignmentId} {
-        allow read: if isOrderBooker() && isOwner(resource.data);
-    }
-    
-    // An order booker can only read orders that belong to them.
-    // They can only create orders where they are the owner.
-    match /orders/{orderId} {
-        allow read: if isOrderBooker() && isOwner(resource.data);
-        allow create: if isOrderBooker() && isOwner(request.resource.data);
+    match /vouchers/{docId} {
+        allow read, write: if isAdmin();
     }
   }
 }
