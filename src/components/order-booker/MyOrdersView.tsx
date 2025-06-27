@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/shared/OrderBillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -33,11 +33,14 @@ export default function MyOrdersView() {
     try {
       const q = query(
         collection(db, "orders"), 
-        where("orderBookerId", "==", currentUser.uid),
-        orderBy("date", "desc")
+        where("orderBookerId", "==", currentUser.uid)
       );
       const ordersSnapshot = await getDocs(q);
       const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+      
+      // Sort on the client side to avoid needing a composite index
+      fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
       setOrders(fetchedOrders);
     } catch (error) {
       console.error("Error fetching orders:", error);

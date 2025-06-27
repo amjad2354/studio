@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, query, where, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -43,9 +43,11 @@ export default function MyShopsView() {
     };
     setIsLoading(true);
     try {
-      const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid), orderBy("name"));
+      const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
       const shopsSnapshot = await getDocs(shopsQuery);
-      setShops(shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+      const fetchedShops = shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop));
+      fetchedShops.sort((a,b) => a.name.localeCompare(b.name));
+      setShops(fetchedShops);
 
       const areasSnapshot = await getDocs(collection(db, "areas"));
       setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
