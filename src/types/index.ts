@@ -110,6 +110,8 @@ export interface Order {
   returnedItems?: ReturnedItem[];
   paymentType: 'full' | 'credit';
   subtotal: number;
+  discountPercentage?: number;
+  discountAmount?: number;
   totalAmount: number;
   amountPaid: number;
   outstandingAmountForThisOrder: number;

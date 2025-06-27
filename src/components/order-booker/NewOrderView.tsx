@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, Percent } from 'lucide-react';
 import type { Shop, Product, DailyAssignment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -34,6 +34,7 @@ const newOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
   paymentType: z.enum(['full', 'credit']),
   amountPaid: z.coerce.number().min(0).optional(),
+  discountPercentage: z.coerce.number().min(0, "Discount cannot be negative.").max(2, "Discount cannot exceed 2%.").optional(),
 });
 type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 
@@ -50,19 +51,21 @@ export default function NewOrderView() {
 
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
-    defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0 },
+    defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0, discountPercentage: 0 },
   });
   const { register, control, watch, setValue, handleSubmit, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchItems = watch('items');
   const watchPaymentType = watch('paymentType');
+  const watchDiscount = watch('discountPercentage');
 
   const summary = useMemo(() => {
     const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
-    const totalAmount = subtotal;
-    return { subtotal, totalAmount };
-  }, [watchItems]);
+    const discountAmount = subtotal * ((watchDiscount || 0) / 100);
+    const totalAmount = subtotal - discountAmount;
+    return { subtotal, totalAmount, discountAmount };
+  }, [watchItems, watchDiscount]);
 
   useEffect(() => {
     if (watchPaymentType === 'full') {
@@ -200,6 +203,8 @@ export default function NewOrderView() {
             shopName: selectedShop.name,
             storeId: todaysAssignment.storeId,
             subtotal: summary.subtotal,
+            discountPercentage: data.discountPercentage,
+            discountAmount: summary.discountAmount,
             totalAmount: summary.totalAmount,
             amountPaid: data.paymentType === 'full' ? summary.totalAmount : (data.amountPaid || 0),
         });
@@ -311,9 +316,25 @@ export default function NewOrderView() {
                   </RadioGroup>
                 )} />
               </div>
-              <div className="space-y-4">
+              <div className="space-y-2">
                 <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between items-center font-bold text-lg"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
+                
+                 <div>
+                    <Label htmlFor="discountPercentage">Discount (%)</Label>
+                    <div className="relative">
+                        <Percent className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/>
+                        <Input id="discountPercentage" type="number" step="0.1" {...register('discountPercentage')} placeholder="0" className="pl-8"/>
+                    </div>
+                    {errors.discountPercentage && <p className="text-sm text-destructive mt-1">{errors.discountPercentage.message}</p>}
+                 </div>
+
+                <div className="flex justify-between items-center text-muted-foreground">
+                    <span>Discount Amount</span>
+                    <span>- Rs. {summary.discountAmount.toFixed(2)}</span>
+                </div>
+                
+                <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
+                
                 {watchPaymentType === 'credit' && (
                     <div>
                         <Label htmlFor="amountPaid">Amount Paid Now</Label>

@@ -64,11 +64,12 @@ export default function BillingReportTab() {
   const summary = useMemo(() => {
     return filteredOrders.reduce((acc, order) => {
         acc.subtotal += order.subtotal;
+        acc.discount += order.discountAmount || 0;
         acc.totalAmount += order.totalAmount;
         acc.amountPaid += order.amountPaid;
         acc.outstanding += order.outstandingAmountForThisOrder;
         return acc;
-    }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
+    }, { subtotal: 0, discount: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
   }, [filteredOrders]);
 
   const handleDownloadPdf = () => {
@@ -136,6 +137,7 @@ export default function BillingReportTab() {
                 <TableHead>Order Booker</TableHead>
                 <TableHead>Shop</TableHead>
                 <TableHead className="text-right">Subtotal</TableHead>
+                <TableHead className="text-right">Discount</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead className="text-right">Paid</TableHead>
                 <TableHead className="text-right">Outstanding</TableHead>
@@ -143,7 +145,7 @@ export default function BillingReportTab() {
             </TableHeader>
             <TableBody>
               {filteredOrders.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="text-center h-24">No orders found for the selected filters.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="text-center h-24">No orders found for the selected filters.</TableCell></TableRow>
               ) : (
                 filteredOrders.map(order => (
                   <TableRow key={order.id}>
@@ -152,6 +154,7 @@ export default function BillingReportTab() {
                     <TableCell>{order.orderBookerName}</TableCell>
                     <TableCell>{order.shopName}</TableCell>
                     <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
+                    <TableCell className="text-right text-green-600">Rs. {(order.discountAmount || 0).toFixed(2)}</TableCell>
                     <TableCell className="text-right font-medium">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                     <TableCell className="text-right text-blue-600">Rs. {order.amountPaid.toFixed(2)}</TableCell>
                     <TableCell className="text-right text-red-600">Rs. {order.outstandingAmountForThisOrder.toFixed(2)}</TableCell>
@@ -163,6 +166,7 @@ export default function BillingReportTab() {
                 <TableRow className="bg-muted/50 font-bold">
                     <TableCell colSpan={4}>Total</TableCell>
                     <TableCell className="text-right">Rs. {summary.subtotal.toFixed(2)}</TableCell>
+                    <TableCell className="text-right text-green-600">Rs. {summary.discount.toFixed(2)}</TableCell>
                     <TableCell className="text-right">Rs. {summary.totalAmount.toFixed(2)}</TableCell>
                     <TableCell className="text-right text-blue-600">Rs. {summary.amountPaid.toFixed(2)}</TableCell>
                     <TableCell className="text-right text-red-600">Rs. {summary.outstanding.toFixed(2)}</TableCell>
