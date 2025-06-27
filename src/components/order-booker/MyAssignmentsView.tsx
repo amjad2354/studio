@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { BookUser, Calendar, Landmark, MapPin, Loader2, Search } from 'lucide-react';
 import type { DailyAssignment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
-import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -24,11 +24,14 @@ export default function MyAssignmentsView() {
     try {
       const q = query(
         collection(db, "assignments"),
-        where("orderBookerId", "==", currentUser.uid),
-        orderBy("date", "desc")
+        where("orderBookerId", "==", currentUser.uid)
       );
       const querySnapshot = await getDocs(q);
       const fetchedAssignments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
+      
+      // Sort on the client to avoid needing a composite index
+      fetchedAssignments.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
       setAssignments(fetchedAssignments);
     } catch (error) {
       console.error("Error fetching assignments:", error);

@@ -14,8 +14,8 @@ import { Loader2, PlusCircle, Trash2, ShoppingCart } from 'lucide-react';
 import type { DailyAssignment, Shop, Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
-import { startOfDay, endOfDay } from 'date-fns';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { db } from '@/lib/firebase';
 import { processOrder } from '@/ai/flows/process-order-flow';
 
@@ -71,27 +71,34 @@ export default function NewOrderView() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const todayStart = startOfDay(new Date()).toISOString();
-      const todayEnd = endOfDay(new Date()).toISOString();
+      // Find today's assignment by filtering on the client side
+      const todayStart = startOfDay(new Date());
+      const todayEnd = endOfDay(new Date());
 
       const assignmentQuery = query(
         collection(db, "assignments"),
-        where("orderBookerId", "==", currentUser.uid),
-        where("date", ">=", todayStart), where("date", "<=", todayEnd),
-        limit(1)
+        where("orderBookerId", "==", currentUser.uid)
       );
       const assignmentSnap = await getDocs(assignmentQuery);
-      if (assignmentSnap.empty) {
+
+      const todaysAssignment = assignmentSnap.docs
+        .map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment))
+        .find(assgn => {
+          const assgnDate = new Date(assgn.date);
+          return isWithinInterval(assgnDate, { start: todayStart, end: todayEnd });
+        });
+
+      if (!todaysAssignment) {
         toast({ title: "No Assignment Found", description: "You do not have an active assignment for today. Please contact your administrator.", variant: "destructive" });
         setIsLoading(false);
         return;
       }
-      const currentAssignment = { id: assignmentSnap.docs[0].id, ...assignmentSnap.docs[0].data() } as DailyAssignment;
-      setAssignment(currentAssignment);
+
+      setAssignment(todaysAssignment);
 
       const [shopsSnap, productsSnap] = await Promise.all([
-        getDocs(query(collection(db, "shops"), where("areaId", "==", currentAssignment.areaId))),
-        getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentAssignment.storeId)))
+        getDocs(query(collection(db, "shops"), where("areaId", "==", todaysAssignment.areaId))),
+        getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId)))
       ]);
       setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
       setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
