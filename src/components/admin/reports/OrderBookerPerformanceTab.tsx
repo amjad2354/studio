@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -14,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { format, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useAuth } from '@/hooks/useAuth';
 
 interface PerformanceData {
     bookerId: string;
@@ -29,11 +31,13 @@ export default function OrderBookerPerformanceTab() {
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { currentUser } = useAuth();
 
   const [date, setDate] = useState<Date | undefined>(new Date());
 
   useEffect(() => {
     const fetchProducts = async () => {
+        if (!currentUser) return;
         try {
             const productsSnapshot = await getDocs(collection(db, "products"));
             setProducts(productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
@@ -42,10 +46,10 @@ export default function OrderBookerPerformanceTab() {
         }
     }
     fetchProducts();
-  }, [toast]);
+  }, [toast, currentUser]);
 
   useEffect(() => {
-    if (!date) return;
+    if (!date || !currentUser) return;
     const fetchOrdersForDate = async () => {
       setIsLoading(true);
       try {
@@ -66,7 +70,7 @@ export default function OrderBookerPerformanceTab() {
       setIsLoading(false);
     };
     fetchOrdersForDate();
-  }, [date, toast]);
+  }, [date, toast, currentUser]);
   
   const performanceData = useMemo((): PerformanceData[] => {
     if (orders.length === 0 || products.length === 0) return [];

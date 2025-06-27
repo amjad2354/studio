@@ -22,6 +22,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
+import { useAuth } from '@/hooks/useAuth';
 
 export default function AllOrdersView() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -31,6 +32,7 @@ export default function AllOrdersView() {
   const { toast } = useToast();
   const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+  const { currentUser } = useAuth();
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
@@ -42,6 +44,7 @@ export default function AllOrdersView() {
 
   useEffect(() => {
     const fetchOrders = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const ordersQuery = query(collection(db, "orders"), orderBy("date", "desc"));
@@ -63,7 +66,7 @@ export default function AllOrdersView() {
       setIsLoading(false);
     };
     fetchOrders();
-  }, [toast]);
+  }, [toast, currentUser]);
   
   const filteredOrders = orders.filter(order => {
     const orderDate = new Date(order.date);

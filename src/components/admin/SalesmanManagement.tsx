@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Textarea } from '../ui/textarea';
+import { useAuth } from '@/hooks/useAuth';
 
 const initialFormData: Omit<Salesman, 'id'> = {
     name: "",
@@ -30,8 +31,10 @@ export default function SalesmanManagement() {
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
   const [searchTerm, setSearchTerm] = useState('');
+  const { currentUser } = useAuth();
 
   const fetchData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
     try {
         const salesmenSnapshot = await getDocs(collection(db, "salesmen"));
@@ -42,7 +45,7 @@ export default function SalesmanManagement() {
       toast({ title: "Error", description: "Could not fetch salesmen.", variant: "destructive" });
     }
     setIsLoading(false);
-  }, [toast]);
+  }, [toast, currentUser]);
 
   useEffect(() => {
     fetchData();

@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/useAuth';
 
 const initialFormData = { name: "" };
 
@@ -23,9 +25,11 @@ export default function AreaManagement() {
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
   const [searchTerm, setSearchTerm] = useState('');
+  const { currentUser } = useAuth();
 
   useEffect(() => {
     const fetchAreas = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const areasCollection = collection(db, "areas");
@@ -39,7 +43,7 @@ export default function AreaManagement() {
       setIsLoading(false);
     };
     fetchAreas();
-  }, [toast]);
+  }, [toast, currentUser]);
 
   const filteredAreas = areas.filter(area =>
     area.name.toLowerCase().includes(searchTerm.toLowerCase())

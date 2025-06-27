@@ -18,12 +18,14 @@ import { Calendar } from "@/components/ui/calendar";
 import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
+import { useAuth } from '@/hooks/useAuth';
 
 export default function OrderReportTab() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { currentUser } = useAuth();
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
@@ -32,6 +34,7 @@ export default function OrderReportTab() {
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const ordersQuery = query(collection(db, "orders"), orderBy("date", "desc"));
@@ -50,7 +53,7 @@ export default function OrderReportTab() {
       setIsLoading(false);
     };
     fetchData();
-  }, [toast]);
+  }, [toast, currentUser]);
   
   const filteredOrders = orders.filter(order => {
     const orderDate = new Date(order.date);

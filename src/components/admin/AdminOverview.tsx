@@ -8,6 +8,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { PendingSignup, Store } from '@/types';
 import PendingApprovals from './PendingApprovals';
+import { useAuth } from '@/hooks/useAuth';
 
 interface OverviewStats {
   products: number;
@@ -54,8 +55,13 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   const [availableStores, setAvailableStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { currentUser } = useAuth();
 
   const fetchStats = useCallback(async () => {
+    if (!currentUser) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const productsSnapPromise = getCountFromServer(collection(db, "products"));
@@ -122,7 +128,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
       toast({ title: "Error", description: "Could not fetch overview statistics.", variant: "destructive" });
     }
     setIsLoading(false);
-  }, [toast]);
+  }, [toast, currentUser]);
 
 
   useEffect(() => {

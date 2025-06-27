@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/useAuth';
 
 const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = { 
   name: "", 
@@ -33,9 +34,11 @@ export default function ShopManagement() {
   const [editingShop, setEditingShop] = useState<Shop | null>(null);
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
+  const { currentUser } = useAuth();
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const shopsSnapshot = await getDocs(collection(db, "shops"));
@@ -51,7 +54,7 @@ export default function ShopManagement() {
       setIsLoading(false);
     };
     fetchData();
-  }, [toast]);
+  }, [toast, currentUser]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type } = e.target;

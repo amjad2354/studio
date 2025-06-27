@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/useAuth';
 
 interface PaymentSummary {
   totalPaidFromOrders: number;
@@ -24,9 +25,11 @@ export default function PaymentReportTab() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
+  const { currentUser } = useAuth();
 
   useEffect(() => {
     const fetchDataAndCalculateSummary = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const ordersSnapshot = await getDocs(collection(db, "orders"));
@@ -66,7 +69,7 @@ export default function PaymentReportTab() {
       setIsLoading(false);
     };
     fetchDataAndCalculateSummary();
-  }, [toast]);
+  }, [toast, currentUser]);
   
   const handleDownloadPdf = () => {
     const input = document.getElementById('payment-report-card');

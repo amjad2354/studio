@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { collection, getDocs, query, where } from 'firebase/firestore';
-import { endOfDay, startOfDay } from 'date-fns';
+import { endOfDay, startOfDay, isWithinInterval } from 'date-fns';
 import { db } from '@/lib/firebase';
 import type { Salesman, SalesmanAssignment, Order, ReturnedItem, Product } from '@/types';
 import { Loader2, UserSquare, ArrowLeftRight, ShoppingBag, GitCommitVertical } from 'lucide-react';
@@ -37,6 +37,7 @@ export default function ReturnManagement() {
   const [returns, setReturns] = useState<ReturnData>({});
 
   const fetchInitialData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
     try {
       const [salesmenSnap, productsSnap] = await Promise.all([
@@ -49,14 +50,14 @@ export default function ReturnManagement() {
       toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
     }
     setIsLoading(false);
-  }, [toast]);
+  }, [toast, currentUser]);
 
   useEffect(() => {
     fetchInitialData();
   }, [fetchInitialData]);
 
   useEffect(() => {
-    if (!selectedSalesmanId) {
+    if (!selectedSalesmanId || !currentUser) {
       setAssignments([]);
       return;
     }
@@ -81,7 +82,7 @@ export default function ReturnManagement() {
       setIsLoading(false);
     };
     fetchAssignments();
-  }, [selectedSalesmanId, toast]);
+  }, [selectedSalesmanId, toast, currentUser]);
 
   const handleOpenReturnDialog = async (assignment: SalesmanAssignment) => {
     setSelectedAssignment(assignment);
@@ -102,7 +103,7 @@ export default function ReturnManagement() {
         .map(doc => ({ id: doc.id, ...doc.data() } as Order))
         .filter(order => {
             const orderDate = new Date(order.date);
-            return orderDate >= startDate && orderDate <= endDate;
+            return isWithinInterval(orderDate, { start: startDate, end: endDate });
         });
 
       setOrdersForAssignment(filteredOrders);
@@ -345,5 +346,3 @@ export default function ReturnManagement() {
     </Card>
   );
 }
-
-    

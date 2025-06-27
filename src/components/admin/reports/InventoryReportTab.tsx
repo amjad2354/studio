@@ -13,18 +13,21 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function InventoryReportTab() {
   const [products, setProducts] = useState<Product[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { currentUser } = useAuth();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStore, setSelectedStore] = useState('all');
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const productsQuery = query(collection(db, "products"), orderBy("name"));
@@ -43,7 +46,7 @@ export default function InventoryReportTab() {
       setIsLoading(false);
     };
     fetchData();
-  }, [toast]);
+  }, [toast, currentUser]);
 
   const filteredProducts = products.filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||

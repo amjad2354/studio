@@ -14,13 +14,14 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { format, isValid, startOfDay, endOfDay } from "date-fns";
+import { format, isValid, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import { cn } from "@/lib/utils";
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, Timestamp, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import html2canvas from 'html2canvas';
+import { useAuth } from '@/hooks/useAuth';
 
 type ReportType = 'loadsheet' | 'billing';
 interface LoadsheetData {
@@ -52,6 +53,7 @@ export default function DailyAssignmentManagement() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { currentUser } = useAuth();
 
   // State for Order Booker Assignment Dialog
   const [isBookerDialogOpen, setIsBookerDialogOpen] = useState(false);
@@ -84,6 +86,7 @@ export default function DailyAssignmentManagement() {
 
 
   const fetchData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
     try {
       const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap] = await Promise.all([
@@ -109,7 +112,7 @@ export default function DailyAssignmentManagement() {
       toast({ title: "Error", description: "Could not fetch initial data.", variant: "destructive" });
     }
     setIsLoading(false);
-  }, [toast]);
+  }, [toast, currentUser]);
 
   useEffect(() => {
     fetchData();
@@ -266,7 +269,7 @@ export default function DailyAssignmentManagement() {
             .map(d => d.data() as Order)
             .filter(order => {
                 const orderDate = new Date(order.date);
-                return orderDate >= startDate && orderDate <= endDate;
+                return isWithinInterval(orderDate, { start: startDate, end: endDate });
             });
 
         if (relevantOrders.length === 0) {
@@ -581,5 +584,3 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
-
-    

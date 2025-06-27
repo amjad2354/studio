@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -16,18 +17,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
+import { useAuth } from '@/hooks/useAuth';
 
 export default function BillingReportTab() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { currentUser } = useAuth();
 
   const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
   const [date, setDate] = useState<DateRange | undefined>({ from: startOfDay(new Date()), to: endOfDay(new Date()) });
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const [ordersSnapshot, usersSnapshot] = await Promise.all([
@@ -43,7 +47,7 @@ export default function BillingReportTab() {
       setIsLoading(false);
     };
     fetchData();
-  }, [toast]);
+  }, [toast, currentUser]);
 
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {

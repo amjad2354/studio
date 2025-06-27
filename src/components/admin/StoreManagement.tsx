@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/useAuth';
 
 const initialFormData = { name: "", location: "" };
 
@@ -23,9 +24,11 @@ export default function StoreManagement() {
   const [editingStore, setEditingStore] = useState<Store | null>(null);
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
+  const { currentUser } = useAuth();
 
   useEffect(() => {
     const fetchStores = async () => {
+      if (!currentUser) return;
       setIsLoading(true);
       try {
         const storesCollection = collection(db, "stores");
@@ -39,7 +42,7 @@ export default function StoreManagement() {
       setIsLoading(false);
     };
     fetchStores();
-  }, [toast]);
+  }, [toast, currentUser]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;

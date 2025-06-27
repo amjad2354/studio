@@ -62,6 +62,7 @@ export default function PaymentManagement() {
   });
 
   const fetchData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
     try {
       const [shopsSnap, paymentsSnap, ordersSnap, vouchersSnap] = await Promise.all([
@@ -79,7 +80,7 @@ export default function PaymentManagement() {
       toast({ title: 'Error', description: 'Failed to fetch financial data.', variant: 'destructive' });
     }
     setIsLoading(false);
-  }, [toast]);
+  }, [toast, currentUser]);
 
   useEffect(() => {
     fetchData();
