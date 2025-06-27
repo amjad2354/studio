@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -12,7 +11,6 @@ import { useAuth } from '@/hooks/useAuth';
 
 interface OverviewStats {
   products: number;
-  users: number;
   salesmen: number;
   shops: number;
   stores: number;
@@ -42,7 +40,6 @@ const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: s
 export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   const [stats, setStats] = useState<OverviewStats>({
     products: 0,
-    users: 0,
     salesmen: 0,
     shops: 0,
     stores: 0,
@@ -65,7 +62,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
     setIsLoading(true);
     try {
       const productsSnapPromise = getCountFromServer(collection(db, "products"));
-      const usersSnapPromise = getCountFromServer(collection(db, "users"));
       const salesmenSnapPromise = getCountFromServer(collection(db, "salesmen"));
       const shopsSnapPromise = getCountFromServer(collection(db, "shops"));
       const storesSnapPromise = getDocs(collection(db, "stores"));
@@ -96,10 +92,10 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
       const ordersMonthSnapPromise = getDocs(ordersMonthQuery);
 
       const [
-        productsCount, usersCount, salesmenCount, shopsCount, storesSnap, areasCount, 
+        productsCount, salesmenCount, shopsCount, storesSnap, areasCount, 
         assignmentsCount, pendingSignupsSnap, ordersTodaySnap, ordersMonthSnap
       ] = await Promise.all([
-        productsSnapPromise, usersSnapPromise, salesmenSnapPromise, shopsSnapPromise, storesSnapPromise, areasSnapPromise,
+        productsSnapPromise, salesmenSnapPromise, shopsSnapPromise, storesSnapPromise, areasSnapPromise,
         assignmentsSnapPromise, pendingSignupsSnapPromise, ordersTodaySnapPromise, ordersMonthSnapPromise
       ]);
 
@@ -113,7 +109,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
 
       setStats({
         products: productsCount.data().count,
-        users: usersCount.data().count,
         salesmen: salesmenCount.data().count,
         shops: shopsCount.data().count,
         stores: storesSnap.size,
@@ -162,7 +157,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
-              <StatCard title="Managed Users" value={stats.users} icon={Users} description="Admin & order booker accounts" onClick={() => setActiveView('users')} />
               <StatCard title="Total Salesmen" value={stats.salesmen} icon={UserSquare} description="Field staff for deliveries" onClick={() => setActiveView('salesmen')} />
               <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving orders" onClick={() => setActiveView('shops')} />
               <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />

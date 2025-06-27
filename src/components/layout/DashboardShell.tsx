@@ -16,7 +16,6 @@ interface DashboardShellProps {
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'products', label: 'Products', icon: Package },
-  { id: 'users', label: 'Users', icon: Users },
   { id: 'salesmen', label: 'Salesmen', icon: UserSquare },
   { id: 'shops', label: 'Shops', icon: ShoppingCart },
   { id: 'stores', label: 'Stores', icon: Landmark },
@@ -29,13 +28,7 @@ const adminNavItems = [
   { id: 'performance', label: 'Performance', icon: TrendingUp },
 ];
 
-const orderBookerNavItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'newOrder', label: 'New Order', icon: ShoppingBag },
-  { id: 'myAreas', label: 'My Areas', icon: MapPin },
-  { id: 'addShop', label: 'Add New Shop', icon: StoreIcon },
-  { id: 'myOrders', label: 'My Orders', icon: FileText },
-];
+const orderBookerNavItems: { id: string; label: string; icon: React.ElementType; }[] = [];
 
 
 export default function DashboardShell({ children, activeView, setActiveView }: DashboardShellProps) {

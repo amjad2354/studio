@@ -8,7 +8,7 @@ import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2,
 import type { Order, UserProfile, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
-import OrderBillView from '@/components/distributor/OrderBillView';
+import OrderBillView from '@/components/shared/OrderBillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';

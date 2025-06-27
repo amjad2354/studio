@@ -4,9 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import LoginPage from '@/components/auth/LoginPage';
 import AdminDashboard from '@/components/admin/AdminDashboard';
-import OrderBookerDashboard from '@/components/distributor/DistributorDashboard';
 import DashboardShell from '@/components/layout/DashboardShell';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Ban } from 'lucide-react';
 
 export default function HomePage() {
   const { currentUser, loading } = useAuth();
@@ -34,7 +33,9 @@ export default function HomePage() {
   return (
     <DashboardShell activeView={activeView} setActiveView={setActiveView}>
       {currentUser.role === 'admin' && <AdminDashboard activeView={activeView} setActiveView={setActiveView} />}
-      {currentUser.role === 'order booker' && <OrderBookerDashboard activeView={activeView} setActiveView={setActiveView} />}
+      
+      {/* The Order Booker role no longer has a dedicated dashboard. A user with this role will see a blank screen. */}
+
       {currentUser.role === null && (
          <div className="flex flex-col items-center justify-center h-full p-8 text-center">
             <h2 className="text-2xl font-semibold mb-4">Role Not Assigned</h2>
