@@ -60,9 +60,8 @@ export default function NewOrderView() {
 
   const summary = useMemo(() => {
     const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
-    const discount = 0;
-    const totalAmount = subtotal - discount;
-    return { subtotal, discount, totalAmount };
+    const totalAmount = subtotal;
+    return { subtotal, totalAmount };
   }, [watchItems]);
 
   useEffect(() => {
@@ -201,7 +200,6 @@ export default function NewOrderView() {
             shopName: selectedShop.name,
             storeId: todaysAssignment.storeId,
             subtotal: summary.subtotal,
-            discount: summary.discount,
             totalAmount: summary.totalAmount,
             amountPaid: data.paymentType === 'full' ? summary.totalAmount : (data.amountPaid || 0),
         });
@@ -315,7 +313,6 @@ export default function NewOrderView() {
               </div>
               <div className="space-y-4">
                 <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className="text-green-600">- Rs. {summary.discount.toFixed(2)}</span></div>
                 <div className="flex justify-between items-center font-bold text-lg"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
                 {watchPaymentType === 'credit' && (
                     <div>

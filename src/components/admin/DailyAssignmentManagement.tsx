@@ -33,7 +33,6 @@ interface BillingData {
     orders: Order[];
     totals: {
         subtotal: number;
-        discount: number;
         totalAmount: number;
         amountPaid: number;
         outstanding: number;
@@ -310,12 +309,11 @@ export default function DailyAssignmentManagement() {
         } else if (type === 'billing') {
             const totals = relevantOrders.reduce((acc, order) => {
                 acc.subtotal += order.subtotal;
-                acc.discount += order.discount || 0;
                 acc.totalAmount += order.totalAmount;
                 acc.amountPaid += order.amountPaid || 0;
                 acc.outstanding += order.outstandingAmountForThisOrder || 0;
                 return acc;
-            }, { subtotal: 0, discount: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
+            }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
 
             setReportData({ type, data: { orders: relevantOrders, totals }, assignment });
         }
@@ -538,16 +536,15 @@ export default function DailyAssignmentManagement() {
 
                 {reportData.type === 'billing' && reportData.data.orders && (
                   <Table>
-                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Discount</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Paid</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Paid</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader>
                     <TableBody>
                        {(reportData.data.orders as Order[]).length === 0 ? (
-                          <TableRow><TableCell colSpan={7} className="text-center h-24">No billing data.</TableCell></TableRow>
+                          <TableRow><TableCell colSpan={6} className="text-center h-24">No billing data.</TableCell></TableRow>
                        ) : (reportData.data.orders as Order[]).map((order) => (
                         <TableRow key={order.id}>
                           <TableCell>{order.shopName}</TableCell>
                           <TableCell>{order.orderBookerName}</TableCell>
                           <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {(order.discount || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
@@ -558,7 +555,6 @@ export default function DailyAssignmentManagement() {
                       <TableRow className="font-bold bg-gray-100">
                           <TableCell colSpan={2} className="text-right">Grand Total</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {(reportData.data.totals.discount || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right font-extrabold">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>

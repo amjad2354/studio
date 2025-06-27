@@ -1,5 +1,4 @@
 
-
 export type UserRole = 'admin' | 'order booker';
 
 export interface UserProfile {
@@ -111,9 +110,6 @@ export interface Order {
   returnedItems?: ReturnedItem[];
   paymentType: 'full' | 'credit';
   subtotal: number;
-  discount: number;
-  discountType?: 'fixed' | 'percentage' | 'per_piece' | 'per_box';
-  discountValue?: number;
   totalAmount: number;
   amountPaid: number;
   outstandingAmountForThisOrder: number;
