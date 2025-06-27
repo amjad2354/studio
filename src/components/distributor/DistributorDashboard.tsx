@@ -4,7 +4,7 @@ import React from 'react';
 import OrderInterface from './OrderInterface';
 import MyAreasView from './MyAreasView';
 import MyOrdersLogView from './MyOrdersLogView';
-import OrderBookerOverview from './DistributorOverview'; // New Overview component
+import OrderBookerOverview from './DistributorOverview'; // The filename is DistributorOverview but component is OrderBookerOverview
 import AddShopView from './AddShopView';
 
 interface OrderBookerDashboardProps {
