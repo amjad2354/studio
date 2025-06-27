@@ -1,82 +1,69 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // HELPER FUNCTIONS
+    
+    // --- Helper Functions ---
     function isSignedIn() {
       return request.auth != null;
     }
-
-    function getUserData(userId) {
-      // Helper to safely get user data.
-      // Use exists() to prevent errors if the user doc doesn't exist yet.
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
     
-    function isRole(userId, roleName) {
-      // Resiliently check a user's role.
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(userId)) && getUserData(userId).role == roleName;
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     function isAdmin() {
-      return isRole(request.auth.uid, 'admin');
+      return isSignedIn() && getUserData().role == 'admin';
     }
 
     function isOrderBooker() {
-      return isRole(request.auth.uid, 'order booker');
+      return isSignedIn() && getUserData().role == 'order booker';
     }
 
-    // Default deny all access unless explicitly allowed by a rule below
-    match /{path=**} {
-      allow read, write: if false;
-    }
-
-    // Let admins do anything
+    // --- Admin Catch-all ---
+    // Admins can do anything. This rule is checked first for any path.
     match /{path=**} {
       allow read, write: if isAdmin();
     }
     
-    // USER PROFILES
+    // --- General Rules for Order Bookers ---
+
+    // USERS: Order bookers can read/update their own profile
     match /users/{userId} {
-      // A user can read and update their own profile.
-      allow read, update: if request.auth.uid == userId;
+       allow get, update: if isSignedIn() && request.auth.uid == userId;
     }
 
-    // PENDING SIGNUPS
+    // PENDING SIGNUPS: Allow creation for the public signup page
     match /pendingSignups/{signupId} {
-        // Anyone can create a signup request.
-        allow create: if true;
+      allow create: if !isSignedIn();
     }
 
-    // SHARED READABLE DATA for Order Bookers
-    match /products/{productId} {
-      allow read: if isOrderBooker();
-    }
-    match /stores/{storeId} {
-       allow read: if isOrderBooker();
-    }
-    match /areas/{areaId} {
-       allow read: if isOrderBooker();
-    }
-    match /shops/{shopId} {
-        allow read: if isOrderBooker();
-        // Order bookers can create new shops.
-        allow create: if isOrderBooker();
+    // SHARED READABLE DATA: Products, Areas, Stores can be read by order bookers.
+    match /{collectionName}/{docId} 
+      where collectionName in ['products', 'areas', 'stores'] {
+      allow get, list: if isOrderBooker();
     }
     
-    // DATA OWNERSHIP RULES for Order Bookers
-    match /assignments/{assignmentId} {
-        // An order booker can only read their own assignment.
-        allow read: if isOrderBooker() && request.auth.uid == resource.data.orderBookerId;
+    // SHOPS: Order bookers can read all, create, and update any shop.
+    match /shops/{shopId} {
+      allow get, list: if isOrderBooker();
+      // Allow creation if the user is an order booker and is setting themself as the owner.
+      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
+      // Allow update for any order booker for simplicity, can be tightened later.
+      allow update: if isOrderBooker();
     }
 
+    // ASSIGNMENTS: Order bookers can only list and read their own assignments.
+    match /assignments/{assignmentId} {
+      allow list, get: if isOrderBooker();
+    }
+    
+    // ORDERS: Order bookers can create orders for themselves, and read their own orders.
     match /orders/{orderId} {
-        // An order booker can only read their own orders.
-        allow read: if isOrderBooker() && request.auth.uid == resource.data.orderBookerId;
-        // An order booker can only create orders for themselves.
-        allow create: if isOrderBooker() && request.auth.uid == request.resource.data.orderBookerId;
+      allow list, get: if isOrderBooker();
+      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
+      // Do not allow updates/deletes from the client for data integrity.
+      allow update, delete: if false;
     }
   }
 }

@@ -1,0 +1,257 @@
+"use client";
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Loader2, PlusCircle, Trash2, ShoppingCart } from 'lucide-react';
+import type { DailyAssignment, Shop, Product } from '@/types';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
+import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { startOfDay, endOfDay } from 'date-fns';
+import { db } from '@/lib/firebase';
+import { processOrder } from '@/ai/flows/process-order-flow';
+
+const orderItemSchema = z.object({
+  productId: z.string().min(1),
+  productName: z.string(),
+  pricingUnit: z.enum(['piece', 'box']),
+  quantity: z.coerce.number().int().positive(),
+  unitPrice: z.number(),
+  totalPrice: z.number(),
+});
+
+const newOrderSchema = z.object({
+  shopId: z.string().min(1, "Please select a shop."),
+  items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
+  paymentType: z.enum(['full', 'credit']),
+  amountPaid: z.coerce.number().min(0).optional(),
+});
+type NewOrderFormValues = z.infer<typeof newOrderSchema>;
+
+export default function NewOrderView() {
+  const { currentUser } = useAuth();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+
+  const form = useForm<NewOrderFormValues>({
+    resolver: zodResolver(newOrderSchema),
+    defaultValues: { shopId: '', items: [], paymentType: 'full', amountPaid: 0 },
+  });
+  const { fields, append, remove, control, watch, setValue } = useFieldArray({ control: form.control, name: "items" });
+  const watchItems = watch('items');
+  const watchPaymentType = watch('paymentType');
+
+  const summary = useMemo(() => {
+    const subtotal = watchItems.reduce((acc, item) => acc + item.totalPrice, 0);
+    // Simple discount for now, can be expanded later.
+    const discount = 0;
+    const totalAmount = subtotal - discount;
+    return { subtotal, discount, totalAmount };
+  }, [watchItems]);
+
+  useEffect(() => {
+    if (watchPaymentType === 'full') {
+        setValue('amountPaid', summary.totalAmount);
+    }
+  }, [watchPaymentType, summary.totalAmount, setValue]);
+
+  const fetchInitialData = useCallback(async () => {
+    if (!currentUser) return;
+    setIsLoading(true);
+    try {
+      const todayStart = startOfDay(new Date()).toISOString();
+      const todayEnd = endOfDay(new Date()).toISOString();
+
+      const assignmentQuery = query(
+        collection(db, "assignments"),
+        where("orderBookerId", "==", currentUser.uid),
+        where("date", ">=", todayStart), where("date", "<=", todayEnd),
+        limit(1)
+      );
+      const assignmentSnap = await getDocs(assignmentQuery);
+      if (assignmentSnap.empty) {
+        toast({ title: "No Assignment Found", description: "You do not have an active assignment for today. Please contact your administrator.", variant: "destructive" });
+        setIsLoading(false);
+        return;
+      }
+      const currentAssignment = { id: assignmentSnap.docs[0].id, ...assignmentSnap.docs[0].data() } as DailyAssignment;
+      setAssignment(currentAssignment);
+
+      const [shopsSnap, productsSnap] = await Promise.all([
+        getDocs(query(collection(db, "shops"), where("areaId", "==", currentAssignment.areaId))),
+        getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentAssignment.storeId)))
+      ]);
+      setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+      setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+    } catch (error: any) {
+      console.error("Error fetching data for new order:", error);
+      toast({ title: "Error", description: `Could not fetch required data: ${error.message}`, variant: "destructive" });
+    }
+    setIsLoading(false);
+  }, [currentUser, toast]);
+
+  useEffect(() => {
+    fetchInitialData();
+  }, [fetchInitialData]);
+  
+  const handleAddProduct = () => {
+      if (products.length === 0) return;
+      const firstProduct = products[0];
+      append({
+          productId: firstProduct.id,
+          productName: firstProduct.name,
+          quantity: 1,
+          pricingUnit: 'piece',
+          unitPrice: firstProduct.pricePerPiece,
+          totalPrice: firstProduct.pricePerPiece
+      });
+  }
+
+  const handleProductChange = (index: number, productId: string) => {
+    const product = products.find(p => p.id === productId);
+    if (product) {
+        const currentItem = watch(`items.${index}`);
+        const newUnitPrice = currentItem.pricingUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
+        setValue(`items.${index}.productName`, product.name);
+        setValue(`items.${index}.productId`, product.id);
+        setValue(`items.${index}.unitPrice`, newUnitPrice);
+        setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
+    }
+  };
+
+  const handleUnitChange = (index: number, newUnit: 'piece' | 'box') => {
+      const currentItem = watch(`items.${index}`);
+      const product = products.find(p => p.id === currentItem.productId);
+      if(product) {
+          const newUnitPrice = newUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
+          setValue(`items.${index}.pricingUnit`, newUnit);
+          setValue(`items.${index}.unitPrice`, newUnitPrice);
+          setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
+      }
+  }
+
+  const handleQuantityChange = (index: number, quantity: number) => {
+      const currentItem = watch(`items.${index}`);
+      setValue(`items.${index}.quantity`, quantity);
+      setValue(`items.${index}.totalPrice`, currentItem.unitPrice * quantity);
+  }
+
+  const onSubmit = async (data: NewOrderFormValues) => {
+    if (!currentUser || !assignment) return;
+    setIsSubmitting(true);
+    try {
+        const selectedShop = shops.find(s => s.id === data.shopId);
+        if (!selectedShop) throw new Error("Shop not found");
+
+        await processOrder({
+            ...data,
+            orderBookerId: currentUser.uid,
+            orderBookerName: currentUser.displayName || '',
+            shopId: selectedShop.id,
+            shopName: selectedShop.name,
+            storeId: assignment.storeId,
+            subtotal: summary.subtotal,
+            discount: summary.discount,
+            totalAmount: summary.totalAmount,
+        });
+
+        toast({title: "Success", description: "Order has been created successfully."});
+        form.reset();
+    } catch (error: any) {
+        console.error("Order submission error:", error);
+        toast({ title: "Order Failed", description: error.message, variant: "destructive" });
+    }
+    setIsSubmitting(false);
+  }
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading order form...</p></div>;
+  }
+  if (!assignment) {
+    return <Card><CardContent className="p-6 text-center text-muted-foreground">You do not have an active assignment for today. The order form cannot be loaded.</CardContent></Card>;
+  }
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)}>
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-2xl font-headline flex items-center"><PlusCircle className="mr-2 h-6 w-6 text-primary" /> New Order</CardTitle>
+          <CardDescription>Create a new order for a shop in your assigned area: <strong>{assignment.areaName}</strong></CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div>
+            <Label htmlFor="shopId">Select Shop</Label>
+            <Controller name="shopId" control={form.control} render={({ field }) => (
+              <Select onValueChange={field.onChange} value={field.value}>
+                <SelectTrigger><SelectValue placeholder="Choose a shop..." /></SelectTrigger>
+                <SelectContent>{shops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+              </Select>
+            )} />
+            {form.formState.errors.shopId && <p className="text-sm text-destructive mt-1">{form.formState.errors.shopId.message}</p>}
+          </div>
+
+          <Card>
+            <CardHeader><CardTitle className="text-lg flex items-center justify-between">Order Items <Button type="button" size="sm" onClick={handleAddProduct}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button></CardTitle></CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Unit</TableHead><TableHead>Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {fields.map((field, index) => (
+                    <TableRow key={field.id}>
+                      <TableCell><Select value={field.productId} onValueChange={(v) => handleProductChange(index, v)}>{products.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</Select></TableCell>
+                      <TableCell><Select value={field.pricingUnit} onValueChange={(v) => handleUnitChange(index, v as any)}><SelectItem value="piece">Piece</SelectItem><SelectItem value="box">Box</SelectItem></Select></TableCell>
+                      <TableCell><Input type="number" value={field.quantity} onChange={e=>handleQuantityChange(index, parseInt(e.target.value))} min={1}/></TableCell>
+                      <TableCell className="text-right font-medium">Rs. {field.totalPrice.toFixed(2)}</TableCell>
+                      <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {form.formState.errors.items && <p className="text-sm text-destructive mt-2">{form.formState.errors.items.message || form.formState.errors.items.root?.message}</p>}
+            </CardContent>
+          </Card>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <Label>Payment Method</Label>
+              <Controller name="paymentType" control={control} render={({ field }) => (
+                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex gap-4 mt-2">
+                  <div className="flex items-center space-x-2"><RadioGroupItem value="full" id="full" /><Label htmlFor="full">Full Payment</Label></div>
+                  <div className="flex items-center space-x-2"><RadioGroupItem value="credit" id="credit" /><Label htmlFor="credit">Credit</Label></div>
+                </RadioGroup>
+              )} />
+            </div>
+            <div className="space-y-4">
+              <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className="text-green-600">- Rs. {summary.discount.toFixed(2)}</span></div>
+              <div className="flex justify-between items-center font-bold text-lg"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
+              {watchPaymentType === 'credit' && (
+                  <div>
+                      <Label htmlFor="amountPaid">Amount Paid Now</Label>
+                      <Input id="amountPaid" type="number" {...form.register('amountPaid')} placeholder="0.00" />
+                  </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter>
+          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? <><Loader2 className="mr-2 h-5 w-5 animate-spin"/> Processing...</> : <><ShoppingCart className="mr-2 h-5 w-5"/> Create Order</>}
+          </Button>
+        </CardFooter>
+      </Card>
+    </form>
+  );
+}

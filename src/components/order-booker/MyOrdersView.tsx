@@ -1,0 +1,156 @@
+
+"use client";
+import React, { useState, useEffect, useCallback } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { ShoppingBag, FileSearch, Printer, Loader2, Download } from 'lucide-react';
+import type { Order } from '@/types';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from "@/components/ui/badge";
+import OrderBillView from '@/components/shared/OrderBillView';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import { useAuth } from '@/hooks/useAuth';
+
+export default function MyOrdersView() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+  const { currentUser } = useAuth();
+  const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
+  const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+
+  const fetchOrders = useCallback(async () => {
+    if (!currentUser) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const q = query(
+        collection(db, "orders"), 
+        where("orderBookerId", "==", currentUser.uid),
+        orderBy("date", "desc")
+      );
+      const ordersSnapshot = await getDocs(q);
+      const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+      setOrders(fetchedOrders);
+    } catch (error) {
+      console.error("Error fetching orders:", error);
+      toast({ title: "Error", description: "Could not fetch your orders.", variant: "destructive" });
+    }
+    setIsLoading(false);
+  }, [currentUser, toast]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  const handleViewBill = (order: Order) => {
+    setSelectedOrderBill(order);
+    setIsBillDialogOpen(true);
+  };
+  
+  const handleDownloadPdf = () => {
+    if (!selectedOrderBill) return;
+    const input = document.getElementById(`bill-${selectedOrderBill.id}`);
+    if (input) {
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`Bill-${selectedOrderBill.orderId || selectedOrderBill.id}.pdf`);
+      });
+    }
+  };
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your orders...</p></div>;
+  }
+
+  return (
+    <>
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> My Orders</CardTitle>
+          <CardDescription>A history of all the orders you have placed.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {orders.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <FileSearch size={48} className="mx-auto mb-2" />
+              <p>You have not placed any orders yet.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Order ID</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Shop</TableHead>
+                    <TableHead className="text-right">Total Amount</TableHead>
+                    <TableHead className="text-center">Payment Type</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {orders.map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
+                      <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
+                      <TableCell>{order.shopName}</TableCell>
+                      <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant={order.paymentType === 'credit' ? 'destructive' : 'default'} className="capitalize">
+                          {order.paymentType}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="outline" size="sm" onClick={() => handleViewBill(order)}>
+                          <Printer className="mr-2 h-4 w-4" /> View Bill
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
+          </DialogHeader>
+          {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+          <DialogFooter className="gap-2 sm:justify-end no-print">
+            <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700">
+                <Download className="mr-2 h-4 w-4" /> Download PDF
+            </Button>
+            <Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90">
+              <Printer className="mr-2 h-4 w-4" /> Print Bill
+            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">Close</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

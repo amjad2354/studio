@@ -2,10 +2,10 @@
 import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
-import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, Settings, LogOut, ShoppingCart, Landmark, Route, Store as StoreIcon, ArrowLeft, UserSquare, ArrowLeftRight, CreditCard, TrendingUp } from 'lucide-react'; 
-import Link from 'next/link'; 
+import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset } from '@/components/ui/sidebar';
+import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
+import { ArrowLeft } from 'lucide-react';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -17,7 +17,7 @@ const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'products', label: 'Products', icon: Package },
   { id: 'salesmen', label: 'Salesmen', icon: UserSquare },
-  { id: 'shops', label: 'Shops', icon: ShoppingCart },
+  { id: 'shops', label: 'Shops', icon: ShoppingBag },
   { id: 'stores', label: 'Stores', icon: Landmark },
   { id: 'areas', label: 'Areas', icon: MapPin },
   { id: 'assignments', label: 'Daily Assignments', icon: Route },
@@ -28,11 +28,17 @@ const adminNavItems = [
   { id: 'performance', label: 'Performance', icon: TrendingUp },
 ];
 
-const orderBookerNavItems: { id: string; label: string; icon: React.ElementType; }[] = [];
+const orderBookerNavItems = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'new-order', label: 'New Order', icon: PlusCircle },
+  { id: 'my-shops', label: 'My Shops', icon: ShoppingBag },
+  { id: 'my-orders', label: 'My Orders', icon: FileText },
+  { id: 'my-assignments', label: 'My Assignments', icon: BookUser },
+];
 
 
 export default function DashboardShell({ children, activeView, setActiveView }: DashboardShellProps) {
-  const { currentUser, signOut } = useAuth();
+  const { currentUser } = useAuth();
 
   const navItems = currentUser?.role === 'admin' ? adminNavItems : orderBookerNavItems;
 
@@ -40,8 +46,6 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
     <SidebarProvider defaultOpen={true}>
       <Sidebar>
         <SidebarHeader className="p-4 flex items-center justify-between">
-          {/* SidebarTrigger is part of ui/sidebar, but header has its own too */}
-          {/* <SidebarTrigger className="md:hidden" /> */}
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
@@ -59,7 +63,6 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
             ))}
           </SidebarMenu>
         </SidebarContent>
-        {/* Optional SidebarFooter if needed */}
       </Sidebar>
       <SidebarInset className="flex flex-col">
         <AppHeader />

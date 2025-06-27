@@ -22,7 +22,8 @@ const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = {
   contactPerson: "",
   contactPhone: "",
   shopType: "",
-  areaId: ""
+  areaId: "",
+  orderBookerId: "",
 };
 
 export default function ShopManagement() {
@@ -73,18 +74,14 @@ export default function ShopManagement() {
       toast({ title: "Validation Error", description: "Name, location, and area are required.", variant: "destructive" });
       return;
     }
-    // Basic validation for new fields
-    if (!formData.contactPerson) {
-      toast({ title: "Validation Error", description: "Contact Person is required.", variant: "destructive" });
+    if (!formData.contactPerson || !formData.contactPhone || !formData.shopType) {
+      toast({ title: "Validation Error", description: "Contact person, phone, and shop type are required.", variant: "destructive" });
       return;
     }
-    if (!formData.contactPhone) {
-      toast({ title: "Validation Error", description: "Contact Phone is required.", variant: "destructive" });
-      return;
-    }
-     if (!formData.shopType) {
-      toast({ title: "Validation Error", description: "Shop Type is required.", variant: "destructive" });
-      return;
+
+    if (!currentUser) {
+        toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
+        return;
     }
 
     setIsSubmitting(true);
@@ -117,7 +114,8 @@ export default function ShopManagement() {
           shopType: formData.shopType,
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
-          orderBookerName: "Admin", // Indicates creator is an admin
+          orderBookerId: currentUser.uid,
+          orderBookerName: currentUser.displayName || "Admin",
         };
         const docRef = await addDoc(collection(db, "shops"), newShopData);
         setShops([...shops, { id: docRef.id, ...newShopData }]);
@@ -143,6 +141,7 @@ export default function ShopManagement() {
       contactPhone: shop.contactPhone || "",
       shopType: shop.shopType || "",
       areaId: shop.areaId || "",
+      orderBookerId: shop.orderBookerId,
     });
     setIsDialogOpen(true);
   };
