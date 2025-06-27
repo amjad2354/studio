@@ -4,7 +4,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
+    // Helper Functions
     function isLoggedIn() {
       return request.auth != null;
     }
@@ -13,85 +13,79 @@ service cloud.firestore {
       return request.auth.uid == userId;
     }
 
-    function getUserData() {
-      // Safely access the user's profile document.
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function getRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
 
     function isAdmin() {
-      // Safely check if the user has the 'admin' role.
-      // It's crucial to check for the document's existence first.
-      return isLoggedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'admin';
+      // Check if user document exists before trying to access role
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getRole() == 'admin';
     }
-
-    // --- Global Admin Override ---
-    // This single rule grants admins full read/write access to everything.
-    // This simplifies all subsequent rules.
+    
+    // Global Admin Access: Admins can do anything.
     match /{path=**} {
       allow read, write: if isAdmin();
     }
 
-    // --- Users Collection ---
-    // Users can read their own profile. Only admins can manage users.
+    // User Profiles
     match /users/{userId} {
-      allow get: if isLoggedIn() && isOwner(userId);
-      // Listing, creating, updating, or deleting users is an admin-only task.
-      allow list, write: if false; // Covered by admin override.
+      allow read, update: if isOwner(userId);
+      // Create is handled by admin approval flow, delete by admin global rule
     }
     
-    // --- Pending Signups ---
-    // Anyone can create a signup request. Only admins can see or delete them.
+    // Pending signups can be created by anyone, but only read/deleted by admins.
     match /pendingSignups/{signupId} {
-      allow create: if true;
-      allow read, write: if false; // Covered by admin override.
+        allow create: if !isLoggedIn();
+        allow read, delete: if isAdmin();
     }
 
-    // --- Shared "Master" Data ---
-    // Any logged-in user can read products, areas, stores, etc. to populate UI.
-    // Only admins can modify this master data.
-    match /(products|areas|stores|salesmen)/{docId} {
+    // Shared data readable by any logged-in user
+    match /products/{productId} {
       allow read: if isLoggedIn();
-      allow write: if false; // Covered by admin override.
+      allow write: if isAdmin();
+    }
+    match /stores/{storeId} {
+      allow read: if isLoggedIn();
+      allow write: if isAdmin();
+    }
+    match /areas/{areaId} {
+      allow read: if isLoggedIn();
+      allow write: if isAdmin();
+    }
+    match /salesmen/{salesmanId} {
+      allow read: if isLoggedIn();
+      allow write: if isAdmin();
     }
 
-    // --- Shops Collection ---
-    // Any logged-in user can read shops, and any logged-in user (e.g., an order booker) can create a new one.
-    // Only admins can modify or delete existing shops.
+    // Shops can be created by any logged-in user, but only modified by admins.
     match /shops/{shopId} {
-      allow read: if isLoggedIn();
-      allow create: if isLoggedIn();
-      allow update, delete: if false; // Covered by admin override.
+      allow read, create: if isLoggedIn();
+      allow update, delete: if isAdmin();
     }
 
-    // --- User-Specific Data: Assignments & Orders ---
-    // These collections rely on ownership. A user can only access their own documents.
-    // A 'list' query will succeed ONLY if it includes a `where('orderBookerId', '==', request.auth.uid)` clause.
-    // Any other list query will be denied because it will attempt to read documents the user doesn't own.
+    // Order bookers can only read their own assignments. Admins manage writes.
     match /assignments/{assignmentId} {
-        // The `get` rule ensures a user can only read a document if they are the owner.
-        // We MUST check for the existence of the `orderBookerId` field to prevent errors with malformed data.
-        allow get: if isLoggedIn() && 'orderBookerId' in resource.data && isOwner(resource.data.orderBookerId);
-        // A list query by an order booker is allowed as long as it filters by their own ID.
-        // The `get` rule will be implicitly checked for each document in the query result.
-        allow list: if isLoggedIn(); 
-        allow write: if false; // Covered by admin override.
+      allow read: if resource.data.orderBookerId == request.auth.uid;
+      allow write: if isAdmin();
     }
 
+    // Order bookers can create their own orders and read them. Admins manage updates.
     match /orders/{orderId} {
-        // Same `get` rule as assignments.
-        allow get: if isLoggedIn() && 'orderBookerId' in resource.data && isOwner(resource.data.orderBookerId);
-        // Same `list` rule as assignments.
-        allow list: if isLoggedIn();
-        // Allow creation if the orderBookerId in the new document matches the user's own UID.
-        allow create: if isLoggedIn() && 'orderBookerId' in request.resource.data && isOwner(request.resource.data.orderBookerId);
-        // Updates and deletes are admin-only.
-        allow update, delete: if false; // Covered by admin override.
+      allow read: if resource.data.orderBookerId == request.auth.uid;
+      allow create: if isLoggedIn() && request.resource.data.orderBookerId == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
     
-    // --- Admin-Only Data ---
-    // Only admins can interact with these collections.
-    match /(salesmanAssignments|vouchers|manualPayments)/{docId} {
-        allow read, write: if false; // Covered by admin override.
+    // Financial and operational documents are admin-only
+    match /salesmanAssignments/{assignmentId} {
+      allow read, write: if isAdmin();
     }
+    match /manualPayments/{paymentId} {
+      allow read, write: if isAdmin();
+    }
+    match /vouchers/{voucherId} {
+        allow read, write: if isAdmin();
+    }
+
   }
 }
