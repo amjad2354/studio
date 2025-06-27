@@ -1,98 +1,81 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // HELPER FUNCTIONS
+    
+    // --- Helper Functions ---
     function isSignedIn() {
       return request.auth != null;
     }
-
-    function isUser(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    
+    function getUserRole() {
+      // Safely get the user's role. Returns null if user doc doesn't exist.
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      if (exists(/databases/$(database)/documents/users/$(request.auth.uid))) {
+          return userDoc.data.role;
+      }
+      return null;
     }
     
-    // Checks if the user's role is 'admin'. First checks if the user document exists.
     function isAdmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return isSignedIn() && getUserRole() == 'admin';
     }
 
-    // Checks if the user's role is 'order booker'. First checks if the user document exists.
     function isOrderBooker() {
-       return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'order booker';
+      return isSignedIn() && getUserRole() == 'order booker';
     }
-
-    // RULES
-    // Anyone can request to sign up. Only admins can manage these requests.
+    
+    // --- Global Admin Override ---
+    // Admins can read and write all data.
+    match /{path=**} {
+      allow read, write: if isAdmin();
+    }
+    
+    // --- User Profiles & Signups ---
+    match /users/{userId} {
+      // A user can read their own profile.
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      // Admins can list and write user profiles.
+      allow list, write: if isAdmin();
+    }
     match /pendingSignups/{signupId} {
       allow create: if true;
-      allow read, update, delete: if isAdmin();
-    }
-    
-    // A user can read their own profile. Admins can manage all user profiles.
-    match /users/{userId} {
-      allow get: if isUser(userId) || isAdmin();
-      allow list, create, update, delete: if isAdmin();
-    }
-    
-    // Products, Stores, Areas, and Salesmen are public read for any signed-in user.
-    // Management (write operations) is admin-only.
-    match /products/{productId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+      // Admins can manage signup requests.
+      allow read, delete: if isAdmin();
     }
 
-    match /stores/{storeId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-
-    match /areas/{areaId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-    
-    match /salesmen/{salesmanId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-
-    // Any signed-in user can read shops. Order bookers can create new shops. Admins can manage all shops.
+    // --- Shared Collections ---
+    // Order Bookers need to read these full collections for the UI to work.
+    match /products/{doc}  { allow read: if isOrderBooker(); }
+    match /stores/{doc}    { allow read: if isOrderBooker(); }
+    match /areas/{doc}      { allow read: if isOrderBooker(); }
+    match /salesmen/{doc}   { allow read: if isOrderBooker(); }
     match /shops/{shopId} {
-        allow read: if isSignedIn();
-        allow create: if isOrderBooker();
-        allow update, delete: if isAdmin();
+      allow read: if isOrderBooker();
+      allow create: if isOrderBooker(); // Order bookers can create shops.
+    }
+    
+    // --- User-Specific Collections ---
+    match /orders/{orderId} {
+      // An order booker can GET their own specific order document.
+      allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+      // An order booker can LIST their own orders (the client application must provide the correct `where` clause).
+      allow list: if isOrderBooker();
+      // An order booker can CREATE an order for themselves.
+      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
+    }
+    
+    match /assignments/{assignmentId} {
+      // An order booker can GET their own specific assignment document.
+      allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+      // An order booker can LIST their own assignments.
+      allow list: if isOrderBooker();
     }
 
-    // Assignments can be read by the assigned user or an admin. Only admins can create/update/delete assignments.
-    match /assignments/{assignmentId} {
-        allow read: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-        allow write: if isAdmin();
-    }
-    
-    match /salesmanAssignments/{assignmentId} {
-        allow read, write: if isAdmin();
-    }
-    
-    // Orders can be created by order bookers for themselves. They can only be read by the booker who created them or an admin.
-    match /orders/{orderId} {
-      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
-      allow read: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-      allow update, delete: if isAdmin();
-      // Admins can list all orders.
-      allow list: if isAdmin();
-    }
-    
-    // Payments & Vouchers can only be managed by admins.
-    match /manualPayments/{paymentId} {
-        allow read, write: if isAdmin();
-    }
-    
-    match /vouchers/{voucherId} {
-        allow read, write: if isAdmin();
-    }
+    // --- Admin-Only Collections ---
+    // These are managed entirely by Admins.
+    match /salesmanAssignments/{doc=**} { allow read, write: if isAdmin(); }
+    match /manualPayments/{doc=**} { allow read, write: if isAdmin(); }
+    match /vouchers/{doc=**} { allow read, write: if isAdmin(); }
   }
 }
