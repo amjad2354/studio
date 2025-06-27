@@ -2,12 +2,12 @@
 
 ## Core Features:
 
-- Centralized Dashboard: Interactive dashboard displaying store locations, product availability, distributor assignments, and shop details.
-- Distributor Delivery Interface: Allows distributors to view products in a selected store, input delivered quantities for each shop, and automatically calculate amounts due. The interface should offer two payment choices: full payment or on credit, with options to add more shops to their client list
-- Inventory & Outstanding Amount Tracking: A tool that uses reasoning to monitor changes in the delivery details, stores inventory level in real-time to calculate total available inventory and current distributor outstanding amounts.
+- Centralized Dashboard: Interactive dashboard displaying store locations, product availability, order booker assignments, and shop details.
+- order booker Interface: Allows order bookers to view products in a selected store, input delivered quantities for each shop, and automatically calculate amounts due. The interface should offer two payment choices: full payment or on credit, with options to add more shops to their client list
+- Inventory & Outstanding Amount Tracking: A tool that uses reasoning to monitor changes in the delivery details, stores inventory level in real-time to calculate total available inventory and current order booker outstanding amounts.
 - Automated Billing: Automatic bill generation including shop details, product quantities, pricing, and payment status. Options to save as PDF.
-- Daily Area Assignment: Allows admin to assign area to distributors on daily bases.
-- Role-Based Login: Login features for admins and distributors including password reset functionality and user role-based permission
+- Daily Area Assignment: Allows admin to assign area to order bookers on daily bases.
+- Role-Based Login: Login features for admins and order booker including password reset functionality and user role-based permission
 
 ## Style Guidelines:
 

@@ -14,11 +14,6 @@ export interface UserProfile {
   assignedAreaNames?: string[];
 }
 
-export interface OrderBooker extends UserProfile {
-  // Inherits from UserProfile, role will be 'order booker'
-}
-
-
 export interface Product {
   id: string;
   name: string;

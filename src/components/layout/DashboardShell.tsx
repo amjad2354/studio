@@ -34,6 +34,7 @@ const orderBookerNavItems = [
   { id: 'new-order', label: 'New Order', icon: PlusCircle },
   { id: 'my-shops', label: 'My Shops', icon: ShoppingBag },
   { id: 'my-orders', label: 'My Orders', icon: FileText },
+  { id: 'my-assignments', label: 'My Assignments', icon: BookUser },
 ];
 
 

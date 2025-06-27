@@ -24,8 +24,6 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
         return <MyShopsView />;
       case 'my-orders':
         return <MyOrdersView />;
-      // The 'my-assignments' view is no longer directly used in the main workflow
-      // but is kept for historical reference if needed.
       case 'my-assignments':
         return <MyAssignmentsView />;
       default:
