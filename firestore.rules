@@ -3,85 +3,86 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
+    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Safely checks if the user has a specific role.
-    function isRole(role) {
-      // `exists` is crucial for preventing errors on new user creation.
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-                         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    function isUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    function getUserRole() {
+      // Safe check for document existence before accessing data
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : '';
     }
 
     function isAdmin() {
-      return isRole('admin');
+      return getUserRole() == 'admin';
     }
-
-    function isOrderBooker() {
-      return isRole('order booker');
+    
+    // A privileged user is an admin or an order booker
+    function isPrivileged() {
+        let role = getUserRole();
+        return role == 'admin' || role == 'order booker';
     }
 
     // --- Rules ---
 
-    // Admins can read and write all data.
-    // This rule is a broad override for simplicity and power for admins.
-    match /{path=**} {
-      allow read, write: if isAdmin();
-    }
-
-    // Users: Can read their own profile.
+    // User Management (Admin Only)
     match /users/{userId} {
-      allow get: if isSignedIn() && request.auth.uid == userId;
-    }
-    
-    // Pending Signups: Anyone can create a request.
-    match /pendingSignups/{signupId} {
-      allow create: if true;
+      allow read: if isUser(userId) || isAdmin();
+      allow list, write: if isAdmin();
     }
 
-    // Shops: Order bookers can read all shops and create shops for themselves.
-    // They can also update ONLY the outstanding amount during an order transaction.
-    match /shops/{shopId} {
-      allow get: if isOrderBooker();
-      allow list: if isOrderBooker();
-      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
-      allow update: if isOrderBooker()
-                      // This allows the transaction to update the balance.
-                      && request.resource.data.keys().diff(resource.data.keys()).hasOnly(['outstandingAmount']);
+    match /pendingSignups/{signupId} {
+      allow create: if !isSignedIn(); // Anyone can request
+      allow read, delete: if isAdmin();
     }
-    
-    // Products: Order bookers can read all products.
-    // They can also update ONLY the stock during an order transaction.
+
+    // Core Data Collections (Privileged Access)
     match /products/{productId} {
-      allow get: if isOrderBooker();
-      allow list: if isOrderBooker();
-      allow update: if isOrderBooker()
-                      // This allows the transaction to update the stock.
-                      && request.resource.data.keys().diff(resource.data.keys()).hasOnly(['currentStock']);
+      allow read: if isSignedIn();
+      allow write: if isPrivileged();
     }
-    
-    // Orders: Order bookers can create orders for themselves and read their own orders.
-    match /orders/{orderId} {
-      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
-      allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
-      allow list: if isOrderBooker(); // Client-side query must enforce the ownership.
-    }
-    
-    // Read-only for Order Bookers
-    match /areas/{areaId} {
-      allow read: if isOrderBooker();
-    }
+
     match /stores/{storeId} {
-      allow read: if isOrderBooker();
-    }
-    match /assignments/{assignmentId} {
-        allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
-        allow list: if isOrderBooker();
+      allow read: if isSignedIn();
+      allow write: if isPrivileged();
     }
     
-    // The admin rule `match /{path=**}` already covers other collections.
-    // No more rules are needed below this line for the current requirements.
+    match /areas/{areaId} {
+      allow read: if isSignedIn();
+      allow write: if isPrivileged();
+    }
+
+    match /shops/{shopId} {
+      allow read: if isSignedIn();
+      allow write: if isPrivileged();
+    }
+    
+    match /orders/{orderId} {
+      allow read, write: if isPrivileged();
+    }
+    
+    match /assignments/{assignmentId} {
+      allow read, write: if isPrivileged();
+    }
+    
+    match /salesmanAssignments/{assignmentId} {
+      allow read, write: if isPrivileged();
+    }
+
+    match /salesmen/{salesmanId} {
+      allow read, write: if isPrivileged();
+    }
+    
+    match /manualPayments/{paymentId} {
+      allow read, write: if isPrivileged();
+    }
+
+    match /vouchers/{voucherId} {
+      allow read, write: if isPrivileged();
+    }
   }
 }
