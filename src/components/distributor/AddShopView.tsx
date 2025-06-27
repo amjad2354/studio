@@ -52,6 +52,7 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
 
   useEffect(() => {
     const fetchAreas = async () => {
+      if (!currentUser) return; // Authentication guard
       setIsLoadingAreas(true);
       try {
         const areasSnapshot = await getDocs(collection(db, "areas"));
@@ -64,7 +65,7 @@ export default function AddShopView({ setActiveView }: AddShopViewProps) {
       setIsLoadingAreas(false);
     };
     fetchAreas();
-  }, [toast]);
+  }, [toast, currentUser]);
 
   const onSubmit: SubmitHandler<ShopFormValues> = async (data) => {
     if (!currentUser) {
