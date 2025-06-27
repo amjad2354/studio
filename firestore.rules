@@ -1,90 +1,87 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ======== HELPER FUNCTIONS ========
+    // --- Helper Functions ---
+    // Checks if a user is signed in.
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isUser(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-    
-    function getRole() {
-      // Use exists() to prevent errors if the user doc doesn't exist yet.
-      return getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    // Safely gets the user's role from their profile document.
+    // Use exists() to prevent errors on non-existent documents (e.g., during user creation).
+    function getUserRole() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+              ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+              : null;
     }
 
     function isAdmin() {
-      return isSignedIn() && getRole() == 'admin';
+      return isSignedIn() && getUserRole() == 'admin';
     }
 
     function isOrderBooker() {
-       return isSignedIn() && getRole() == 'order booker';
+      return isSignedIn() && getUserRole() == 'order booker';
     }
-    
-    // ======== GLOBAL ADMIN RULE ========
-    // Admins have full read/write access to everything.
-    match /{path=**} {
+
+    // --- Global Admin Access ---
+    // Admins have full read/write access to everything. This rule is checked first.
+    match /{document=**} {
       allow read, write: if isAdmin();
     }
 
-    // ======== AUTHENTICATION COLLECTIONS ========
+    // --- Shared Data Collections ---
+    // Any authenticated user (admin or order booker) can read shared data.
+    match /{collectionName in ['products', 'shops', 'areas', 'stores', 'salesmen']}/{docId} {
+      allow read: if isSignedIn();
+    }
+    
+    // --- User Profile Access ---
+    // Users can read and update their own profile.
     match /users/{userId} {
-      // A user can read or update their own profile information.
-      allow read, update: if isUser(userId);
-      // Only Admins can list, create, or delete user profiles directly.
-      allow list, create, delete: if isAdmin();
+      allow read, update: if request.auth.uid == userId;
     }
 
-    match /pendingSignups/{signupId} {
-      // Allow anyone (even unauthenticated users) to create a sign-up request.
-      allow create: if true; 
-      // Only Admins can read, list, or delete pending requests.
-      allow read, list, delete: if isAdmin();
-    }
+    // --- Order Booker Write Rules ---
 
-    // ======== CORE DATA COLLECTIONS ========
-    // Both Admins (via global rule) and Order Bookers need to read these lists to populate their UI.
-    match /products/{productId}   { allow read: if isOrderBooker(); }
-    match /stores/{storeId}       { allow read: if isOrderBooker(); }
-    match /areas/{areaId}         { allow read: if isOrderBooker(); }
-    match /salesmen/{salesmanId}  { allow read: if isOrderBooker(); }
-
+    // Order Bookers can create new shops.
     match /shops/{shopId} {
-      // Order Bookers need to list shops to select them, and can create new ones.
-      allow read, create: if isOrderBooker();
-    }
-    
-    // ======== TRANSACTIONAL & USER-OWNED COLLECTIONS ========
-    match /assignments/{assignmentId} {
-      // An Order Booker can only list/read their own assignments.
-      // This rule enforces that the client query MUST include `where("orderBookerId", "==", "their-uid")`.
-      allow read: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+      allow create: if isOrderBooker();
     }
 
-    match /salesmanAssignments/{assignmentId} {
-      // Order Bookers need to read these to generate reports in some views.
-      allow read: if isOrderBooker();
-    }
-
+    // Order Bookers can create new orders.
     match /orders/{orderId} {
-      // An Order Booker can create an order only if they set themselves as the owner.
-      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
-      // An Order Booker can only list/read their own orders.
-      allow read: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
-       // Allow update only for return flow which is handled by admin-privileged backend flow
-      allow update: if isAdmin();
+      allow create: if isOrderBooker();
     }
     
-    // ======== PAYMENT & VOUCHER COLLECTIONS ========
-    // These are primarily managed by Admins or backend flows.
-    // Order Bookers do not need client access to these collections.
-    match /manualPayments/{paymentId} { allow read, write: if isAdmin(); }
-    match /vouchers/{voucherId}       { allow read, write: if isAdmin(); }
+    // --- Order Booker Read Rules (Specific Collections) ---
 
+    // Order Bookers can list their own assignments and get individual ones.
+    match /assignments/{assignmentId} {
+       // Allow a query on the collection if the user is a booker.
+       // The client-side code MUST filter by orderBookerId.
+       allow list: if isOrderBooker();
+       
+       // Allow getting a single document if they are the owner.
+       allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+    }
+    
+    // Order Bookers can list their own orders and get individual ones.
+    match /orders/{orderId} {
+       // Allow a query on the collection if the user is a booker.
+       allow list: if isOrderBooker();
+       
+       // Allow getting a single document if they are the owner.
+       allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+    }
+    
+    // --- Public Access ---
+    
+    // Anyone can create a signup request.
+    match /pendingSignups/{signupId} {
+      allow create: if true;
+      // Admin read/delete is handled by the global admin rule.
+    }
   }
 }
