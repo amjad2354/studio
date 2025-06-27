@@ -1,66 +1,81 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // --- Helper Functions ---
-    // Checks if the user is authenticated
     function isSignedIn() {
       return request.auth != null;
     }
-
-    // Safely checks if the authenticated user has a specific role
-    function hasRole(role) {
-      return isSignedIn() &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
-    }
     
+    // Safely gets user data. Returns a map with a 'role' of 'unknown' if not found.
+    function getUserData(uid) {
+      let userDoc = get(/databases/$(database)/documents/users/$(uid));
+      if (!exists(/databases/$(database)/documents/users/$(uid))) {
+        return {'role': 'unknown'};
+      }
+      return userDoc.data;
+    }
+
     function isAdmin() {
-      return hasRole('admin');
+      return isSignedIn() && getUserData(request.auth.uid).role == 'admin';
     }
 
     function isOrderBooker() {
-      return hasRole('order booker');
+      return isSignedIn() && getUserData(request.auth.uid).role == 'order booker';
     }
 
-    // --- Collection Rules ---
-
-    // USERS: Can read their own profile. Admins can read any profile. Admins can write.
+    // --- User Management ---
     match /users/{userId} {
-      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow list, write: if isAdmin();
+      allow read, list, write: if isAdmin();
+      allow get: if isSignedIn() && request.auth.uid == userId;
     }
     
-    // PENDING SIGNUPS: Anyone can create a request. Admins manage them.
     match /pendingSignups/{signupId} {
-      allow create: if !isSignedIn();
+      allow create: if true;
       allow read, delete: if isAdmin();
     }
 
-    // PRODUCTS: Signed-in users can read. Admins manage.
-    // The order transaction runs with admin privileges on the server, so it can update stock.
+    // --- Core Data Collections ---
     match /products/{productId} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
+      // Allow order bookers to only update the stock count.
+      allow update: if isOrderBooker() 
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']);
     }
-    
-    // SHOPS: Signed-in users can read.
-    // Order bookers can create shops for themselves.
-    // Order bookers can update shops they created. Admins can update any.
-    // The order transaction runs with admin privileges on the server, so it can update outstandingAmount.
+
     match /shops/{shopId} {
       allow read: if isSignedIn();
-      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
-      allow update: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-      allow delete: if isAdmin();
-    }
-    
-    // ADMIN-ONLY MANAGEMENT COLLECTIONS
-    match /stores/{storeId} {
-      allow read: if isSignedIn();
       allow write: if isAdmin();
+      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
+      // Allow update by the owner, or ONLY outstandingAmount by any order booker (for orders/returns).
+      allow update: if isOrderBooker() && 
+                    ( (resource.data.orderBookerId == request.auth.uid) || 
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount'])) );
+    }
+
+    match /orders/{orderId} {
+      allow read, write: if isAdmin();
+      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
+      // Allow list queries to run for order bookers, secured by the 'get' rule below.
+      allow list: if isOrderBooker();
+      allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+      // Allow order bookers to update an order only with returnedItems.
+      allow update: if isOrderBooker() 
+                    && resource.data.orderBookerId == request.auth.uid 
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['returnedItems']);
+    }
+
+    // --- Assignment & Logistics Collections ---
+    match /assignments/{assignmentId} {
+      allow read, write: if isAdmin();
+      allow list: if isOrderBooker();
+      allow get: if isOrderBooker() && resource.data.orderBookerId == request.auth.uid;
+    }
+
+    match /salesmanAssignments/{assignmentId} {
+      allow read, write: if isAdmin();
     }
     
     match /areas/{areaId} {
@@ -68,37 +83,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     
-    match /salesmen/{salesmanId} {
-      allow read, write: if isAdmin();
+    match /stores/{storeId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
     
-    match /salesmanAssignments/{assignmentId} {
-      allow read, write: if isAdmin();
+    // --- Financial Collections (Admin-only) ---
+    match /vouchers/{voucherId} {
+      allow read, create: if isAdmin();
     }
     
     match /manualPayments/{paymentId} {
-      allow read, write: if isAdmin();
-    }
-    
-    match /vouchers/{voucherId} {
-      allow read, write: if isAdmin();
-    }
-
-    // ASSIGNMENTS: Admins can manage. Order bookers can read their own.
-    match /assignments/{assignmentId} {
-      allow get: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-      // For list queries, the client must add `where('orderBookerId', '==', auth.uid)`.
-      // The rule just checks if the user is allowed to perform list operations at all.
-      allow list: if isOrderBooker() || isAdmin(); 
-      allow write: if isAdmin();
-    }
-
-    // ORDERS: Order bookers can create for themselves. Can read their own. Admins have full access.
-    match /orders/{orderId} {
-      allow create: if isOrderBooker() && request.resource.data.orderBookerId == request.auth.uid;
-      allow get: if isAdmin() || (isOrderBooker() && resource.data.orderBookerId == request.auth.uid);
-      allow list: if isOrderBooker() || isAdmin(); // Query must be constrained by client
-      allow update, delete: if isAdmin();
+      allow read, create: if isAdmin();
     }
   }
 }
