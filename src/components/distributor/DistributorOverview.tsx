@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -78,24 +77,26 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
             }
         }
         
-        // Orders Today
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const tomorrow = new Date(today);
-        tomorrow.setDate(today.getDate() + 1);
-
-        const ordersTodayQuery = query(
-            collection(db, "orders"), 
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", ">=", today.toISOString()),
-            where("date", "<", tomorrow.toISOString())
+        // Fetch all orders for the user
+        const allUserOrdersQuery = query(
+            collection(db, "orders"),
+            where("orderBookerId", "==", currentUser.uid)
         );
-        const ordersTodaySnap = await getDocs(ordersTodayQuery);
+        const allUserOrdersSnap = await getDocs(allUserOrdersQuery);
+
+        // Filter for today's orders on the client
+        const todayStart = startOfDay(new Date());
+
+        const ordersTodayCount = allUserOrdersSnap.docs.filter(doc => {
+            const orderDate = new Date(doc.data().date);
+            // Check if orderDate is on or after the start of today
+            return orderDate.getTime() >= todayStart.getTime();
+        }).length;
         
         setStats({
           myShopsCount: shopsCount,
           totalOutstanding: outstandingSum,
-          ordersToday: ordersTodaySnap.size,
+          ordersToday: ordersTodayCount,
         });
 
       } catch (error: any) {
@@ -153,5 +154,3 @@ export default function OrderBookerOverview({ setActiveView }: OrderBookerOvervi
     </Card>
   );
 }
-
-    
