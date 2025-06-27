@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -10,101 +10,137 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin } from 'lucide-react';
-import type { Shop, Product, DailyAssignment } from '@/types';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch } from 'lucide-react';
+import type { Shop, Product, Store, Area } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { processOrder } from '@/ai/flows/process-order-flow';
-import { startOfDay } from 'date-fns';
 
 const orderItemSchema = z.object({
-  productId: z.string().min(1),
+  productId: z.string().min(1, "Product must be selected."),
   productName: z.string(),
   pricingUnit: z.enum(['piece', 'box']),
-  quantity: z.coerce.number().int().positive(),
+  quantity: z.coerce.number().int().min(1, "Quantity must be at least 1."),
   unitPrice: z.number(),
   totalPrice: z.number(),
 });
 
 const newOrderSchema = z.object({
+  storeId: z.string().min(1, "Please select a store."),
+  areaId: z.string().min(1, "Please select an area."),
   shopId: z.string().min(1, "Please select a shop."),
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
 });
+
 type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 
 export default function NewOrderView() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
   
-  const [shops, setShops] = useState<Shop[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
-  
+  // Data states
+  const [stores, setStores] = useState<Store[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [availableShops, setAvailableShops] = useState<Shop[]>([]);
+  const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
+
+  // Loading states
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [isLoadingShops, setIsLoadingShops] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
-    defaultValues: { shopId: '', items: [] },
+    defaultValues: { storeId: '', areaId: '', shopId: '', items: [] },
   });
   const { control, watch, setValue, handleSubmit, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchItems = watch('items');
+  const watchStoreId = watch('storeId');
+  const watchAreaId = watch('areaId');
+
+  // Fetch initial master data (all stores and areas) once.
+  useEffect(() => {
+    const fetchMasterData = async () => {
+      if (!currentUser) return;
+      setIsLoading(true);
+      try {
+        const [storesSnap, areasSnap] = await Promise.all([
+          getDocs(collection(db, "stores")),
+          getDocs(collection(db, "areas")),
+        ]);
+        
+        setStores(storesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store)));
+        setAreas(areasSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Area)));
+
+      } catch (error: any) {
+        toast({ title: "Data Loading Error", description: `Could not load stores and areas: ${error.message}`, variant: "destructive" });
+      }
+      setIsLoading(false);
+    };
+    fetchMasterData();
+  }, [currentUser, toast]);
+
+  // Fetch products when storeId changes
+  useEffect(() => {
+    // Clear dependent fields when store changes
+    setValue('items', []); 
+    setAvailableProducts([]);
+
+    if (!watchStoreId) return;
+
+    const fetchProducts = async () => {
+        setIsLoadingProducts(true);
+        try {
+            const productsSnap = await getDocs(query(collection(db, "products"), where("assignedStoreId", "==", watchStoreId)));
+            setAvailableProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+        } catch (error) {
+            toast({ title: "Product Loading Error", description: "Failed to load products for the selected store.", variant: "destructive"});
+        } finally {
+            setIsLoadingProducts(false);
+        }
+    };
+    fetchProducts();
+  }, [watchStoreId, setValue, toast]);
+  
+  // Fetch shops when areaId changes
+  useEffect(() => {
+    // Clear dependent fields when area changes
+    setValue('shopId', '');
+    setAvailableShops([]);
+
+    if (!watchAreaId) return;
+
+    const fetchShops = async () => {
+        setIsLoadingShops(true);
+        try {
+            const shopsSnap = await getDocs(query(collection(db, "shops"), where("areaId", "==", watchAreaId)));
+            setAvailableShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+        } catch (error) {
+            toast({ title: "Shop Loading Error", description: "Failed to load shops for the selected area.", variant: "destructive"});
+        } finally {
+            setIsLoadingShops(false);
+        }
+    };
+    fetchShops();
+  }, [watchAreaId, setValue, toast]);
+
 
   const summary = useMemo(() => {
     const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
     return { subtotal, totalAmount: subtotal };
   }, [watchItems]);
-
-  useEffect(() => {
-    const fetchAssignmentAndData = async () => {
-      if (!currentUser) return;
-      setIsLoading(true);
-      try {
-        const todayStr = startOfDay(new Date()).toISOString();
-        const assignmentQuery = query(
-            collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", "==", todayStr)
-        );
-        const assignmentSnap = await getDocs(assignmentQuery);
-
-        if (assignmentSnap.empty) {
-            toast({ title: "No Assignment Today", description: "You do not have an area and store assigned for today.", variant: "destructive", duration: 7000 });
-            setAssignment(null);
-            setIsLoading(false);
-            return;
-        }
-        
-        const currentAssignment = { id: assignmentSnap.docs[0].id, ...assignmentSnap.docs[0].data()} as DailyAssignment;
-        setAssignment(currentAssignment);
-        
-        const [shopsSnap, productsSnap] = await Promise.all([
-          getDocs(query(collection(db, "shops"), where("areaId", "==", currentAssignment.areaId))),
-          getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentAssignment.storeId))),
-        ]);
-        
-        setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
-        setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
-
-      } catch (error: any) {
-        console.error("Error fetching data:", error);
-        toast({ title: "Data Loading Error", description: `Could not load required data: ${error.message}`, variant: "destructive" });
-      }
-      setIsLoading(false);
-    };
-    fetchAssignmentAndData();
-  }, [currentUser, toast]);
   
   const handleAddProduct = () => {
-      if (products.length === 0) {
-        toast({ title: "No Products Available", description: "No products are available from your assigned store.", variant: "destructive"});
+      if (availableProducts.length === 0) {
+        toast({ title: "No Products Available", description: "Select a store to see its products.", variant: "destructive"});
         return;
       };
-      const firstProduct = products[0];
+      const firstProduct = availableProducts[0];
       append({
           productId: firstProduct.id,
           productName: firstProduct.name,
@@ -116,12 +152,12 @@ export default function NewOrderView() {
   }
 
   const handleProductChange = (index: number, productId: string) => {
-    const product = products.find(p => p.id === productId);
+    const product = availableProducts.find(p => p.id === productId);
     if (product) {
         const currentItem = watch(`items.${index}`);
         const newUnitPrice = currentItem.pricingUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
         setValue(`items.${index}.productName`, product.name);
-        setValue(`items.${index}.productId`, product.id);
+        setValue(`items.${index}.productId`, product.id, { shouldValidate: true });
         setValue(`items.${index}.unitPrice`, newUnitPrice);
         setValue(`items.${index}.totalPrice`, newUnitPrice * currentItem.quantity);
     }
@@ -129,7 +165,7 @@ export default function NewOrderView() {
 
   const handleUnitChange = (index: number, newUnit: 'piece' | 'box') => {
       const currentItem = watch(`items.${index}`);
-      const product = products.find(p => p.id === currentItem.productId);
+      const product = availableProducts.find(p => p.id === currentItem.productId);
       if(product) {
           const newUnitPrice = newUnit === 'box' ? product.pricePerBox : product.pricePerPiece;
           setValue(`items.${index}.pricingUnit`, newUnit);
@@ -138,21 +174,22 @@ export default function NewOrderView() {
       }
   }
 
-  const handleQuantityChange = (index: number, quantity: number) => {
+  const handleQuantityChange = (index: number, quantityStr: string) => {
+      const quantity = parseInt(quantityStr) || 0;
       const currentItem = watch(`items.${index}`);
-      setValue(`items.${index}.quantity`, quantity);
+      setValue(`items.${index}.quantity`, quantity, { shouldValidate: true });
       setValue(`items.${index}.totalPrice`, (currentItem.unitPrice || 0) * quantity);
   }
 
   const onSubmit = async (data: NewOrderFormValues) => {
-    if (!currentUser || !assignment) {
-        toast({title: "Cannot Create Order", description: "Missing user authentication or daily assignment.", variant: "destructive"});
+    if (!currentUser) {
+        toast({title: "Cannot Create Order", description: "You must be logged in.", variant: "destructive"});
         return;
     };
     setIsSubmitting(true);
     try {
-        const selectedShop = shops.find(s => s.id === data.shopId);
-        if (!selectedShop) throw new Error("Shop not found");
+        const selectedShop = availableShops.find(s => s.id === data.shopId);
+        if (!selectedShop) throw new Error("Selected shop not found.");
 
         await processOrder({
             items: data.items,
@@ -160,15 +197,15 @@ export default function NewOrderView() {
             orderBookerName: currentUser.displayName || '',
             shopId: selectedShop.id,
             shopName: selectedShop.name,
-            storeId: assignment.storeId,
+            storeId: data.storeId,
             subtotal: summary.subtotal,
             totalAmount: summary.totalAmount,
             paymentType: 'credit',
             amountPaid: 0,
         });
 
-        toast({title: "Success", description: "Order has been created successfully."});
-        form.reset();
+        toast({title: "Success", description: `Order for ${selectedShop.name} has been created.`});
+        form.reset({ storeId: data.storeId, areaId: data.areaId, shopId: '', items: [] });
     } catch (error: any) {
         console.error("Order submission error:", error);
         toast({ title: "Order Failed", description: error.message, variant: "destructive" });
@@ -177,21 +214,7 @@ export default function NewOrderView() {
   }
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading assignment and data...</p></div>;
-  }
-  
-  if (!assignment) {
-    return (
-        <Card className="shadow-lg">
-            <CardHeader>
-                <CardTitle className="text-2xl font-headline flex items-center"><PlusCircle className="mr-2 h-6 w-6 text-primary" /> New Order</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center py-12">
-                <p className="text-lg font-semibold text-destructive">No Daily Assignment Found</p>
-                <p className="text-muted-foreground mt-2">You cannot create new orders because you have not been assigned a store and area for today.</p>
-            </CardContent>
-        </Card>
-    );
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading...</p></div>;
   }
 
   return (
@@ -199,77 +222,97 @@ export default function NewOrderView() {
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center"><PlusCircle className="mr-2 h-6 w-6 text-primary" /> New Order</CardTitle>
-          <CardDescription className="flex flex-wrap gap-x-6 gap-y-2 pt-2">
-            <span className="flex items-center"><Landmark className="mr-2 h-4 w-4 text-muted-foreground"/><strong>Store:</strong> {assignment.storeName}</span>
-            <span className="flex items-center"><MapPin className="mr-2 h-4 w-4 text-muted-foreground"/><strong>Area:</strong> {assignment.areaName}</span>
-          </CardDescription>
+          <CardDescription>Select a store, area, and shop to begin creating an order.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div>
-            <Label htmlFor="shopId">Select Shop</Label>
-            <Controller name="shopId" control={control} render={({ field }) => (
-              <Select onValueChange={field.onChange} value={field.value} >
-                <SelectTrigger>
-                  <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
-                  <SelectValue placeholder={shops.length > 0 ? "Choose a shop from your area..." : "No shops in your assigned area"} />
-                </SelectTrigger>
-                <SelectContent>{shops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-              </Select>
-            )} />
-            {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="storeId">1. Select Store</Label>
+                <Controller name="storeId" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value} >
+                    <SelectTrigger id="storeId"><Landmark className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Choose a store..." /></SelectTrigger>
+                    <SelectContent>{stores.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                )} />
+                {errors.storeId && <p className="text-sm text-destructive mt-1">{errors.storeId.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="areaId">2. Select Area</Label>
+                <Controller name="areaId" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value} >
+                    <SelectTrigger id="areaId"><MapPin className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Choose an area..." /></SelectTrigger>
+                    <SelectContent>{areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                )} />
+                {errors.areaId && <p className="text-sm text-destructive mt-1">{errors.areaId.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="shopId" className={!watchAreaId ? 'text-muted-foreground' : ''}>3. Select Shop</Label>
+                <Controller name="shopId" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value} disabled={!watchAreaId || isLoadingShops}>
+                    <SelectTrigger id="shopId">
+                        <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
+                        <SelectValue placeholder={isLoadingShops ? "Loading shops..." : "Choose a shop..."} />
+                    </SelectTrigger>
+                    <SelectContent>{availableShops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                )} />
+                {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
+              </div>
           </div>
 
-          <Card className="mt-6">
-              <CardHeader><CardTitle className="text-lg flex items-center justify-between">Order Items <Button type="button" size="sm" onClick={handleAddProduct}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button></CardTitle></CardHeader>
+          <Card className="mt-6 border-dashed">
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center justify-between">
+                    Order Items
+                    <Button type="button" size="sm" onClick={handleAddProduct} disabled={!watchStoreId || isLoadingProducts}>
+                        {isLoadingProducts ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <PlusCircle className="mr-2 h-4 w-4"/>}
+                        Add Product
+                    </Button>
+                </CardTitle>
+              </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
                   <Table>
-                    <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Unit</TableHead><TableHead>Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead className="w-2/5">Product</TableHead><TableHead>Unit</TableHead><TableHead>Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
                     <TableBody>
-                      {fields.map((field, index) => (
-                        <TableRow key={field.id}>
-                          <TableCell className="min-w-[200px]">
-                            <Controller
-                                name={`items.${index}.productId`}
-                                control={control}
-                                render={({field}) => (
-                                    <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
-                                        <SelectTrigger><SelectValue/></SelectTrigger>
-                                        <SelectContent>
-                                            {products.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                )}
-                            />
-                          </TableCell>
-                          <TableCell className="min-w-[120px]">
-                            <Controller
-                                name={`items.${index}.pricingUnit`}
-                                control={control}
-                                render={({field}) => (
-                                    <Select value={field.value} onValueChange={(v) => handleUnitChange(index, v as any)}>
-                                        <SelectTrigger><SelectValue/></SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="piece">Piece</SelectItem>
-                                            <SelectItem value="box">Box</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                )}
-                            />
-                          </TableCell>
-                          <TableCell className="min-w-[100px]">
-                            <Controller
-                                name={`items.${index}.quantity`}
-                                control={control}
-                                render={({field}) => (
-                                    <Input type="number" {...field} onChange={e=>handleQuantityChange(index, parseInt(e.target.value) || 0)} min={1}/>
-                                )}
-                            />
-                          </TableCell>
-                          <TableCell className="text-right font-medium min-w-[120px]">Rs. {(watch(`items.${index}.totalPrice`) || 0).toFixed(2)}</TableCell>
-                          <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
-                        </TableRow>
-                      ))}
+                      {fields.length === 0 ? (
+                        <TableRow><TableCell colSpan={5} className="text-center h-24 text-muted-foreground">
+                            <PackageSearch className="mx-auto h-8 w-8 mb-2"/>
+                            {watchStoreId ? 'No products in this order yet. Click "Add Product".' : 'Select a store to add products.'}
+                        </TableCell></TableRow>
+                      ) : (
+                        fields.map((field, index) => (
+                          <TableRow key={field.id}>
+                            <TableCell className="min-w-[200px]">
+                              <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
+                                <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
+                                    <SelectTrigger><SelectValue/></SelectTrigger>
+                                    <SelectContent>
+                                        {availableProducts.map(p=><SelectItem key={p.id} value={p.id}>{p.name} ({p.currentStock} pcs)</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                              )}/>
+                            </TableCell>
+                            <TableCell className="min-w-[120px]">
+                              <Controller name={`items.${index}.pricingUnit`} control={control} render={({field}) => (
+                                <Select value={field.value} onValueChange={(v) => handleUnitChange(index, v as any)}>
+                                    <SelectTrigger><SelectValue/></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="piece">Piece</SelectItem>
+                                        <SelectItem value="box">Box</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                              )}/>
+                            </TableCell>
+                            <TableCell className="min-w-[100px]">
+                                <Input type="number" value={watch(`items.${index}.quantity`)} onChange={e=>handleQuantityChange(index, e.target.value)} min={1}/>
+                            </TableCell>
+                            <TableCell className="text-right font-medium min-w-[120px]">Rs. {(watch(`items.${index}.totalPrice`) || 0).toFixed(2)}</TableCell>
+                            <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
+                          </TableRow>
+                        ))
+                      )}
                     </TableBody>
                   </Table>
                 </div>
@@ -277,13 +320,14 @@ export default function NewOrderView() {
               </CardContent>
             </Card>
             
-            <div className="flex justify-end mt-6">
-              <div className="w-full max-w-sm space-y-2">
-                <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
+            {watchItems.length > 0 && (
+              <div className="flex justify-end mt-6">
+                <div className="w-full max-w-sm space-y-2">
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
+                </div>
               </div>
-            </div>
-          
+            )}
         </CardContent>
         <CardFooter>
           <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
