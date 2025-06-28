@@ -67,11 +67,11 @@ export default function DailyAssignmentManagement() {
   // State for Salesman Assignment Dialog
   const [isSalesmanDialogOpen, setIsSalesmanDialogOpen] = useState(false);
   const [editingSalesmanAssignment, setEditingSalesmanAssignment] = useState<SalesmanAssignment | null>(null);
-  const [salesmanFormData, setSalesmanFormData] = useState<{ date: Date | undefined, salesmanId: string, assignedOrderBookerIds: string[], areaId?: string }>({
+  const [salesmanFormData, setSalesmanFormData] = useState<{ date: Date | undefined, salesmanId: string, assignedOrderBookerIds: string[], assignedAreaIds: string[] }>({
     date: new Date(),
     salesmanId: "",
     assignedOrderBookerIds: [],
-    areaId: "",
+    assignedAreaIds: [],
   });
 
   // State for Reports Dialog
@@ -180,14 +180,14 @@ export default function DailyAssignmentManagement() {
   
   // --- Salesman Assignment Logic ---
   const handleSalesmanFormSubmit = async () => {
-    if (!salesmanFormData.date || !salesmanFormData.salesmanId || salesmanFormData.assignedOrderBookerIds.length === 0) {
-      toast({ title: "Validation Error", description: "Date, salesman, and at least one order booker are required.", variant: "destructive" });
+    if (!salesmanFormData.date || !salesmanFormData.salesmanId || salesmanFormData.assignedOrderBookerIds.length === 0 || salesmanFormData.assignedAreaIds.length === 0) {
+      toast({ title: "Validation Error", description: "Date, salesman, at least one order booker, and at least one area are required.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
     const selectedSalesman = salesmen.find(s => s.id === salesmanFormData.salesmanId);
     const selectedBookers = orderBookers.filter(b => salesmanFormData.assignedOrderBookerIds.includes(b.uid));
-    const selectedArea = salesmanFormData.areaId ? areas.find(a => a.id === salesmanFormData.areaId) : null;
+    const selectedAreas = areas.filter(a => salesmanFormData.assignedAreaIds.includes(a.id));
 
     const assignmentData = {
       date: startOfDay(salesmanFormData.date).toISOString(),
@@ -195,8 +195,8 @@ export default function DailyAssignmentManagement() {
       salesmanName: selectedSalesman?.name || '',
       assignedOrderBookerIds: selectedBookers.map(b => b.uid),
       assignedOrderBookerNames: selectedBookers.map(b => b.displayName || ''),
-      areaId: selectedArea?.id || '',
-      areaName: selectedArea?.name || '',
+      assignedAreaIds: selectedAreas.map(a => a.id),
+      assignedAreaNames: selectedAreas.map(a => a.name),
     };
 
     try {
@@ -221,7 +221,7 @@ export default function DailyAssignmentManagement() {
         date: new Date(assignment.date),
         salesmanId: assignment.salesmanId,
         assignedOrderBookerIds: assignment.assignedOrderBookerIds,
-        areaId: assignment.areaId || ""
+        assignedAreaIds: assignment.assignedAreaIds || []
     });
     setIsSalesmanDialogOpen(true);
   };
@@ -235,7 +235,7 @@ export default function DailyAssignmentManagement() {
 
   const openNewSalesmanDialog = () => {
     setEditingSalesmanAssignment(null);
-    setSalesmanFormData({ date: new Date(), salesmanId: "", assignedOrderBookerIds: [], areaId: "" });
+    setSalesmanFormData({ date: new Date(), salesmanId: "", assignedOrderBookerIds: [], assignedAreaIds: [] });
     setIsSalesmanDialogOpen(true);
   };
 
@@ -247,6 +247,16 @@ export default function DailyAssignmentManagement() {
         return {...prev, assignedOrderBookerIds: newIds};
     });
   };
+
+   const handleAreaCheckboxChange = (areaId: string, checked: boolean) => {
+    setSalesmanFormData(prev => {
+        const newIds = checked 
+            ? [...prev.assignedAreaIds, areaId]
+            : prev.assignedAreaIds.filter(id => id !== areaId);
+        return {...prev, assignedAreaIds: newIds};
+    });
+  };
+
 
   // --- Report Generation Logic ---
   const handleViewReport = async (assignment: SalesmanAssignment, type: ReportType) => {
@@ -279,7 +289,7 @@ export default function DailyAssignmentManagement() {
         }
 
         if (type === 'loadsheet') {
-            const productLoad: Record<string, { productName: string, totalPieces: number }> = {};
+            const productLoad: Record<string, { productId: string, productName: string, totalPieces: number }> = {};
             relevantOrders.forEach(order => {
                 order.items.forEach(item => {
                     const productInfo = products.find(p => p.id === item.productId);
@@ -289,7 +299,7 @@ export default function DailyAssignmentManagement() {
                             : item.quantity;
                         
                         if (!productLoad[item.productId]) {
-                            productLoad[item.productId] = { productName: item.productName, totalPieces: 0 };
+                            productLoad[item.productId] = { productId: item.productId, productName: item.productName, totalPieces: 0 };
                         }
                         productLoad[item.productId].totalPieces += pieces;
                     }
@@ -297,7 +307,7 @@ export default function DailyAssignmentManagement() {
             });
 
             const loadSheetData: LoadsheetData[] = Object.values(productLoad).map(load => {
-                const productInfo = products.find(p => p.name === load.productName);
+                const productInfo = products.find(p => p.id === load.productId);
                 const piecesPerBox = productInfo?.piecesPerBox || 1;
                 return {
                     productName: load.productName,
@@ -402,13 +412,13 @@ export default function DailyAssignmentManagement() {
                 <p className="text-center text-muted-foreground py-4">No salesman assignments found.</p>
               ) : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned Area</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned Areas</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {salesmanAssignments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
                         <TableCell>{a.salesmanName}</TableCell>
-                        <TableCell>{a.areaName || 'N/A'}</TableCell>
+                        <TableCell>{a.assignedAreaNames.join(', ')}</TableCell>
                         <TableCell>{a.assignedOrderBookerNames.join(', ')}</TableCell>
                          <TableCell className="text-right space-x-2">
                           <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'loadsheet')}><ClipboardList className="mr-2 h-4 w-4"/>Loadsheet</Button>
@@ -456,17 +466,19 @@ export default function DailyAssignmentManagement() {
             <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{salesmanFormData.date ? format(salesmanFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={salesmanFormData.date} onSelect={(d) => setSalesmanFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
             <div><Label>Salesman</Label><Select value={salesmanFormData.salesmanId} onValueChange={(v) => setSalesmanFormData(p => ({...p, salesmanId: v}))}><SelectTrigger><SelectValue placeholder="Select salesman..."/></SelectTrigger><SelectContent>{salesmen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
             <div>
-                <Label>Assign Area (Optional)</Label>
-                <Select 
-                    value={salesmanFormData.areaId || NO_AREA_VALUE} 
-                    onValueChange={(v) => setSalesmanFormData(p => ({...p, areaId: v === NO_AREA_VALUE ? "" : v}))}
-                >
-                    <SelectTrigger><SelectValue placeholder="Select area..."/></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value={NO_AREA_VALUE}>No Area</SelectItem>
-                        {areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
+                <Label>Assign Areas</Label>
+                <div className="grid grid-cols-2 gap-2 mt-2 p-2 border rounded-md max-h-48 overflow-y-auto">
+                    {areas.map(a => (
+                        <div key={a.id} className="flex items-center space-x-2">
+                           <Checkbox 
+                             id={`area-${a.id}`} 
+                             checked={salesmanFormData.assignedAreaIds.includes(a.id)}
+                             onCheckedChange={(checked) => handleAreaCheckboxChange(a.id, !!checked)}
+                           />
+                           <Label htmlFor={`area-${a.id}`} className="font-normal">{a.name}</Label>
+                        </div>
+                    ))}
+                </div>
             </div>
             <div>
                 <Label>Assign to Order Bookers</Label>

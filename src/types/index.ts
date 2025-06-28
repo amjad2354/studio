@@ -73,8 +73,8 @@ export interface SalesmanAssignment {
   salesmanName: string;
   assignedOrderBookerIds: string[];
   assignedOrderBookerNames: string[];
-  areaId?: string;
-  areaName?: string;
+  assignedAreaIds: string[];
+  assignedAreaNames: string[];
 }
 
 export interface OrderItem {
@@ -85,6 +85,7 @@ export interface OrderItem {
   pricePerBox: number;
   pricePerPiece: number;
   totalPrice: number;
+  pricingUnit?: 'box' | 'piece';
 }
 
 export interface ReturnedItem {

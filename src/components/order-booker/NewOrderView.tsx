@@ -137,9 +137,7 @@ export default function NewOrderView() {
     const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
     
     let discountAmount = 0;
-    if (watchDiscountType === 'percentage' && subtotal > 0) {
-        discountAmount = (subtotal * watchDiscountValue) / 100;
-    } else if (watchDiscountType === 'per_box') {
+    if (watchDiscountType === 'per_box') {
         const totalBoxes = watchItems.reduce((acc, item) => acc + item.boxQuantity, 0);
         discountAmount = totalBoxes * watchDiscountValue;
     } else if (watchDiscountType === 'per_piece') {
@@ -385,7 +383,6 @@ export default function NewOrderView() {
                                 <SelectTrigger><Percent className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="none">No Discount</SelectItem>
-                                    <SelectItem value="percentage">Percentage (%)</SelectItem>
                                     <SelectItem value="per_box">Per Box (Rs.)</SelectItem>
                                     <SelectItem value="per_piece">Per Piece (Rs.)</SelectItem>
                                 </SelectContent>
