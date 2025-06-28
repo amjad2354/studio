@@ -1,3 +1,4 @@
+
 "use client";
 import React from 'react';
 import ProductManagement from './ProductManagement';
@@ -9,6 +10,7 @@ import AllOrdersView from './AllOrdersView';
 import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
 import SalesmanManagement from './SalesmanManagement';
+import OrderBookerManagement from './OrderBookerManagement';
 import ReturnManagement from './ReturnManagement';
 import PaymentManagement from './PaymentManagement';
 import PerformanceManagement from './PerformanceManagement';
@@ -28,6 +30,8 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
         return <ProductManagement />;
       case 'salesmen':
         return <SalesmanManagement />;
+      case 'bookers':
+        return <OrderBookerManagement />;
       case 'shops':
         return <ShopManagement />;
       case 'stores':

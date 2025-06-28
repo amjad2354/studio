@@ -3,14 +3,15 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter, Landmark } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter, Landmark, Edit, Trash2 } from 'lucide-react';
 import type { Order, UserProfile, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/shared/OrderBillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { collection, getDocs, orderBy, query, where, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -32,6 +33,8 @@ export default function AllOrdersView() {
   const { toast } = useToast();
   const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const { currentUser } = useAuth();
 
   // Filter states
@@ -99,6 +102,25 @@ export default function AllOrdersView() {
   const handleViewBill = (order: Order) => {
     setSelectedOrderBill(order);
     setIsBillDialogOpen(true);
+  };
+
+  const handleOpenDeleteDialog = (order: Order) => {
+    setOrderToDelete(order);
+    setIsDeleteDialogOpen(true);
+  };
+  
+  const handleDeleteOrder = async () => {
+    if (!orderToDelete) return;
+    try {
+      await deleteDoc(doc(db, "orders", orderToDelete.id));
+      toast({ title: "Success", description: `Order ${orderToDelete.orderId || orderToDelete.id} deleted.` });
+      setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
+    } catch (error) {
+      toast({ title: "Error", description: "Could not delete order.", variant: "destructive" });
+    } finally {
+      setIsDeleteDialogOpen(false);
+      setOrderToDelete(null);
+    }
   };
   
   const handleDownloadPdf = () => {
@@ -255,9 +277,15 @@ export default function AllOrdersView() {
                       {order.paymentType.replace('_', ' ')}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="sm" onClick={() => handleViewBill(order)}>
                       <Printer className="mr-2 h-4 w-4" /> View Bill
+                    </Button>
+                    <Button variant="outline" size="icon" disabled>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button variant="destructive" size="icon" onClick={() => handleOpenDeleteDialog(order)}>
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -288,6 +316,23 @@ export default function AllOrdersView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action will permanently delete the order {orderToDelete?.orderId}. 
+              This is irreversible and will NOT automatically update product stock or shop balances.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteOrder} className={cn(buttonVariants({ variant: "destructive" }))}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

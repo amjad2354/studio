@@ -18,6 +18,7 @@ const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'products', label: 'Products', icon: Package },
   { id: 'salesmen', label: 'Salesmen', icon: UserSquare },
+  { id: 'bookers', label: 'Order Bookers', icon: BookUser },
   { id: 'shops', label: 'Shops', icon: ShoppingBag },
   { id: 'stores', label: 'Stores', icon: Landmark },
   { id: 'areas', label: 'Areas', icon: MapPin },

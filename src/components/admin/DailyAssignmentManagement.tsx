@@ -22,6 +22,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import html2canvas from 'html2canvas';
 import { useAuth } from '@/hooks/useAuth';
+import { ScrollArea } from '../ui/scroll-area';
 
 type ReportType = 'loadsheet' | 'billing';
 interface LoadsheetData {
@@ -294,9 +295,7 @@ export default function DailyAssignmentManagement() {
                 order.items.forEach(item => {
                     const productInfo = products.find(p => p.id === item.productId);
                     if (productInfo) {
-                        const pieces = item.pricingUnit === 'box'
-                            ? item.quantity * (productInfo.piecesPerBox || 1)
-                            : item.quantity;
+                        const pieces = (item.boxQuantity * (productInfo.piecesPerBox || 1)) + item.pieceQuantity;
                         
                         if (!productLoad[item.productId]) {
                             productLoad[item.productId] = { productId: item.productId, productName: item.productName, totalPieces: 0 };
@@ -467,33 +466,37 @@ export default function DailyAssignmentManagement() {
             <div><Label>Salesman</Label><Select value={salesmanFormData.salesmanId} onValueChange={(v) => setSalesmanFormData(p => ({...p, salesmanId: v}))}><SelectTrigger><SelectValue placeholder="Select salesman..."/></SelectTrigger><SelectContent>{salesmen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
             <div>
                 <Label>Assign Areas</Label>
-                <div className="grid grid-cols-2 gap-2 mt-2 p-2 border rounded-md max-h-48 overflow-y-auto">
-                    {areas.map(a => (
-                        <div key={a.id} className="flex items-center space-x-2">
-                           <Checkbox 
-                             id={`area-${a.id}`} 
-                             checked={salesmanFormData.assignedAreaIds.includes(a.id)}
-                             onCheckedChange={(checked) => handleAreaCheckboxChange(a.id, !!checked)}
-                           />
-                           <Label htmlFor={`area-${a.id}`} className="font-normal">{a.name}</Label>
-                        </div>
-                    ))}
-                </div>
+                <ScrollArea className="h-32 w-full rounded-md border p-2">
+                  <div className="grid grid-cols-1 gap-2">
+                      {areas.map(a => (
+                          <div key={a.id} className="flex items-center space-x-2">
+                            <Checkbox 
+                              id={`area-${a.id}`} 
+                              checked={salesmanFormData.assignedAreaIds.includes(a.id)}
+                              onCheckedChange={(checked) => handleAreaCheckboxChange(a.id, !!checked)}
+                            />
+                            <Label htmlFor={`area-${a.id}`} className="font-normal">{a.name}</Label>
+                          </div>
+                      ))}
+                  </div>
+                </ScrollArea>
             </div>
             <div>
                 <Label>Assign to Order Bookers</Label>
-                <div className="grid grid-cols-2 gap-2 mt-2 p-2 border rounded-md max-h-48 overflow-y-auto">
-                    {orderBookers.map(b => (
-                        <div key={b.uid} className="flex items-center space-x-2">
-                           <Checkbox 
-                             id={`booker-${b.uid}`} 
-                             checked={salesmanFormData.assignedOrderBookerIds.includes(b.uid)}
-                             onCheckedChange={(checked) => handleBookerCheckboxChange(b.uid, !!checked)}
-                           />
-                           <Label htmlFor={`booker-${b.uid}`} className="font-normal">{b.displayName}</Label>
-                        </div>
-                    ))}
-                </div>
+                 <ScrollArea className="h-32 w-full rounded-md border p-2">
+                    <div className="grid grid-cols-1 gap-2">
+                        {orderBookers.map(b => (
+                            <div key={b.uid} className="flex items-center space-x-2">
+                              <Checkbox 
+                                id={`booker-${b.uid}`} 
+                                checked={salesmanFormData.assignedOrderBookerIds.includes(b.uid)}
+                                onCheckedChange={(checked) => handleBookerCheckboxChange(b.uid, !!checked)}
+                              />
+                              <Label htmlFor={`booker-${b.uid}`} className="font-normal">{b.displayName}</Label>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
             </div>
           </div>
           <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleSalesmanFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
@@ -548,10 +551,10 @@ export default function DailyAssignmentManagement() {
 
                 {reportData.type === 'billing' && reportData.data.orders && (
                   <Table>
-                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Paid</TableHead><TableHead className="text-right">Outstanding</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">To be Paid</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Payment Received</TableHead><TableHead className="text-right">Remarks</TableHead></TableRow></TableHeader>
                     <TableBody>
                        {(reportData.data.orders as Order[]).length === 0 ? (
-                          <TableRow><TableCell colSpan={6} className="text-center h-24">No billing data.</TableCell></TableRow>
+                          <TableRow><TableCell colSpan={8} className="text-center h-24">No billing data.</TableCell></TableRow>
                        ) : (reportData.data.orders as Order[]).map((order) => (
                         <TableRow key={order.id}>
                           <TableCell>{order.shopName}</TableCell>
@@ -560,6 +563,8 @@ export default function DailyAssignmentManagement() {
                           <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                          <TableCell className="border-b border-gray-400"></TableCell>
+                          <TableCell className="border-b border-gray-400"></TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -570,6 +575,8 @@ export default function DailyAssignmentManagement() {
                           <TableCell className="text-right font-extrabold">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                          <TableCell></TableCell>
+                          <TableCell></TableCell>
                       </TableRow>
                      </TableFooter>
                   </Table>
