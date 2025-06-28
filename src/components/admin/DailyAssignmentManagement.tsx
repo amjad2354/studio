@@ -276,7 +276,7 @@ export default function DailyAssignmentManagement() {
         const ordersSnapshot = await getDocs(ordersQuery);
         
         const relevantOrders = ordersSnapshot.docs
-            .map(d => d.data() as Order)
+            .map(d => ({id: d.id, ...d.data()} as Order)) // include the id
             .filter(order => {
                 const orderDate = new Date(order.date);
                 return isWithinInterval(orderDate, { start: startDate, end: endDate });
@@ -291,30 +291,36 @@ export default function DailyAssignmentManagement() {
 
         if (type === 'loadsheet') {
             const productLoad: Record<string, { productId: string, productName: string, totalPieces: number }> = {};
+            
+            // Step 1: Aggregate total pieces for each product from all relevant orders
             relevantOrders.forEach(order => {
                 order.items.forEach(item => {
                     const productInfo = products.find(p => p.id === item.productId);
                     if (productInfo) {
-                        const pieces = (item.boxQuantity * (productInfo.piecesPerBox || 1)) + item.pieceQuantity;
+                        const piecesInItem = (item.boxQuantity * (productInfo.piecesPerBox || 1)) + item.pieceQuantity;
                         
                         if (!productLoad[item.productId]) {
                             productLoad[item.productId] = { productId: item.productId, productName: item.productName, totalPieces: 0 };
                         }
-                        productLoad[item.productId].totalPieces += pieces;
+                        productLoad[item.productId].totalPieces += piecesInItem;
                     }
                 });
             });
 
+            // Step 2: Convert total pieces into boxes and remaining pieces
             const loadSheetData: LoadsheetData[] = Object.values(productLoad).map(load => {
                 const productInfo = products.find(p => p.id === load.productId);
-                const piecesPerBox = productInfo?.piecesPerBox || 1;
+                const piecesPerBox = productInfo?.piecesPerBox || 1; // Default to 1 to avoid division by zero
+                
                 return {
                     productName: load.productName,
                     boxes: Math.floor(load.totalPieces / piecesPerBox),
                     pieces: load.totalPieces % piecesPerBox,
                 };
             }).filter(item => item.boxes > 0 || item.pieces > 0);
+            
             setReportData({ type, data: loadSheetData, assignment });
+
         } else if (type === 'billing') {
             const totals = relevantOrders.reduce((acc, order) => {
                 acc.subtotal += order.subtotal;
