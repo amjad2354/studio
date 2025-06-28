@@ -117,8 +117,8 @@ export default function NewOrderView() {
 
   // Effect to calculate and update each item's total price when quantities change
   useEffect(() => {
-    const subscription = watch((value, { name }) => {
-      if (name && (name.startsWith('items') && (name.endsWith('boxQuantity') || name.endsWith('pieceQuantity')))) {
+    const subscription = watch((value, { name, type }) => {
+      if (type === 'change' && name && (name.startsWith('items') && (name.endsWith('boxQuantity') || name.endsWith('pieceQuantity')))) {
         const changedIndex = parseInt(name.split('.')[1], 10);
         const item = value.items?.[changedIndex];
         if (item) {
@@ -402,7 +402,6 @@ export default function NewOrderView() {
                                 <SelectContent>
                                     <SelectItem value="credit">Credit</SelectItem>
                                     <SelectItem value="full_payment">Full Payment</SelectItem>
-                                    <SelectItem value="online">Online</SelectItem>
                                 </SelectContent>
                             </Select>
                         )} />

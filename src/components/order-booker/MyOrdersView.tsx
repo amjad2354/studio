@@ -83,7 +83,6 @@ export default function MyOrdersView() {
     switch (paymentType) {
         case 'credit': return 'destructive';
         case 'full_payment': return 'default';
-        case 'online': return 'secondary';
         default: return 'outline';
     }
   }

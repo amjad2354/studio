@@ -127,7 +127,6 @@ export default function AllOrdersView() {
     switch (paymentType) {
         case 'credit': return 'destructive';
         case 'full_payment': return 'default';
-        case 'online': return 'secondary';
         default: return 'outline';
     }
   }
@@ -182,7 +181,6 @@ export default function AllOrdersView() {
                 <SelectItem value="all">All Payment Types</SelectItem>
                 <SelectItem value="full_payment">Full Payment</SelectItem>
                 <SelectItem value="credit">Credit</SelectItem>
-                <SelectItem value="online">Online</SelectItem>
             </SelectContent>
           </Select>
            <Popover>
