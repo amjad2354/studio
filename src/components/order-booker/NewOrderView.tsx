@@ -14,10 +14,8 @@ import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSea
 import type { Shop, Product, Store, Area, Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, query, getDocs, where, runTransaction, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, getDocs, where, runTransaction, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { Timestamp } from 'firebase/firestore';
-
 
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product must be selected."),
@@ -181,64 +179,66 @@ export default function NewOrderView() {
     setIsSubmitting(true);
     
     try {
-        const selectedShop = availableShops.find(s => s.id === data.shopId);
-        if (!selectedShop) throw new Error("Selected shop not found.");
+      const selectedShop = availableShops.find(s => s.id === data.shopId);
+      if (!selectedShop) throw new Error("Selected shop not found.");
 
-        await runTransaction(db, async (transaction) => {
-            const productUpdates: { ref: any, newStock: number }[] = [];
-            
-            for (const item of data.items) {
-                const productRef = doc(db, "products", item.productId);
-                const productDoc = await transaction.get(productRef);
-                if (!productDoc.exists()) {
-                    throw new Error(`Product with ID ${item.productId} not found.`);
-                }
-                const productData = productDoc.data() as Product;
-                const piecesPerBox = productData.piecesPerBox || 1;
-                const piecesRequested = item.pricingUnit === 'box' ? item.quantity * piecesPerBox : item.quantity;
-                
-                if (productData.currentStock < piecesRequested) {
-                    throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} pieces, Requested: ${piecesRequested} pieces`);
-                }
-                const newStock = productData.currentStock - piecesRequested;
-                productUpdates.push({ ref: productRef, newStock });
-            }
+      await runTransaction(db, async (transaction) => {
+        // --- Stage 1: Collect all document references and perform all READS ---
+        const shopRef = doc(db, "shops", selectedShop.id);
+        const productRefs = data.items.map(item => doc(db, "products", item.productId));
+        
+        const shopDoc = await transaction.get(shopRef);
+        if (!shopDoc.exists()) {
+          throw new Error(`Shop with ID ${selectedShop.id} not found.`);
+        }
+        
+        const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
 
-            // Apply product stock updates
-            for (const { ref, newStock } of productUpdates) {
-                transaction.update(ref, { currentStock: newStock });
-            }
+        // --- Stage 2: Validate stock and prepare all WRITES ---
+        for (const [index, item] of data.items.entries()) {
+          const productDoc = productDocs[index];
+          const productRef = productRefs[index];
+          
+          if (!productDoc.exists()) {
+            throw new Error(`Product with ID ${item.productId} not found.`);
+          }
+          const productData = productDoc.data() as Product;
+          const piecesPerBox = productData.piecesPerBox || 1;
+          const piecesRequested = item.pricingUnit === 'box' ? item.quantity * piecesPerBox : item.quantity;
+          
+          if (productData.currentStock < piecesRequested) {
+            throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} pieces, Requested: ${piecesRequested} pieces`);
+          }
+          
+          const newStock = productData.currentStock - piecesRequested;
+          transaction.update(productRef, { currentStock: newStock });
+        }
 
-            // Update shop outstanding amount
-            const shopRef = doc(db, "shops", selectedShop.id);
-            const shopDoc = await transaction.get(shopRef);
-            if (!shopDoc.exists()) throw new Error(`Shop with ID ${selectedShop.id} not found.`);
-            const shopData = shopDoc.data() as Shop;
-            const newOutstandingAmount = (shopData.outstandingAmount || 0) + summary.totalAmount;
-            transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
+        const shopData = shopDoc.data() as Shop;
+        const newOutstandingAmount = (shopData.outstandingAmount || 0) + summary.totalAmount;
+        transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
-            // Create the order document
-            const orderDocRef = doc(collection(db, "orders"));
-            const finalOrder: Omit<Order, 'id'> = {
-                orderId: `ORD-${orderDocRef.id.substring(0, 6).toUpperCase()}${Date.now().toString().slice(-4)}`,
-                orderBookerId: currentUser.uid,
-                orderBookerName: currentUser.displayName || '',
-                shopId: selectedShop.id,
-                shopName: selectedShop.name,
-                storeId: data.storeId,
-                date: new Date().toISOString(),
-                items: data.items,
-                paymentType: 'credit',
-                subtotal: summary.subtotal,
-                totalAmount: summary.totalAmount,
-                amountPaid: 0,
-                outstandingAmountForThisOrder: summary.totalAmount,
-            };
-            transaction.set(orderDocRef, finalOrder);
-        });
+        const orderDocRef = doc(collection(db, "orders"));
+        const finalOrder: Omit<Order, 'id'> = {
+          orderId: `ORD-${orderDocRef.id.substring(0, 6).toUpperCase()}${Date.now().toString().slice(-4)}`,
+          orderBookerId: currentUser.uid,
+          orderBookerName: currentUser.displayName || '',
+          shopId: selectedShop.id,
+          shopName: selectedShop.name,
+          storeId: data.storeId,
+          date: new Date().toISOString(),
+          items: data.items,
+          paymentType: 'credit',
+          subtotal: summary.subtotal,
+          totalAmount: summary.totalAmount,
+          amountPaid: 0,
+          outstandingAmountForThisOrder: summary.totalAmount,
+        };
+        transaction.set(orderDocRef, finalOrder);
+      });
 
-        toast({title: "Success", description: `Order for ${selectedShop.name} has been created.`});
-        form.reset({ storeId: data.storeId, areaId: data.areaId, shopId: '', items: [] });
+      toast({title: "Success", description: `Order for ${selectedShop.name} has been created.`});
+      form.reset({ storeId: data.storeId, areaId: data.areaId, shopId: '', items: [] });
     } catch (error: any) {
         console.error("Order submission error:", error);
         toast({ title: "Order Failed", description: error.message, variant: "destructive" });

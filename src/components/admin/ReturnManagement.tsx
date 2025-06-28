@@ -139,12 +139,53 @@ export default function ReturnManagement() {
 
     try {
       await runTransaction(db, async (transaction) => {
+        // --- Stage 1: Collect all document references to read ---
+        const docsToRead = {
+          products: new Map<string, any>(),
+          shops: new Map<string, any>(),
+          orders: new Map<string, any>(),
+        };
+
         for (const order of ordersForAssignment) {
           const orderReturns = returns[order.id] || {};
           if (Object.keys(orderReturns).length === 0) continue;
 
-          const orderRef = doc(db, 'orders', order.id);
-          const shopRef = doc(db, 'shops', order.shopId);
+          docsToRead.orders.set(order.id, doc(db, 'orders', order.id));
+          docsToRead.shops.set(order.shopId, doc(db, 'shops', order.shopId));
+          
+          for (const productId of Object.keys(orderReturns)) {
+            if (orderReturns[productId] > 0) {
+              docsToRead.products.set(productId, doc(db, 'products', productId));
+            }
+          }
+        }
+
+        // --- Stage 2: Perform all READS ---
+        const readDocs = {
+          products: new Map<string, any>(),
+          shops: new Map<string, any>(),
+        };
+
+        const productRefs = Array.from(docsToRead.products.values());
+        const shopRefs = Array.from(docsToRead.shops.values());
+
+        const productSnapshots = productRefs.length > 0 ? await Promise.all(productRefs.map(ref => transaction.get(ref))) : [];
+        const shopSnapshots = shopRefs.length > 0 ? await Promise.all(shopRefs.map(ref => transaction.get(ref))) : [];
+
+        Array.from(docsToRead.products.keys()).forEach((id, i) => readDocs.products.set(id, productSnapshots[i]));
+        Array.from(docsToRead.shops.keys()).forEach((id, i) => readDocs.shops.set(id, shopSnapshots[i]));
+
+        // --- Stage 3: Perform all calculations and prepare WRITES ---
+        for (const order of ordersForAssignment) {
+          const orderReturns = returns[order.id] || {};
+          if (Object.keys(orderReturns).length === 0) continue;
+
+          const orderRef = docsToRead.orders.get(order.id);
+          const shopRef = docsToRead.shops.get(order.shopId);
+          const shopDoc = readDocs.shops.get(order.shopId);
+
+          if (!shopDoc || !shopDoc.exists()) throw new Error(`Shop ${order.shopId} not found.`);
+          const shopData = shopDoc.data() as Shop;
           
           let totalReturnValueForOrder = 0;
           const newReturnedItemsForOrder: ReturnedItem[] = [...(order.returnedItems || [])];
@@ -152,9 +193,8 @@ export default function ReturnManagement() {
           for (const [productId, returnedQuantity] of Object.entries(orderReturns)) {
             if (returnedQuantity <= 0) continue;
 
-            const productRef = doc(db, 'products', productId);
-            const productDoc = await transaction.get(productRef);
-            if (!productDoc.exists()) throw new Error(`Product ${productId} not found.`);
+            const productDoc = readDocs.products.get(productId);
+            if (!productDoc || !productDoc.exists()) throw new Error(`Product ${productId} not found.`);
             const productData = productDoc.data() as Product;
 
             const originalOrderItem = order.items.find(i => i.productId === productId);
@@ -167,7 +207,7 @@ export default function ReturnManagement() {
 
             const piecesToReturn = originalOrderItem.pricingUnit === 'box' ? returnedQuantity * (productData.piecesPerBox || 1) : returnedQuantity;
             const newStock = productData.currentStock + piecesToReturn;
-            transaction.update(productRef, { currentStock: newStock });
+            transaction.update(docsToRead.products.get(productId), { currentStock: newStock });
 
             const returnValue = (originalOrderItem.pricingUnit === 'box' ? productData.pricePerBox : productData.pricePerPiece) * returnedQuantity;
             totalReturnValueForOrder += returnValue;
@@ -176,18 +216,11 @@ export default function ReturnManagement() {
             if (existingReturnIndex > -1) {
               newReturnedItemsForOrder[existingReturnIndex].returnedQuantity += returnedQuantity;
             } else {
-              newReturnedItemsForOrder.push({
-                productId: productId,
-                returnedQuantity: returnedQuantity,
-                unitPrice: originalOrderItem.unitPrice,
-              });
+              newReturnedItemsForOrder.push({ productId, returnedQuantity, unitPrice: originalOrderItem.unitPrice });
             }
           }
 
           if (totalReturnValueForOrder > 0) {
-            const shopDoc = await transaction.get(shopRef);
-            if (!shopDoc.exists()) throw new Error(`Shop ${order.shopId} not found.`);
-            const shopData = shopDoc.data() as Shop;
             const newOutstandingAmount = (shopData.outstandingAmount || 0) - totalReturnValueForOrder;
             transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
             transaction.update(orderRef, { returnedItems: newReturnedItemsForOrder });
@@ -197,7 +230,6 @@ export default function ReturnManagement() {
 
       toast({ title: 'Success', description: 'Returns processed successfully.' });
       setIsReturnDialogOpen(false);
-      // Optionally refetch all data or optimistically update UI
       fetchInitialData();
     } catch (error: any) {
       toast({ title: 'Transaction Failed', description: error.message, variant: 'destructive' });
