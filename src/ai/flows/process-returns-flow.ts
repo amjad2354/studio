@@ -10,8 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { collection, doc, runTransaction, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { adminDb } from '@/lib/firebase-admin';
 import type { Order, Product, Shop, ReturnedItem } from '@/types';
 
 const ReturnItemSchema = z.object({
@@ -53,21 +52,21 @@ const processReturnsFlow = ai.defineFlow(
   async (input) => {
     const updatedOrderIds = new Set<string>();
 
-    await runTransaction(db, async (transaction) => {
+    await adminDb.runTransaction(async (transaction) => {
         for (const returnedItem of input.returnedItems) {
             const { orderId, shopId, productId, returnedQuantity, unitPrice, piecesPerBox, pricingUnit } = returnedItem;
             
             // 1. Get references
-            const productRef = doc(db, "products", productId);
-            const shopRef = doc(db, "shops", shopId);
-            const orderRef = doc(db, "orders", orderId);
+            const productRef = adminDb.collection("products").doc(productId);
+            const shopRef = adminDb.collection("shops").doc(shopId);
+            const orderRef = adminDb.collection("orders").doc(orderId);
 
             // 2. Get current documents within transaction
             const productDoc = await transaction.get(productRef);
             const shopDoc = await transaction.get(shopRef);
             const orderDoc = await transaction.get(orderRef);
             
-            if (!productDoc.exists() || !shopDoc.exists() || !orderDoc.exists()) {
+            if (!productDoc.exists || !shopDoc.exists() || !orderDoc.exists()) {
                 throw new Error(`Invalid document ID provided for order ${orderId}.`);
             }
             const productData = productDoc.data() as Product;

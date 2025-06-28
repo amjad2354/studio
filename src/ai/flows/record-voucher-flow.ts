@@ -10,8 +10,8 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import { collection, doc, setDoc, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { Timestamp } from 'firebase-admin/firestore';
+import { adminDb } from '@/lib/firebase-admin';
 import type { Voucher } from '@/types';
 
 const RecordVoucherInputSchema = z.object({
@@ -42,7 +42,7 @@ const recordVoucherFlow = ai.defineFlow(
     outputSchema: RecordVoucherOutputSchema,
   },
   async (input) => {
-    const voucherDocRef = doc(collection(db, "vouchers"));
+    const voucherDocRef = adminDb.collection("vouchers").doc();
     const voucherId = voucherDocRef.id;
 
     const voucherData: Voucher = {
@@ -55,7 +55,7 @@ const recordVoucherFlow = ai.defineFlow(
       recordedByName: input.recordedByName,
     };
 
-    await setDoc(voucherDocRef, voucherData);
+    await voucherDocRef.set(voucherData);
 
     return {
       success: true,

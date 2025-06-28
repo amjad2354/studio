@@ -10,8 +10,8 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { collection, doc, runTransaction, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { Timestamp } from 'firebase-admin/firestore';
+import { adminDb } from '@/lib/firebase-admin';
 import type { Order, Product, Shop } from '@/types';
 
 const OrderItemSchema = z.object({
@@ -55,13 +55,13 @@ const processOrderFlow = ai.defineFlow(
   async (input) => {
     let finalOrder: Order | null = null;
     
-    await runTransaction(db, async (transaction) => {
+    await adminDb.runTransaction(async (transaction) => {
         const { shopId, totalAmount, paymentType, amountPaid = 0, items } = input;
 
         // 1. Get current shop data to calculate new outstanding amount
-        const shopRef = doc(db, "shops", shopId);
+        const shopRef = adminDb.collection("shops").doc(shopId);
         const shopDoc = await transaction.get(shopRef);
-        if (!shopDoc.exists()) {
+        if (!shopDoc.exists) {
             throw new Error(`Shop with ID ${shopId} not found.`);
         }
         const shopData = shopDoc.data() as Shop;
@@ -74,11 +74,11 @@ const processOrderFlow = ai.defineFlow(
         }
 
         // 2. Validate stock and prepare product updates
-        const productUpdates: { ref: any, newStock: number }[] = [];
+        const productUpdates: { ref: FirebaseFirestore.DocumentReference, newStock: number }[] = [];
         for (const item of items) {
-            const productRef = doc(db, "products", item.productId);
+            const productRef = adminDb.collection("products").doc(item.productId);
             const productDoc = await transaction.get(productRef);
-            if (!productDoc.exists()) {
+            if (!productDoc.exists) {
                 throw new Error(`Product with ID ${item.productId} not found.`);
             }
             const productData = productDoc.data() as Product;
@@ -99,7 +99,7 @@ const processOrderFlow = ai.defineFlow(
         transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
         // 4. Create the order document
-        const orderDocRef = doc(collection(db, "orders"));
+        const orderDocRef = adminDb.collection("orders").doc();
         
         finalOrder = {
           id: orderDocRef.id,

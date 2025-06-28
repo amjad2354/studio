@@ -10,8 +10,8 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import { collection, doc, runTransaction, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { Timestamp } from 'firebase-admin/firestore';
+import { adminDb } from '@/lib/firebase-admin';
 import type { Payment, Shop } from '@/types';
 
 const RecordPaymentInputSchema = z.object({
@@ -46,13 +46,13 @@ const recordPaymentFlow = ai.defineFlow(
   async (input) => {
     let paymentId = '';
 
-    await runTransaction(db, async (transaction) => {
+    await adminDb.runTransaction(async (transaction) => {
       const { shopId, amount, paymentMethod, notes, recordedById, recordedByName } = input;
 
-      const shopRef = doc(db, "shops", shopId);
+      const shopRef = adminDb.collection("shops").doc(shopId);
       const shopDoc = await transaction.get(shopRef);
 
-      if (!shopDoc.exists()) {
+      if (!shopDoc.exists) {
         throw new Error(`Shop with ID ${shopId} not found.`);
       }
 
@@ -63,7 +63,7 @@ const recordPaymentFlow = ai.defineFlow(
       transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
       // Create a log of this manual payment
-      const paymentDocRef = doc(collection(db, "manualPayments"));
+      const paymentDocRef = adminDb.collection("manualPayments").doc();
       paymentId = paymentDocRef.id;
 
       const paymentData: Payment = {
