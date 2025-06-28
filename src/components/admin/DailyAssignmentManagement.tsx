@@ -417,8 +417,8 @@ export default function DailyAssignmentManagement() {
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
                         <TableCell>{a.salesmanName}</TableCell>
-                        <TableCell>{a.assignedAreaNames.join(', ')}</TableCell>
-                        <TableCell>{a.assignedOrderBookerNames.join(', ')}</TableCell>
+                        <TableCell>{(a.assignedAreaNames || []).join(', ')}</TableCell>
+                        <TableCell>{(a.assignedOrderBookerNames || []).join(', ')}</TableCell>
                          <TableCell className="text-right space-x-2">
                           <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'loadsheet')}><ClipboardList className="mr-2 h-4 w-4"/>Loadsheet</Button>
                           <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'billing')}><FileBarChart2 className="mr-2 h-4 w-4"/>Billing</Button>
