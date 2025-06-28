@@ -42,9 +42,9 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
           <TableHeader>
             <TableRow className="bg-gray-100">
               <TableHead className="text-gray-800">Item</TableHead>
-              <TableHead className="text-center text-gray-800">Unit</TableHead>
-              <TableHead className="text-center text-gray-800">Qty</TableHead>
-              <TableHead className="text-right text-gray-800">Unit Price</TableHead>
+              <TableHead className="text-center text-gray-800">Box Qty</TableHead>
+              <TableHead className="text-center text-gray-800">Piece Qty</TableHead>
+              <TableHead className="text-right text-gray-800">Price (Box/Piece)</TableHead>
               <TableHead className="text-right text-gray-800">Total</TableHead>
             </TableRow>
           </TableHeader>
@@ -52,9 +52,11 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
             {order.items.map((item) => (
               <TableRow key={item.productId} className="border-b-gray-200">
                 <TableCell className="font-medium">{item.productName}</TableCell>
-                <TableCell className="text-center capitalize">{item.pricingUnit}</TableCell>
-                <TableCell className="text-center">{item.quantity}</TableCell>
-                <TableCell className="text-right">Rs. {item.unitPrice.toFixed(2)}</TableCell>
+                <TableCell className="text-center">{item.boxQuantity}</TableCell>
+                <TableCell className="text-center">{item.pieceQuantity}</TableCell>
+                <TableCell className="text-right">
+                  Rs. {item.pricePerBox.toFixed(2)} / Rs. {item.pricePerPiece.toFixed(2)}
+                </TableCell>
                 <TableCell className="text-right">Rs. {item.totalPrice.toFixed(2)}</TableCell>
               </TableRow>
             ))}
@@ -64,12 +66,18 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
               <TableCell colSpan={4} className="text-right font-semibold text-gray-700">Subtotal</TableCell>
               <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
             </TableRow>
+            {order.discountAmount > 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="text-right font-semibold text-gray-700">Discount</TableCell>
+                <TableCell className="text-right text-red-600">- Rs. {order.discountAmount.toFixed(2)}</TableCell>
+              </TableRow>
+            )}
             <TableRow className="font-bold text-base bg-gray-100">
               <TableCell colSpan={4} className="text-right text-gray-800">Grand Total</TableCell>
               <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>
             </TableRow>
              <TableRow>
-              <TableCell colSpan={4} className="text-right font-semibold text-gray-700">Amount Paid</TableCell>
+              <TableCell colSpan={4} className="text-right font-semibold text-gray-700">Amount Paid ({order.paymentType})</TableCell>
               <TableCell className="text-right">Rs. {order.amountPaid.toFixed(2)}</TableCell>
             </TableRow>
              <TableRow>

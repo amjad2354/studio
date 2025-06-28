@@ -122,6 +122,16 @@ export default function AllOrdersView() {
       });
     }
   };
+  
+  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
+    switch (paymentType) {
+        case 'credit': return 'destructive';
+        case 'full_payment': return 'default';
+        case 'online': return 'secondary';
+        default: return 'outline';
+    }
+  }
+
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading all orders...</p></div>;
@@ -170,8 +180,9 @@ export default function AllOrdersView() {
             </SelectTrigger>
             <SelectContent>
                 <SelectItem value="all">All Payment Types</SelectItem>
-                <SelectItem value="full">Full Payment</SelectItem>
+                <SelectItem value="full_payment">Full Payment</SelectItem>
                 <SelectItem value="credit">Credit</SelectItem>
+                <SelectItem value="online">Online</SelectItem>
             </SelectContent>
           </Select>
            <Popover>
@@ -241,9 +252,9 @@ export default function AllOrdersView() {
                   <TableCell>{order.shopName || order.shopId}</TableCell>
                   <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-center">
-                    <Badge variant={order.paymentType === 'credit' ? 'destructive' : 'default'} className="capitalize">
+                    <Badge variant={getPaymentBadgeVariant(order.paymentType)} className="capitalize">
                       {order.paymentType === 'credit' ? <CreditCard className="mr-1 h-3 w-3"/> : <BadgeDollarSign className="mr-1 h-3 w-3"/>}
-                      {order.paymentType}
+                      {order.paymentType.replace('_', ' ')}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">

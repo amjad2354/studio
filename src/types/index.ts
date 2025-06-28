@@ -80,9 +80,10 @@ export interface SalesmanAssignment {
 export interface OrderItem {
   productId: string;
   productName: string;
-  quantity: number;
-  unitPrice: number;
-  pricingUnit: 'piece' | 'box';
+  boxQuantity: number;
+  pieceQuantity: number;
+  pricePerBox: number;
+  pricePerPiece: number;
   totalPrice: number;
 }
 
@@ -103,8 +104,11 @@ export interface Order {
   date: string; // ISO String
   items: OrderItem[];
   returnedItems?: ReturnedItem[];
-  paymentType: 'full' | 'credit';
+  paymentType: string;
   subtotal: number;
+  discountType: string;
+  discountValue: number;
+  discountAmount: number;
   totalAmount: number;
   amountPaid: number;
   outstandingAmountForThisOrder: number;

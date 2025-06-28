@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, Loader2, Download } from 'lucide-react';
+import { ShoppingBag, FileSearch, Printer, Loader2, Download, CreditCard, BadgeDollarSign } from 'lucide-react';
 import type { Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
@@ -78,6 +78,15 @@ export default function MyOrdersView() {
       });
     }
   };
+  
+  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
+    switch (paymentType) {
+        case 'credit': return 'destructive';
+        case 'full_payment': return 'default';
+        case 'online': return 'secondary';
+        default: return 'outline';
+    }
+  }
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your orders...</p></div>;
@@ -117,8 +126,9 @@ export default function MyOrdersView() {
                       <TableCell>{order.shopName}</TableCell>
                       <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                       <TableCell className="text-center">
-                        <Badge variant={order.paymentType === 'credit' ? 'destructive' : 'default'} className="capitalize">
-                          {order.paymentType}
+                        <Badge variant={getPaymentBadgeVariant(order.paymentType)} className="capitalize">
+                          {order.paymentType === 'credit' ? <CreditCard className="mr-1 h-3 w-3" /> : <BadgeDollarSign className="mr-1 h-3 w-3" />}
+                          {order.paymentType.replace('_', ' ')}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
