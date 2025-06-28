@@ -10,13 +10,12 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, runTransaction, doc } from 'firebase/firestore';
 import { endOfDay, startOfDay, isWithinInterval } from 'date-fns';
 import { db } from '@/lib/firebase';
-import type { Salesman, SalesmanAssignment, Order, ReturnedItem, Product } from '@/types';
+import type { Salesman, SalesmanAssignment, Order, ReturnedItem, Product, Shop } from '@/types';
 import { Loader2, UserSquare, ArrowLeftRight, ShoppingBag, GitCommitVertical } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { processReturns, type ProcessReturnsInput } from '@/ai/flows/process-returns-flow';
 
 type ReturnData = Record<string, Record<string, number>>; // { [orderId]: { [productId]: quantity } }
 
@@ -71,7 +70,6 @@ export default function ReturnManagement() {
         const assignmentsSnap = await getDocs(q);
         const fetchedAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalesmanAssignment));
         
-        // Sort on the client side to avoid composite index
         fetchedAssignments.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         
         setAssignments(fetchedAssignments);
@@ -132,66 +130,79 @@ export default function ReturnManagement() {
   };
   
   const handleSubmitReturns = async () => {
-    if (!currentUser || !selectedAssignment) return;
+    if (!currentUser || !selectedAssignment || totalReturnValue <= 0) {
+      toast({ title: 'No Returns', description: 'Please enter a quantity for at least one item to return.', variant: 'default' });
+      return;
+    }
+    
     setIsSubmitting(true);
-    
-    const returnItems: ProcessReturnsInput['returnedItems'] = [];
-    let validationError = false;
-
-    ordersForAssignment.forEach(order => {
-        const orderReturns = returns[order.id] || {};
-        order.items.forEach(item => {
-            const returnedQuantity = orderReturns[item.productId] || 0;
-            if (returnedQuantity > 0) {
-                const maxReturnable = calculateMaxReturnable(item, order);
-                if (returnedQuantity > maxReturnable) {
-                    toast({
-                        title: 'Validation Error',
-                        description: `Cannot return ${returnedQuantity} of ${item.productName} for order ${order.orderId}. Max returnable is ${maxReturnable}.`,
-                        variant: 'destructive',
-                    });
-                    validationError = true;
-                }
-                const productInfo = products.find(p => p.id === item.productId);
-                if (productInfo) {
-                    returnItems.push({
-                        orderId: order.id,
-                        productId: item.productId,
-                        shopId: order.shopId,
-                        returnedQuantity: returnedQuantity,
-                        unitPrice: item.pricingUnit === 'box' ? productInfo.pricePerBox : productInfo.pricePerPiece,
-                        piecesPerBox: productInfo.piecesPerBox || 1,
-                        pricingUnit: item.pricingUnit,
-                    });
-                }
-            }
-        });
-    });
-
-    if (validationError) {
-        setIsSubmitting(false);
-        return;
-    }
-    
-    if (returnItems.length === 0) {
-        toast({ title: 'No Returns Entered', description: 'Please enter a quantity for at least one item to return.', variant: 'default' });
-        setIsSubmitting(false);
-        return;
-    }
 
     try {
-        await processReturns({
-            adminId: currentUser.uid,
-            assignmentId: selectedAssignment.id,
-            returnedItems: returnItems,
-        });
-        toast({ title: 'Success', description: 'Returns processed successfully.' });
-        setIsReturnDialogOpen(false);
-        // Optionally refetch data here or update state optimistically
+      await runTransaction(db, async (transaction) => {
+        for (const order of ordersForAssignment) {
+          const orderReturns = returns[order.id] || {};
+          if (Object.keys(orderReturns).length === 0) continue;
+
+          const orderRef = doc(db, 'orders', order.id);
+          const shopRef = doc(db, 'shops', order.shopId);
+          
+          let totalReturnValueForOrder = 0;
+          const newReturnedItemsForOrder: ReturnedItem[] = [...(order.returnedItems || [])];
+
+          for (const [productId, returnedQuantity] of Object.entries(orderReturns)) {
+            if (returnedQuantity <= 0) continue;
+
+            const productRef = doc(db, 'products', productId);
+            const productDoc = await transaction.get(productRef);
+            if (!productDoc.exists()) throw new Error(`Product ${productId} not found.`);
+            const productData = productDoc.data() as Product;
+
+            const originalOrderItem = order.items.find(i => i.productId === productId);
+            if (!originalOrderItem) throw new Error(`Product ${productId} not in order ${order.orderId}.`);
+
+            const maxReturnable = calculateMaxReturnable(originalOrderItem, order);
+            if (returnedQuantity > maxReturnable) {
+              throw new Error(`Cannot return ${returnedQuantity} of ${productData.name}. Max is ${maxReturnable}.`);
+            }
+
+            const piecesToReturn = originalOrderItem.pricingUnit === 'box' ? returnedQuantity * (productData.piecesPerBox || 1) : returnedQuantity;
+            const newStock = productData.currentStock + piecesToReturn;
+            transaction.update(productRef, { currentStock: newStock });
+
+            const returnValue = (originalOrderItem.pricingUnit === 'box' ? productData.pricePerBox : productData.pricePerPiece) * returnedQuantity;
+            totalReturnValueForOrder += returnValue;
+
+            const existingReturnIndex = newReturnedItemsForOrder.findIndex(ri => ri.productId === productId);
+            if (existingReturnIndex > -1) {
+              newReturnedItemsForOrder[existingReturnIndex].returnedQuantity += returnedQuantity;
+            } else {
+              newReturnedItemsForOrder.push({
+                productId: productId,
+                returnedQuantity: returnedQuantity,
+                unitPrice: originalOrderItem.unitPrice,
+              });
+            }
+          }
+
+          if (totalReturnValueForOrder > 0) {
+            const shopDoc = await transaction.get(shopRef);
+            if (!shopDoc.exists()) throw new Error(`Shop ${order.shopId} not found.`);
+            const shopData = shopDoc.data() as Shop;
+            const newOutstandingAmount = (shopData.outstandingAmount || 0) - totalReturnValueForOrder;
+            transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
+            transaction.update(orderRef, { returnedItems: newReturnedItemsForOrder });
+          }
+        }
+      });
+
+      toast({ title: 'Success', description: 'Returns processed successfully.' });
+      setIsReturnDialogOpen(false);
+      // Optionally refetch all data or optimistically update UI
+      fetchInitialData();
     } catch (error: any) {
-        toast({ title: 'Error', description: `Failed to process returns: ${error.message}`, variant: 'destructive' });
+      toast({ title: 'Transaction Failed', description: error.message, variant: 'destructive' });
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 

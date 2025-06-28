@@ -16,10 +16,8 @@ import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDo
 import type { Shop, Payment, Order, Voucher } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { recordPayment } from '@/ai/flows/record-payment-flow';
-import { recordVoucher } from '@/ai/flows/record-voucher-flow';
 import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -96,7 +94,28 @@ export default function PaymentManagement() {
     if (!selectedShop || !currentUser) return;
     setIsSubmitting(true);
     try {
-      await recordPayment({ ...data, shopId: selectedShop.id, recordedById: currentUser.uid, recordedByName: currentUser.displayName || 'Admin' });
+      await runTransaction(db, async (transaction) => {
+        const shopRef = doc(db, "shops", selectedShop.id);
+        const shopDoc = await transaction.get(shopRef);
+        if (!shopDoc.exists()) throw new Error("Shop not found.");
+
+        const shopData = shopDoc.data() as Shop;
+        const newOutstandingAmount = (shopData.outstandingAmount || 0) - data.amount;
+        transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
+
+        const paymentDocRef = doc(collection(db, "manualPayments"));
+        const paymentData: Omit<Payment, 'id'> = {
+          shopId: selectedShop.id,
+          shopName: shopData.name,
+          amount: data.amount,
+          paymentMethod: data.paymentMethod,
+          date: new Date().toISOString(),
+          notes: data.notes || '',
+          recordedById: currentUser.uid,
+          recordedByName: currentUser.displayName || 'Admin',
+        };
+        transaction.set(paymentDocRef, paymentData);
+      });
       toast({ title: 'Success', description: `Payment for ${selectedShop.name} recorded.` });
       fetchData();
       setIsPaymentDialogOpen(false);
@@ -110,7 +129,15 @@ export default function PaymentManagement() {
     if (!currentUser) return;
     setIsSubmitting(true);
     try {
-      await recordVoucher({ ...data, recordedById: currentUser.uid, recordedByName: currentUser.displayName || 'Admin' });
+      const voucherData: Omit<Voucher, 'id'> = {
+        amount: data.amount,
+        type: data.type,
+        details: data.details,
+        date: new Date().toISOString(),
+        recordedById: currentUser.uid,
+        recordedByName: currentUser.displayName || 'Admin',
+      };
+      await addDoc(collection(db, "vouchers"), voucherData);
       toast({ title: 'Success', description: 'Expense voucher recorded.' });
       fetchData();
       voucherForm.reset();
@@ -124,12 +151,10 @@ export default function PaymentManagement() {
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
     
-    // Incomes Today
     const manualPaymentsToday = payments.filter(p => isWithinInterval(new Date(p.date), { start: todayStart, end: todayEnd }));
     const ordersToday = orders.filter(o => isWithinInterval(new Date(o.date), { start: todayStart, end: todayEnd }));
     const totalCashIn = manualPaymentsToday.reduce((acc, p) => acc + p.amount, 0) + ordersToday.reduce((acc, o) => acc + (o.amountPaid || 0), 0);
 
-    // Expenses Today
     const vouchersToday = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }));
     const companyPaymentsToday = vouchersToday.filter(v => v.type === 'Company Payment').reduce((acc, v) => acc + v.amount, 0);
     const otherExpensesToday = vouchersToday.filter(v => v.type === 'Other Expense').reduce((acc, v) => acc + v.amount, 0);
