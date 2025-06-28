@@ -115,6 +115,24 @@ export default function NewOrderView() {
   }, [fetchAssignmentAndData]);
 
 
+  // Effect to calculate and update each item's total price when quantities change
+  useEffect(() => {
+    const subscription = watch((value, { name }) => {
+      if (name && (name.startsWith('items') && (name.endsWith('boxQuantity') || name.endsWith('pieceQuantity')))) {
+        const changedIndex = parseInt(name.split('.')[1], 10);
+        const item = value.items?.[changedIndex];
+        if (item) {
+          const newTotal = (item.boxQuantity * item.pricePerBox) + (item.pieceQuantity * item.pricePerPiece);
+          if (item.totalPrice !== newTotal) {
+            setValue(`items.${changedIndex}.totalPrice`, newTotal, { shouldValidate: true });
+          }
+        }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [watch, setValue]);
+
+
   const summary = useMemo(() => {
     const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
     
@@ -151,15 +169,14 @@ export default function NewOrderView() {
         toast({ title: "No Products Available", description: "No products found for your assigned store.", variant: "destructive"});
         return;
       };
-      const firstProduct = availableProducts[0];
       append({
-          productId: firstProduct.id,
-          productName: firstProduct.name,
+          productId: "",
+          productName: "",
           boxQuantity: 0,
-          pieceQuantity: 1,
-          pricePerBox: firstProduct.pricePerBox,
-          pricePerPiece: firstProduct.pricePerPiece,
-          totalPrice: firstProduct.pricePerPiece
+          pieceQuantity: 0,
+          pricePerBox: 0,
+          pricePerPiece: 0,
+          totalPrice: 0
       });
   }
 
@@ -170,14 +187,7 @@ export default function NewOrderView() {
         setValue(`items.${index}.productId`, product.id, { shouldValidate: true });
         setValue(`items.${index}.pricePerBox`, product.pricePerBox);
         setValue(`items.${index}.pricePerPiece`, product.pricePerPiece);
-        updateItemTotal(index);
     }
-  };
-
-  const updateItemTotal = (index: number) => {
-      const item = watch(`items.${index}`);
-      const newTotal = (item.boxQuantity * item.pricePerBox) + (item.pieceQuantity * item.pricePerPiece);
-      setValue(`items.${index}.totalPrice`, newTotal);
   };
   
   const onSubmit = async (data: NewOrderFormValues) => {
@@ -346,13 +356,13 @@ export default function NewOrderView() {
                             <TableCell className="min-w-[200px]">
                               <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
                                 <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
-                                    <SelectTrigger><SelectValue/></SelectTrigger>
+                                    <SelectTrigger><SelectValue placeholder="Select a product..." /></SelectTrigger>
                                     <SelectContent>{availableProducts.map(p=><SelectItem key={p.id} value={p.id}>{p.name} ({p.currentStock} pcs)</SelectItem>)}</SelectContent>
                                 </Select>
                               )}/>
                             </TableCell>
-                            <TableCell><Input type="number" min={0} {...form.register(`items.${index}.boxQuantity`)} onChange={() => updateItemTotal(index)} /></TableCell>
-                            <TableCell><Input type="number" min={0} {...form.register(`items.${index}.pieceQuantity`)} onChange={() => updateItemTotal(index)} /></TableCell>
+                            <TableCell><Input type="number" min={0} {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
+                            <TableCell><Input type="number" min={0} {...form.register(`items.${index}.pieceQuantity`)} /></TableCell>
                             <TableCell className="text-right font-medium min-w-[120px]">Rs. {watch(`items.${index}.totalPrice`, 0).toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                           </TableRow>
