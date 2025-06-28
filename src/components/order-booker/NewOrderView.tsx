@@ -72,6 +72,7 @@ export default function NewOrderView() {
   const watchDiscountType = watch('discountType');
   const watchDiscountValue = watch('discountValue');
   const watchPaymentType = watch('paymentType');
+  const amountPaid = watch('amountPaid');
 
   const fetchAssignmentAndData = useCallback(async () => {
     if (!currentUser) {
@@ -133,16 +134,18 @@ export default function NewOrderView() {
     }
 
     const totalAmount = subtotal - discountAmount;
-    
-    if (watchPaymentType === 'full_payment') {
-      setValue('amountPaid', totalAmount > 0 ? totalAmount : 0);
-    }
-    const amountPaid = watch('amountPaid');
-    const outstandingAmountForThisOrder = totalAmount - amountPaid;
 
-    return { subtotal, discountAmount, totalAmount, amountPaid, outstandingAmountForThisOrder };
-  }, [watchItems, watchDiscountType, watchDiscountValue, watchPaymentType, availableProducts, setValue, watch]);
+    return { subtotal, discountAmount, totalAmount };
+  }, [watchItems, watchDiscountType, watchDiscountValue, availableProducts]);
+
+  useEffect(() => {
+    if (watchPaymentType === 'full_payment') {
+        setValue('amountPaid', summary.totalAmount > 0 ? summary.totalAmount : 0, { shouldValidate: true });
+    }
+  }, [watchPaymentType, summary.totalAmount, setValue]);
   
+  const outstandingAmountForThisOrder = summary.totalAmount - amountPaid;
+
   const handleAddProduct = () => {
       if (availableProducts.length === 0) {
         toast({ title: "No Products Available", description: "No products found for your assigned store.", variant: "destructive"});
@@ -189,10 +192,18 @@ export default function NewOrderView() {
       if (!selectedShop) throw new Error("Selected shop not found.");
       
       const orderToCreate = await runTransaction(db, async (transaction) => {
-        const productRefs = new Map(data.items.map(item => [item.productId, doc(db, "products", item.productId)]));
-        const productDocs = await Promise.all(Array.from(productRefs.values()).map(ref => transaction.get(ref)));
+        const productRefs = new Map<string, any>();
+        for (const item of data.items) {
+          productRefs.set(item.productId, doc(db, "products", item.productId));
+        }
+
         const shopRef = doc(db, "shops", selectedShop.id);
-        const shopDoc = await transaction.get(shopRef);
+
+        const docsToRead = [shopRef, ...Array.from(productRefs.values())];
+        const readDocsSnap = await Promise.all(docsToRead.map(d => transaction.get(d)));
+        
+        const shopDoc = readDocsSnap[0];
+        const productDocs = readDocsSnap.slice(1);
 
         if (!shopDoc.exists()) throw new Error("Shop not found.");
 
@@ -212,7 +223,8 @@ export default function NewOrderView() {
         }
 
         const shopData = shopDoc.data() as Shop;
-        const newOutstandingAmount = (shopData.outstandingAmount || 0) + summary.outstandingAmountForThisOrder;
+        const finalOutstanding = summary.totalAmount - data.amountPaid;
+        const newOutstandingAmount = (shopData.outstandingAmount || 0) + finalOutstanding;
         transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
         const orderDocRef = doc(collection(db, "orders"));
@@ -224,7 +236,7 @@ export default function NewOrderView() {
           shopName: selectedShop.name,
           storeId: assignment.storeId,
           date: new Date().toISOString(),
-          items: data.items,
+          items: data.items.map(i => ({...i})),
           paymentType: data.paymentType,
           subtotal: summary.subtotal,
           discountType: data.discountType,
@@ -232,7 +244,7 @@ export default function NewOrderView() {
           discountAmount: summary.discountAmount,
           totalAmount: summary.totalAmount,
           amountPaid: data.amountPaid,
-          outstandingAmountForThisOrder: summary.outstandingAmountForThisOrder,
+          outstandingAmountForThisOrder: finalOutstanding,
         };
         transaction.set(orderDocRef, finalOrder);
         return {id: orderDocRef.id, ...finalOrder};
@@ -394,8 +406,8 @@ export default function NewOrderView() {
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className='text-destructive'>- Rs. {summary.discountAmount.toFixed(2)}</span></div>
                   <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {summary.amountPaid.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span className="text-red-600">Balance Due</span><span className="text-red-600">Rs. {summary.outstandingAmountForThisOrder.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {amountPaid.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span className="text-red-600">Balance Due</span><span className="text-red-600">Rs. {outstandingAmountForThisOrder.toFixed(2)}</span></div>
                 </div>
               </div>
             )}
