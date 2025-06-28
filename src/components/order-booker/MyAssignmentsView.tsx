@@ -3,10 +3,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { BookUser, Calendar, Landmark, MapPin, Loader2, Search, User } from 'lucide-react';
+import { BookUser, Calendar, Landmark, MapPin, Loader2, Search } from 'lucide-react';
 import type { DailyAssignment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
-import { collection, query, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -24,7 +24,8 @@ export default function MyAssignmentsView() {
     setIsLoading(true);
     try {
       const q = query(
-        collection(db, "assignments")
+        collection(db, "assignments"),
+        where("orderBookerId", "==", currentUser.uid)
       );
       const querySnapshot = await getDocs(q);
       const fetchedAssignments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
@@ -35,7 +36,7 @@ export default function MyAssignmentsView() {
       setAssignments(fetchedAssignments);
     } catch (error) {
       console.error("Error fetching assignments:", error);
-      toast({ title: "Error", description: "Could not fetch assignments.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch your assignments.", variant: "destructive" });
     }
     setIsLoading(false);
   }, [currentUser, toast]);
@@ -45,22 +46,22 @@ export default function MyAssignmentsView() {
   }, [fetchAssignments]);
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading assignments...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your assignments...</p></div>;
   }
 
   return (
     <Card className="shadow-lg">
       <CardHeader>
         <CardTitle className="text-2xl font-headline flex items-center">
-          <BookUser className="mr-2 h-6 w-6 text-primary" /> All Daily Assignments
+          <BookUser className="mr-2 h-6 w-6 text-primary" /> My Daily Assignments
         </CardTitle>
-        <CardDescription>Here is a history of all assigned areas and stores in the system.</CardDescription>
+        <CardDescription>Here is a history of areas and stores you have been assigned to.</CardDescription>
       </CardHeader>
       <CardContent>
         {assignments.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No assignments found in the system.</p>
+            <p>You have no assignments.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -68,7 +69,6 @@ export default function MyAssignmentsView() {
               <TableHeader>
                 <TableRow>
                   <TableHead><Calendar className="inline-block mr-2 h-4 w-4" />Date</TableHead>
-                  <TableHead><User className="inline-block mr-2 h-4 w-4" />Order Booker</TableHead>
                   <TableHead><MapPin className="inline-block mr-2 h-4 w-4" />Assigned Area</TableHead>
                   <TableHead><Landmark className="inline-block mr-2 h-4 w-4" />Assigned Store</TableHead>
                 </TableRow>
@@ -77,7 +77,6 @@ export default function MyAssignmentsView() {
                 {assignments.map((assignment) => (
                   <TableRow key={assignment.id}>
                     <TableCell className="font-medium">{new Date(assignment.date).toLocaleDateString()}</TableCell>
-                    <TableCell>{assignment.orderBookerName}</TableCell>
                     <TableCell>{assignment.areaName}</TableCell>
                     <TableCell>{assignment.storeName}</TableCell>
                   </TableRow>

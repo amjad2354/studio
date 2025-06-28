@@ -5,13 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, ShoppingCart, Store as StoreIconLucide, Search, Loader2, Trash2 } from 'lucide-react';
+import { PlusCircle, Edit3, ShoppingCart, Store as StoreIconLucide, Search, Loader2 } from 'lucide-react';
 import type { Shop, Area } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, query, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -43,7 +43,7 @@ export default function MyShopsView() {
     };
     setIsLoading(true);
     try {
-      const shopsQuery = query(collection(db, "shops"));
+      const shopsQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
       const shopsSnapshot = await getDocs(shopsQuery);
       const fetchedShops = shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop));
       fetchedShops.sort((a,b) => a.name.localeCompare(b.name));
@@ -54,7 +54,7 @@ export default function MyShopsView() {
 
     } catch (error) {
       console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "Could not fetch shops.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch your shops.", variant: "destructive" });
     }
     setIsLoading(false);
   }, [currentUser, toast]);
@@ -133,20 +133,6 @@ export default function MyShopsView() {
     });
     setIsDialogOpen(true);
   };
-  
-  const handleDelete = async (shopId: string) => {
-    if (!confirm("Are you sure you want to delete this shop?")) return;
-    setIsSubmitting(true);
-    try {
-      await deleteDoc(doc(db, "shops", shopId));
-      setShops(shops.filter(s => s.id !== shopId));
-      toast({ title: "Success", description: "Shop deleted successfully." });
-    } catch (error) {
-      console.error("Error deleting shop:", error);
-      toast({ title: "Error", description: "Could not delete shop.", variant: "destructive" });
-    }
-    setIsSubmitting(false);
-  };
 
   const openAddDialog = () => {
     setEditingShop(null);
@@ -155,15 +141,15 @@ export default function MyShopsView() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading shops...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your shops...</p></div>;
   }
 
   return (
     <Card className="shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> Shop Management</CardTitle>
-          <CardDescription>Manage all shops in the system.</CardDescription>
+          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> My Shops</CardTitle>
+          <CardDescription>Add, view, and manage the shops assigned to you.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -201,7 +187,7 @@ export default function MyShopsView() {
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                  placeholder="Search shops..."
+                  placeholder="Search your shops..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 w-full md:w-1/3"
@@ -211,7 +197,7 @@ export default function MyShopsView() {
         {filteredShops.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No shops found, or no shops match your search.</p>
+            <p>You haven't added any shops yet, or no shops match your search.</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -221,7 +207,6 @@ export default function MyShopsView() {
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
                 <TableHead>Contact</TableHead>
-                <TableHead>Added By</TableHead>
                 <TableHead className="text-right">Outstanding</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -232,11 +217,9 @@ export default function MyShopsView() {
                   <TableCell className="font-medium">{shop.name}</TableCell>
                   <TableCell>{shop.areaName}</TableCell>
                   <TableCell>{shop.contactPerson} ({shop.contactPhone})</TableCell>
-                  <TableCell>{shop.orderBookerName}</TableCell>
                   <TableCell className="text-right">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(shop)} disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
-                    <Button variant="destructive" size="icon" onClick={() => handleDelete(shop.id)} disabled={isSubmitting}><Trash2 className="h-4 w-4" /></Button>
                   </TableCell>
                 </TableRow>
               ))}

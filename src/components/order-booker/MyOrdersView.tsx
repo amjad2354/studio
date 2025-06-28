@@ -4,13 +4,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, Loader2, Download, User } from 'lucide-react';
+import { ShoppingBag, FileSearch, Printer, Loader2, Download } from 'lucide-react';
 import type { Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/shared/OrderBillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { collection, getDocs, query } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -32,7 +32,8 @@ export default function MyOrdersView() {
     setIsLoading(true);
     try {
       const q = query(
-        collection(db, "orders")
+        collection(db, "orders"),
+        where("orderBookerId", "==", currentUser.uid)
       );
       const ordersSnapshot = await getDocs(q);
       const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
@@ -43,7 +44,7 @@ export default function MyOrdersView() {
       setOrders(fetchedOrders);
     } catch (error) {
       console.error("Error fetching orders:", error);
-      toast({ title: "Error", description: "Could not fetch orders.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch your orders.", variant: "destructive" });
     }
     setIsLoading(false);
   }, [currentUser, toast]);
@@ -79,21 +80,21 @@ export default function MyOrdersView() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading all orders...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your orders...</p></div>;
   }
 
   return (
     <>
       <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> All Orders</CardTitle>
-          <CardDescription>A history of all the orders placed in the system.</CardDescription>
+          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> My Orders</CardTitle>
+          <CardDescription>A history of all the orders you have placed.</CardDescription>
         </CardHeader>
         <CardContent>
           {orders.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <FileSearch size={48} className="mx-auto mb-2" />
-              <p>No orders have been placed in the system yet.</p>
+              <p>You haven't placed any orders yet.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -102,7 +103,6 @@ export default function MyOrdersView() {
                   <TableRow>
                     <TableHead>Order ID</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>Order Booker</TableHead>
                     <TableHead>Shop</TableHead>
                     <TableHead className="text-right">Total Amount</TableHead>
                     <TableHead className="text-center">Payment Type</TableHead>
@@ -114,7 +114,6 @@ export default function MyOrdersView() {
                     <TableRow key={order.id}>
                       <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
                       <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
-                      <TableCell>{order.orderBookerName}</TableCell>
                       <TableCell>{order.shopName}</TableCell>
                       <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                       <TableCell className="text-center">
