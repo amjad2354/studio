@@ -290,32 +290,47 @@ export default function DailyAssignmentManagement() {
         }
 
         if (type === 'loadsheet') {
-            const productLoad: Record<string, { productId: string, productName: string, totalPieces: number }> = {};
+            const productLoad: Record<string, { 
+                productId: string, 
+                productName: string, 
+                totalBoxes: number,
+                totalPieces: number 
+            }> = {};
             
-            // Step 1: Aggregate total pieces for each product from all relevant orders
+            // Step 1: Aggregate total boxes and pieces for each product separately
             relevantOrders.forEach(order => {
                 order.items.forEach(item => {
-                    const productInfo = products.find(p => p.id === item.productId);
-                    if (productInfo) {
-                        const piecesInItem = (item.boxQuantity * (productInfo.piecesPerBox || 1)) + item.pieceQuantity;
-                        
-                        if (!productLoad[item.productId]) {
-                            productLoad[item.productId] = { productId: item.productId, productName: item.productName, totalPieces: 0 };
-                        }
-                        productLoad[item.productId].totalPieces += piecesInItem;
+                    if (!productLoad[item.productId]) {
+                        productLoad[item.productId] = { 
+                            productId: item.productId, 
+                            productName: item.productName, 
+                            totalBoxes: 0,
+                            totalPieces: 0 
+                        };
                     }
+                    productLoad[item.productId].totalBoxes += item.boxQuantity;
+                    productLoad[item.productId].totalPieces += item.pieceQuantity;
                 });
             });
 
-            // Step 2: Convert total pieces into boxes and remaining pieces
+            // Step 2: Consolidate pieces into boxes
             const loadSheetData: LoadsheetData[] = Object.values(productLoad).map(load => {
                 const productInfo = products.find(p => p.id === load.productId);
-                const piecesPerBox = productInfo?.piecesPerBox || 1; // Default to 1 to avoid division by zero
+                const piecesPerBox = productInfo?.piecesPerBox || 1; 
+                
+                let finalBoxes = load.totalBoxes;
+                let finalPieces = load.totalPieces;
+
+                if (finalPieces >= piecesPerBox && piecesPerBox > 0) {
+                    const extraBoxes = Math.floor(finalPieces / piecesPerBox);
+                    finalBoxes += extraBoxes;
+                    finalPieces %= piecesPerBox;
+                }
                 
                 return {
                     productName: load.productName,
-                    boxes: Math.floor(load.totalPieces / piecesPerBox),
-                    pieces: load.totalPieces % piecesPerBox,
+                    boxes: finalBoxes,
+                    pieces: finalPieces,
                 };
             }).filter(item => item.boxes > 0 || item.pieces > 0);
             
@@ -605,3 +620,5 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+    
