@@ -118,8 +118,13 @@ export default function NewOrderView() {
         const changedIndex = parseInt(name.split('.')[1], 10);
         const item = value.items?.[changedIndex];
         if (item) {
-          const grossPrice = (item.boxQuantity * item.pricePerBox) + (item.pieceQuantity * item.pricePerPiece);
-          const totalDiscount = (item.boxQuantity * item.discountPerBox) + (item.pieceQuantity * item.discountPerPiece);
+          const bQty = Number(item.boxQuantity) || 0;
+          const pQty = Number(item.pieceQuantity) || 0;
+          const bDisc = Number(item.discountPerBox) || 0;
+          const pDisc = Number(item.discountPerPiece) || 0;
+          
+          const grossPrice = (bQty * item.pricePerBox) + (pQty * item.pricePerPiece);
+          const totalDiscount = (bQty * bDisc) + (pQty * pDisc);
           const newTotal = grossPrice - totalDiscount;
 
           if (item.totalPrice !== newTotal) {
@@ -133,8 +138,18 @@ export default function NewOrderView() {
 
 
   const summary = useMemo(() => {
-    const subtotal = watchItems.reduce((acc, item) => acc + ((item.boxQuantity * item.pricePerBox) + (item.pieceQuantity * item.pricePerPiece)), 0);
-    const discountAmount = watchItems.reduce((acc, item) => acc + ((item.boxQuantity * item.discountPerBox) + (item.pieceQuantity * item.discountPerPiece)), 0);
+    const subtotal = watchItems.reduce((acc, item) => {
+        const bQty = Number(item.boxQuantity) || 0;
+        const pQty = Number(item.pieceQuantity) || 0;
+        return acc + ((bQty * item.pricePerBox) + (pQty * item.pricePerPiece));
+    }, 0);
+    const discountAmount = watchItems.reduce((acc, item) => {
+        const bQty = Number(item.boxQuantity) || 0;
+        const pQty = Number(item.pieceQuantity) || 0;
+        const bDisc = Number(item.discountPerBox) || 0;
+        const pDisc = Number(item.discountPerPiece) || 0;
+        return acc + ((bQty * bDisc) + (pQty * pDisc));
+    }, 0);
     const totalAmount = subtotal - discountAmount;
     
     return { subtotal, discountAmount, totalAmount };
@@ -243,8 +258,8 @@ export default function NewOrderView() {
               pieceQuantity: i.pieceQuantity,
               pricePerBox: i.pricePerBox,
               pricePerPiece: i.pricePerPiece,
-              discountPerBox: i.discountPerBox,
-              discountPerPiece: i.discountPerPiece,
+              discountPerBox: i.discountPerBox || 0,
+              discountPerPiece: i.discountPerPiece || 0,
               totalPrice: i.totalPrice,
               pricingUnit: 'piece' // You may want to refine this
           })),
