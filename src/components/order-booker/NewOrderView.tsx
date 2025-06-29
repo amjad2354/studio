@@ -138,19 +138,22 @@ export default function NewOrderView() {
     
     let discountAmount = 0;
     if (watchDiscountType === 'per_box') {
-        const totalBoxes = watchItems.reduce((acc, item) => acc + item.boxQuantity, 0);
-        discountAmount = totalBoxes * watchDiscountValue;
+        const totalBoxes = watchItems.reduce((acc, item) => acc + (item.boxQuantity || 0), 0);
+        discountAmount = totalBoxes * (watchDiscountValue || 0);
     } else if (watchDiscountType === 'per_piece') {
-        const totalPieces = watchItems.reduce((acc, item) => {
+        const totalIndividualPieces = watchItems.reduce((acc, item) => {
             const product = availableProducts.find(p => p.id === item.productId);
-            const piecesInItem = (item.boxQuantity * (product?.piecesPerBox || 1)) + item.pieceQuantity;
-            return acc + piecesInItem;
+            if (!product || !product.piecesPerBox) {
+                return acc;
+            }
+            const totalPiecesForItem = ((item.boxQuantity || 0) * product.piecesPerBox) + (item.pieceQuantity || 0);
+            return acc + totalPiecesForItem;
         }, 0);
-        discountAmount = totalPieces * watchDiscountValue;
+        discountAmount = totalIndividualPieces * (watchDiscountValue || 0);
     }
 
     const totalAmount = subtotal - discountAmount;
-
+    
     return { subtotal, discountAmount, totalAmount };
   }, [watchItems, watchDiscountType, watchDiscountValue, availableProducts]);
 
@@ -185,6 +188,8 @@ export default function NewOrderView() {
         setValue(`items.${index}.productId`, product.id, { shouldValidate: true });
         setValue(`items.${index}.pricePerBox`, product.pricePerBox);
         setValue(`items.${index}.pricePerPiece`, product.pricePerPiece);
+        setValue(`items.${index}.boxQuantity`, 0);
+        setValue(`items.${index}.pieceQuantity`, 0);
     }
   };
   
@@ -244,7 +249,10 @@ export default function NewOrderView() {
           shopName: selectedShop.name,
           storeId: assignment.storeId,
           date: new Date().toISOString(),
-          items: data.items.map(i => ({...i})),
+          items: data.items.map(i => ({
+              ...i,
+              pricingUnit: 'piece' // Defaulting here, you may want to refine this
+          })),
           paymentType: data.paymentType,
           subtotal: summary.subtotal,
           discountType: data.discountType,
@@ -383,7 +391,7 @@ export default function NewOrderView() {
                     <div className="grid grid-cols-2 gap-4">
                         <Controller name="discountType" control={control} render={({field}) => (
                              <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger><Percent className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+                                <SelectTrigger><Percent className="mr-2 h-4 w-4" /><SelectValue placeholder="Discount Type"/></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="none">No Discount</SelectItem>
                                     <SelectItem value="per_box">Per Box (Rs.)</SelectItem>
@@ -451,5 +459,4 @@ export default function NewOrderView() {
     </>
   );
 }
-
     
