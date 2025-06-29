@@ -297,18 +297,18 @@ export default function DailyAssignmentManagement() {
             relevantOrders.forEach(order => {
                 order.items.forEach(item => {
                     const product = products.find(p => p.id === item.productId);
-                    if (!product) return; // Skip if product info is missing
+                    if (!product) return; 
 
                     const piecesPerBox = product.piecesPerBox || 1;
-                    const piecesInItem = (item.boxQuantity * piecesPerBox) + item.pieceQuantity;
+                    const totalPiecesForItem = (item.boxQuantity * piecesPerBox) + item.pieceQuantity;
 
                     const existingLoad = productLoad.get(item.productId);
                     if (existingLoad) {
-                        existingLoad.totalPieces += piecesInItem;
+                        existingLoad.totalPieces += totalPiecesForItem;
                     } else {
                         productLoad.set(item.productId, {
                             productName: item.productName,
-                            totalPieces: piecesInItem
+                            totalPieces: totalPiecesForItem
                         });
                     }
                 });
@@ -316,9 +316,9 @@ export default function DailyAssignmentManagement() {
 
             const loadSheetData: LoadsheetData[] = Array.from(productLoad.entries()).map(([productId, load]) => {
                 const product = products.find(p => p.id === productId);
-                if (!product) return { productName: load.productName, boxes: 0, pieces: 0 }; 
+                if (!product || !product.piecesPerBox) return { productName: load.productName, boxes: 0, pieces: load.totalPieces };
                 
-                const piecesPerBox = product.piecesPerBox || 1;
+                const piecesPerBox = product.piecesPerBox;
                 const boxes = Math.floor(load.totalPieces / piecesPerBox);
                 const pieces = load.totalPieces % piecesPerBox;
 
@@ -568,26 +568,32 @@ export default function DailyAssignmentManagement() {
 
                 {reportData.type === 'billing' && reportData.data.orders && (
                   <Table>
-                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">To be Paid</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Payment Received</TableHead><TableHead className="text-right">Remarks</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-center">Boxes</TableHead><TableHead className="text-center">Pieces</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">To be Paid</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Payment Received</TableHead><TableHead className="text-right">Remarks</TableHead></TableRow></TableHeader>
                     <TableBody>
                        {(reportData.data.orders as Order[]).length === 0 ? (
-                          <TableRow><TableCell colSpan={8} className="text-center h-24">No billing data.</TableCell></TableRow>
-                       ) : (reportData.data.orders as Order[]).map((order) => (
-                        <TableRow key={order.id}>
-                          <TableCell>{order.shopName}</TableCell>
-                          <TableCell>{order.orderBookerName}</TableCell>
-                          <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
-                          <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                          <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                          <TableCell className="border-b border-gray-400"></TableCell>
-                          <TableCell className="border-b border-gray-400"></TableCell>
-                        </TableRow>
-                      ))}
+                          <TableRow><TableCell colSpan={10} className="text-center h-24">No billing data.</TableCell></TableRow>
+                       ) : (reportData.data.orders as Order[]).map((order) => {
+                          const totalBoxes = order.items.reduce((acc, item) => acc + item.boxQuantity, 0);
+                          const totalPieces = order.items.reduce((acc, item) => acc + item.pieceQuantity, 0);
+                          return (
+                            <TableRow key={order.id}>
+                              <TableCell>{order.shopName}</TableCell>
+                              <TableCell>{order.orderBookerName}</TableCell>
+                              <TableCell className="text-center">{totalBoxes}</TableCell>
+                              <TableCell className="text-center">{totalPieces}</TableCell>
+                              <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
+                              <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                              <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                              <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                              <TableCell className="border-b border-gray-400"></TableCell>
+                              <TableCell className="border-b border-gray-400"></TableCell>
+                            </TableRow>
+                          );
+                        })}
                     </TableBody>
                      <TableFooter>
                       <TableRow className="font-bold bg-gray-100">
-                          <TableCell colSpan={2} className="text-right">Grand Total</TableCell>
+                          <TableCell colSpan={4} className="text-right">Grand Total</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right font-extrabold">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                           <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
