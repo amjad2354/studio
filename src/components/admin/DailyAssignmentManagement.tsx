@@ -292,48 +292,43 @@ export default function DailyAssignmentManagement() {
         }
 
         if (type === 'loadsheet') {
-            const productLoad: Record<string, { 
-                productId: string, 
-                productName: string, 
-                totalBoxes: number,
-                totalPieces: number 
-            }> = {};
-            
+            const productLoad = new Map<string, { productName: string; totalPieces: number }>();
+
             relevantOrders.forEach(order => {
                 order.items.forEach(item => {
-                    if (!productLoad[item.productId]) {
-                        productLoad[item.productId] = { 
-                            productId: item.productId, 
-                            productName: item.productName, 
-                            totalBoxes: 0,
-                            totalPieces: 0 
-                        };
+                    const product = products.find(p => p.id === item.productId);
+                    if (!product) return; // Skip if product info is missing
+
+                    const piecesPerBox = product.piecesPerBox || 1;
+                    const piecesInItem = (item.boxQuantity * piecesPerBox) + item.pieceQuantity;
+
+                    const existingLoad = productLoad.get(item.productId);
+                    if (existingLoad) {
+                        existingLoad.totalPieces += piecesInItem;
+                    } else {
+                        productLoad.set(item.productId, {
+                            productName: item.productName,
+                            totalPieces: piecesInItem
+                        });
                     }
-                    productLoad[item.productId].totalBoxes += item.boxQuantity;
-                    productLoad[item.productId].totalPieces += item.pieceQuantity;
                 });
             });
 
-            const loadSheetData: LoadsheetData[] = Object.values(productLoad).map(load => {
-                const productInfo = products.find(p => p.id === load.productId);
-                const piecesPerBox = productInfo?.piecesPerBox || 1; 
+            const loadSheetData: LoadsheetData[] = Array.from(productLoad.entries()).map(([productId, load]) => {
+                const product = products.find(p => p.id === productId);
+                if (!product) return { productName: load.productName, boxes: 0, pieces: 0 }; 
                 
-                let finalBoxes = load.totalBoxes;
-                let finalPieces = load.totalPieces;
+                const piecesPerBox = product.piecesPerBox || 1;
+                const boxes = Math.floor(load.totalPieces / piecesPerBox);
+                const pieces = load.totalPieces % piecesPerBox;
 
-                if (piecesPerBox > 0 && finalPieces >= piecesPerBox) {
-                    const extraBoxes = Math.floor(finalPieces / piecesPerBox);
-                    finalBoxes += extraBoxes;
-                    finalPieces %= piecesPerBox;
-                }
-                
                 return {
                     productName: load.productName,
-                    boxes: finalBoxes,
-                    pieces: finalPieces,
+                    boxes: boxes,
+                    pieces: pieces,
                 };
             }).filter(item => item.boxes > 0 || item.pieces > 0);
-            
+
             setReportData({ type, data: loadSheetData, assignment });
 
         } else if (type === 'billing') {
@@ -494,7 +489,7 @@ export default function DailyAssignmentManagement() {
                           <div key={a.id} className="flex items-center space-x-2">
                             <Checkbox 
                               id={`area-${a.id}`} 
-                              checked={salesmanFormData.assignedAreaIds.includes(a.id)}
+                              checked={(salesmanFormData.assignedAreaIds || []).includes(a.id)}
                               onCheckedChange={(checked) => handleAreaCheckboxChange(a.id, !!checked)}
                             />
                             <Label htmlFor={`area-${a.id}`} className="font-normal">{a.name}</Label>
@@ -511,7 +506,7 @@ export default function DailyAssignmentManagement() {
                             <div key={b.uid} className="flex items-center space-x-2">
                               <Checkbox 
                                 id={`booker-${b.uid}`} 
-                                checked={salesmanFormData.assignedOrderBookerIds.includes(b.uid)}
+                                checked={(salesmanFormData.assignedOrderBookerIds || []).includes(b.uid)}
                                 onCheckedChange={(checked) => handleBookerCheckboxChange(b.uid, !!checked)}
                               />
                               <Label htmlFor={`booker-${b.uid}`} className="font-normal">{b.displayName}</Label>
@@ -534,7 +529,7 @@ export default function DailyAssignmentManagement() {
           <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
-            ) : !reportData.data || (Array.isArray(reportData.data) && reportData.data.length === 0) || (reportData.data && typeof reportData.data === 'object' && !Array.isArray(reportData.data) && Object.keys(reportData.data).length === 0) ? (
+            ) : !reportData.data || (Array.isArray(reportData.data) && reportData.data.length === 0) || (reportData.data && typeof reportData.data === 'object' && !Array.isArray(reportData.data) && (!reportData.data.orders || reportData.data.orders.length === 0)) ? (
                 <div className="flex items-center justify-center h-48">
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
@@ -621,5 +616,3 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
-
-    
