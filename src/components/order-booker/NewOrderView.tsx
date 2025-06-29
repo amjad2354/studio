@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -24,24 +25,23 @@ import html2canvas from 'html2canvas';
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product must be selected."),
   productName: z.string(),
-  boxQuantity: z.coerce.number().int().min(0),
-  pieceQuantity: z.coerce.number().int().min(0),
+  boxQuantity: z.coerce.number().int().min(0).default(0),
+  pieceQuantity: z.coerce.number().int().min(0).default(0),
   pricePerBox: z.number(),
   pricePerPiece: z.number(),
-  discountPerBox: z.coerce.number().min(0).default(0),
-  discountPerPiece: z.coerce.number().min(0).default(0),
   totalPrice: z.number(),
 }).refine(data => data.boxQuantity > 0 || data.pieceQuantity > 0, {
   message: "At least one box or piece is required.",
   path: ["boxQuantity"],
 });
 
-
 const newOrderSchema = z.object({
   shopId: z.string().min(1, "Please select a shop."),
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
   paymentType: z.string().min(1, "Payment type is required"),
   amountPaid: z.coerce.number().min(0).default(0),
+  discountType: z.string().optional(),
+  discountValue: z.coerce.number().min(0).default(0),
 });
 
 type NewOrderFormValues = z.infer<typeof newOrderSchema>;
@@ -62,7 +62,14 @@ export default function NewOrderView() {
 
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
-    defaultValues: { shopId: '', items: [], paymentType: 'credit', amountPaid: 0 },
+    defaultValues: { 
+      shopId: '', 
+      items: [], 
+      paymentType: 'credit', 
+      amountPaid: 0,
+      discountType: 'none',
+      discountValue: 0
+    },
   });
   const { control, watch, setValue, handleSubmit, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
@@ -70,6 +77,8 @@ export default function NewOrderView() {
   const watchItems = watch('items');
   const watchPaymentType = watch('paymentType');
   const watchAmountPaid = watch('amountPaid');
+  const watchDiscountType = watch('discountType');
+  const watchDiscountValue = watch('discountValue');
 
   const fetchAssignmentAndData = useCallback(async () => {
     if (!currentUser) {
@@ -112,46 +121,42 @@ export default function NewOrderView() {
   }, [fetchAssignmentAndData]);
 
 
-  // Effect to update individual item totals in the form state for submission
   useEffect(() => {
     watchItems.forEach((item, index) => {
       const bQty = Number(item.boxQuantity) || 0;
       const pQty = Number(item.pieceQuantity) || 0;
       const bPrice = Number(item.pricePerBox) || 0;
       const pPrice = Number(item.pricePerPiece) || 0;
-      const bDisc = Number(item.discountPerBox) || 0;
-      const pDisc = Number(item.discountPerPiece) || 0;
-
-      const newTotal = (bQty * bPrice) + (pQty * pPrice) - (bQty * bDisc) - (pQty * pDisc);
+      
+      const newTotal = (bQty * bPrice) + (pQty * pPrice);
 
       if (item.totalPrice !== newTotal) {
-        setValue(`items.${index}.totalPrice`, newTotal, { shouldValidate: true });
+        setValue(`items.${index}.totalPrice`, newTotal);
       }
     });
   }, [watchItems, setValue]);
   
-  // Central calculation logic using useMemo
-  const { subtotal, discountAmount } = useMemo(() => {
-    return watchItems.reduce((acc, item) => {
-        const bQty = Number(item.boxQuantity) || 0;
-        const pQty = Number(item.pieceQuantity) || 0;
-        const bPrice = Number(item.pricePerBox) || 0;
-        const pPrice = Number(item.pricePerPiece) || 0;
-        const bDisc = Number(item.discountPerBox) || 0;
-        const pDisc = Number(item.discountPerPiece) || 0;
+  const { subtotal, discountAmount, grandTotal, outstandingAmountForThisOrder } = useMemo(() => {
+    const sub = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
+    
+    let discAmt = 0;
+    if (watchDiscountType === 'percentage') {
+      discAmt = sub * (Number(watchDiscountValue) / 100);
+    } else if (watchDiscountType === 'fixed') {
+      discAmt = Number(watchDiscountValue);
+    }
 
-        acc.subtotal += (bQty * bPrice) + (pQty * pPrice);
-        acc.discountAmount += (bQty * bDisc) + (pQty * pDisc);
+    const total = sub - discAmt;
+    const outstanding = total - (Number(watchAmountPaid) || 0);
 
-        return acc;
-    }, { subtotal: 0, discountAmount: 0 });
-  }, [watchItems]);
+    return { 
+        subtotal: sub, 
+        discountAmount: discAmt,
+        grandTotal: total,
+        outstandingAmountForThisOrder: outstanding
+    };
+  }, [watchItems, watchDiscountType, watchDiscountValue, watchAmountPaid]);
 
-  // Derive grand total and outstanding amount
-  const grandTotal = subtotal - discountAmount;
-  const outstandingAmountForThisOrder = grandTotal - (Number(watchAmountPaid) || 0);
-
-  // Effect to handle 'Full Payment' selection
   useEffect(() => {
     if (watchPaymentType === 'full_payment') {
       setValue('amountPaid', grandTotal > 0 ? grandTotal : 0, { shouldValidate: true });
@@ -171,8 +176,6 @@ export default function NewOrderView() {
           pieceQuantity: 0,
           pricePerBox: 0,
           pricePerPiece: 0,
-          discountPerBox: 0,
-          discountPerPiece: 0,
           totalPrice: 0
       });
   }
@@ -186,8 +189,6 @@ export default function NewOrderView() {
         setValue(`items.${index}.pricePerPiece`, product.pricePerPiece);
         setValue(`items.${index}.boxQuantity`, 0);
         setValue(`items.${index}.pieceQuantity`, 0);
-        setValue(`items.${index}.discountPerBox`, 0);
-        setValue(`items.${index}.discountPerPiece`, 0);
     }
   };
   
@@ -234,7 +235,7 @@ export default function NewOrderView() {
         }
 
         const shopData = shopDoc.data() as Shop;
-        const finalOutstanding = grandTotal - data.amountPaid;
+        const finalOutstanding = grandTotal - (Number(data.amountPaid) || 0);
         const newOutstandingAmount = (shopData.outstandingAmount || 0) + finalOutstanding;
         transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
@@ -256,20 +257,18 @@ export default function NewOrderView() {
                   pieceQuantity: i.pieceQuantity,
                   pricePerBox: i.pricePerBox,
                   pricePerPiece: i.pricePerPiece,
-                  discountPerBox: i.discountPerBox || 0,
-                  discountPerPiece: i.discountPerPiece || 0,
                   totalPrice: i.totalPrice,
                   quantity: (i.boxQuantity * (productInfo?.piecesPerBox || 1)) + i.pieceQuantity,
-                  pricingUnit: 'piece' // Refine if necessary
+                  pricingUnit: 'piece' 
               }
           }),
           paymentType: data.paymentType,
           subtotal: subtotal,
-          discountType: 'itemized',
-          discountValue: 0,
+          discountType: data.discountType || 'none',
+          discountValue: data.discountValue || 0,
           discountAmount: discountAmount,
           totalAmount: grandTotal,
-          amountPaid: data.amountPaid,
+          amountPaid: Number(data.amountPaid) || 0,
           outstandingAmountForThisOrder: outstandingAmountForThisOrder,
         };
         transaction.set(orderDocRef, finalOrder);
@@ -277,7 +276,7 @@ export default function NewOrderView() {
       });
 
       toast({title: "Success", description: `Order for ${selectedShop.name} has been created.`});
-      form.reset({ shopId: '', items: [], paymentType: 'credit', amountPaid: 0 });
+      form.reset({ shopId: '', items: [], paymentType: 'credit', amountPaid: 0, discountType: 'none', discountValue: 0 });
       setNewlyCreatedOrder(orderToCreate);
       setIsBillDialogOpen(true);
     } catch (error: any) {
@@ -320,7 +319,6 @@ export default function NewOrderView() {
         </Card>
     );
   }
-
 
   return (
     <>
@@ -366,14 +364,12 @@ export default function NewOrderView() {
                         <TableHead className="w-1/3">Product</TableHead>
                         <TableHead>Box Qty</TableHead>
                         <TableHead>Piece Qty</TableHead>
-                        <TableHead>Disc/Box</TableHead>
-                        <TableHead>Disc/Piece</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                         <TableHead>Action</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
                       {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={7} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={5} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
                       ) : (
                         fields.map((field, index) => (
                           <TableRow key={field.id}>
@@ -391,9 +387,7 @@ export default function NewOrderView() {
                             </TableCell>
                             <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
                             <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.pieceQuantity`)} /></TableCell>
-                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.discountPerBox`)} /></TableCell>
-                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.discountPerPiece`)} /></TableCell>
-                            <TableCell className="text-right font-medium min-w-[120px]">Rs. {watch(`items.${index}.totalPrice`, 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-medium min-w-[120px]">Rs. {watchItems[index]?.totalPrice?.toFixed(2) ?? '0.00'}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                           </TableRow>
                         ))
@@ -408,20 +402,41 @@ export default function NewOrderView() {
             {watchItems.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8 mt-6">
                 <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">Payment</h3>
-                    <div className="grid grid-cols-2 gap-4">
-                       <Controller name="paymentType" control={control} render={({field}) => (
-                             <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger><SelectValue/></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="credit">Credit</SelectItem>
-                                    <SelectItem value="full_payment">Full Payment</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        )} />
-                       <Controller name="amountPaid" control={control} render={({field}) => (
-                           <Input type="number" placeholder="Amount Paid" {...field} disabled={watchPaymentType === 'full_payment'}/>
-                        )} />
+                    <h3 className="text-lg font-semibold">Discount & Payment</h3>
+                    <div className="space-y-2">
+                        <Label>Discount</Label>
+                        <div className="flex gap-2">
+                            <Controller name="discountType" control={control} render={({field}) => (
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <SelectTrigger className="w-2/3"><SelectValue/></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">None</SelectItem>
+                                        <SelectItem value="percentage">Percentage (%)</SelectItem>
+                                        <SelectItem value="fixed">Fixed Amount (Rs.)</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )} />
+                             <Controller name="discountValue" control={control} render={({field}) => (
+                                <Input type="number" placeholder="0" {...field} disabled={watchDiscountType === 'none'}/>
+                             )} />
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label>Payment</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                           <Controller name="paymentType" control={control} render={({field}) => (
+                                 <Select onValueChange={field.onChange} value={field.value}>
+                                    <SelectTrigger><SelectValue/></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="credit">Credit</SelectItem>
+                                        <SelectItem value="full_payment">Full Payment</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )} />
+                           <Controller name="amountPaid" control={control} render={({field}) => (
+                               <Input type="number" placeholder="Amount Paid" {...field} disabled={watchPaymentType === 'full_payment'}/>
+                            )} />
+                        </div>
                     </div>
                 </div>
 
