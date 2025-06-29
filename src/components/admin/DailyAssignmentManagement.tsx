@@ -24,12 +24,6 @@ import html2canvas from 'html2canvas';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
 
-type ReportType = 'loadsheet' | 'billing';
-interface LoadsheetData {
-    productName: string;
-    boxes: number;
-    pieces: number;
-}
 interface BillingData {
     orders: Order[];
     totals: {
@@ -37,7 +31,12 @@ interface BillingData {
         totalAmount: number;
         amountPaid: number;
         outstanding: number;
-    }
+    };
+    productSummary: {
+      productName: string;
+      totalBoxes: number;
+      totalPieces: number;
+    }[];
 }
 
 const NO_AREA_VALUE = "no-area-value-placeholder";
@@ -80,10 +79,9 @@ export default function DailyAssignmentManagement() {
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   const [isReportLoading, setIsReportLoading] = useState(false);
   const [reportData, setReportData] = useState<{
-    type: ReportType | null;
-    data: any;
+    data: BillingData | null;
     assignment: SalesmanAssignment | null;
-  }>({ type: null, data: null, assignment: null });
+  }>({ data: null, assignment: null });
 
 
   const fetchData = useCallback(async () => {
@@ -263,7 +261,7 @@ export default function DailyAssignmentManagement() {
 
 
   // --- Report Generation Logic ---
-  const handleViewReport = async (assignment: SalesmanAssignment, type: ReportType) => {
+  const handleViewReport = async (assignment: SalesmanAssignment) => {
       if (!assignment.assignedOrderBookerIds || assignment.assignedOrderBookerIds.length === 0) {
         toast({ title: "No Bookers Assigned", description: "This salesman has no order bookers assigned for this duty.", variant: "destructive" });
         return;
@@ -271,7 +269,7 @@ export default function DailyAssignmentManagement() {
       
       setIsReportLoading(true);
       setIsReportDialogOpen(true);
-      setReportData({ type, data: null, assignment });
+      setReportData({ data: null, assignment });
       
       try {
         const startDate = startOfDay(new Date(assignment.date));
@@ -286,62 +284,55 @@ export default function DailyAssignmentManagement() {
 
         if (relevantOrders.length === 0) {
             toast({ title: "No Data", description: "No orders found for this assignment's date and order bookers." });
-            setReportData({ type, data: type === 'loadsheet' ? [] : { orders: [], totals: {} }, assignment });
+            setReportData({ data: { orders: [], totals: {} as any, productSummary: [] }, assignment });
             setIsReportLoading(false);
             return;
         }
 
-        if (type === 'loadsheet') {
-            const productLoad = new Map<string, { productName: string; totalPieces: number }>();
+        const totals = relevantOrders.reduce((acc, order) => {
+            acc.subtotal += order.subtotal;
+            acc.totalAmount += order.totalAmount;
+            acc.amountPaid += order.amountPaid || 0;
+            acc.outstanding += order.outstandingAmountForThisOrder || 0;
+            return acc;
+        }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
 
-            relevantOrders.forEach(order => {
-                order.items.forEach(item => {
-                    const product = products.find(p => p.id === item.productId);
-                    if (!product) return; 
+        const productLoad = new Map<string, { productName: string; totalPieces: number }>();
+        relevantOrders.forEach(order => {
+          order.items.forEach(item => {
+            const product = products.find(p => p.id === item.productId);
+            if (!product || !product.piecesPerBox) return;
 
-                    const piecesPerBox = product.piecesPerBox || 1;
-                    const totalPiecesForItem = (item.boxQuantity * piecesPerBox) + item.pieceQuantity;
+            const totalPiecesForItem = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
+            const existingLoad = productLoad.get(item.productId);
+            if (existingLoad) {
+              existingLoad.totalPieces += totalPiecesForItem;
+            } else {
+              productLoad.set(item.productId, {
+                productName: item.productName,
+                totalPieces: totalPiecesForItem,
+              });
+            }
+          });
+        });
+        
+        const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
+          const product = products.find(p => p.id === productId);
+          if (!product || !product.piecesPerBox) {
+            return { productName: load.productName, totalBoxes: 0, totalPieces: load.totalPieces };
+          }
+          const piecesPerBox = product.piecesPerBox;
+          const totalBoxes = Math.floor(load.totalPieces / piecesPerBox);
+          const pieces = load.totalPieces % piecesPerBox;
+          return {
+            productName: load.productName,
+            totalBoxes: totalBoxes,
+            totalPieces: pieces,
+          };
+        }).sort((a, b) => a.productName.localeCompare(b.productName));
 
-                    const existingLoad = productLoad.get(item.productId);
-                    if (existingLoad) {
-                        existingLoad.totalPieces += totalPiecesForItem;
-                    } else {
-                        productLoad.set(item.productId, {
-                            productName: item.productName,
-                            totalPieces: totalPiecesForItem
-                        });
-                    }
-                });
-            });
+        setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
 
-            const loadSheetData: LoadsheetData[] = Array.from(productLoad.entries()).map(([productId, load]) => {
-                const product = products.find(p => p.id === productId);
-                if (!product || !product.piecesPerBox) return { productName: load.productName, boxes: 0, pieces: load.totalPieces };
-                
-                const piecesPerBox = product.piecesPerBox;
-                const boxes = Math.floor(load.totalPieces / piecesPerBox);
-                const pieces = load.totalPieces % piecesPerBox;
-
-                return {
-                    productName: load.productName,
-                    boxes: boxes,
-                    pieces: pieces,
-                };
-            }).filter(item => item.boxes > 0 || item.pieces > 0);
-
-            setReportData({ type, data: loadSheetData, assignment });
-
-        } else if (type === 'billing') {
-            const totals = relevantOrders.reduce((acc, order) => {
-                acc.subtotal += order.subtotal;
-                acc.totalAmount += order.totalAmount;
-                acc.amountPaid += order.amountPaid || 0;
-                acc.outstanding += order.outstandingAmountForThisOrder || 0;
-                return acc;
-            }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
-
-            setReportData({ type, data: { orders: relevantOrders, totals }, assignment });
-        }
       } catch (e: any) {
           console.error("Error generating report:", e);
           toast({ title: "Error", description: `Failed to generate report: ${e.message}`, variant: "destructive" });
@@ -367,7 +358,7 @@ export default function DailyAssignmentManagement() {
         const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
         pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-        pdf.save(`${reportData.type}_${reportData.assignment.salesmanName}_${format(new Date(reportData.assignment.date), 'yyyy-MM-dd')}.pdf`);
+        pdf.save(`billing_${reportData.assignment.salesmanName}_${format(new Date(reportData.assignment.date), 'yyyy-MM-dd')}.pdf`);
     });
   };
 
@@ -437,8 +428,7 @@ export default function DailyAssignmentManagement() {
                         <TableCell>{(a.assignedAreaNames || []).join(', ')}</TableCell>
                         <TableCell>{(a.assignedOrderBookerNames || []).join(', ')}</TableCell>
                          <TableCell className="text-right space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'loadsheet')}><ClipboardList className="mr-2 h-4 w-4"/>Loadsheet</Button>
-                          <Button variant="outline" size="sm" onClick={() => handleViewReport(a, 'billing')}><FileBarChart2 className="mr-2 h-4 w-4"/>Billing</Button>
+                          <Button variant="outline" size="sm" onClick={() => handleViewReport(a)}><FileBarChart2 className="mr-2 h-4 w-4"/>Billing</Button>
                           <Button variant="outline" size="icon" onClick={() => handleSalesmanEdit(a)}><Edit3 className="h-4 w-4" /></Button>
                           <Button variant="destructive" size="icon" onClick={() => handleSalesmanDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
                         </TableCell>
@@ -529,7 +519,7 @@ export default function DailyAssignmentManagement() {
           <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
-            ) : !reportData.data || (Array.isArray(reportData.data) && reportData.data.length === 0) || (reportData.data && typeof reportData.data === 'object' && !Array.isArray(reportData.data) && (!reportData.data.orders || reportData.data.orders.length === 0)) ? (
+            ) : !reportData.data || !reportData.data.orders ? (
                 <div className="flex items-center justify-center h-48">
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
@@ -550,60 +540,69 @@ export default function DailyAssignmentManagement() {
                     </div>
                 </div>
                 <h2 className="text-xl font-bold text-center mb-4 border-b-2 border-gray-300 pb-2 text-gray-800">
-                    {reportData.type === 'loadsheet' ? 'Vehicle Loadsheet' : 'Daily Billing Summary'}
+                    Daily Billing Summary
                 </h2>
 
-                {reportData.type === 'loadsheet' && Array.isArray(reportData.data) && (
-                  <Table>
-                    <TableHeader><TableRow><TableHead>Product Name</TableHead><TableHead className="text-right">Boxes</TableHead><TableHead className="text-right">Pieces</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {(reportData.data as LoadsheetData[]).length === 0 ? (
-                          <TableRow><TableCell colSpan={3} className="text-center h-24">No load data.</TableCell></TableRow>
-                      ) : (reportData.data as LoadsheetData[]).map((item, i) => (
-                        <TableRow key={i}><TableCell className="font-medium">{item.productName}</TableCell><TableCell className="text-right">{item.boxes}</TableCell><TableCell className="text-right">{item.pieces}</TableCell></TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
+                <Table>
+                  <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-center">Boxes</TableHead><TableHead className="text-center">Pieces</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">To be Paid</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Payment Received</TableHead><TableHead className="text-right">Remarks</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                     {(reportData.data.orders as Order[]).length === 0 ? (
+                        <TableRow><TableCell colSpan={10} className="text-center h-24">No billing data.</TableCell></TableRow>
+                     ) : (reportData.data.orders as Order[]).map((order) => {
+                        const totalBoxes = order.items.reduce((acc, item) => acc + item.boxQuantity, 0);
+                        const totalPieces = order.items.reduce((acc, item) => acc + item.pieceQuantity, 0);
+                        return (
+                          <TableRow key={order.id}>
+                            <TableCell>{order.shopName}</TableCell>
+                            <TableCell>{order.orderBookerName}</TableCell>
+                            <TableCell className="text-center">{totalBoxes}</TableCell>
+                            <TableCell className="text-center">{totalPieces}</TableCell>
+                            <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                            <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                            <TableCell className="border-b border-gray-400"></TableCell>
+                            <TableCell className="border-b border-gray-400"></TableCell>
+                          </TableRow>
+                        );
+                      })}
+                  </TableBody>
+                   <TableFooter>
+                    <TableRow className="font-bold bg-gray-100">
+                        <TableCell colSpan={4} className="text-right">Grand Total</TableCell>
+                        <TableCell className="text-right">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-extrabold">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                        <TableCell></TableCell>
+                        <TableCell></TableCell>
+                    </TableRow>
+                   </TableFooter>
+                </Table>
 
-                {reportData.type === 'billing' && reportData.data.orders && (
-                  <Table>
-                    <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-center">Boxes</TableHead><TableHead className="text-center">Pieces</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">To be Paid</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Payment Received</TableHead><TableHead className="text-right">Remarks</TableHead></TableRow></TableHeader>
+                <h3 className="text-lg font-bold text-center mt-8 mb-4 border-t-2 border-gray-300 pt-4 text-gray-800">
+                    Product-wise Summary
+                </h3>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Product Name</TableHead>
+                            <TableHead className="text-right">Total Boxes</TableHead>
+                            <TableHead className="text-right">Total Pieces</TableHead>
+                        </TableRow>
+                    </TableHeader>
                     <TableBody>
-                       {(reportData.data.orders as Order[]).length === 0 ? (
-                          <TableRow><TableCell colSpan={10} className="text-center h-24">No billing data.</TableCell></TableRow>
-                       ) : (reportData.data.orders as Order[]).map((order) => {
-                          const totalBoxes = order.items.reduce((acc, item) => acc + item.boxQuantity, 0);
-                          const totalPieces = order.items.reduce((acc, item) => acc + item.pieceQuantity, 0);
-                          return (
-                            <TableRow key={order.id}>
-                              <TableCell>{order.shopName}</TableCell>
-                              <TableCell>{order.orderBookerName}</TableCell>
-                              <TableCell className="text-center">{totalBoxes}</TableCell>
-                              <TableCell className="text-center">{totalPieces}</TableCell>
-                              <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
-                              <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                              <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                              <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                              <TableCell className="border-b border-gray-400"></TableCell>
-                              <TableCell className="border-b border-gray-400"></TableCell>
-                            </TableRow>
-                          );
-                        })}
+                    {(reportData.data.productSummary || []).length === 0 ? (
+                        <TableRow><TableCell colSpan={3} className="text-center h-24">No products found in these orders.</TableCell></TableRow>
+                    ) : (reportData.data.productSummary || []).map((item, i) => (
+                        <TableRow key={i}>
+                            <TableCell className="font-medium">{item.productName}</TableCell>
+                            <TableCell className="text-right">{item.totalBoxes}</TableCell>
+                            <TableCell className="text-right">{item.totalPieces}</TableCell>
+                        </TableRow>
+                    ))}
                     </TableBody>
-                     <TableFooter>
-                      <TableRow className="font-bold bg-gray-100">
-                          <TableCell colSpan={4} className="text-right">Grand Total</TableCell>
-                          <TableCell className="text-right">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
-                          <TableCell className="text-right font-extrabold">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
-                          <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
-                          <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
-                          <TableCell></TableCell>
-                          <TableCell></TableCell>
-                      </TableRow>
-                     </TableFooter>
-                  </Table>
-                )}
+                </Table>
 
                 <footer className="mt-12 pt-6 border-t border-gray-300 text-center text-xs text-gray-500">
                     <p>Generated on: {format(new Date(), 'PPP p')}</p>
