@@ -28,6 +28,8 @@ const orderItemSchema = z.object({
   pieceQuantity: z.coerce.number().int().min(0),
   pricePerBox: z.number(),
   pricePerPiece: z.number(),
+  discountPerBox: z.coerce.number().min(0).default(0),
+  discountPerPiece: z.coerce.number().min(0).default(0),
   totalPrice: z.number(),
 }).refine(data => data.boxQuantity > 0 || data.pieceQuantity > 0, {
   message: "At least one box or piece is required.",
@@ -38,8 +40,6 @@ const orderItemSchema = z.object({
 const newOrderSchema = z.object({
   shopId: z.string().min(1, "Please select a shop."),
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
-  discountType: z.string().default('none'),
-  discountValue: z.coerce.number().min(0).default(0),
   paymentType: z.string().min(1, "Payment type is required"),
   amountPaid: z.coerce.number().min(0).default(0),
 });
@@ -62,14 +62,12 @@ export default function NewOrderView() {
 
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
-    defaultValues: { shopId: '', items: [], discountType: 'none', discountValue: 0, paymentType: 'credit', amountPaid: 0 },
+    defaultValues: { shopId: '', items: [], paymentType: 'credit', amountPaid: 0 },
   });
   const { control, watch, setValue, handleSubmit, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchItems = watch('items');
-  const watchDiscountType = watch('discountType');
-  const watchDiscountValue = watch('discountValue');
   const watchPaymentType = watch('paymentType');
   const amountPaid = watch('amountPaid');
 
@@ -114,14 +112,16 @@ export default function NewOrderView() {
   }, [fetchAssignmentAndData]);
 
 
-  // Effect to calculate and update each item's total price when quantities change
   useEffect(() => {
     const subscription = watch((value, { name, type }) => {
-      if (type === 'change' && name && (name.startsWith('items') && (name.endsWith('boxQuantity') || name.endsWith('pieceQuantity')))) {
+      if (type === 'change' && name && name.startsWith('items')) {
         const changedIndex = parseInt(name.split('.')[1], 10);
         const item = value.items?.[changedIndex];
         if (item) {
-          const newTotal = (item.boxQuantity * item.pricePerBox) + (item.pieceQuantity * item.pricePerPiece);
+          const grossPrice = (item.boxQuantity * item.pricePerBox) + (item.pieceQuantity * item.pricePerPiece);
+          const totalDiscount = (item.boxQuantity * item.discountPerBox) + (item.pieceQuantity * item.discountPerPiece);
+          const newTotal = grossPrice - totalDiscount;
+
           if (item.totalPrice !== newTotal) {
             setValue(`items.${changedIndex}.totalPrice`, newTotal, { shouldValidate: true });
           }
@@ -133,28 +133,12 @@ export default function NewOrderView() {
 
 
   const summary = useMemo(() => {
-    const subtotal = watchItems.reduce((acc, item) => acc + (item.totalPrice || 0), 0);
-    
-    let discountAmount = 0;
-    if (watchDiscountType === 'per_box') {
-        const totalBoxes = watchItems.reduce((acc, item) => acc + (item.boxQuantity || 0), 0);
-        discountAmount = totalBoxes * (watchDiscountValue || 0);
-    } else if (watchDiscountType === 'per_piece') {
-        const totalIndividualPieces = watchItems.reduce((acc, item) => {
-            const product = availableProducts.find(p => p.id === item.productId);
-            if (!product || !product.piecesPerBox) {
-                return acc;
-            }
-            const totalPiecesForItem = ((item.boxQuantity || 0) * product.piecesPerBox) + (item.pieceQuantity || 0);
-            return acc + totalPiecesForItem;
-        }, 0);
-        discountAmount = totalIndividualPieces * (watchDiscountValue || 0);
-    }
-
+    const subtotal = watchItems.reduce((acc, item) => acc + ((item.boxQuantity * item.pricePerBox) + (item.pieceQuantity * item.pricePerPiece)), 0);
+    const discountAmount = watchItems.reduce((acc, item) => acc + ((item.boxQuantity * item.discountPerBox) + (item.pieceQuantity * item.discountPerPiece)), 0);
     const totalAmount = subtotal - discountAmount;
     
     return { subtotal, discountAmount, totalAmount };
-  }, [watchItems, watchDiscountType, watchDiscountValue, availableProducts]);
+  }, [watchItems]);
 
   useEffect(() => {
     if (watchPaymentType === 'full_payment') {
@@ -176,6 +160,8 @@ export default function NewOrderView() {
           pieceQuantity: 0,
           pricePerBox: 0,
           pricePerPiece: 0,
+          discountPerBox: 0,
+          discountPerPiece: 0,
           totalPrice: 0
       });
   }
@@ -189,6 +175,8 @@ export default function NewOrderView() {
         setValue(`items.${index}.pricePerPiece`, product.pricePerPiece);
         setValue(`items.${index}.boxQuantity`, 0);
         setValue(`items.${index}.pieceQuantity`, 0);
+        setValue(`items.${index}.discountPerBox`, 0);
+        setValue(`items.${index}.discountPerPiece`, 0);
     }
   };
   
@@ -249,13 +237,21 @@ export default function NewOrderView() {
           storeId: assignment.storeId,
           date: new Date().toISOString(),
           items: data.items.map(i => ({
-              ...i,
-              pricingUnit: 'piece' // Defaulting here, you may want to refine this
+              productId: i.productId,
+              productName: i.productName,
+              boxQuantity: i.boxQuantity,
+              pieceQuantity: i.pieceQuantity,
+              pricePerBox: i.pricePerBox,
+              pricePerPiece: i.pricePerPiece,
+              discountPerBox: i.discountPerBox,
+              discountPerPiece: i.discountPerPiece,
+              totalPrice: i.totalPrice,
+              pricingUnit: 'piece' // You may want to refine this
           })),
           paymentType: data.paymentType,
           subtotal: summary.subtotal,
-          discountType: data.discountType,
-          discountValue: data.discountValue,
+          discountType: 'itemized',
+          discountValue: 0,
           discountAmount: summary.discountAmount,
           totalAmount: summary.totalAmount,
           amountPaid: data.amountPaid,
@@ -266,7 +262,7 @@ export default function NewOrderView() {
       });
 
       toast({title: "Success", description: `Order for ${selectedShop.name} has been created.`});
-      form.reset({ shopId: '', items: [], discountType: 'none', discountValue: 0, paymentType: 'credit', amountPaid: 0 });
+      form.reset({ shopId: '', items: [], paymentType: 'credit', amountPaid: 0 });
       setNewlyCreatedOrder(orderToCreate);
       setIsBillDialogOpen(true);
     } catch (error: any) {
@@ -351,10 +347,18 @@ export default function NewOrderView() {
               <CardContent>
                 <div className="overflow-x-auto">
                   <Table>
-                    <TableHeader><TableRow><TableHead className="w-2/5">Product</TableHead><TableHead>Box Qty</TableHead><TableHead>Piece Qty</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow>
+                        <TableHead className="w-1/3">Product</TableHead>
+                        <TableHead>Box Qty</TableHead>
+                        <TableHead>Piece Qty</TableHead>
+                        <TableHead>Disc/Box</TableHead>
+                        <TableHead>Disc/Piece</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead>Action</TableHead>
+                    </TableRow></TableHeader>
                     <TableBody>
                       {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={5} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={7} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
                       ) : (
                         fields.map((field, index) => (
                           <TableRow key={field.id}>
@@ -364,13 +368,16 @@ export default function NewOrderView() {
                                     <SelectTrigger><SelectValue placeholder="Select a product..." /></SelectTrigger>
                                     <SelectContent>{availableProducts.map(p=>{
                                         const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes} boxes)</SelectItem>
+                                        const remainingPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes}b, {remainingPieces}p)</SelectItem>
                                     })}</SelectContent>
                                 </Select>
                               )}/>
                             </TableCell>
                             <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
                             <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.pieceQuantity`)} /></TableCell>
+                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.discountPerBox`)} /></TableCell>
+                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.discountPerPiece`)} /></TableCell>
                             <TableCell className="text-right font-medium min-w-[120px]">Rs. {watch(`items.${index}.totalPrice`, 0).toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                           </TableRow>
@@ -386,22 +393,7 @@ export default function NewOrderView() {
             {watchItems.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8 mt-6">
                 <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">Discount & Payment</h3>
-                    <div className="grid grid-cols-2 gap-4">
-                        <Controller name="discountType" control={control} render={({field}) => (
-                             <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger><Percent className="mr-2 h-4 w-4" /><SelectValue placeholder="Discount Type"/></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="none">No Discount</SelectItem>
-                                    <SelectItem value="per_box">Per Box (Rs.)</SelectItem>
-                                    <SelectItem value="per_piece">Per Piece (Rs.)</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        )} />
-                        <Controller name="discountValue" control={control} render={({field}) => (
-                           <Input type="number" placeholder="Discount Value" {...field} disabled={watchDiscountType === 'none'}/>
-                        )} />
-                    </div>
+                    <h3 className="text-lg font-semibold">Payment</h3>
                     <div className="grid grid-cols-2 gap-4">
                        <Controller name="paymentType" control={control} render={({field}) => (
                              <Select onValueChange={field.onChange} value={field.value}>
