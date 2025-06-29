@@ -69,7 +69,7 @@ export default function NewOrderView() {
   
   const watchItems = watch('items');
   const watchPaymentType = watch('paymentType');
-  const amountPaid = watch('amountPaid');
+  const watchAmountPaid = watch('amountPaid');
 
   const fetchAssignmentAndData = useCallback(async () => {
     if (!currentUser) {
@@ -112,58 +112,52 @@ export default function NewOrderView() {
   }, [fetchAssignmentAndData]);
 
 
+  // Effect to update individual item totals in the form state for submission
   useEffect(() => {
-    const subscription = watch((value, { name, type }) => {
-      if (type === 'change' && name && name.startsWith('items')) {
-        const changedIndex = parseInt(name.split('.')[1], 10);
-        const item = value.items?.[changedIndex];
-        if (item) {
-          const bQty = Number(item.boxQuantity) || 0;
-          const pQty = Number(item.pieceQuantity) || 0;
-          const bDisc = Number(item.discountPerBox) || 0;
-          const pDisc = Number(item.discountPerPiece) || 0;
-          
-          const grossPrice = (bQty * (item.pricePerBox || 0)) + (pQty * (item.pricePerPiece || 0));
-          const totalDiscount = (bQty * bDisc) + (pQty * pDisc);
-          const newTotal = grossPrice - totalDiscount;
+    watchItems.forEach((item, index) => {
+      const bQty = Number(item.boxQuantity) || 0;
+      const pQty = Number(item.pieceQuantity) || 0;
+      const bPrice = Number(item.pricePerBox) || 0;
+      const pPrice = Number(item.pricePerPiece) || 0;
+      const bDisc = Number(item.discountPerBox) || 0;
+      const pDisc = Number(item.discountPerPiece) || 0;
 
-          if (item.totalPrice !== newTotal) {
-            setValue(`items.${changedIndex}.totalPrice`, newTotal, { shouldValidate: true });
-          }
-        }
+      const newTotal = (bQty * bPrice) + (pQty * pPrice) - (bQty * bDisc) - (pQty * pDisc);
+
+      if (item.totalPrice !== newTotal) {
+        setValue(`items.${index}.totalPrice`, newTotal, { shouldValidate: true });
       }
     });
-    return () => subscription.unsubscribe();
-  }, [watch, setValue]);
-
-
+  }, [watchItems, setValue]);
+  
+  // Central calculation logic using useMemo
   const { subtotal, discountAmount } = useMemo(() => {
-    return watchItems.reduce(
-      (acc, item) => {
-        const bQty = Number(item?.boxQuantity) || 0;
-        const pQty = Number(item?.pieceQuantity) || 0;
-        const priceBox = Number(item?.pricePerBox) || 0;
-        const pricePiece = Number(item?.pricePerPiece) || 0;
-        const discBox = Number(item?.discountPerBox) || 0;
-        const discPiece = Number(item?.discountPerPiece) || 0;
+    return watchItems.reduce((acc, item) => {
+        const bQty = Number(item.boxQuantity) || 0;
+        const pQty = Number(item.pieceQuantity) || 0;
+        const bPrice = Number(item.pricePerBox) || 0;
+        const pPrice = Number(item.pricePerPiece) || 0;
+        const bDisc = Number(item.discountPerBox) || 0;
+        const pDisc = Number(item.discountPerPiece) || 0;
 
-        acc.subtotal += (bQty * priceBox) + (pQty * pricePiece);
-        acc.discountAmount += (bQty * discBox) + (pQty * discPiece);
-        
+        acc.subtotal += (bQty * bPrice) + (pQty * pPrice);
+        acc.discountAmount += (bQty * bDisc) + (pQty * pDisc);
+
         return acc;
-      },
-      { subtotal: 0, discountAmount: 0 }
-    );
+    }, { subtotal: 0, discountAmount: 0 });
   }, [watchItems]);
 
-  const totalAmount = subtotal - discountAmount;
-  const outstandingAmountForThisOrder = totalAmount - (Number(amountPaid) || 0);
+  // Derive grand total and outstanding amount
+  const grandTotal = subtotal - discountAmount;
+  const outstandingAmountForThisOrder = grandTotal - (Number(watchAmountPaid) || 0);
 
+  // Effect to handle 'Full Payment' selection
   useEffect(() => {
     if (watchPaymentType === 'full_payment') {
-        setValue('amountPaid', totalAmount > 0 ? totalAmount : 0, { shouldValidate: true });
+      setValue('amountPaid', grandTotal > 0 ? grandTotal : 0, { shouldValidate: true });
     }
-  }, [watchPaymentType, totalAmount, setValue]);
+  }, [watchPaymentType, grandTotal, setValue]);
+
   
   const handleAddProduct = () => {
       if (availableProducts.length === 0) {
@@ -240,7 +234,7 @@ export default function NewOrderView() {
         }
 
         const shopData = shopDoc.data() as Shop;
-        const finalOutstanding = totalAmount - data.amountPaid;
+        const finalOutstanding = grandTotal - data.amountPaid;
         const newOutstandingAmount = (shopData.outstandingAmount || 0) + finalOutstanding;
         transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
@@ -253,27 +247,30 @@ export default function NewOrderView() {
           shopName: selectedShop.name,
           storeId: assignment.storeId,
           date: new Date().toISOString(),
-          items: data.items.map(i => ({
-              productId: i.productId,
-              productName: i.productName,
-              boxQuantity: i.boxQuantity,
-              pieceQuantity: i.pieceQuantity,
-              pricePerBox: i.pricePerBox,
-              pricePerPiece: i.pricePerPiece,
-              discountPerBox: i.discountPerBox || 0,
-              discountPerPiece: i.discountPerPiece || 0,
-              totalPrice: i.totalPrice,
-              quantity: (i.boxQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerBox || 1)) + i.pieceQuantity, // legacy field?
-              pricingUnit: 'piece' // You may want to refine this
-          })),
+          items: data.items.map(i => {
+              const productInfo = availableProducts.find(p => p.id === i.productId);
+              return {
+                  productId: i.productId,
+                  productName: i.productName,
+                  boxQuantity: i.boxQuantity,
+                  pieceQuantity: i.pieceQuantity,
+                  pricePerBox: i.pricePerBox,
+                  pricePerPiece: i.pricePerPiece,
+                  discountPerBox: i.discountPerBox || 0,
+                  discountPerPiece: i.discountPerPiece || 0,
+                  totalPrice: i.totalPrice,
+                  quantity: (i.boxQuantity * (productInfo?.piecesPerBox || 1)) + i.pieceQuantity,
+                  pricingUnit: 'piece' // Refine if necessary
+              }
+          }),
           paymentType: data.paymentType,
           subtotal: subtotal,
           discountType: 'itemized',
           discountValue: 0,
           discountAmount: discountAmount,
-          totalAmount: totalAmount,
+          totalAmount: grandTotal,
           amountPaid: data.amountPaid,
-          outstandingAmountForThisOrder: finalOutstanding,
+          outstandingAmountForThisOrder: outstandingAmountForThisOrder,
         };
         transaction.set(orderDocRef, finalOrder);
         return {id: orderDocRef.id, ...finalOrder};
@@ -431,8 +428,8 @@ export default function NewOrderView() {
                 <div className="w-full space-y-2 rounded-lg bg-muted p-4">
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {subtotal.toFixed(2)}</span></div>
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className='text-destructive'>- Rs. {discountAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {totalAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {(Number(amountPaid) || 0).toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {grandTotal.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {(Number(watchAmountPaid) || 0).toFixed(2)}</span></div>
                   <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span className="text-red-600">Balance Due</span><span className="text-red-600">Rs. {outstandingAmountForThisOrder.toFixed(2)}</span></div>
                 </div>
               </div>
