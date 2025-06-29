@@ -261,6 +261,11 @@ export default function DailyAssignmentManagement() {
 
   // --- Report Generation Logic ---
   const handleViewReport = async (assignment: SalesmanAssignment, type: ReportType) => {
+      if (!assignment.assignedOrderBookerIds || assignment.assignedOrderBookerIds.length === 0) {
+        toast({ title: "No Bookers Assigned", description: "This salesman has no order bookers assigned for this duty.", variant: "destructive" });
+        return;
+      }
+      
       setIsReportLoading(true);
       setIsReportDialogOpen(true);
       setReportData({ type, data: null, assignment });
