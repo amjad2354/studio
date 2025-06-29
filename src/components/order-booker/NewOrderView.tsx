@@ -123,7 +123,7 @@ export default function NewOrderView() {
           const bDisc = Number(item.discountPerBox) || 0;
           const pDisc = Number(item.discountPerPiece) || 0;
           
-          const grossPrice = (bQty * item.pricePerBox) + (pQty * item.pricePerPiece);
+          const grossPrice = (bQty * (item.pricePerBox || 0)) + (pQty * (item.pricePerPiece || 0));
           const totalDiscount = (bQty * bDisc) + (pQty * pDisc);
           const newTotal = grossPrice - totalDiscount;
 
@@ -137,32 +137,34 @@ export default function NewOrderView() {
   }, [watch, setValue]);
 
 
-  const summary = useMemo(() => {
-    const subtotal = watchItems.reduce((acc, item) => {
-        const bQty = Number(item.boxQuantity) || 0;
-        const pQty = Number(item.pieceQuantity) || 0;
-        return acc + ((bQty * item.pricePerBox) + (pQty * item.pricePerPiece));
-    }, 0);
-    const discountAmount = watchItems.reduce((acc, item) => {
-        const bQty = Number(item.boxQuantity) || 0;
-        const pQty = Number(item.pieceQuantity) || 0;
-        const bDisc = Number(item.discountPerBox) || 0;
-        const pDisc = Number(item.discountPerPiece) || 0;
-        return acc + ((bQty * bDisc) + (pQty * pDisc));
-    }, 0);
-    const totalAmount = subtotal - discountAmount;
-    
-    return { subtotal, discountAmount, totalAmount };
+  const { subtotal, discountAmount } = useMemo(() => {
+    return watchItems.reduce(
+      (acc, item) => {
+        const bQty = Number(item?.boxQuantity) || 0;
+        const pQty = Number(item?.pieceQuantity) || 0;
+        const priceBox = Number(item?.pricePerBox) || 0;
+        const pricePiece = Number(item?.pricePerPiece) || 0;
+        const discBox = Number(item?.discountPerBox) || 0;
+        const discPiece = Number(item?.discountPerPiece) || 0;
+
+        acc.subtotal += (bQty * priceBox) + (pQty * pricePiece);
+        acc.discountAmount += (bQty * discBox) + (pQty * discPiece);
+        
+        return acc;
+      },
+      { subtotal: 0, discountAmount: 0 }
+    );
   }, [watchItems]);
+
+  const totalAmount = subtotal - discountAmount;
+  const outstandingAmountForThisOrder = totalAmount - (Number(amountPaid) || 0);
 
   useEffect(() => {
     if (watchPaymentType === 'full_payment') {
-        setValue('amountPaid', summary.totalAmount > 0 ? summary.totalAmount : 0, { shouldValidate: true });
+        setValue('amountPaid', totalAmount > 0 ? totalAmount : 0, { shouldValidate: true });
     }
-  }, [watchPaymentType, summary.totalAmount, setValue]);
+  }, [watchPaymentType, totalAmount, setValue]);
   
-  const outstandingAmountForThisOrder = summary.totalAmount - Number(amountPaid);
-
   const handleAddProduct = () => {
       if (availableProducts.length === 0) {
         toast({ title: "No Products Available", description: "No products found for your assigned store.", variant: "destructive"});
@@ -238,7 +240,7 @@ export default function NewOrderView() {
         }
 
         const shopData = shopDoc.data() as Shop;
-        const finalOutstanding = summary.totalAmount - data.amountPaid;
+        const finalOutstanding = totalAmount - data.amountPaid;
         const newOutstandingAmount = (shopData.outstandingAmount || 0) + finalOutstanding;
         transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
@@ -261,14 +263,15 @@ export default function NewOrderView() {
               discountPerBox: i.discountPerBox || 0,
               discountPerPiece: i.discountPerPiece || 0,
               totalPrice: i.totalPrice,
+              quantity: (i.boxQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerBox || 1)) + i.pieceQuantity, // legacy field?
               pricingUnit: 'piece' // You may want to refine this
           })),
           paymentType: data.paymentType,
-          subtotal: summary.subtotal,
+          subtotal: subtotal,
           discountType: 'itemized',
           discountValue: 0,
-          discountAmount: summary.discountAmount,
-          totalAmount: summary.totalAmount,
+          discountAmount: discountAmount,
+          totalAmount: totalAmount,
           amountPaid: data.amountPaid,
           outstandingAmountForThisOrder: finalOutstanding,
         };
@@ -426,9 +429,9 @@ export default function NewOrderView() {
                 </div>
 
                 <div className="w-full space-y-2 rounded-lg bg-muted p-4">
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className='text-destructive'>- Rs. {summary.discountAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {subtotal.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className='text-destructive'>- Rs. {discountAmount.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {totalAmount.toFixed(2)}</span></div>
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {(Number(amountPaid) || 0).toFixed(2)}</span></div>
                   <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span className="text-red-600">Balance Due</span><span className="text-red-600">Rs. {outstandingAmountForThisOrder.toFixed(2)}</span></div>
                 </div>
@@ -436,7 +439,7 @@ export default function NewOrderView() {
             )}
         </CardContent>
         <CardFooter>
-          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || watchItems.length === 0}>
               {isSubmitting ? <><Loader2 className="mr-2 h-5 w-5 animate-spin"/> Processing...</> : <><ShoppingCart className="mr-2 h-5 w-5"/> Create Order</>}
           </Button>
         </CardFooter>
