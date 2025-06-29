@@ -50,6 +50,7 @@ export default function DailyAssignmentManagement() {
   const [salesmen, setSalesmen] = useState<Salesman[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -89,7 +90,7 @@ export default function DailyAssignmentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap] = await Promise.all([
+      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap, ordersSnap] = await Promise.all([
         getDocs(collection(db, "assignments")),
         getDocs(collection(db, "salesmanAssignments")),
         getDocs(collection(db, "users")),
@@ -97,6 +98,7 @@ export default function DailyAssignmentManagement() {
         getDocs(collection(db, "salesmen")),
         getDocs(collection(db, "products")),
         getDocs(collection(db, "stores")),
+        getDocs(query(collection(db, "orders"))),
       ]);
 
       setBookerAssignments(bookerAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment)));
@@ -106,6 +108,7 @@ export default function DailyAssignmentManagement() {
       setSalesmen(salesmenSnap.docs.map(s => ({ id: s.id, ...s.data() } as Salesman)));
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
       setStores(storesSnap.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
+      setOrders(ordersSnap.docs.map(o => ({ id: o.id, ...o.data() } as Order)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -274,18 +277,12 @@ export default function DailyAssignmentManagement() {
         const startDate = startOfDay(new Date(assignment.date));
         const endDate = endOfDay(new Date(assignment.date));
 
-        const ordersQuery = query(
-          collection(db, "orders"),
-          where("orderBookerId", "in", assignment.assignedOrderBookerIds)
-        );
-        const ordersSnapshot = await getDocs(ordersQuery);
-        
-        const relevantOrders = ordersSnapshot.docs
-            .map(d => ({id: d.id, ...d.data()} as Order)) // include the id
-            .filter(order => {
-                const orderDate = new Date(order.date);
-                return isWithinInterval(orderDate, { start: startDate, end: endDate });
-            });
+        const relevantOrders = orders.filter(order => {
+            const orderDate = new Date(order.date);
+            const bookerMatch = assignment.assignedOrderBookerIds.includes(order.orderBookerId);
+            const dateMatch = isWithinInterval(orderDate, { start: startDate, end: endDate });
+            return bookerMatch && dateMatch;
+        });
 
         if (relevantOrders.length === 0) {
             toast({ title: "No Data", description: "No orders found for this assignment's date and order bookers." });
@@ -302,7 +299,6 @@ export default function DailyAssignmentManagement() {
                 totalPieces: number 
             }> = {};
             
-            // Step 1: Aggregate total boxes and pieces for each product separately
             relevantOrders.forEach(order => {
                 order.items.forEach(item => {
                     if (!productLoad[item.productId]) {
@@ -318,7 +314,6 @@ export default function DailyAssignmentManagement() {
                 });
             });
 
-            // Step 2: Consolidate pieces into boxes
             const loadSheetData: LoadsheetData[] = Object.values(productLoad).map(load => {
                 const productInfo = products.find(p => p.id === load.productId);
                 const piecesPerBox = productInfo?.piecesPerBox || 1; 
@@ -326,7 +321,7 @@ export default function DailyAssignmentManagement() {
                 let finalBoxes = load.totalBoxes;
                 let finalPieces = load.totalPieces;
 
-                if (finalPieces >= piecesPerBox && piecesPerBox > 0) {
+                if (piecesPerBox > 0 && finalPieces >= piecesPerBox) {
                     const extraBoxes = Math.floor(finalPieces / piecesPerBox);
                     finalBoxes += extraBoxes;
                     finalPieces %= piecesPerBox;
@@ -352,8 +347,9 @@ export default function DailyAssignmentManagement() {
 
             setReportData({ type, data: { orders: relevantOrders, totals }, assignment });
         }
-      } catch (e) {
-          toast({ title: "Error", description: "Failed to generate report.", variant: "destructive" });
+      } catch (e: any) {
+          console.error("Error generating report:", e);
+          toast({ title: "Error", description: `Failed to generate report: ${e.message}`, variant: "destructive" });
           setIsReportDialogOpen(false);
       }
       setIsReportLoading(false);
