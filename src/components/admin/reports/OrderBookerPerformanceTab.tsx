@@ -122,7 +122,18 @@ export default function OrderBookerPerformanceTab() {
             d.totalLoadInBoxes.toFixed(2),
             d.totalBillingAmount.toFixed(2)
         ]),
-        startY: 20
+        startY: 20,
+        didDrawPage: (data: any) => {
+            const date = new Date();
+            const footerText1 = `Generated on: ${date.toLocaleString()}`;
+            const footerText2 = "This is a system-generated document.";
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const pageWidth = doc.internal.pageSize.getWidth();
+            doc.setFontSize(8);
+            doc.setTextColor(150);
+            doc.text(footerText1, data.settings.margin.left, pageHeight - 10);
+            doc.text(footerText2, pageWidth / 2, pageHeight - 10, { align: 'center' });
+        }
     });
     doc.save(`order_booker_performance_${date ? format(date, 'yyyy-MM-dd') : ''}.pdf`);
   };

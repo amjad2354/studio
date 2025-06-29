@@ -140,6 +140,23 @@ export default function AllOrdersView() {
         const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
         pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+
+        const pageCount = pdf.internal.getNumberOfPages();
+        const date = new Date();
+        const footerText1 = `Generated on: ${date.toLocaleString()}`;
+        const footerText2 = "This is a system-generated document.";
+
+        for (let i = 1; i <= pageCount; i++) {
+            pdf.setPage(i);
+            const pageSize = pdf.internal.pageSize;
+            const pgWidth = pageSize.getWidth();
+            const pgHeight = pageSize.getHeight();
+            pdf.setFontSize(8);
+            pdf.setTextColor(150);
+            pdf.text(footerText1, 14, pgHeight - 10);
+            pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
+        }
+
         pdf.save(`Bill-${selectedOrderBill.orderId || selectedOrderBill.id}.pdf`);
       });
     }

@@ -1,13 +1,13 @@
 
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark } from 'lucide-react';
-import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order, Store } from '@/types';
+import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order, Store, ReturnedItem } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -259,6 +259,22 @@ export default function DailyAssignmentManagement() {
     });
   };
 
+  const totalReturns = useMemo(() => {
+    if (!reportData.data) return { boxes: 0, pieces: 0 };
+    return reportData.data.orders.reduce((acc, order) => {
+        (order.returnedItems || []).forEach(returnedItem => {
+            const product = products.find(p => p.id === returnedItem.productId);
+            if (product && product.piecesPerBox > 0) {
+                acc.boxes += Math.floor(returnedItem.returnedQuantity / product.piecesPerBox);
+                acc.pieces += returnedItem.returnedQuantity % product.piecesPerBox;
+            } else {
+                acc.pieces += returnedItem.returnedQuantity;
+            }
+        });
+        return acc;
+    }, { boxes: 0, pieces: 0 });
+  }, [reportData.data, products]);
+
 
   // --- Report Generation Logic ---
   const handleViewReport = async (assignment: SalesmanAssignment) => {
@@ -303,7 +319,7 @@ export default function DailyAssignmentManagement() {
             const product = products.find(p => p.id === item.productId);
             if (!product || !product.piecesPerBox) return;
 
-            const totalPiecesForItem = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
+            const totalPiecesForItem = item.quantity; // item.quantity is already total pieces
             const existingLoad = productLoad.get(item.productId);
             if (existingLoad) {
               existingLoad.totalPieces += totalPiecesForItem;
@@ -352,12 +368,29 @@ export default function DailyAssignmentManagement() {
         elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
 
         const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdf = new jsPDF('l', 'mm', 'a4');
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const imgProps = pdf.getImageProperties(imgData);
         const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
         pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        
+        const pageCount = pdf.internal.getNumberOfPages();
+        const date = new Date();
+        const footerText1 = `Generated on: ${date.toLocaleString()}`;
+        const footerText2 = "This is a system-generated document.";
+
+        for (let i = 1; i <= pageCount; i++) {
+            pdf.setPage(i);
+            const pageSize = pdf.internal.pageSize;
+            const pgWidth = pageSize.getWidth();
+            const pgHeight = pageSize.getHeight();
+            pdf.setFontSize(8);
+            pdf.setTextColor(150);
+            pdf.text(footerText1, 14, pgHeight - 10);
+            pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
+        }
+        
         pdf.save(`billing_${reportData.assignment.salesmanName}_${format(new Date(reportData.assignment.date), 'yyyy-MM-dd')}.pdf`);
     });
   };
@@ -512,7 +545,7 @@ export default function DailyAssignmentManagement() {
 
       {/* Report Dialog */}
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="max-w-7xl">
           <DialogHeader>
             <DialogTitle>Salesman Daily Report</DialogTitle>
           </DialogHeader>
@@ -544,13 +577,41 @@ export default function DailyAssignmentManagement() {
                 </h2>
 
                 <Table>
-                  <TableHeader><TableRow><TableHead>Shop</TableHead><TableHead>Order Booker</TableHead><TableHead className="text-center">Boxes</TableHead><TableHead className="text-center">Pieces</TableHead><TableHead className="text-right">Subtotal</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">To be Paid</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Payment Received</TableHead><TableHead className="text-right">Remarks</TableHead></TableRow></TableHeader>
+                  <TableHeader>
+                    <TableRow>
+                        <TableHead>Shop</TableHead>
+                        <TableHead>Order Booker</TableHead>
+                        <TableHead className="text-center">Boxes</TableHead>
+                        <TableHead className="text-center">Pieces</TableHead>
+                        <TableHead className="text-right">Subtotal</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead className="text-right">To be Paid</TableHead>
+                        <TableHead className="text-right">Outstanding</TableHead>
+                        <TableHead className="text-right">Payment Received</TableHead>
+                        <TableHead className="text-center">Return (B)</TableHead>
+                        <TableHead className="text-center">Return (P)</TableHead>
+                        <TableHead className="text-right">Remarks</TableHead>
+                    </TableRow>
+                  </TableHeader>
                   <TableBody>
                      {(reportData.data.orders as Order[]).length === 0 ? (
-                        <TableRow><TableCell colSpan={10} className="text-center h-24">No billing data.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={12} className="text-center h-24">No billing data.</TableCell></TableRow>
                      ) : (reportData.data.orders as Order[]).map((order) => {
                         const totalBoxes = order.items.reduce((acc, item) => acc + item.boxQuantity, 0);
                         const totalPieces = order.items.reduce((acc, item) => acc + item.pieceQuantity, 0);
+                        const returnSummary = (order.returnedItems || []).reduce(
+                            (acc, returnedItem) => {
+                              const product = products.find(p => p.id === returnedItem.productId);
+                              if (product && product.piecesPerBox > 0) {
+                                acc.boxes += Math.floor(returnedItem.returnedQuantity / product.piecesPerBox);
+                                acc.pieces += returnedItem.returnedQuantity % product.piecesPerBox;
+                              } else {
+                                acc.pieces += returnedItem.returnedQuantity;
+                              }
+                              return acc;
+                            },
+                            { boxes: 0, pieces: 0 }
+                        );
                         return (
                           <TableRow key={order.id}>
                             <TableCell>{order.shopName}</TableCell>
@@ -562,6 +623,8 @@ export default function DailyAssignmentManagement() {
                             <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                             <TableCell className="border-b border-gray-400"></TableCell>
+                            <TableCell className="text-center">{returnSummary.boxes}</TableCell>
+                            <TableCell className="text-center">{returnSummary.pieces}</TableCell>
                             <TableCell className="border-b border-gray-400"></TableCell>
                           </TableRow>
                         );
@@ -575,6 +638,8 @@ export default function DailyAssignmentManagement() {
                         <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
                         <TableCell></TableCell>
+                        <TableCell className="text-center">{totalReturns.boxes}</TableCell>
+                        <TableCell className="text-center">{totalReturns.pieces}</TableCell>
                         <TableCell></TableCell>
                     </TableRow>
                    </TableFooter>
@@ -594,20 +659,50 @@ export default function DailyAssignmentManagement() {
                     <TableBody>
                     {(reportData.data.productSummary || []).length === 0 ? (
                         <TableRow><TableCell colSpan={3} className="text-center h-24">No products found in these orders.</TableCell></TableRow>
-                    ) : (reportData.data.productSummary || []).map((item, i) => (
-                        <TableRow key={i}>
-                            <TableCell className="font-medium">{item.productName}</TableCell>
-                            <TableCell className="text-right">{item.totalBoxes}</TableCell>
-                            <TableCell className="text-right">{item.totalPieces}</TableCell>
-                        </TableRow>
-                    ))}
+                    ) : (reportData.data.productSummary || []).map((item, i) => {
+                        let currentPieces = item.totalPieces;
+                        let currentBoxes = item.totalBoxes;
+                        const productInfo = products.find(p => p.name === item.productName);
+                        if (productInfo && productInfo.piecesPerBox > 0 && currentPieces >= productInfo.piecesPerBox) {
+                            currentBoxes += Math.floor(currentPieces / productInfo.piecesPerBox);
+                            currentPieces = currentPieces % productInfo.piecesPerBox;
+                        }
+                        return (
+                            <TableRow key={i}>
+                                <TableCell className="font-medium">{item.productName}</TableCell>
+                                <TableCell className="text-right">{currentBoxes}</TableCell>
+                                <TableCell className="text-right">{currentPieces}</TableCell>
+                            </TableRow>
+                        );
+                    })}
                     </TableBody>
+                    <TableFooter>
+                      <TableRow className="font-bold bg-gray-100">
+                        <TableCell>Total</TableCell>
+                        <TableCell className="text-right">
+                          {(reportData.data.productSummary || []).reduce((acc, item) => {
+                              const productInfo = products.find(p => p.name === item.productName);
+                              const pieces = item.totalPieces;
+                              const boxes = item.totalBoxes;
+                              if (productInfo && productInfo.piecesPerBox > 0 && pieces >= productInfo.piecesPerBox) {
+                                return acc + boxes + Math.floor(pieces / productInfo.piecesPerBox);
+                              }
+                              return acc + boxes;
+                          }, 0)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                           {(reportData.data.productSummary || []).reduce((acc, item) => {
+                              const productInfo = products.find(p => p.name === item.productName);
+                              const pieces = item.totalPieces;
+                              if (productInfo && productInfo.piecesPerBox > 0 && pieces >= productInfo.piecesPerBox) {
+                                return acc + (pieces % productInfo.piecesPerBox);
+                              }
+                              return acc + pieces;
+                          }, 0)}
+                        </TableCell>
+                      </TableRow>
+                    </TableFooter>
                 </Table>
-
-                <footer className="mt-12 pt-6 border-t border-gray-300 text-center text-xs text-gray-500">
-                    <p>Generated on: {format(new Date(), 'PPP p')}</p>
-                    <p>This is a system-generated document.</p>
-                </footer>
               </>
             )}
           </div>

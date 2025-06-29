@@ -170,6 +170,24 @@ export default function PaymentManagement() {
 
   const filteredShops = shops.filter(shop => shop.name.toLowerCase().includes(searchTerm.toLowerCase()) || (shop.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()));
 
+  const addPdfFooter = (doc: jsPDF) => {
+    const pageCount = doc.internal.getNumberOfPages();
+    const date = new Date();
+    const footerText1 = `Generated on: ${date.toLocaleString()}`;
+    const footerText2 = "This is a system-generated document.";
+
+    for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        const pageSize = doc.internal.pageSize;
+        const pgWidth = pageSize.getWidth();
+        const pgHeight = pageSize.getHeight();
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text(footerText1, 14, pgHeight - 10);
+        doc.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
+    }
+  };
+
   const handleDownloadVouchers = () => {
     const doc = new jsPDF();
     doc.text("Recent Vouchers / Expenses", 14, 15);
@@ -181,7 +199,8 @@ export default function PaymentManagement() {
             v.details,
             v.amount.toFixed(2)
         ]),
-        startY: 20
+        startY: 20,
+        didDrawPage: () => addPdfFooter(doc)
     });
     doc.save(`vouchers_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };
@@ -198,7 +217,8 @@ export default function PaymentManagement() {
             o.totalAmount.toFixed(2),
             (o.amountPaid || 0).toFixed(2)
         ]),
-        startY: 20
+        startY: 20,
+        didDrawPage: () => addPdfFooter(doc)
     });
     doc.save(`order_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };
@@ -215,7 +235,8 @@ export default function PaymentManagement() {
             p.recordedByName,
             p.amount.toFixed(2)
         ]),
-        startY: 20
+        startY: 20,
+        didDrawPage: () => addPdfFooter(doc)
     });
     doc.save(`manual_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };

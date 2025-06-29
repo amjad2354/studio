@@ -99,7 +99,18 @@ export default function LoadPassReportTab() {
         head: [['Order Booker Name', 'Total Load (Boxes)']],
         body: loadByOrderBooker.map(d => [d.name, d.load.toFixed(2)]),
         foot: [['Total', totalLoad.toFixed(2)]],
-        footStyles: { fontStyle: 'bold' }
+        footStyles: { fontStyle: 'bold' },
+        didDrawPage: (data: any) => {
+            const date = new Date();
+            const footerText1 = `Generated on: ${date.toLocaleString()}`;
+            const footerText2 = "This is a system-generated document.";
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const pageWidth = doc.internal.pageSize.getWidth();
+            doc.setFontSize(8);
+            doc.setTextColor(150);
+            doc.text(footerText1, data.settings.margin.left, pageHeight - 10);
+            doc.text(footerText2, pageWidth / 2, pageHeight - 10, { align: 'center' });
+        }
     });
 
     doc.save('Load_Pass_Report.pdf');
