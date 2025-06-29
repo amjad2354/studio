@@ -355,12 +355,15 @@ export default function NewOrderView() {
                               <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
                                 <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
                                     <SelectTrigger><SelectValue placeholder="Select a product..." /></SelectTrigger>
-                                    <SelectContent>{availableProducts.map(p=><SelectItem key={p.id} value={p.id}>{p.name} ({p.currentStock} pcs)</SelectItem>)}</SelectContent>
+                                    <SelectContent>{availableProducts.map(p=>{
+                                        const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
+                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes} boxes)</SelectItem>
+                                    })}</SelectContent>
                                 </Select>
                               )}/>
                             </TableCell>
-                            <TableCell><Input type="number" min={0} {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
-                            <TableCell><Input type="number" min={0} {...form.register(`items.${index}.pieceQuantity`)} /></TableCell>
+                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
+                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.pieceQuantity`)} /></TableCell>
                             <TableCell className="text-right font-medium min-w-[120px]">Rs. {watch(`items.${index}.totalPrice`, 0).toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                           </TableRow>
@@ -448,3 +451,5 @@ export default function NewOrderView() {
     </>
   );
 }
+
+    
