@@ -146,7 +146,7 @@ export default function NewOrderView() {
     }
   }, [watchPaymentType, summary.totalAmount, setValue]);
   
-  const outstandingAmountForThisOrder = summary.totalAmount - amountPaid;
+  const outstandingAmountForThisOrder = summary.totalAmount - Number(amountPaid);
 
   const handleAddProduct = () => {
       if (availableProducts.length === 0) {
@@ -414,7 +414,7 @@ export default function NewOrderView() {
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
                   <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className='text-destructive'>- Rs. {summary.discountAmount.toFixed(2)}</span></div>
                   <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {amountPaid.toFixed(2)}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {(Number(amountPaid) || 0).toFixed(2)}</span></div>
                   <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span className="text-red-600">Balance Due</span><span className="text-red-600">Rs. {outstandingAmountForThisOrder.toFixed(2)}</span></div>
                 </div>
               </div>
@@ -450,4 +450,3 @@ export default function NewOrderView() {
     </>
   );
 }
-    
