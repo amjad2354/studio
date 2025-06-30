@@ -394,7 +394,8 @@ export default function NewOrderView() {
                                     <SelectTrigger><SelectValue placeholder="Select a product..." /></SelectTrigger>
                                     <SelectContent>{availableProducts.map(p=>{
                                         const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes} boxes)</SelectItem>
+                                        const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes} boxes, {stockInPieces} pieces)</SelectItem>
                                     })}</SelectContent>
                                 </Select>
                               )}/>
