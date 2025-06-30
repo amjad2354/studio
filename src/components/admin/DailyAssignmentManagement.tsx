@@ -312,7 +312,6 @@ export default function DailyAssignmentManagement() {
             return acc;
         }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
 
-        // Robust product summary calculation
         const productLoad = new Map<string, { productName: string; totalPieces: number }>();
         relevantOrders.forEach(order => {
           order.items.forEach(item => {
@@ -321,14 +320,16 @@ export default function DailyAssignmentManagement() {
 
             const piecesPerBox = Number(product.piecesPerBox);
             if (isNaN(piecesPerBox) || piecesPerBox <= 0) return;
-
+            
             const boxQty = Number(item.boxQuantity || 0);
             const pieceQty = Number(item.pieceQuantity || 0);
+            if(isNaN(boxQty) || isNaN(pieceQty)) return;
+
             const totalPiecesForItem = (boxQty * piecesPerBox) + pieceQty;
 
             const existingLoad = productLoad.get(item.productId);
             if (existingLoad) {
-              existingLoad.totalPieces += totalPiecesForItem;
+              existingLoad.totalPieces = (Number(existingLoad.totalPieces) || 0) + totalPiecesForItem;
             } else {
               productLoad.set(item.productId, {
                 productName: item.productName,
@@ -339,17 +340,18 @@ export default function DailyAssignmentManagement() {
         });
         
         const productSummary = Array.from(productLoad.values()).map(load => {
-            const product = products.find(p => p.name === load.productName);
-            if (!product) return { productName: load.productName, totalBoxes: 0, totalPieces: load.totalPieces };
+            const product = products.find(p => p.name === load.productName && p.id);
+            if (!product) return { productName: load.productName, totalBoxes: 0, totalPieces: Number(load.totalPieces) || 0 };
 
             const piecesPerBox = Number(product.piecesPerBox);
             if (isNaN(piecesPerBox) || piecesPerBox <= 0) {
-                return { productName: load.productName, totalBoxes: 0, totalPieces: load.totalPieces };
+                return { productName: load.productName, totalBoxes: 0, totalPieces: Number(load.totalPieces) || 0 };
             }
 
-            const totalBoxes = Math.floor(load.totalPieces / piecesPerBox);
-            const remainingPieces = load.totalPieces % piecesPerBox;
-
+            const totalPieces = Number(load.totalPieces) || 0;
+            const totalBoxes = Math.floor(totalPieces / piecesPerBox);
+            const remainingPieces = totalPieces % piecesPerBox;
+            
             return {
                 productName: load.productName,
                 totalBoxes: totalBoxes,
@@ -390,15 +392,17 @@ export default function DailyAssignmentManagement() {
     const input = document.getElementById('report-content');
     if (!input || !reportData.assignment) return;
     
-    for (const el of input.querySelectorAll('.no-print')) {
+    // Hide non-printable elements
+    const elementsToHide = input.querySelectorAll('.no-print');
+    for (const el of elementsToHide) {
         (el as HTMLElement).style.display = 'none';
     }
 
+    // Temporarily adjust styles for full capture
     const originalStyles = {
         maxHeight: input.style.maxHeight,
         overflowY: input.style.overflowY
     };
-    
     input.style.maxHeight = 'none';
     input.style.overflowY = 'visible';
 
@@ -408,14 +412,15 @@ export default function DailyAssignmentManagement() {
         height: input.scrollHeight,
         windowHeight: input.scrollHeight
     }).then((canvas) => {
+        // Restore original styles and unhide elements
         input.style.maxHeight = originalStyles.maxHeight;
         input.style.overflowY = originalStyles.overflowY;
-        for (const el of input.querySelectorAll('.no-print')) {
+        for (const el of elementsToHide) {
             (el as HTMLElement).style.display = '';
         }
 
         const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('p', 'mm', 'a4'); // Changed to portrait
+        const pdf = new jsPDF('p', 'mm', 'a4'); 
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = pdf.internal.pageSize.getHeight();
         
@@ -653,7 +658,7 @@ export default function DailyAssignmentManagement() {
 
       {/* Report Dialog */}
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
-        <DialogContent className="max-w-5xl">
+        <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
           </DialogHeader>
@@ -717,8 +722,8 @@ export default function DailyAssignmentManagement() {
                             <TableRow key={`${order.id}-${item.productId}`} className="text-xs">
                               {itemIndex === 0 && (
                                 <>
-                                  <TableCell rowSpan={order.items.length} className="border border-gray-400 align-top">{order.orderBookerName}</TableCell>
-                                  <TableCell rowSpan={order.items.length} className="border border-gray-400 align-top">{order.shopName}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400 align-middle text-center">{order.orderBookerName}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400 align-middle text-center">{order.shopName}</TableCell>
                                 </>
                               )}
                               <TableCell className="border border-gray-400">{item.productName}</TableCell>
@@ -726,14 +731,14 @@ export default function DailyAssignmentManagement() {
                               <TableCell className="text-center border border-gray-400">{item.pieceQuantity || 0}</TableCell>
                               {itemIndex === 0 && (
                                 <>
-                                  <TableCell rowSpan={order.items.length} className="text-right font-semibold border border-gray-400 align-top">Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                                  <TableCell rowSpan={order.items.length} className="text-right border border-gray-400 align-top">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                                  <TableCell rowSpan={order.items.length} className="text-right text-red-600 border border-gray-400 align-top">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
-                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
-                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
+                                  <TableCell rowSpan={order.items.length} className="text-right font-semibold border border-gray-400 align-middle">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="text-right border border-gray-400 align-middle">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="text-right text-red-600 border border-gray-400 align-middle">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400 align-middle"></TableCell>
                                 </>
                               )}
+                              <TableCell className="border border-gray-400"></TableCell>
+                              <TableCell className="border border-gray-400"></TableCell>
                             </TableRow>
                           ))}
                         </React.Fragment>
@@ -799,6 +804,3 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
-
-
-    
