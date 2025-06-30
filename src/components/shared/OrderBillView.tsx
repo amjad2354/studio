@@ -31,7 +31,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
           <p className="font-medium">{order.shopName}</p>
         </div>
         <div className="text-right">
-          <p><strong className="text-gray-800">Invoice #:</strong> ORD-{order.orderId || order.id}/{new Date(order.date).getFullYear()}</p>
+          <p><strong className="text-gray-800">Invoice #:</strong> {order.orderId || order.id}/{new Date(order.date).getFullYear()}</p>
           <p><strong className="text-gray-800">Date:</strong> {new Date(order.date).toLocaleDateString()}</p>
           <p><strong className="text-gray-800">Order Booker:</strong> {order.orderBookerName}</p>
         </div>
