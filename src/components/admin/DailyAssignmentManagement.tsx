@@ -230,7 +230,7 @@ export default function DailyAssignmentManagement() {
 
   const handleSalesmanDelete = async (assignmentId: string) => {
     if (!confirm("Delete this assignment?")) return;
-    await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
+    await deleteDoc(db, "salesmanAssignments", assignmentId);
     toast({ title: "Success", description: "Salesman assignment deleted." });
     fetchData();
   };
@@ -302,7 +302,7 @@ export default function DailyAssignmentManagement() {
             const product = products.find(p => p.id === item.productId);
             if (!product || !product.piecesPerBox) return;
 
-            const totalPiecesForItem = item.quantity;
+            const totalPiecesForItem = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
             const existingLoad = productLoad.get(item.productId);
             if (existingLoad) {
               existingLoad.totalPieces += totalPiecesForItem;
@@ -340,6 +340,24 @@ export default function DailyAssignmentManagement() {
       setIsReportLoading(false);
   }
 
+  const addPdfFooter = (pdf: jsPDF) => {
+      const pageCount = pdf.internal.getNumberOfPages();
+      const date = new Date();
+      const footerText1 = `Generated on: ${date.toLocaleString()}`;
+      const footerText2 = "This is a system-generated document.";
+
+      for (let i = 1; i <= pageCount; i++) {
+          pdf.setPage(i);
+          const pageSize = pdf.internal.pageSize;
+          const pgWidth = pageSize.getWidth();
+          const pgHeight = pageSize.getHeight();
+          pdf.setFontSize(8);
+          pdf.setTextColor(150);
+          pdf.text(footerText1, 14, pgHeight - 10);
+          pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
+      }
+  };
+
   const handleDownloadPdf = () => {
     const input = document.getElementById('report-content');
     if (!input || !reportData.assignment) return;
@@ -358,21 +376,7 @@ export default function DailyAssignmentManagement() {
 
         pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
         
-        const pageCount = pdf.internal.getNumberOfPages();
-        const date = new Date();
-        const footerText1 = `Generated on: ${date.toLocaleString()}`;
-        const footerText2 = "This is a system-generated document.";
-
-        for (let i = 1; i <= pageCount; i++) {
-            pdf.setPage(i);
-            const pageSize = pdf.internal.pageSize;
-            const pgWidth = pageSize.getWidth();
-            const pgHeight = pageSize.getHeight();
-            pdf.setFontSize(8);
-            pdf.setTextColor(150);
-            pdf.text(footerText1, 14, pgHeight - 10);
-            pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
-        }
+        addPdfFooter(pdf);
         
         pdf.save(`billing_${reportData.assignment.salesmanName}_${format(new Date(reportData.assignment.date), 'yyyy-MM-dd')}.pdf`);
     });
@@ -532,7 +536,7 @@ export default function DailyAssignmentManagement() {
           <DialogHeader>
             <DialogTitle>Salesman Daily Report</DialogTitle>
           </DialogHeader>
-          <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans">
+          <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans border-2 border-gray-400">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
             ) : !reportData.data || !reportData.data.orders ? (
@@ -562,21 +566,21 @@ export default function DailyAssignmentManagement() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead rowSpan={2}>Shop</TableHead>
-                            <TableHead rowSpan={2}>Order Booker</TableHead>
-                            <TableHead colSpan={2} className="text-center">Order Qty</TableHead>
-                            <TableHead rowSpan={2} className="text-right">Subtotal</TableHead>
-                            <TableHead rowSpan={2} className="text-right">Total</TableHead>
-                            <TableHead rowSpan={2} className="text-right">To be Paid</TableHead>
-                            <TableHead rowSpan={2} className="text-right">Outstanding</TableHead>
-                            <TableHead rowSpan={2} className="text-right">Payment Received</TableHead>
-                            <TableHead colSpan={2} className="text-center">Returns</TableHead>
-                            <TableHead rowSpan={2} className="text-right">Remarks</TableHead>
+                            <TableHead rowSpan={2} className="border-r border-gray-400 align-middle">Shop</TableHead>
+                            <TableHead rowSpan={2} className="border-r border-gray-400 align-middle">Order Booker</TableHead>
+                            <TableHead colSpan={2} className="text-center border-r border-gray-400">Order Qty</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Subtotal</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Total</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">To be Paid</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Outstanding</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Payment Received</TableHead>
+                            <TableHead colSpan={2} className="text-center border-r border-gray-400">Returns</TableHead>
+                            <TableHead rowSpan={2} className="text-right align-middle">Remarks</TableHead>
                         </TableRow>
                         <TableRow>
-                            <TableHead className="text-center border-t">Boxes</TableHead>
+                            <TableHead className="text-center border-t border-r border-gray-400">Boxes</TableHead>
                             <TableHead className="text-center border-t">Pieces</TableHead>
-                            <TableHead className="text-center border-t">B</TableHead>
+                            <TableHead className="text-center border-t border-r border-gray-400">B</TableHead>
                             <TableHead className="text-center border-t">P</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -584,36 +588,36 @@ export default function DailyAssignmentManagement() {
                      {(reportData.data.orders as Order[]).length === 0 ? (
                         <TableRow><TableCell colSpan={12} className="text-center h-24">No billing data.</TableCell></TableRow>
                      ) : (reportData.data.orders as Order[]).map((order) => {
-                        const totalBoxes = order.items.reduce((acc, item) => acc + item.boxQuantity, 0);
-                        const totalPieces = order.items.reduce((acc, item) => acc + item.pieceQuantity, 0);
+                        const totalBoxes = order.items.reduce((acc, item) => acc + (item.boxQuantity || 0), 0);
+                        const totalPieces = order.items.reduce((acc, item) => acc + (item.pieceQuantity || 0), 0);
                         return (
                           <TableRow key={order.id}>
-                            <TableCell>{order.shopName}</TableCell>
-                            <TableCell>{order.orderBookerName}</TableCell>
-                            <TableCell className="text-center">{totalBoxes}</TableCell>
-                            <TableCell className="text-center">{totalPieces}</TableCell>
-                            <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
-                            <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                            <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                            <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                            <TableCell className="border-b border-gray-400"></TableCell>
-                            <TableCell className="border-b border-gray-400"></TableCell>
-                            <TableCell className="border-b border-gray-400"></TableCell>
-                            <TableCell className="border-b border-gray-400"></TableCell>
+                            <TableCell className="border-r border-gray-400">{order.shopName}</TableCell>
+                            <TableCell className="border-r border-gray-400">{order.orderBookerName}</TableCell>
+                            <TableCell className="text-center border-r border-gray-400">{totalBoxes}</TableCell>
+                            <TableCell className="text-center border-r border-gray-400">{totalPieces}</TableCell>
+                            <TableCell className="text-right border-r border-gray-400">Rs. {order.subtotal.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-semibold border-r border-gray-400">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                            <TableCell className="text-right border-r border-gray-400">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-red-600 border-r border-gray-400">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                            <TableCell className="border-r border-gray-400"></TableCell>
+                            <TableCell className="border-r border-gray-400"></TableCell>
+                            <TableCell className="border-r border-gray-400"></TableCell>
+                            <TableCell></TableCell>
                           </TableRow>
                         );
                       })}
                   </TableBody>
                    <TableFooter>
                     <TableRow className="font-bold bg-gray-100">
-                        <TableCell colSpan={4} className="text-right">Grand Total</TableCell>
-                        <TableCell className="text-right">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-extrabold">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
-                        <TableCell></TableCell>
-                        <TableCell></TableCell>
-                        <TableCell></TableCell>
+                        <TableCell colSpan={4} className="text-right border-r border-gray-400">Grand Total</TableCell>
+                        <TableCell className="text-right border-r border-gray-400">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-extrabold border-r border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right border-r border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right text-red-600 border-r border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                        <TableCell className="border-r border-gray-400"></TableCell>
+                        <TableCell className="border-r border-gray-400"></TableCell>
+                        <TableCell className="border-r border-gray-400"></TableCell>
                         <TableCell></TableCell>
                     </TableRow>
                    </TableFooter>
@@ -625,8 +629,8 @@ export default function DailyAssignmentManagement() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Product Name</TableHead>
-                            <TableHead className="text-right">Total Boxes</TableHead>
+                            <TableHead className="border-r border-gray-400">Product Name</TableHead>
+                            <TableHead className="text-right border-r border-gray-400">Total Boxes</TableHead>
                             <TableHead className="text-right">Total Pieces</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -643,8 +647,8 @@ export default function DailyAssignmentManagement() {
                         }
                         return (
                             <TableRow key={i}>
-                                <TableCell className="font-medium">{item.productName}</TableCell>
-                                <TableCell className="text-right">{currentBoxes}</TableCell>
+                                <TableCell className="font-medium border-r border-gray-400">{item.productName}</TableCell>
+                                <TableCell className="text-right border-r border-gray-400">{currentBoxes}</TableCell>
                                 <TableCell className="text-right">{currentPieces}</TableCell>
                             </TableRow>
                         );
@@ -652,26 +656,26 @@ export default function DailyAssignmentManagement() {
                     </TableBody>
                     <TableFooter>
                       <TableRow className="font-bold bg-gray-100">
-                        <TableCell>Total</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="border-r border-gray-400">Total</TableCell>
+                        <TableCell className="text-right border-r border-gray-400">
                           {(reportData.data.productSummary || []).reduce((acc, item) => {
                               const productInfo = products.find(p => p.name === item.productName);
-                              const pieces = item.totalPieces;
-                              const boxes = item.totalBoxes;
-                              if (productInfo && productInfo.piecesPerBox > 0 && pieces >= productInfo.piecesPerBox) {
-                                return acc + boxes + Math.floor(pieces / productInfo.piecesPerBox);
+                              let totalPieces = item.totalPieces;
+                              let totalBoxes = item.totalBoxes;
+                              if (productInfo && productInfo.piecesPerBox > 0 && totalPieces >= productInfo.piecesPerBox) {
+                                totalBoxes += Math.floor(totalPieces / productInfo.piecesPerBox);
                               }
-                              return acc + boxes;
+                              return acc + totalBoxes;
                           }, 0)}
                         </TableCell>
                         <TableCell className="text-right">
                            {(reportData.data.productSummary || []).reduce((acc, item) => {
                               const productInfo = products.find(p => p.name === item.productName);
-                              const pieces = item.totalPieces;
-                              if (productInfo && productInfo.piecesPerBox > 0 && pieces >= productInfo.piecesPerBox) {
-                                return acc + (pieces % productInfo.piecesPerBox);
+                              let totalPieces = item.totalPieces;
+                              if (productInfo && productInfo.piecesPerBox > 0 && totalPieces >= productInfo.piecesPerBox) {
+                                return acc + (totalPieces % productInfo.piecesPerBox);
                               }
-                              return acc + pieces;
+                              return acc + totalPieces;
                           }, 0)}
                         </TableCell>
                       </TableRow>
@@ -691,3 +695,4 @@ export default function DailyAssignmentManagement() {
   );
 }
 
+    
