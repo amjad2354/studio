@@ -235,6 +235,7 @@ export default function DailyAssignmentManagement() {
     try {
       await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
       setSalesmanAssignments(prev => prev.filter(a => a.id !== assignmentId));
+      toast({ title: "Success", description: "Assignment deleted." });
     } catch (error) {
       toast({ title: "Error", description: "Could not delete assignment.", variant: "destructive" });
     }
@@ -421,7 +422,41 @@ export default function DailyAssignmentManagement() {
   };
 
   const handlePrint = () => {
+    const printContent = document.getElementById('report-content');
+    if (!printContent) return;
+
+    const originalContents = document.body.innerHTML;
+    const printArea = printContent.cloneNode(true) as HTMLElement;
+
+    // Apply print-specific styles to remove scrollbars and ensure full content is visible
+    const style = document.createElement('style');
+    style.innerHTML = `
+      @media print {
+        body, html {
+          height: auto;
+          overflow: visible !important;
+        }
+        .printable-area {
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
+        }
+        .no-print {
+          display: none !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+
+    document.body.innerHTML = '';
+    document.body.appendChild(printArea);
+
     window.print();
+
+    document.body.innerHTML = originalContents;
+    document.head.removeChild(style);
+    // This is needed to re-trigger React's rendering
+    window.location.reload(); 
   }
 
 
@@ -576,7 +611,7 @@ export default function DailyAssignmentManagement() {
           <DialogHeader>
             <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
           </DialogHeader>
-          <div id="report-content" className="p-6 bg-white text-black font-sans border-2 border-gray-400">
+          <div id="report-content" className="p-6 bg-white text-black font-sans max-h-[70vh] overflow-y-auto printable-area">
             <style type="text/css" media="print">
               {`
                 @page {
@@ -592,6 +627,9 @@ export default function DailyAssignmentManagement() {
                    left: 0;
                    top: 0;
                    width: 100%;
+                   height: auto !important;
+                   max-height: none !important;
+                   overflow: visible !important;
                    border: none !important;
                 }
                 .no-print {
@@ -606,7 +644,7 @@ export default function DailyAssignmentManagement() {
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
             ) : (
-              <div className="printable-area">
+              <div className="printable-area border-2 border-gray-400 p-4">
                 <header className="mb-8 text-center">
                     <h1 className="text-2xl font-bold text-gray-800">Laraib Traders</h1>
                     <p className="text-lg font-semibold text-gray-700">Salesman Daily Report</p>
@@ -711,48 +749,24 @@ export default function DailyAssignmentManagement() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {(reportData.data.productSummary || []).length === 0 ? (
-                        <TableRow><TableCell colSpan={3} className="text-center h-24 border border-gray-400">No products found in these orders.</TableCell></TableRow>
-                    ) : (reportData.data.productSummary || []).map((item, i) => {
-                        let currentPieces = item.totalPieces;
-                        let currentBoxes = item.totalBoxes;
-                        const productInfo = products.find(p => p.name === item.productName);
-                        if (productInfo && productInfo.piecesPerBox > 0 && currentPieces >= productInfo.piecesPerBox) {
-                            currentBoxes += Math.floor(currentPieces / productInfo.piecesPerBox);
-                            currentPieces = currentPieces % productInfo.piecesPerBox;
-                        }
-                        return (
-                            <TableRow key={i}>
-                                <TableCell className="font-medium border border-gray-400">{item.productName}</TableCell>
-                                <TableCell className="text-right border border-gray-400">{currentBoxes}</TableCell>
-                                <TableCell className="text-right border border-gray-400">{currentPieces}</TableCell>
-                            </TableRow>
-                        );
-                    })}
+                      {(reportData.data.productSummary || []).length === 0 ? (
+                          <TableRow><TableCell colSpan={3} className="text-center h-24 border border-gray-400">No products found in these orders.</TableCell></TableRow>
+                      ) : (reportData.data.productSummary || []).map((item, i) => (
+                          <TableRow key={i}>
+                              <TableCell className="font-medium border border-gray-400">{item.productName}</TableCell>
+                              <TableCell className="text-right border border-gray-400">{item.totalBoxes}</TableCell>
+                              <TableCell className="text-right border border-gray-400">{item.totalPieces}</TableCell>
+                          </TableRow>
+                      ))}
                     </TableBody>
                     <TableFooter>
                       <TableRow className="font-bold bg-gray-100">
                         <TableCell className="border border-gray-400">Total</TableCell>
                         <TableCell className="text-right border border-gray-400">
-                          {(reportData.data.productSummary || []).reduce((acc, item) => {
-                              const productInfo = products.find(p => p.name === item.productName);
-                              let totalPieces = item.totalPieces;
-                              let totalBoxes = item.totalBoxes;
-                              if (productInfo && productInfo.piecesPerBox > 0 && totalPieces >= productInfo.piecesPerBox) {
-                                totalBoxes += Math.floor(totalPieces / productInfo.piecesPerBox);
-                              }
-                              return acc + totalBoxes;
-                          }, 0)}
+                          {(reportData.data.productSummary || []).reduce((acc, item) => acc + item.totalBoxes, 0)}
                         </TableCell>
                         <TableCell className="text-right border border-gray-400">
-                           {(reportData.data.productSummary || []).reduce((acc, item) => {
-                              const productInfo = products.find(p => p.name === item.productName);
-                              let totalPieces = item.totalPieces;
-                              if (productInfo && productInfo.piecesPerBox > 0 && totalPieces >= productInfo.piecesPerBox) {
-                                return acc + (totalPieces % productInfo.piecesPerBox);
-                              }
-                              return acc + totalPieces;
-                          }, 0)}
+                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + item.totalPieces, 0)}
                         </TableCell>
                       </TableRow>
                     </TableFooter>
@@ -770,4 +784,3 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
-
