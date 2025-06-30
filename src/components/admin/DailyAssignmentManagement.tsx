@@ -27,7 +27,6 @@ import { ScrollArea } from '../ui/scroll-area';
 interface BillingData {
     orders: Order[];
     totals: {
-        subtotal: number;
         totalAmount: number;
         amountPaid: number;
         outstanding: number;
@@ -237,6 +236,7 @@ export default function DailyAssignmentManagement() {
       setSalesmanAssignments(prev => prev.filter(a => a.id !== assignmentId));
       toast({ title: "Success", description: "Assignment deleted." });
     } catch (error) {
+      console.error("Error deleting assignment:", error);
       toast({ title: "Error", description: "Could not delete assignment.", variant: "destructive" });
     }
   };
@@ -295,7 +295,6 @@ export default function DailyAssignmentManagement() {
         }
 
         const totals = relevantOrders.reduce((acc, order) => {
-            acc.subtotal += order.subtotal;
             acc.totalAmount += order.totalAmount;
             acc.amountPaid += order.amountPaid || 0;
             acc.outstanding += order.outstandingAmountForThisOrder || 0;
@@ -311,7 +310,7 @@ export default function DailyAssignmentManagement() {
                 });
             }
             return acc;
-        }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
+        }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
 
         // Robust product summary calculation
         const productLoad = new Map<string, { productName: string; totalPieces: number }>();
@@ -391,8 +390,7 @@ export default function DailyAssignmentManagement() {
     const input = document.getElementById('report-content');
     if (!input || !reportData.assignment) return;
     
-    const elementsToHide = input.querySelectorAll('.no-print');
-    for (const el of elementsToHide) {
+    for (const el of input.querySelectorAll('.no-print')) {
         (el as HTMLElement).style.display = 'none';
     }
 
@@ -412,12 +410,12 @@ export default function DailyAssignmentManagement() {
     }).then((canvas) => {
         input.style.maxHeight = originalStyles.maxHeight;
         input.style.overflowY = originalStyles.overflowY;
-        for (const el of elementsToHide) {
+        for (const el of input.querySelectorAll('.no-print')) {
             (el as HTMLElement).style.display = '';
         }
 
         const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('l', 'mm', 'a4');
+        const pdf = new jsPDF('p', 'mm', 'a4'); // Changed to portrait
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = pdf.internal.pageSize.getHeight();
         
@@ -451,48 +449,60 @@ export default function DailyAssignmentManagement() {
     const printContent = document.getElementById('report-content');
     if (!printContent) return;
 
-    const originalContents = document.body.innerHTML;
-    const printArea = printContent.cloneNode(true) as HTMLElement;
+    const printWindow = window.open('', '', 'height=800,width=1200');
+    if (printWindow) {
+      printWindow.document.write('<html><head><title>Print Report</title>');
+      
+      const styles = Array.from(document.styleSheets)
+        .map(styleSheet => {
+            try {
+                return Array.from(styleSheet.cssRules)
+                    .map(rule => rule.cssText)
+                    .join('');
+            } catch (e) {
+                console.warn('Cannot access stylesheet rules.', e);
+                return '';
+            }
+        }).join('\n');
+      
+      printWindow.document.write(`<style>${styles}</style>`);
+      printWindow.document.write(`
+        <style>
+            @media print {
+              body, html {
+                height: auto;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              #report-content, .printable-area {
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                border: none !important;
+                box-shadow: none !important;
+                margin: 20px;
+                padding: 0;
+              }
+              .no-print {
+                display: none !important;
+              }
+            }
+        </style>
+      `);
 
-    const style = document.createElement('style');
-    style.innerHTML = `
-      @media print {
-        body, html {
-          height: auto;
-          overflow: visible !important;
-          -webkit-print-color-adjust: exact !important;
-          print-color-adjust: exact !important;
-        }
-        #report-content, .printable-area {
-          height: auto !important;
-          max-height: none !important;
-          overflow: visible !important;
-          border: none !important;
-          box-shadow: none !important;
-          margin: 0;
-          padding: 0;
-        }
-        .no-print {
-          display: none !important;
-        }
-      }
-    `;
-    document.head.appendChild(style);
-
-    document.body.innerHTML = '';
-    document.body.appendChild(printArea);
-
-    window.print();
-
-    document.body.innerHTML = originalContents;
-    document.head.removeChild(style);
-    
-    setTimeout(() => {
-      // Re-initialize any state if needed after print dialog closes,
-      // or simply let the component re-render. A reload is a bit heavy.
-      // For this case, we can just ensure our dialogs are closed if they were.
-       setIsReportDialogOpen(true); // Re-open dialog to restore view state
-    }, 100);
+      printWindow.document.write('</head><body>');
+      printWindow.document.write(printContent.innerHTML);
+      printWindow.document.write('</body></html>');
+      
+      printWindow.document.close();
+      printWindow.focus();
+      
+      setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+      }, 250);
+    }
   }
 
 
@@ -643,7 +653,7 @@ export default function DailyAssignmentManagement() {
 
       {/* Report Dialog */}
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
-        <DialogContent className="max-w-7xl">
+        <DialogContent className="max-w-5xl">
           <DialogHeader>
             <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
           </DialogHeader>
@@ -684,13 +694,11 @@ export default function DailyAssignmentManagement() {
                             <TableHead rowSpan={2} className="border border-gray-400 align-middle">Order Booker</TableHead>
                             <TableHead rowSpan={2} className="border border-gray-400 align-middle">Shop</TableHead>
                             <TableHead colSpan={3} className="text-center border border-gray-400">Order Details</TableHead>
-                            <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Subtotal</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Total</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">To be Paid</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Outstanding</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Payment Received</TableHead>
                             <TableHead colSpan={2} className="text-center border border-gray-400">Returns</TableHead>
-                            <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Remarks</TableHead>
                         </TableRow>
                         <TableRow className="text-xs">
                             <TableHead className="text-center border border-gray-400">Product</TableHead>
@@ -702,7 +710,7 @@ export default function DailyAssignmentManagement() {
                     </TableHeader>
                   <TableBody>
                      {(reportData.data.orders as Order[]).length === 0 ? (
-                        <TableRow><TableCell colSpan={13} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={11} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
                      ) : (reportData.data.orders as Order[]).map((order) => (
                         <React.Fragment key={order.id}>
                           {order.items.map((item, itemIndex) => (
@@ -718,11 +726,9 @@ export default function DailyAssignmentManagement() {
                               <TableCell className="text-center border border-gray-400">{item.pieceQuantity || 0}</TableCell>
                               {itemIndex === 0 && (
                                 <>
-                                  <TableCell rowSpan={order.items.length} className="text-right border border-gray-400 align-top">Rs. {order.subtotal.toFixed(2)}</TableCell>
                                   <TableCell rowSpan={order.items.length} className="text-right font-semibold border border-gray-400 align-top">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                                   <TableCell rowSpan={order.items.length} className="text-right border border-gray-400 align-top">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                                   <TableCell rowSpan={order.items.length} className="text-right text-red-600 border border-gray-400 align-top">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
                                   <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
                                   <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
                                   <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
@@ -736,11 +742,9 @@ export default function DailyAssignmentManagement() {
                    <TableFooter>
                     <TableRow className="font-bold bg-gray-100 text-xs">
                         <TableCell colSpan={5} className="text-right border border-gray-400">Grand Total</TableCell>
-                        <TableCell className="text-right border border-gray-400">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right font-extrabold border border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right border border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right text-red-600 border border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
-                        <TableCell className="border border-gray-400"></TableCell>
                         <TableCell className="border border-gray-400"></TableCell>
                         <TableCell className="border border-gray-400"></TableCell>
                         <TableCell className="border border-gray-400"></TableCell>
@@ -795,3 +799,6 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+
+    
