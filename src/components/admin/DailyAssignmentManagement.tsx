@@ -234,8 +234,7 @@ export default function DailyAssignmentManagement() {
     if (!confirm("Delete this assignment?")) return;
     try {
       await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
-      toast({ title: "Success", description: "Salesman assignment deleted." });
-      fetchData();
+      setSalesmanAssignments(prev => prev.filter(a => a.id !== assignmentId));
     } catch (error) {
       toast({ title: "Error", description: "Could not delete assignment.", variant: "destructive" });
     }
@@ -299,6 +298,17 @@ export default function DailyAssignmentManagement() {
             acc.totalAmount += order.totalAmount;
             acc.amountPaid += order.amountPaid || 0;
             acc.outstanding += order.outstandingAmountForThisOrder || 0;
+            if(order.returnedItems) {
+                order.returnedItems.forEach(ri => {
+                    const product = products.find(p => p.id === ri.productId);
+                    if(product && product.piecesPerBox > 0){
+                        acc.returnedBoxes += Math.floor(ri.returnedQuantity / product.piecesPerBox);
+                        acc.returnedPieces += ri.returnedQuantity % product.piecesPerBox;
+                    } else {
+                        acc.returnedPieces += ri.returnedQuantity;
+                    }
+                });
+            }
             return acc;
         }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
 
@@ -369,7 +379,9 @@ export default function DailyAssignmentManagement() {
     if (!input || !reportData.assignment) return;
     
     const elementsToHide = input.querySelectorAll('.no-print');
-    elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+    for (const el of elementsToHide) {
+        (el as HTMLElement).style.display = 'none';
+    }
 
     // Store original styles to revert back
     const originalStyles = {
@@ -390,7 +402,9 @@ export default function DailyAssignmentManagement() {
         // Revert styles back to original
         input.style.maxHeight = originalStyles.maxHeight;
         input.style.overflowY = originalStyles.overflowY;
-        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+        for (const el of elementsToHide) {
+            (el as HTMLElement).style.display = '';
+        }
 
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('l', 'mm', 'a4');
@@ -407,10 +421,7 @@ export default function DailyAssignmentManagement() {
   };
 
   const handlePrint = () => {
-    const content = document.getElementById('report-content');
-    if (content) {
-        window.print();
-    }
+    window.print();
   }
 
 
@@ -573,22 +584,15 @@ export default function DailyAssignmentManagement() {
                   margin: 1cm;
                 }
                 body {
-                  background-color: #FFFFFF !important;
-                  -webkit-print-color-adjust: exact;
-                  print-color-adjust: exact;
+                  -webkit-print-color-adjust: exact !important;
+                  print-color-adjust: exact !important;
                 }
-                body * {
-                  visibility: hidden;
-                }
-                #report-content, #report-content * {
-                  visibility: visible;
-                }
-                #report-content {
-                  position: absolute;
-                  left: 0;
-                  top: 0;
-                  width: 100%;
-                  border: none !important;
+                .printable-area {
+                   position: absolute;
+                   left: 0;
+                   top: 0;
+                   width: 100%;
+                   border: none !important;
                 }
                 .no-print {
                   display: none !important;
@@ -602,9 +606,9 @@ export default function DailyAssignmentManagement() {
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
             ) : (
-              <>
+              <div className="printable-area">
                 <header className="mb-8 text-center">
-                    <h1 className="text-2xl font-bold text-gray-800">StockFlow</h1>
+                    <h1 className="text-2xl font-bold text-gray-800">Laraib Traders</h1>
                     <p className="text-lg font-semibold text-gray-700">Salesman Daily Report</p>
                 </header>
                  <div className="mb-6 grid grid-cols-2 gap-4 text-sm">
@@ -628,9 +632,9 @@ export default function DailyAssignmentManagement() {
                 <Table className="border border-gray-400">
                     <TableHeader>
                         <TableRow>
-                            <TableHead rowSpan={2} className="border border-gray-400 align-middle">Shop</TableHead>
                             <TableHead rowSpan={2} className="border border-gray-400 align-middle">Order Booker</TableHead>
-                            <TableHead colSpan={2} className="text-center border border-gray-400">Order Qty</TableHead>
+                            <TableHead rowSpan={2} className="border border-gray-400 align-middle">Shop</TableHead>
+                            <TableHead colSpan={3} className="text-center border border-gray-400">Order Details</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Subtotal</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Total</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">To be Paid</TableHead>
@@ -640,6 +644,7 @@ export default function DailyAssignmentManagement() {
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Remarks</TableHead>
                         </TableRow>
                         <TableRow>
+                            <TableHead className="text-center border border-gray-400">Product</TableHead>
                             <TableHead className="text-center border border-gray-400">B</TableHead>
                             <TableHead className="text-center border border-gray-400">P</TableHead>
                             <TableHead className="text-center border border-gray-400">B</TableHead>
@@ -648,31 +653,40 @@ export default function DailyAssignmentManagement() {
                     </TableHeader>
                   <TableBody>
                      {(reportData.data.orders as Order[]).length === 0 ? (
-                        <TableRow><TableCell colSpan={12} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
-                     ) : (reportData.data.orders as Order[]).map((order) => {
-                        const totalBoxes = order.items.reduce((acc, item) => acc + (item.boxQuantity || 0), 0);
-                        const totalPieces = order.items.reduce((acc, item) => acc + (item.pieceQuantity || 0), 0);
-                        return (
-                          <TableRow key={order.id}>
-                            <TableCell className="border border-gray-400">{order.shopName}</TableCell>
-                            <TableCell className="border border-gray-400">{order.orderBookerName}</TableCell>
-                            <TableCell className="text-center border border-gray-400">{totalBoxes}</TableCell>
-                            <TableCell className="text-center border border-gray-400">{totalPieces}</TableCell>
-                            <TableCell className="text-right border border-gray-400">Rs. {order.subtotal.toFixed(2)}</TableCell>
-                            <TableCell className="text-right font-semibold border border-gray-400">Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                            <TableCell className="text-right border border-gray-400">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                            <TableCell className="text-right text-red-600 border border-gray-400">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                            <TableCell className="border border-gray-400"></TableCell>
-                            <TableCell className="border border-gray-400"></TableCell>
-                            <TableCell className="border border-gray-400"></TableCell>
-                            <TableCell className="border border-gray-400"></TableCell>
-                          </TableRow>
-                        );
-                      })}
+                        <TableRow><TableCell colSpan={13} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
+                     ) : (reportData.data.orders as Order[]).map((order) => (
+                        <React.Fragment key={order.id}>
+                          {order.items.map((item, itemIndex) => (
+                            <TableRow key={`${order.id}-${item.productId}`}>
+                              {itemIndex === 0 && (
+                                <>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400 align-top">{order.orderBookerName}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400 align-top">{order.shopName}</TableCell>
+                                </>
+                              )}
+                              <TableCell className="border border-gray-400">{item.productName}</TableCell>
+                              <TableCell className="text-center border border-gray-400">{item.boxQuantity || 0}</TableCell>
+                              <TableCell className="text-center border border-gray-400">{item.pieceQuantity || 0}</TableCell>
+                              {itemIndex === 0 && (
+                                <>
+                                  <TableCell rowSpan={order.items.length} className="text-right border border-gray-400 align-top">Rs. {order.subtotal.toFixed(2)}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="text-right font-semibold border border-gray-400 align-top">Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="text-right border border-gray-400 align-top">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="text-right text-red-600 border border-gray-400 align-top">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
+                                  <TableCell rowSpan={order.items.length} className="border border-gray-400"></TableCell>
+                                </>
+                              )}
+                            </TableRow>
+                          ))}
+                        </React.Fragment>
+                      ))}
                   </TableBody>
                    <TableFooter>
                     <TableRow className="font-bold bg-gray-100">
-                        <TableCell colSpan={4} className="text-right border border-gray-400">Grand Total</TableCell>
+                        <TableCell colSpan={5} className="text-right border border-gray-400">Grand Total</TableCell>
                         <TableCell className="text-right border border-gray-400">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right font-extrabold border border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right border border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
@@ -743,12 +757,7 @@ export default function DailyAssignmentManagement() {
                       </TableRow>
                     </TableFooter>
                 </Table>
-
-                 <footer className="mt-8 pt-4 border-t border-gray-300 text-center text-xs text-gray-500">
-                    <p>{`Generated on: ${new Date().toLocaleString()}`}</p>
-                    <p>This is a system-generated document.</p>
-                </footer>
-              </>
+              </div>
             )}
           </div>
           <DialogFooter className="no-print">
@@ -762,4 +771,3 @@ export default function DailyAssignmentManagement() {
   );
 }
 
-    
