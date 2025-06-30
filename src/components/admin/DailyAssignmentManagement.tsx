@@ -259,23 +259,6 @@ export default function DailyAssignmentManagement() {
     });
   };
 
-  const totalReturns = useMemo(() => {
-    if (!reportData.data) return { boxes: 0, pieces: 0 };
-    return reportData.data.orders.reduce((acc, order) => {
-        (order.returnedItems || []).forEach(returnedItem => {
-            const product = products.find(p => p.id === returnedItem.productId);
-            if (product && product.piecesPerBox > 0) {
-                acc.boxes += Math.floor(returnedItem.returnedQuantity / product.piecesPerBox);
-                acc.pieces += returnedItem.returnedQuantity % product.piecesPerBox;
-            } else {
-                acc.pieces += returnedItem.returnedQuantity;
-            }
-        });
-        return acc;
-    }, { boxes: 0, pieces: 0 });
-  }, [reportData.data, products]);
-
-
   // --- Report Generation Logic ---
   const handleViewReport = async (assignment: SalesmanAssignment) => {
       if (!assignment.assignedOrderBookerIds || assignment.assignedOrderBookerIds.length === 0) {
@@ -319,7 +302,7 @@ export default function DailyAssignmentManagement() {
             const product = products.find(p => p.id === item.productId);
             if (!product || !product.piecesPerBox) return;
 
-            const totalPiecesForItem = item.quantity; // item.quantity is already total pieces
+            const totalPiecesForItem = item.quantity;
             const existingLoad = productLoad.get(item.productId);
             if (existingLoad) {
               existingLoad.totalPieces += totalPiecesForItem;
@@ -577,41 +560,32 @@ export default function DailyAssignmentManagement() {
                 </h2>
 
                 <Table>
-                  <TableHeader>
-                    <TableRow>
-                        <TableHead>Shop</TableHead>
-                        <TableHead>Order Booker</TableHead>
-                        <TableHead className="text-center">Boxes</TableHead>
-                        <TableHead className="text-center">Pieces</TableHead>
-                        <TableHead className="text-right">Subtotal</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
-                        <TableHead className="text-right">To be Paid</TableHead>
-                        <TableHead className="text-right">Outstanding</TableHead>
-                        <TableHead className="text-right">Payment Received</TableHead>
-                        <TableHead className="text-center">Return (B)</TableHead>
-                        <TableHead className="text-center">Return (P)</TableHead>
-                        <TableHead className="text-right">Remarks</TableHead>
-                    </TableRow>
-                  </TableHeader>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead rowSpan={2}>Shop</TableHead>
+                            <TableHead rowSpan={2}>Order Booker</TableHead>
+                            <TableHead colSpan={2} className="text-center">Order Qty</TableHead>
+                            <TableHead rowSpan={2} className="text-right">Subtotal</TableHead>
+                            <TableHead rowSpan={2} className="text-right">Total</TableHead>
+                            <TableHead rowSpan={2} className="text-right">To be Paid</TableHead>
+                            <TableHead rowSpan={2} className="text-right">Outstanding</TableHead>
+                            <TableHead rowSpan={2} className="text-right">Payment Received</TableHead>
+                            <TableHead colSpan={2} className="text-center">Returns</TableHead>
+                            <TableHead rowSpan={2} className="text-right">Remarks</TableHead>
+                        </TableRow>
+                        <TableRow>
+                            <TableHead className="text-center border-t">Boxes</TableHead>
+                            <TableHead className="text-center border-t">Pieces</TableHead>
+                            <TableHead className="text-center border-t">B</TableHead>
+                            <TableHead className="text-center border-t">P</TableHead>
+                        </TableRow>
+                    </TableHeader>
                   <TableBody>
                      {(reportData.data.orders as Order[]).length === 0 ? (
                         <TableRow><TableCell colSpan={12} className="text-center h-24">No billing data.</TableCell></TableRow>
                      ) : (reportData.data.orders as Order[]).map((order) => {
                         const totalBoxes = order.items.reduce((acc, item) => acc + item.boxQuantity, 0);
                         const totalPieces = order.items.reduce((acc, item) => acc + item.pieceQuantity, 0);
-                        const returnSummary = (order.returnedItems || []).reduce(
-                            (acc, returnedItem) => {
-                              const product = products.find(p => p.id === returnedItem.productId);
-                              if (product && product.piecesPerBox > 0) {
-                                acc.boxes += Math.floor(returnedItem.returnedQuantity / product.piecesPerBox);
-                                acc.pieces += returnedItem.returnedQuantity % product.piecesPerBox;
-                              } else {
-                                acc.pieces += returnedItem.returnedQuantity;
-                              }
-                              return acc;
-                            },
-                            { boxes: 0, pieces: 0 }
-                        );
                         return (
                           <TableRow key={order.id}>
                             <TableCell>{order.shopName}</TableCell>
@@ -623,8 +597,8 @@ export default function DailyAssignmentManagement() {
                             <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-right text-red-600">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                             <TableCell className="border-b border-gray-400"></TableCell>
-                            <TableCell className="text-center">{returnSummary.boxes}</TableCell>
-                            <TableCell className="text-center">{returnSummary.pieces}</TableCell>
+                            <TableCell className="border-b border-gray-400"></TableCell>
+                            <TableCell className="border-b border-gray-400"></TableCell>
                             <TableCell className="border-b border-gray-400"></TableCell>
                           </TableRow>
                         );
@@ -638,8 +612,8 @@ export default function DailyAssignmentManagement() {
                         <TableCell className="text-right">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right text-red-600">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
                         <TableCell></TableCell>
-                        <TableCell className="text-center">{totalReturns.boxes}</TableCell>
-                        <TableCell className="text-center">{totalReturns.pieces}</TableCell>
+                        <TableCell></TableCell>
+                        <TableCell></TableCell>
                         <TableCell></TableCell>
                     </TableRow>
                    </TableFooter>
@@ -716,3 +690,4 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
