@@ -318,8 +318,10 @@ export default function DailyAssignmentManagement() {
         relevantOrders.forEach(order => {
           order.items.forEach(item => {
             const product = products.find(p => p.id === item.productId);
-            const piecesPerBox = Number(product?.piecesPerBox);
-            if (!product || isNaN(piecesPerBox) || piecesPerBox <= 0) return;
+            if (!product) return;
+
+            const piecesPerBox = Number(product.piecesPerBox);
+            if (isNaN(piecesPerBox) || piecesPerBox <= 0) return;
 
             const boxQty = Number(item.boxQuantity || 0);
             const pieceQty = Number(item.pieceQuantity || 0);
@@ -336,12 +338,13 @@ export default function DailyAssignmentManagement() {
             }
           });
         });
+        
+        const productSummary = Array.from(productLoad.values()).map(load => {
+            const product = products.find(p => p.name === load.productName);
+            if (!product) return { productName: load.productName, totalBoxes: 0, totalPieces: load.totalPieces };
 
-        const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
-            const product = products.find(p => p.id === productId);
-            const piecesPerBox = Number(product?.piecesPerBox);
-
-            if (!product || isNaN(piecesPerBox) || piecesPerBox <= 0) {
+            const piecesPerBox = Number(product.piecesPerBox);
+            if (isNaN(piecesPerBox) || piecesPerBox <= 0) {
                 return { productName: load.productName, totalBoxes: 0, totalPieces: load.totalPieces };
             }
 
@@ -393,13 +396,11 @@ export default function DailyAssignmentManagement() {
         (el as HTMLElement).style.display = 'none';
     }
 
-    // Store original styles to revert back
     const originalStyles = {
         maxHeight: input.style.maxHeight,
         overflowY: input.style.overflowY
     };
     
-    // Temporarily override styles for full content capture
     input.style.maxHeight = 'none';
     input.style.overflowY = 'visible';
 
@@ -409,7 +410,6 @@ export default function DailyAssignmentManagement() {
         height: input.scrollHeight,
         windowHeight: input.scrollHeight
     }).then((canvas) => {
-        // Revert styles back to original
         input.style.maxHeight = originalStyles.maxHeight;
         input.style.overflowY = originalStyles.overflowY;
         for (const el of elementsToHide) {
@@ -419,10 +419,27 @@ export default function DailyAssignmentManagement() {
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('l', 'mm', 'a4');
         const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        
         const imgProps = pdf.getImageProperties(imgData);
-        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        const imgWidth = imgProps.width;
+        const imgHeight = imgProps.height;
+        
+        const ratio = imgWidth / pdfWidth;
+        const canvasHeightOnPdf = imgHeight / ratio;
 
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        let heightLeft = canvasHeightOnPdf;
+        let position = 0;
+
+        pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, canvasHeightOnPdf);
+        heightLeft -= pdfHeight;
+
+        while (heightLeft > 0) {
+            position = -heightLeft;
+            pdf.addPage();
+            pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, canvasHeightOnPdf);
+            heightLeft -= pdfHeight;
+        }
         
         addPdfFooter(pdf);
         
@@ -470,9 +487,11 @@ export default function DailyAssignmentManagement() {
     document.body.innerHTML = originalContents;
     document.head.removeChild(style);
     
-    // Use a timeout to ensure the UI is restored before the next action
     setTimeout(() => {
-        window.location.reload();
+      // Re-initialize any state if needed after print dialog closes,
+      // or simply let the component re-render. A reload is a bit heavy.
+      // For this case, we can just ensure our dialogs are closed if they were.
+       setIsReportDialogOpen(true); // Re-open dialog to restore view state
     }, 100);
   }
 
