@@ -230,7 +230,7 @@ export default function DailyAssignmentManagement() {
 
   const handleSalesmanDelete = async (assignmentId: string) => {
     if (!confirm("Delete this assignment?")) return;
-    await deleteDoc(db, "salesmanAssignments", assignmentId);
+    await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
     toast({ title: "Success", description: "Salesman assignment deleted." });
     fetchData();
   };
@@ -401,6 +401,14 @@ export default function DailyAssignmentManagement() {
     });
   };
 
+  const handlePrint = () => {
+    const content = document.getElementById('report-content');
+    if (content) {
+        window.print();
+    }
+  }
+
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading assignments...</p></div>;
   }
@@ -552,7 +560,7 @@ export default function DailyAssignmentManagement() {
           <DialogHeader>
             <DialogTitle>Salesman Daily Report</DialogTitle>
           </DialogHeader>
-          <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans border-2 border-gray-400">
+          <div id="report-content" className="p-6 bg-white text-black font-sans border-2 border-gray-400">
             <style type="text/css" media="print">
               {`
                 @page {
@@ -733,7 +741,7 @@ export default function DailyAssignmentManagement() {
           </div>
           <DialogFooter className="no-print">
             <Button onClick={handleDownloadPdf} variant="secondary" disabled={isReportLoading || !reportData.data}><Download className="mr-2 h-4 w-4"/>Download PDF</Button>
-            <Button onClick={() => window.print()} disabled={isReportLoading || !reportData.data}><Printer className="mr-2 h-4 w-4"/>Print</Button>
+            <Button onClick={handlePrint} disabled={isReportLoading || !reportData.data}><Printer className="mr-2 h-4 w-4"/>Print</Button>
             <DialogClose asChild><Button variant="outline">Close</Button></DialogClose>
           </DialogFooter>
         </DialogContent>
@@ -741,5 +749,3 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
-
-    
