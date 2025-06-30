@@ -313,13 +313,18 @@ export default function DailyAssignmentManagement() {
             return acc;
         }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
 
+        // Robust product summary calculation
         const productLoad = new Map<string, { productName: string; totalPieces: number }>();
         relevantOrders.forEach(order => {
           order.items.forEach(item => {
             const product = products.find(p => p.id === item.productId);
-            if (!product || !product.piecesPerBox) return;
+            const piecesPerBox = Number(product?.piecesPerBox);
+            if (!product || isNaN(piecesPerBox) || piecesPerBox <= 0) return;
 
-            const totalPiecesForItem = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
+            const boxQty = Number(item.boxQuantity || 0);
+            const pieceQty = Number(item.pieceQuantity || 0);
+            const totalPiecesForItem = (boxQty * piecesPerBox) + pieceQty;
+
             const existingLoad = productLoad.get(item.productId);
             if (existingLoad) {
               existingLoad.totalPieces += totalPiecesForItem;
@@ -331,21 +336,25 @@ export default function DailyAssignmentManagement() {
             }
           });
         });
-        
+
         const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
-          const product = products.find(p => p.id === productId);
-          if (!product || !product.piecesPerBox) {
-            return { productName: load.productName, totalBoxes: 0, totalPieces: load.totalPieces };
-          }
-          const piecesPerBox = product.piecesPerBox;
-          const totalBoxes = Math.floor(load.totalPieces / piecesPerBox);
-          const pieces = load.totalPieces % piecesPerBox;
-          return {
-            productName: load.productName,
-            totalBoxes: totalBoxes,
-            totalPieces: pieces,
-          };
+            const product = products.find(p => p.id === productId);
+            const piecesPerBox = Number(product?.piecesPerBox);
+
+            if (!product || isNaN(piecesPerBox) || piecesPerBox <= 0) {
+                return { productName: load.productName, totalBoxes: 0, totalPieces: load.totalPieces };
+            }
+
+            const totalBoxes = Math.floor(load.totalPieces / piecesPerBox);
+            const remainingPieces = load.totalPieces % piecesPerBox;
+
+            return {
+                productName: load.productName,
+                totalBoxes: totalBoxes,
+                totalPieces: remainingPieces,
+            };
         }).sort((a, b) => a.productName.localeCompare(b.productName));
+
 
         setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
 
@@ -417,7 +426,7 @@ export default function DailyAssignmentManagement() {
         
         addPdfFooter(pdf);
         
-        pdf.save(`billing_${reportData.assignment.salesmanName}_${format(new Date(reportData.assignment.date), 'yyyy-MM-dd')}.pdf`);
+        pdf.save(`billing_${reportData.assignment?.salesmanName}_${format(new Date(reportData.assignment?.date ?? new Date()), 'yyyy-MM-dd')}.pdf`);
     });
   };
 
@@ -428,18 +437,23 @@ export default function DailyAssignmentManagement() {
     const originalContents = document.body.innerHTML;
     const printArea = printContent.cloneNode(true) as HTMLElement;
 
-    // Apply print-specific styles to remove scrollbars and ensure full content is visible
     const style = document.createElement('style');
     style.innerHTML = `
       @media print {
         body, html {
           height: auto;
           overflow: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
         }
-        .printable-area {
+        #report-content, .printable-area {
           height: auto !important;
           max-height: none !important;
           overflow: visible !important;
+          border: none !important;
+          box-shadow: none !important;
+          margin: 0;
+          padding: 0;
         }
         .no-print {
           display: none !important;
@@ -455,8 +469,11 @@ export default function DailyAssignmentManagement() {
 
     document.body.innerHTML = originalContents;
     document.head.removeChild(style);
-    // This is needed to re-trigger React's rendering
-    window.location.reload(); 
+    
+    // Use a timeout to ensure the UI is restored before the next action
+    setTimeout(() => {
+        window.location.reload();
+    }, 100);
   }
 
 
@@ -611,32 +628,7 @@ export default function DailyAssignmentManagement() {
           <DialogHeader>
             <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
           </DialogHeader>
-          <div id="report-content" className="p-6 bg-white text-black font-sans max-h-[70vh] overflow-y-auto printable-area">
-            <style type="text/css" media="print">
-              {`
-                @page {
-                  size: landscape;
-                  margin: 1cm;
-                }
-                body {
-                  -webkit-print-color-adjust: exact !important;
-                  print-color-adjust: exact !important;
-                }
-                .printable-area {
-                   position: absolute;
-                   left: 0;
-                   top: 0;
-                   width: 100%;
-                   height: auto !important;
-                   max-height: none !important;
-                   overflow: visible !important;
-                   border: none !important;
-                }
-                .no-print {
-                  display: none !important;
-                }
-              `}
-            </style>
+          <div id="report-content" className="max-h-[70vh] overflow-y-auto printable-area">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
             ) : !reportData.data || !reportData.data.orders ? (
@@ -644,23 +636,23 @@ export default function DailyAssignmentManagement() {
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
             ) : (
-              <div className="printable-area border-2 border-gray-400 p-4">
-                <header className="mb-8 text-center">
+              <div className="p-4 bg-white text-black font-sans text-sm border-2 border-gray-400">
+                <header className="mb-6 text-center">
                     <h1 className="text-2xl font-bold text-gray-800">Laraib Traders</h1>
                     <p className="text-lg font-semibold text-gray-700">Salesman Daily Report</p>
                 </header>
-                 <div className="mb-6 grid grid-cols-2 gap-4 text-sm">
+                 <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                     <div>
-                        <h3 className="font-semibold text-gray-700">Salesman:</h3>
-                        <p>{reportData.assignment?.salesmanName}</p>
+                        <span className="font-semibold text-gray-700">Salesman:</span>
+                        <span className="ml-2">{reportData.assignment?.salesmanName}</span>
                     </div>
                     <div className="text-right">
-                        <h3 className="font-semibold text-gray-700">Date:</h3>
-                        <p>{reportData.assignment ? format(new Date(reportData.assignment.date), 'PPP') : ''}</p>
+                        <span className="font-semibold text-gray-700">Date:</span>
+                        <span className="ml-2">{reportData.assignment ? format(new Date(reportData.assignment.date), 'PPP') : ''}</span>
                     </div>
-                    <div>
-                        <h3 className="font-semibold text-gray-700">Assigned Areas:</h3>
-                        <p>{reportData.assignment?.assignedAreaNames.join(', ')}</p>
+                    <div className="col-span-2">
+                        <span className="font-semibold text-gray-700">Assigned Areas:</span>
+                        <span className="ml-2">{reportData.assignment?.assignedAreaNames.join(', ')}</span>
                     </div>
                 </div>
                 <h2 className="text-xl font-bold text-center mb-4 border-b-2 border-gray-300 pb-2 text-gray-800">
@@ -669,7 +661,7 @@ export default function DailyAssignmentManagement() {
 
                 <Table className="border border-gray-400">
                     <TableHeader>
-                        <TableRow>
+                        <TableRow className="text-xs">
                             <TableHead rowSpan={2} className="border border-gray-400 align-middle">Order Booker</TableHead>
                             <TableHead rowSpan={2} className="border border-gray-400 align-middle">Shop</TableHead>
                             <TableHead colSpan={3} className="text-center border border-gray-400">Order Details</TableHead>
@@ -681,7 +673,7 @@ export default function DailyAssignmentManagement() {
                             <TableHead colSpan={2} className="text-center border border-gray-400">Returns</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-gray-400 align-middle">Remarks</TableHead>
                         </TableRow>
-                        <TableRow>
+                        <TableRow className="text-xs">
                             <TableHead className="text-center border border-gray-400">Product</TableHead>
                             <TableHead className="text-center border border-gray-400">B</TableHead>
                             <TableHead className="text-center border border-gray-400">P</TableHead>
@@ -695,7 +687,7 @@ export default function DailyAssignmentManagement() {
                      ) : (reportData.data.orders as Order[]).map((order) => (
                         <React.Fragment key={order.id}>
                           {order.items.map((item, itemIndex) => (
-                            <TableRow key={`${order.id}-${item.productId}`}>
+                            <TableRow key={`${order.id}-${item.productId}`} className="text-xs">
                               {itemIndex === 0 && (
                                 <>
                                   <TableCell rowSpan={order.items.length} className="border border-gray-400 align-top">{order.orderBookerName}</TableCell>
@@ -723,7 +715,7 @@ export default function DailyAssignmentManagement() {
                       ))}
                   </TableBody>
                    <TableFooter>
-                    <TableRow className="font-bold bg-gray-100">
+                    <TableRow className="font-bold bg-gray-100 text-xs">
                         <TableCell colSpan={5} className="text-right border border-gray-400">Grand Total</TableCell>
                         <TableCell className="text-right border border-gray-400">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right font-extrabold border border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
@@ -740,7 +732,7 @@ export default function DailyAssignmentManagement() {
                 <h3 className="text-lg font-bold text-center mt-8 mb-4 border-t-2 border-gray-300 pt-4 text-gray-800">
                     Product-wise Summary
                 </h3>
-                <Table className="border border-gray-400">
+                <Table className="border border-gray-400 text-xs">
                     <TableHeader>
                         <TableRow>
                             <TableHead className="border border-gray-400">Product Name</TableHead>
@@ -774,7 +766,7 @@ export default function DailyAssignmentManagement() {
               </div>
             )}
           </div>
-          <DialogFooter className="no-print">
+          <DialogFooter className="no-print pt-4">
             <Button onClick={handleDownloadPdf} variant="secondary" disabled={isReportLoading || !reportData.data}><Download className="mr-2 h-4 w-4"/>Download PDF</Button>
             <Button onClick={handlePrint} disabled={isReportLoading || !reportData.data}><Printer className="mr-2 h-4 w-4"/>Print</Button>
             <DialogClose asChild><Button variant="outline">Close</Button></DialogClose>
