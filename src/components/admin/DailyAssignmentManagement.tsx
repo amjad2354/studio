@@ -230,7 +230,7 @@ export default function DailyAssignmentManagement() {
 
   const handleSalesmanDelete = async (assignmentId: string) => {
     if (!confirm("Delete this assignment?")) return;
-    await deleteDoc(db, "salesmanAssignments", assignmentId);
+    await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
     toast({ title: "Success", description: "Salesman assignment deleted." });
     fetchData();
   };
@@ -365,7 +365,26 @@ export default function DailyAssignmentManagement() {
     const elementsToHide = input.querySelectorAll('.no-print');
     elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
 
-    html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+    // Store original styles to revert back
+    const originalStyles = {
+        maxHeight: input.style.maxHeight,
+        overflowY: input.style.overflowY
+    };
+    
+    // Temporarily override styles for full content capture
+    input.style.maxHeight = 'none';
+    input.style.overflowY = 'visible';
+
+    html2canvas(input, { 
+        scale: 2, 
+        useCORS: true,
+        // Ensure html2canvas captures the full scroll height
+        height: input.scrollHeight,
+        windowHeight: input.scrollHeight
+    }).then((canvas) => {
+        // Revert styles back to original
+        input.style.maxHeight = originalStyles.maxHeight;
+        input.style.overflowY = originalStyles.overflowY;
         elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
 
         const imgData = canvas.toDataURL('image/png');
@@ -537,6 +556,28 @@ export default function DailyAssignmentManagement() {
             <DialogTitle>Salesman Daily Report</DialogTitle>
           </DialogHeader>
           <div id="report-content" className="p-6 bg-white text-black max-h-[70vh] overflow-y-auto font-sans border-2 border-gray-400">
+            <style type="text/css" media="print">
+              {`
+                @page {
+                  size: landscape;
+                  margin: 1cm;
+                }
+                body {
+                  -webkit-print-color-adjust: exact;
+                  print-color-adjust: exact;
+                }
+                #report-content {
+                  max-height: none !important;
+                  overflow-y: visible !important;
+                  border: none !important;
+                  padding: 0 !important;
+                  margin: 0 !important;
+                }
+                .no-print {
+                  display: none !important;
+                }
+              `}
+            </style>
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
             ) : !reportData.data || !reportData.data.orders ? (
@@ -566,22 +607,22 @@ export default function DailyAssignmentManagement() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead rowSpan={2} className="border-r border-gray-400 align-middle">Shop</TableHead>
-                            <TableHead rowSpan={2} className="border-r border-gray-400 align-middle">Order Booker</TableHead>
-                            <TableHead colSpan={2} className="text-center border-r border-gray-400">Order Qty</TableHead>
-                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Subtotal</TableHead>
-                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Total</TableHead>
-                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">To be Paid</TableHead>
-                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Outstanding</TableHead>
-                            <TableHead rowSpan={2} className="text-right border-r border-gray-400 align-middle">Payment Received</TableHead>
-                            <TableHead colSpan={2} className="text-center border-r border-gray-400">Returns</TableHead>
-                            <TableHead rowSpan={2} className="text-right align-middle">Remarks</TableHead>
+                            <TableHead rowSpan={2} className="border-r border-b border-gray-400 align-middle">Shop</TableHead>
+                            <TableHead rowSpan={2} className="border-r border-b border-gray-400 align-middle">Order Booker</TableHead>
+                            <TableHead colSpan={2} className="text-center border-b border-r border-gray-400">Order Qty</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-b border-gray-400 align-middle">Subtotal</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-b border-gray-400 align-middle">Total</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-b border-gray-400 align-middle">To be Paid</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-b border-gray-400 align-middle">Outstanding</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-r border-b border-gray-400 align-middle">Payment Received</TableHead>
+                            <TableHead colSpan={2} className="text-center border-b border-r border-gray-400">Returns</TableHead>
+                            <TableHead rowSpan={2} className="text-right border-b border-gray-400 align-middle">Remarks</TableHead>
                         </TableRow>
                         <TableRow>
-                            <TableHead className="text-center border-t border-r border-gray-400">Boxes</TableHead>
-                            <TableHead className="text-center border-t">Pieces</TableHead>
-                            <TableHead className="text-center border-t border-r border-gray-400">B</TableHead>
-                            <TableHead className="text-center border-t">P</TableHead>
+                            <TableHead className="text-center border-b border-r border-gray-400">Boxes</TableHead>
+                            <TableHead className="text-center border-b border-r border-gray-400">Pieces</TableHead>
+                            <TableHead className="text-center border-b border-r border-gray-400">B</TableHead>
+                            <TableHead className="text-center border-b border-r border-gray-400">P</TableHead>
                         </TableRow>
                     </TableHeader>
                   <TableBody>
@@ -610,15 +651,15 @@ export default function DailyAssignmentManagement() {
                   </TableBody>
                    <TableFooter>
                     <TableRow className="font-bold bg-gray-100">
-                        <TableCell colSpan={4} className="text-right border-r border-gray-400">Grand Total</TableCell>
-                        <TableCell className="text-right border-r border-gray-400">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-extrabold border-r border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right border-r border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right text-red-600 border-r border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
-                        <TableCell className="border-r border-gray-400"></TableCell>
-                        <TableCell className="border-r border-gray-400"></TableCell>
-                        <TableCell className="border-r border-gray-400"></TableCell>
-                        <TableCell></TableCell>
+                        <TableCell colSpan={4} className="text-right border-r border-t border-gray-400">Grand Total</TableCell>
+                        <TableCell className="text-right border-r border-t border-gray-400">Rs. {(reportData.data.totals.subtotal || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-extrabold border-r border-t border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right border-r border-t border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
+                        <TableCell className="text-right text-red-600 border-r border-t border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                        <TableCell className="border-r border-t border-gray-400"></TableCell>
+                        <TableCell className="border-r border-t border-gray-400"></TableCell>
+                        <TableCell className="border-r border-t border-gray-400"></TableCell>
+                        <TableCell className="border-t border-gray-400"></TableCell>
                     </TableRow>
                    </TableFooter>
                 </Table>
@@ -629,9 +670,9 @@ export default function DailyAssignmentManagement() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="border-r border-gray-400">Product Name</TableHead>
-                            <TableHead className="text-right border-r border-gray-400">Total Boxes</TableHead>
-                            <TableHead className="text-right">Total Pieces</TableHead>
+                            <TableHead className="border-r border-b border-gray-400">Product Name</TableHead>
+                            <TableHead className="text-right border-r border-b border-gray-400">Total Boxes</TableHead>
+                            <TableHead className="text-right border-b border-gray-400">Total Pieces</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -656,8 +697,8 @@ export default function DailyAssignmentManagement() {
                     </TableBody>
                     <TableFooter>
                       <TableRow className="font-bold bg-gray-100">
-                        <TableCell className="border-r border-gray-400">Total</TableCell>
-                        <TableCell className="text-right border-r border-gray-400">
+                        <TableCell className="border-r border-t border-gray-400">Total</TableCell>
+                        <TableCell className="text-right border-r border-t border-gray-400">
                           {(reportData.data.productSummary || []).reduce((acc, item) => {
                               const productInfo = products.find(p => p.name === item.productName);
                               let totalPieces = item.totalPieces;
@@ -668,7 +709,7 @@ export default function DailyAssignmentManagement() {
                               return acc + totalBoxes;
                           }, 0)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right border-t border-gray-400">
                            {(reportData.data.productSummary || []).reduce((acc, item) => {
                               const productInfo = products.find(p => p.name === item.productName);
                               let totalPieces = item.totalPieces;
