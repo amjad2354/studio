@@ -31,6 +31,8 @@ interface BillingData {
         totalAmount: number;
         amountPaid: number;
         outstanding: number;
+        returnedBoxes: number;
+        returnedPieces: number;
     };
     productSummary: {
       productName: string;
@@ -230,9 +232,13 @@ export default function DailyAssignmentManagement() {
 
   const handleSalesmanDelete = async (assignmentId: string) => {
     if (!confirm("Delete this assignment?")) return;
-    await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
-    toast({ title: "Success", description: "Salesman assignment deleted." });
-    fetchData();
+    try {
+      await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
+      toast({ title: "Success", description: "Salesman assignment deleted." });
+      fetchData();
+    } catch (error) {
+      toast({ title: "Error", description: "Could not delete assignment.", variant: "destructive" });
+    }
   };
 
   const openNewSalesmanDialog = () => {
@@ -294,7 +300,7 @@ export default function DailyAssignmentManagement() {
             acc.amountPaid += order.amountPaid || 0;
             acc.outstanding += order.outstandingAmountForThisOrder || 0;
             return acc;
-        }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
+        }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
 
         const productLoad = new Map<string, { productName: string; totalPieces: number }>();
         relevantOrders.forEach(order => {
@@ -378,7 +384,6 @@ export default function DailyAssignmentManagement() {
     html2canvas(input, { 
         scale: 2, 
         useCORS: true,
-        // Ensure html2canvas captures the full scroll height
         height: input.scrollHeight,
         windowHeight: input.scrollHeight
     }).then((canvas) => {
@@ -558,7 +563,7 @@ export default function DailyAssignmentManagement() {
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
         <DialogContent className="max-w-7xl">
           <DialogHeader>
-            <DialogTitle>Salesman Daily Report</DialogTitle>
+            <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
           </DialogHeader>
           <div id="report-content" className="p-6 bg-white text-black font-sans border-2 border-gray-400">
             <style type="text/css" media="print">
@@ -568,15 +573,22 @@ export default function DailyAssignmentManagement() {
                   margin: 1cm;
                 }
                 body {
+                  background-color: #FFFFFF !important;
                   -webkit-print-color-adjust: exact;
                   print-color-adjust: exact;
                 }
+                body * {
+                  visibility: hidden;
+                }
+                #report-content, #report-content * {
+                  visibility: visible;
+                }
                 #report-content {
-                  max-height: none !important;
-                  overflow-y: visible !important;
+                  position: absolute;
+                  left: 0;
+                  top: 0;
+                  width: 100%;
                   border: none !important;
-                  padding: 0 !important;
-                  margin: 0 !important;
                 }
                 .no-print {
                   display: none !important;
@@ -749,3 +761,5 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+    
