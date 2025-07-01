@@ -441,8 +441,6 @@ export default function DailyAssignmentManagement() {
                     { content: item.pieceQuantity || 0, styles: { halign: 'center' } },
                 ];
 
-                const returnCells = ['', '']; // For Returns B and P
-
                 if (index === 0) {
                     body.push([
                         { content: order.orderBookerName, rowSpan: order.items.length },
@@ -451,13 +449,13 @@ export default function DailyAssignmentManagement() {
                         { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: order.items.length },
                         { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: order.items.length },
                         { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: order.items.length, styles: { textColor: [220, 38, 38] } },
-                        { content: '', rowSpan: order.items.length }, // Payment Received
-                        ...returnCells
+                        { content: '', rowSpan: order.items.length },
+                        '', ''
                     ]);
                 } else {
                     body.push([
                         ...orderDetailsRow,
-                        ...returnCells
+                        '', ''
                     ]);
                 }
             });
@@ -489,6 +487,7 @@ export default function DailyAssignmentManagement() {
         },
         footStyles: {
             fillColor: [243, 244, 246],
+            textColor: [0, 0, 0],
         },
         styles: {
             fontSize: 7,
@@ -507,6 +506,22 @@ export default function DailyAssignmentManagement() {
             8: { cellWidth: 'auto' },// Payment Received
             9: { cellWidth: 10 },    // B (Return)
             10: { cellWidth: 10 },   // P (Return)
+        },
+        didDrawCell: (data: any) => {
+            if (data.row.section === 'body') {
+                const order = data.orders.find((o: any) => o.shopName === data.row.cells.shop.content);
+                if (order && order.items.length > 1) {
+                    const isLastItem = (data.row.index - data.table.body.findIndex((r: any) => r.cells.shop.content === order.shopName)) === (order.items.length - 1);
+                    if (!isLastItem) {
+                        // Remove bottom border for all but the last item in a merged group
+                        if (data.cell.styles.lineWidth) {
+                            doc.setLineWidth(data.cell.styles.lineWidth);
+                        }
+                        doc.setDrawColor(data.cell.styles.drawColor);
+                        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+                    }
+                }
+            }
         }
     });
 
@@ -548,6 +563,7 @@ export default function DailyAssignmentManagement() {
         },
         footStyles: {
             fillColor: [243, 244, 246],
+            textColor: [0, 0, 0],
         },
         columnStyles: {
             1: { halign: 'right' },
@@ -834,30 +850,41 @@ export default function DailyAssignmentManagement() {
                         <React.Fragment key={order.id}>
                           {order.items.map((item, itemIndex) => {
                             const isLastItem = itemIndex === order.items.length - 1;
-                            const borderStyle = "1px solid #d1d5db";
-                            const heavyBorderStyle = "2px solid #9ca3af";
+                            const heavyBorderStyle = "1px solid #6b7280";
+                            
+                            const cellStyle = {
+                                borderLeft: "1px solid #d1d5db",
+                                borderRight: "1px solid #d1d5db",
+                                borderBottom: isLastItem ? heavyBorderStyle : "1px solid #d1d5db",
+                                verticalAlign: 'middle',
+                            };
 
+                            const mergedCellStyle = {
+                                ...cellStyle,
+                                borderBottom: heavyBorderStyle,
+                            };
+                            
                             return(
                                 <TableRow key={`${order.id}-${item.productId}`} className="text-xs">
                                   {itemIndex === 0 && (
                                     <>
-                                      <TableCell rowSpan={order.items.length} style={{ verticalAlign: 'middle', borderLeft: borderStyle, borderRight: borderStyle, borderBottom: heavyBorderStyle }}>{order.orderBookerName}</TableCell>
-                                      <TableCell rowSpan={order.items.length} style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>{order.shopName}</TableCell>
+                                      <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.orderBookerName}</TableCell>
+                                      <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.shopName}</TableCell>
                                     </>
                                   )}
-                                  <TableCell style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}>{item.productName}</TableCell>
-                                  <TableCell className="text-center" style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}>{item.boxQuantity || 0}</TableCell>
-                                  <TableCell className="text-center" style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}>{item.pieceQuantity || 0}</TableCell>
+                                  <TableCell style={cellStyle}>{item.productName}</TableCell>
+                                  <TableCell className="text-center" style={cellStyle}>{item.boxQuantity || 0}</TableCell>
+                                  <TableCell className="text-center" style={cellStyle}>{item.pieceQuantity || 0}</TableCell>
                                   {itemIndex === 0 && (
                                     <>
-                                      <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="text-right" style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}></TableCell>
+                                      <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={mergedCellStyle}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                      <TableCell rowSpan={order.items.length} className="text-right" style={mergedCellStyle}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                                      <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                      <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
                                     </>
                                   )}
-                                  <TableCell style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}></TableCell>
-                                  <TableCell style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}></TableCell>
+                                  <TableCell style={{...cellStyle}}></TableCell>
+                                  <TableCell style={{...cellStyle}}></TableCell>
                                 </TableRow>
                              )
                           })}
