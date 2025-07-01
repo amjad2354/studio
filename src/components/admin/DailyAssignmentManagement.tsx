@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark } from 'lucide-react';
 import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order, Store, ReturnedItem } from '@/types';
@@ -460,7 +460,7 @@ export default function DailyAssignmentManagement() {
                 } else {
                     body.push([
                         ...orderDetailsRow,
-                        '', '' // Return P (other half of returns)
+                         '', ''
                     ]);
                 }
             });
@@ -570,9 +570,9 @@ export default function DailyAssignmentManagement() {
         body: dataForPdf.productSummary.map(item => [item.productName, item.totalBoxes, item.totalPieces]),
         foot: [
             [
-                { content: 'Total', styles: { halign: 'right' } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { halign: 'center' } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { halign: 'center' } },
+                { content: 'Total', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 0, 0] } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { halign: 'center', fontStyle: 'bold', textColor: [0, 0, 0] } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { halign: 'center', fontStyle: 'bold', textColor: [0, 0, 0] } },
             ]
         ],
         startY: finalY,
@@ -1002,6 +1002,8 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+    
 
     
 
