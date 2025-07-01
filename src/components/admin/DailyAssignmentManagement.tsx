@@ -317,16 +317,15 @@ export default function DailyAssignmentManagement() {
           order.items.forEach(item => {
             const product = products.find(p => p.id === item.productId);
             if (!product) return;
-
-            const piecesPerBox = Number(product.piecesPerBox);
-            if (isNaN(piecesPerBox) || piecesPerBox <= 0) return;
+        
+            const piecesPerBox = Number(product.piecesPerBox) || 0;
+            if (piecesPerBox <= 0) return;
             
-            const boxQty = Number(item.boxQuantity || 0);
-            const pieceQty = Number(item.pieceQuantity || 0);
-            if(isNaN(boxQty) || isNaN(pieceQty)) return;
-
+            const boxQty = Number(item.boxQuantity) || 0;
+            const pieceQty = Number(item.pieceQuantity) || 0;
+        
             const totalPiecesForItem = (boxQty * piecesPerBox) + pieceQty;
-
+        
             const existingLoad = productLoad.get(item.productId);
             if (existingLoad) {
               existingLoad.totalPieces = (Number(existingLoad.totalPieces) || 0) + totalPiecesForItem;
@@ -341,22 +340,14 @@ export default function DailyAssignmentManagement() {
         
         const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
             const product = products.find(p => p.id === productId);
-            if (!product) return { productId, productName: load.productName, totalBoxes: 0, totalPieces: Number(load.totalPieces) || 0 };
-
-            const piecesPerBox = Number(product.piecesPerBox);
-            if (isNaN(piecesPerBox) || piecesPerBox <= 0) {
-                return { productId, productName: load.productName, totalBoxes: 0, totalPieces: Number(load.totalPieces) || 0 };
-            }
-
+            const piecesPerBox = Number(product?.piecesPerBox) || 1;
             const totalPieces = Number(load.totalPieces) || 0;
-            const totalBoxes = Math.floor(totalPieces / piecesPerBox);
-            const remainingPieces = totalPieces % piecesPerBox;
-            
+
             return {
                 productId,
                 productName: load.productName,
-                totalBoxes: totalBoxes,
-                totalPieces: remainingPieces,
+                totalBoxes: Math.floor(totalPieces / piecesPerBox),
+                totalPieces: totalPieces % piecesPerBox,
             };
         }).sort((a, b) => a.productName.localeCompare(b.productName));
 
@@ -371,22 +362,20 @@ export default function DailyAssignmentManagement() {
       setIsReportLoading(false);
   }
 
-  const addPdfFooter = (pdf: jsPDF) => {
-      const pageCount = pdf.internal.getNumberOfPages();
+  const addPdfFooter = (pdf: jsPDF, pageNumber: number, totalPages: number) => {
       const date = new Date();
       const footerText1 = `Generated on: ${date.toLocaleString()}`;
       const footerText2 = "This is a system-generated document.";
+      const footerText3 = `Page ${pageNumber} of ${totalPages}`;
 
-      for (let i = 1; i <= pageCount; i++) {
-          pdf.setPage(i);
-          const pageSize = pdf.internal.pageSize;
-          const pgWidth = pageSize.getWidth();
-          const pgHeight = pageSize.getHeight();
-          pdf.setFontSize(8);
-          pdf.setTextColor(150);
-          pdf.text(footerText1, 14, pgHeight - 10);
-          pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
-      }
+      const pageSize = pdf.internal.pageSize;
+      const pgWidth = pageSize.getWidth();
+      const pgHeight = pageSize.getHeight();
+      pdf.setFontSize(8);
+      pdf.setTextColor(150);
+      pdf.text(footerText1, 14, pgHeight - 10);
+      pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
+      pdf.text(footerText3, pgWidth - 14, pgHeight - 10, { align: 'right' });
   };
 
   const handleDownloadPdf = () => {
@@ -418,9 +407,9 @@ export default function DailyAssignmentManagement() {
             { content: 'Shop', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Order Details', colSpan: 3, styles: { halign: 'center' } },
             { content: 'Total', rowSpan: 2, styles: { valign: 'middle' } },
-            { content: 'To be Paid', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'Paid', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Outstanding', rowSpan: 2, styles: { valign: 'middle' } },
-            { content: 'Payment Received', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'Payment\nReceived', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Returns', colSpan: 2, styles: { halign: 'center' } },
         ],
         [
@@ -446,25 +435,30 @@ export default function DailyAssignmentManagement() {
             ]);
         } else {
             order.items.forEach((item, index) => {
-                const row = [
+                const orderDetailsRow = [
                     item.productName,
                     { content: item.boxQuantity || 0, styles: { halign: 'center' } },
                     { content: item.pieceQuantity || 0, styles: { halign: 'center' } },
                 ];
+
+                const returnCells = ['', '']; // For Returns B and P
+
                 if (index === 0) {
                     body.push([
                         { content: order.orderBookerName, rowSpan: order.items.length },
                         { content: order.shopName, rowSpan: order.items.length },
-                        ...row,
+                        ...orderDetailsRow,
                         { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: order.items.length },
                         { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: order.items.length },
                         { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: order.items.length, styles: { textColor: [220, 38, 38] } },
-                        { content: '', rowSpan: order.items.length },
-                        { content: '', rowSpan: order.items.length },
-                        { content: '', rowSpan: order.items.length },
+                        { content: '', rowSpan: order.items.length }, // Payment Received
+                        ...returnCells
                     ]);
                 } else {
-                    body.push(row);
+                    body.push([
+                        ...orderDetailsRow,
+                        ...returnCells
+                    ]);
                 }
             });
         }
@@ -508,7 +502,7 @@ export default function DailyAssignmentManagement() {
             3: { cellWidth: 10 },    // B
             4: { cellWidth: 10 },    // P
             5: { halign: 'right' },  // Total
-            6: { halign: 'right' },  // To be Paid
+            6: { halign: 'right' },  // Paid
             7: { halign: 'right' },  // Outstanding
             8: { cellWidth: 'auto' },// Payment Received
             9: { cellWidth: 10 },    // B (Return)
@@ -517,12 +511,16 @@ export default function DailyAssignmentManagement() {
     });
 
     let finalY = (doc as any).lastAutoTable.finalY;
-    if (finalY + 20 > doc.internal.pageSize.getHeight()) {
-        doc.addPage();
-        finalY = 15;
-    } else {
-        finalY += 10;
+    
+    const checkAndAddPage = (requiredSpace: number) => {
+        if (finalY + requiredSpace > doc.internal.pageSize.getHeight() - 20) { // 20 for footer margin
+            doc.addPage();
+            finalY = 15;
+        }
     }
+    
+    checkAndAddPage(20);
+    finalY += 10;
 
 
     // Product-wise Summary
@@ -557,7 +555,12 @@ export default function DailyAssignmentManagement() {
         }
     });
 
-    addPdfFooter(doc);
+    const pageCount = (doc as any).internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        addPdfFooter(doc, i, pageCount);
+    }
+    
     doc.save(`billing_${assignment.salesmanName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
   };
 
@@ -811,7 +814,7 @@ export default function DailyAssignmentManagement() {
                             <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Shop</TableHead>
                             <TableHead colSpan={3} className="text-center border-y border-b-2 border-gray-400">Order Details</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Total</TableHead>
-                            <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">To be Paid</TableHead>
+                            <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Paid</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Outstanding</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Payment Received</TableHead>
                             <TableHead colSpan={2} className="text-center border-y border-b-2 border-gray-400">Returns</TableHead>
@@ -827,32 +830,34 @@ export default function DailyAssignmentManagement() {
                   <TableBody>
                      {(reportData.data.orders as Order[]).length === 0 ? (
                         <TableRow><TableCell colSpan={11} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
-                     ) : (reportData.data.orders as Order[]).map((order, orderIndex) => (
+                     ) : (reportData.data.orders as Order[]).map((order) => (
                         <React.Fragment key={order.id}>
                           {order.items.map((item, itemIndex) => {
                             const isLastItem = itemIndex === order.items.length - 1;
-                            const borderClass = isLastItem ? "border-b-2 border-gray-400" : "border-b-0";
-                             return(
+                            const borderStyle = "1px solid #d1d5db";
+                            const heavyBorderStyle = "2px solid #9ca3af";
+
+                            return(
                                 <TableRow key={`${order.id}-${item.productId}`} className="text-xs">
                                   {itemIndex === 0 && (
                                     <>
-                                      <TableCell rowSpan={order.items.length} className="border-x border-gray-400 align-middle text-center" style={{ verticalAlign: 'middle', borderBottom: '2px solid #9ca3af' }}>{order.orderBookerName}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="border-x border-gray-400 align-middle text-center" style={{ verticalAlign: 'middle', borderBottom: '2px solid #9ca3af' }}>{order.shopName}</TableCell>
+                                      <TableCell rowSpan={order.items.length} style={{ verticalAlign: 'middle', borderLeft: borderStyle, borderRight: borderStyle, borderBottom: heavyBorderStyle }}>{order.orderBookerName}</TableCell>
+                                      <TableCell rowSpan={order.items.length} style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>{order.shopName}</TableCell>
                                     </>
                                   )}
-                                  <TableCell className={`border-x border-gray-400 ${borderClass}`}>{item.productName}</TableCell>
-                                  <TableCell className={`text-center border-x border-gray-400 ${borderClass}`}>{item.boxQuantity || 0}</TableCell>
-                                  <TableCell className={`text-center border-x border-gray-400 ${borderClass}`}>{item.pieceQuantity || 0}</TableCell>
+                                  <TableCell style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}>{item.productName}</TableCell>
+                                  <TableCell className="text-center" style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}>{item.boxQuantity || 0}</TableCell>
+                                  <TableCell className="text-center" style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}>{item.pieceQuantity || 0}</TableCell>
                                   {itemIndex === 0 && (
                                     <>
-                                      <TableCell rowSpan={order.items.length} className="text-right font-semibold border-x border-gray-400 align-middle" style={{ verticalAlign: 'middle', borderBottom: '2px solid #9ca3af' }}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="text-right border-x border-gray-400 align-middle" style={{ verticalAlign: 'middle', borderBottom: '2px solid #9ca3af' }}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="text-right text-red-600 border-x border-gray-400 align-middle" style={{ verticalAlign: 'middle', borderBottom: '2px solid #9ca3af' }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="border-x border-gray-400 align-middle" style={{ verticalAlign: 'middle', borderBottom: '2px solid #9ca3af' }}></TableCell>
+                                      <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                      <TableCell rowSpan={order.items.length} className="text-right" style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                                      <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                      <TableCell rowSpan={order.items.length} style={{ verticalAlign: 'middle', borderRight: borderStyle, borderBottom: heavyBorderStyle }}></TableCell>
                                     </>
                                   )}
-                                  <TableCell className={`border-x border-gray-400 ${borderClass}`}></TableCell>
-                                  <TableCell className={`border-x border-gray-400 ${borderClass}`}></TableCell>
+                                  <TableCell style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}></TableCell>
+                                  <TableCell style={{ borderRight: borderStyle, borderBottom: isLastItem ? heavyBorderStyle : borderStyle }}></TableCell>
                                 </TableRow>
                              )
                           })}
