@@ -435,8 +435,8 @@ export default function DailyAssignmentManagement() {
                 { content: `Rs. ${order.totalAmount.toFixed(2)}`, styles: { halign: 'right' } },
                 { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, styles: { halign: 'right' } },
                 { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { halign: 'right', textColor: [220, 38, 38] } },
-                '', // Payment Received
-                '', '' // Returns
+                { content: '', rowSpan: 1, styles: { valign: 'middle' } },
+                '', '' // Returns B & P
             ]);
         } else {
             order.items.forEach((item, index) => {
@@ -460,13 +460,13 @@ export default function DailyAssignmentManagement() {
                 } else {
                     body.push([
                         ...orderDetailsRow,
-                        '' // Return P (other half of returns)
+                        '', '' // Return P (other half of returns)
                     ]);
                 }
             });
         }
     });
-    
+
     const orderRowRanges = (() => {
         let rowIndex = 0;
         return dataForPdf.orders.map(order => {
@@ -571,8 +571,8 @@ export default function DailyAssignmentManagement() {
         foot: [
             [
                 { content: 'Total', styles: { halign: 'right' } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { halign: 'right' } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { halign: 'right' } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { halign: 'center' } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { halign: 'center' } },
             ]
         ],
         startY: finalY,
@@ -584,14 +584,13 @@ export default function DailyAssignmentManagement() {
         },
         footStyles: {
             fillColor: [243, 244, 246],
-            halign: 'right',
             fontStyle: 'bold',
             textColor: [0,0,0]
         },
         columnStyles: {
             0: { halign: 'left' },
-            1: { halign: 'right' },
-            2: { halign: 'right' },
+            1: { halign: 'center' },
+            2: { halign: 'center' },
         }
     });
 
@@ -815,8 +814,13 @@ export default function DailyAssignmentManagement() {
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
+            <DialogDescription>
+              {reportData.assignment && (
+                `Salesman: ${reportData.assignment.salesmanName} | Date: ${format(new Date(reportData.assignment.date), 'PPP')}`
+              )}
+            </DialogDescription>
           </DialogHeader>
-          <div id="report-content" className="max-h-[70vh] overflow-y-auto printable-area">
+          <div id="report-content" className="max-h-[70vh] overflow-y-auto printable-area p-1">
             {isReportLoading ? (
               <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /> <p className="ml-2">Generating Report...</p></div>
             ) : !reportData.data || !reportData.data.orders ? (
@@ -824,9 +828,10 @@ export default function DailyAssignmentManagement() {
                     <p className="text-muted-foreground">No data available for this report.</p>
                 </div>
             ) : (
-              <div className="p-4 bg-white text-black font-sans text-sm border-2 border-gray-400">
+              <div className="p-4 bg-white text-black font-sans text-sm">
                 <header className="mb-6 text-center">
                     <h1 className="text-2xl font-bold text-gray-800">Laraib Traders</h1>
+                    <p>Contact: 0341-3551934</p>
                     <p className="text-lg font-semibold text-gray-700">Salesman Daily Report</p>
                 </header>
                  <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
@@ -846,87 +851,109 @@ export default function DailyAssignmentManagement() {
                 <h2 className="text-xl font-bold text-center mb-4 border-b-2 border-gray-300 pb-2 text-gray-800">
                     Daily Billing Summary
                 </h2>
-
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Order Booker</TableHead>
-                            <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Shop</TableHead>
-                            <TableHead colSpan={3} className="text-center border-y border-b-2 border-gray-400">Order Details</TableHead>
-                            <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Total</TableHead>
-                            <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Paid</TableHead>
-                            <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Outstanding</TableHead>
-                            <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Payment Received</TableHead>
-                            <TableHead colSpan={2} className="text-center border-y border-b-2 border-gray-400">Returns</TableHead>
-                        </TableRow>
-                        <TableRow>
-                            <TableHead className="text-center border-b-2 border-gray-400">Product</TableHead>
-                            <TableHead className="text-center border-b-2 border-gray-400">B</TableHead>
-                            <TableHead className="text-center border-b-2 border-gray-400">P</TableHead>
-                            <TableHead className="text-center border-b-2 border-gray-400">B</TableHead>
-                            <TableHead className="text-center border-b-2 border-gray-400">P</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                  <TableBody>
-                     {(reportData.data.orders as Order[]).length === 0 ? (
-                        <TableRow><TableCell colSpan={11} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
-                     ) : (reportData.data.orders as Order[]).map((order) => (
-                        <React.Fragment key={order.id}>
-                          {order.items.map((item, itemIndex) => {
-                            const isLastItem = itemIndex === order.items.length - 1;
+                
+                <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Order Booker</TableHead>
+                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Shop</TableHead>
+                                <TableHead colSpan={3} className="text-center border-y border-b-2 border-gray-400">Order Details</TableHead>
+                                <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Total</TableHead>
+                                <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Paid</TableHead>
+                                <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Outstanding</TableHead>
+                                <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Payment Received</TableHead>
+                                <TableHead colSpan={2} className="text-center border-y border-b-2 border-gray-400">Returns</TableHead>
+                            </TableRow>
+                            <TableRow>
+                                <TableHead className="text-center border-b-2 border-gray-400">Product</TableHead>
+                                <TableHead className="text-center border-b-2 border-gray-400">B</TableHead>
+                                <TableHead className="text-center border-b-2 border-gray-400">P</TableHead>
+                                <TableHead className="text-center border-b-2 border-gray-400">B</TableHead>
+                                <TableHead className="text-center border-b-2 border-gray-400">P</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                      <TableBody>
+                         {(reportData.data.orders as Order[]).length === 0 ? (
+                            <TableRow><TableCell colSpan={11} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
+                         ) : (reportData.data.orders as Order[]).map((order) => {
                             const heavyBorderStyle = "1px solid #6b7280";
-                            
-                            const cellStyle = {
-                                borderLeft: "1px solid #d1d5db",
-                                borderRight: "1px solid #d1d5db",
-                                borderBottom: isLastItem ? heavyBorderStyle : "1px solid #d1d5db",
-                                verticalAlign: 'middle',
-                            };
+                            return (
+                                <React.Fragment key={order.id}>
+                                  {order.items.length === 0 && (
+                                    <TableRow className='text-xs'>
+                                      <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.orderBookerName}</TableCell>
+                                      <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.shopName}</TableCell>
+                                      <TableCell colSpan={3} style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>No items in this order</TableCell>
+                                      <TableCell className="text-right font-semibold" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                      <TableCell className="text-right" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-right text-red-600" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                      <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}></TableCell>
+                                      <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}></TableCell>
+                                      <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db', borderRight: '1px solid #d1d5db' }}></TableCell>
+                                    </TableRow>
+                                  )}
+                                  {order.items.map((item, itemIndex) => {
+                                    const isLastItem = itemIndex === order.items.length - 1;
+                                    
+                                    const cellStyle = {
+                                        borderLeft: "1px solid #d1d5db",
+                                        borderRight: "1px solid #d1d5db",
+                                        borderBottom: isLastItem ? heavyBorderStyle : "none",
+                                        verticalAlign: 'middle',
+                                    };
 
-                            const mergedCellStyle = {
-                                ...cellStyle,
-                                borderBottom: heavyBorderStyle,
-                            };
-                            
-                            return(
-                                <TableRow key={`${order.id}-${item.productId}`} className="text-xs">
-                                  {itemIndex === 0 && (
-                                    <>
-                                      <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.orderBookerName}</TableCell>
-                                      <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.shopName}</TableCell>
-                                    </>
-                                  )}
-                                  <TableCell style={cellStyle}>{item.productName}</TableCell>
-                                  <TableCell className="text-center" style={cellStyle}>{item.boxQuantity || 0}</TableCell>
-                                  <TableCell className="text-center" style={cellStyle}>{item.pieceQuantity || 0}</TableCell>
-                                  {itemIndex === 0 && (
-                                    <>
-                                      <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={mergedCellStyle}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="text-right" style={mergedCellStyle}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
-                                      <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
-                                    </>
-                                  )}
-                                  <TableCell style={{...cellStyle}}></TableCell>
-                                  <TableCell style={{...cellStyle}}></TableCell>
-                                </TableRow>
+                                    const firstItemCellStyle = { ...cellStyle, borderTop: heavyBorderStyle };
+                                    if(itemIndex > 0) delete (firstItemCellStyle as any).borderTop;
+
+                                    const mergedCellStyle = {
+                                        ...cellStyle,
+                                        borderBottom: heavyBorderStyle,
+                                        borderTop: '1px solid #6b7280'
+                                    };
+                                    
+                                    return(
+                                        <TableRow key={`${order.id}-${item.productId}`} className="text-xs">
+                                          {itemIndex === 0 && (
+                                            <>
+                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.orderBookerName}</TableCell>
+                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.shopName}</TableCell>
+                                            </>
+                                          )}
+                                          <TableCell style={firstItemCellStyle}>{item.productName}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{item.boxQuantity || 0}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{item.pieceQuantity || 0}</TableCell>
+                                          {itemIndex === 0 && (
+                                            <>
+                                              <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={mergedCellStyle}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} className="text-right" style={mergedCellStyle}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
+                                            </>
+                                          )}
+                                          <TableCell style={{...firstItemCellStyle, borderBottom: isLastItem ? heavyBorderStyle : 'none'}}></TableCell>
+                                          <TableCell style={{...firstItemCellStyle, borderBottom: isLastItem ? heavyBorderStyle : 'none'}}></TableCell>
+                                        </TableRow>
+                                     )
+                                  })}
+                                </React.Fragment>
                              )
                           })}
-                        </React.Fragment>
-                      ))}
-                  </TableBody>
-                   <TableFooter>
-                    <TableRow className="font-bold bg-gray-100 text-xs">
-                        <TableCell colSpan={5} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
-                        <TableCell className="text-right font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
-                        <TableCell className="text-right text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
-                        <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
-                        <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
-                        <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
-                    </TableRow>
-                   </TableFooter>
-                </Table>
+                      </TableBody>
+                       <TableFooter>
+                        <TableRow className="font-bold bg-gray-100 text-xs">
+                            <TableCell colSpan={5} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
+                            <TableCell className="text-right font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-right border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                            <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
+                            <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
+                            <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
+                        </TableRow>
+                       </TableFooter>
+                    </Table>
+                </div>
+
 
                 <h3 className="text-lg font-bold text-center mt-8 mb-4 border-t-2 border-gray-300 pt-4 text-gray-800">
                     Product-wise Summary
@@ -935,8 +962,8 @@ export default function DailyAssignmentManagement() {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="border-y-2 border-x border-gray-400">Product Name</TableHead>
-                            <TableHead className="text-right border-y-2 border-x border-gray-400">Total Boxes</TableHead>
-                            <TableHead className="text-right border-y-2 border-x border-gray-400">Total Pieces</TableHead>
+                            <TableHead className="text-center border-y-2 border-x border-gray-400">Total Boxes</TableHead>
+                            <TableHead className="text-center border-y-2 border-x border-gray-400">Total Pieces</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -945,18 +972,18 @@ export default function DailyAssignmentManagement() {
                       ) : (reportData.data.productSummary || []).map((item, i) => (
                           <TableRow key={i}>
                               <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
-                              <TableCell className="text-right border-x border-b border-gray-400">{item.totalBoxes}</TableCell>
-                              <TableCell className="text-right border-x border-b border-gray-400">{item.totalPieces}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalBoxes}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalPieces}</TableCell>
                           </TableRow>
                       ))}
                     </TableBody>
                     <TableFooter>
                       <TableRow className="font-bold bg-gray-100">
                         <TableCell className="text-right border-y-2 border-x border-gray-400">Total</TableCell>
-                        <TableCell className="text-right border-y-2 border-x border-gray-400">
+                        <TableCell className="text-center border-y-2 border-x border-gray-400">
                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + item.totalBoxes, 0)}
                         </TableCell>
-                        <TableCell className="text-right border-y-2 border-x border-gray-400">
+                        <TableCell className="text-center border-y-2 border-x border-gray-400">
                            {(reportData.data.productSummary || []).reduce((acc, item) => acc + item.totalPieces, 0)}
                         </TableCell>
                       </TableRow>
@@ -975,5 +1002,7 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+    
 
     
