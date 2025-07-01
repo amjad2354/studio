@@ -404,7 +404,6 @@ export default function DailyAssignmentManagement() {
     doc.text(`Date: ${format(new Date(assignment.date), 'PPP')}`, doc.internal.pageSize.getWidth() - 14, topMargin, { align: 'right' });
     doc.text(`Assigned Areas: ${assignment.assignedAreaNames.join(', ')}`, 14, topMargin + 5);
 
-    // Prepare table data
     const head = [
         [
             { content: 'Order\nBooker', rowSpan: 2, styles: { valign: 'middle' } },
@@ -413,6 +412,7 @@ export default function DailyAssignmentManagement() {
             { content: 'Total', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Paid', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Outstanding', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'Payment\nReceived', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Returns', colSpan: 2, styles: { halign: 'center' } },
         ],
         [
@@ -435,7 +435,8 @@ export default function DailyAssignmentManagement() {
                 { content: `Rs. ${order.totalAmount.toFixed(2)}`, styles: { halign: 'right' } },
                 { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, styles: { halign: 'right' } },
                 { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { halign: 'right', textColor: [220, 38, 38] } },
-                '', ''
+                '', // Payment Received
+                '', '' // Returns
             ]);
         } else {
             order.items.forEach((item, index) => {
@@ -453,12 +454,13 @@ export default function DailyAssignmentManagement() {
                         { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right' } },
                         { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right' } },
                         { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right', textColor: [220, 38, 38] } },
-                        '', ''
+                        { content: '', rowSpan: orderItemCount, styles: { valign: 'middle' } }, // Payment Received
+                        '', '' // Return B
                     ]);
                 } else {
                     body.push([
                         ...orderDetailsRow,
-                        '', ''
+                        '' // Return P (other half of returns)
                     ]);
                 }
             });
@@ -482,6 +484,7 @@ export default function DailyAssignmentManagement() {
             { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
             { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
             { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], halign: 'right' } },
+            '', // Payment Received
             { content: '', colSpan: 2 },
         ],
     ];
@@ -501,6 +504,7 @@ export default function DailyAssignmentManagement() {
         },
         footStyles: {
             fillColor: [243, 244, 246],
+            textColor: [0,0,0]
         },
         styles: {
             fontSize: 7,
@@ -516,16 +520,16 @@ export default function DailyAssignmentManagement() {
             5: { halign: 'right' },  // Total
             6: { halign: 'right' },  // Paid
             7: { halign: 'right' },  // Outstanding
-            8: { cellWidth: 10 },    // B (Return)
-            9: { cellWidth: 10 },   // P (Return)
+            8: { cellWidth: 'auto'}, // Payment Received
+            9: { cellWidth: 10 },    // B (Return)
+            10: { cellWidth: 10 },   // P (Return)
         },
         didDrawCell: (hookData: any) => {
             if (hookData.row.section === 'body') {
-                const currentRowIndex = hookData.row.index;
-                const orderInfo = orderRowRanges.find(range => currentRowIndex >= range.start && currentRowIndex <= range.end);
+                const orderInfo = orderRowRanges.find(range => hookData.row.index >= range.start && hookData.row.index <= range.end);
                 
                 if (orderInfo && orderInfo.itemCount > 1) {
-                    const isLastItem = currentRowIndex === orderInfo.end;
+                    const isLastItem = hookData.row.index === orderInfo.end;
                     if (!isLastItem) {
                          if (hookData.column.index > 1 && hookData.column.index < 5) {
                              doc.setDrawColor(255, 255, 255);
@@ -541,7 +545,8 @@ export default function DailyAssignmentManagement() {
     let finalY = (doc as any).lastAutoTable.finalY || 0;
     
     const checkAndAddPage = (requiredSpace: number) => {
-        if (finalY + requiredSpace > doc.internal.pageSize.getHeight() - 20) { // 20 for footer margin
+        if (finalY + requiredSpace > doc.internal.pageSize.getHeight() - 20) {
+            addPdfFooter(doc, doc.internal.getNumberOfPages(), doc.internal.getNumberOfPages());
             doc.addPage();
             finalY = 15;
         }
@@ -551,9 +556,9 @@ export default function DailyAssignmentManagement() {
     finalY += 10;
 
 
-    // Product-wise Summary
     checkAndAddPage(30);
     finalY = (doc as any).lastAutoTable.finalY || finalY;
+    if (finalY === 0) finalY = topMargin + 10;
     finalY += 10;
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
@@ -581,7 +586,7 @@ export default function DailyAssignmentManagement() {
             fillColor: [243, 244, 246],
             halign: 'right',
             fontStyle: 'bold',
-            textColor: [0, 0, 0],
+            textColor: [0,0,0]
         },
         columnStyles: {
             0: { halign: 'left' },
@@ -589,8 +594,6 @@ export default function DailyAssignmentManagement() {
             2: { halign: 'right' },
         }
     });
-
-    finalY = (doc as any).lastAutoTable.finalY || finalY;
 
     const pageCount = (doc as any).internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
@@ -853,6 +856,7 @@ export default function DailyAssignmentManagement() {
                             <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Total</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Paid</TableHead>
                             <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Outstanding</TableHead>
+                            <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Payment Received</TableHead>
                             <TableHead colSpan={2} className="text-center border-y border-b-2 border-gray-400">Returns</TableHead>
                         </TableRow>
                         <TableRow>
@@ -865,7 +869,7 @@ export default function DailyAssignmentManagement() {
                     </TableHeader>
                   <TableBody>
                      {(reportData.data.orders as Order[]).length === 0 ? (
-                        <TableRow><TableCell colSpan={10} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={11} className="text-center h-24 border border-gray-400">No billing data.</TableCell></TableRow>
                      ) : (reportData.data.orders as Order[]).map((order) => (
                         <React.Fragment key={order.id}>
                           {order.items.map((item, itemIndex) => {
@@ -900,6 +904,7 @@ export default function DailyAssignmentManagement() {
                                       <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={mergedCellStyle}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
                                       <TableCell rowSpan={order.items.length} className="text-right" style={mergedCellStyle}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                                       <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                      <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
                                     </>
                                   )}
                                   <TableCell style={{...cellStyle}}></TableCell>
@@ -916,6 +921,7 @@ export default function DailyAssignmentManagement() {
                         <TableCell className="text-right font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                        <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
                         <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
                         <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
                     </TableRow>
@@ -969,3 +975,5 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+    
