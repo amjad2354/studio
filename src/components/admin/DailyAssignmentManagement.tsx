@@ -313,7 +313,7 @@ export default function DailyAssignmentManagement() {
         }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
 
         const productLoad = new Map<string, { productName: string; totalPieces: number }>();
-
+        
         relevantOrders.forEach(order => {
           order.items.forEach(item => {
             const product = products.find(p => p.id === item.productId);
@@ -462,7 +462,6 @@ export default function DailyAssignmentManagement() {
         }
     });
     
-    // Map out which rows belong to which order to handle borders correctly.
     let rowIndex = 0;
     const orderRowRanges = dataForPdf.orders.map(order => {
         const start = rowIndex;
@@ -475,9 +474,9 @@ export default function DailyAssignmentManagement() {
     const foot = [
         [
             { content: 'Grand Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold', textColor: [0,0,0] } },
-            { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0] } },
-            { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0] } },
-            { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38] } },
+            { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
+            { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
+            { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], halign: 'right' } },
             { content: '', colSpan: 2 },
         ],
     ];
@@ -534,7 +533,7 @@ export default function DailyAssignmentManagement() {
         }
     });
 
-    let finalY = (doc as any).lastAutoTable.finalY;
+    let finalY = (doc as any).lastAutoTable.finalY || 0;
     
     const checkAndAddPage = (requiredSpace: number) => {
         if (finalY + requiredSpace > doc.internal.pageSize.getHeight() - 20) { // 20 for footer margin
@@ -548,6 +547,9 @@ export default function DailyAssignmentManagement() {
 
 
     // Product-wise Summary
+    checkAndAddPage(30);
+    finalY = (doc as any).lastAutoTable.finalY || finalY;
+    finalY += 10;
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
     doc.text("Product-wise Summary", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
@@ -558,9 +560,9 @@ export default function DailyAssignmentManagement() {
         body: dataForPdf.productSummary.map(item => [item.productName, item.totalBoxes, item.totalPieces]),
         foot: [
             [
-                { content: 'Total', styles: { fontStyle: 'bold', textColor: [0, 0, 0], halign: 'right' } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold', textColor: [0, 0, 0] } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold', textColor: [0, 0, 0] } },
+                'Total',
+                dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0),
+                dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0),
             ]
         ],
         startY: finalY,
@@ -572,6 +574,9 @@ export default function DailyAssignmentManagement() {
         },
         footStyles: {
             fillColor: [243, 244, 246],
+            halign: 'right',
+            fontStyle: 'bold',
+            textColor: [0, 0, 0],
         },
         columnStyles: {
             0: { halign: 'left' },
@@ -579,6 +584,8 @@ export default function DailyAssignmentManagement() {
             2: { halign: 'right' },
         }
     });
+
+    finalY = (doc as any).lastAutoTable.finalY || finalY;
 
     const pageCount = (doc as any).internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
@@ -934,7 +941,7 @@ export default function DailyAssignmentManagement() {
                     </TableBody>
                     <TableFooter>
                       <TableRow className="font-bold bg-gray-100">
-                        <TableCell className="border-y-2 border-x border-gray-400">Total</TableCell>
+                        <TableCell className="text-right border-y-2 border-x border-gray-400">Total</TableCell>
                         <TableCell className="text-right border-y-2 border-x border-gray-400">
                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + item.totalBoxes, 0)}
                         </TableCell>
