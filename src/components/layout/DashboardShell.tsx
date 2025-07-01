@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser } from 'lucide-react'; 
+import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, HelpCircle } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 
@@ -28,6 +28,7 @@ const adminNavItems = [
   { id: 'reports', label: 'Reports', icon: FileText },
   { id: 'returns', label: 'Returns', icon: ArrowLeftRight },
   { id: 'performance', label: 'Performance', icon: TrendingUp },
+  { id: 'manual', label: 'Operating Manual', icon: HelpCircle },
 ];
 
 const orderBookerNavItems = [
