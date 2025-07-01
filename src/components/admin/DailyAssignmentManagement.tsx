@@ -391,12 +391,15 @@ export default function DailyAssignmentManagement() {
     doc.setFont('helvetica', 'bold');
     doc.text("Laraib Traders", doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
     
+    doc.setFontSize(10);
+    doc.text("Contact: 0341-3551934", doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+
     doc.setFontSize(12);
     doc.setFont('helvetica', 'normal');
-    doc.text("Salesman Daily Report", doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
+    doc.text("Salesman Daily Report", doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
     
     doc.setFontSize(10);
-    const topMargin = 30;
+    const topMargin = 35;
     doc.text(`Salesman: ${assignment.salesmanName}`, 14, topMargin);
     doc.text(`Date: ${format(new Date(assignment.date), 'PPP')}`, doc.internal.pageSize.getWidth() - 14, topMargin, { align: 'right' });
     doc.text(`Assigned Areas: ${assignment.assignedAreaNames.join(', ')}`, 14, topMargin + 5);
@@ -462,14 +465,16 @@ export default function DailyAssignmentManagement() {
         }
     });
     
-    let rowIndex = 0;
-    const orderRowRanges = dataForPdf.orders.map(order => {
-        const start = rowIndex;
-        const itemCount = order.items.length > 0 ? order.items.length : 1;
-        rowIndex += itemCount;
-        const end = rowIndex - 1;
-        return { orderId: order.id, itemCount, start, end };
-    });
+    const orderRowRanges = (() => {
+        let rowIndex = 0;
+        return dataForPdf.orders.map(order => {
+            const start = rowIndex;
+            const itemCount = order.items.length > 0 ? order.items.length : 1;
+            rowIndex += itemCount;
+            const end = rowIndex - 1;
+            return { orderId: order.id, itemCount, start, end };
+        });
+    })();
 
     const foot = [
         [
@@ -560,9 +565,9 @@ export default function DailyAssignmentManagement() {
         body: dataForPdf.productSummary.map(item => [item.productName, item.totalBoxes, item.totalPieces]),
         foot: [
             [
-                'Total',
-                dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0),
-                dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0),
+                { content: 'Total', styles: { halign: 'right' } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { halign: 'right' } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { halign: 'right' } },
             ]
         ],
         startY: finalY,

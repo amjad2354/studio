@@ -112,7 +112,15 @@ export default function OrderBookerPerformanceTab() {
   
   const handleDownloadPdf = () => {
     const doc = new jsPDF();
-    doc.text(`Order Booker Performance Report - ${date ? format(date, 'PPP') : ''}`, 14, 15);
+    
+    doc.setFontSize(18);
+    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+
+    doc.setFontSize(12);
+    doc.text(`Order Booker Performance Report - ${date ? format(date, 'PPP') : ''}`, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+    
     (doc as any).autoTable({
         head: [['Booker Name', 'Orders', 'Items Booked', 'Load (Boxes)', 'Billing (Rs.)']],
         body: performanceData.map(d => [
@@ -122,7 +130,7 @@ export default function OrderBookerPerformanceTab() {
             d.totalLoadInBoxes.toFixed(2),
             d.totalBillingAmount.toFixed(2)
         ]),
-        startY: 20,
+        startY: 35,
         didDrawPage: (data: any) => {
             const date = new Date();
             const footerText1 = `Generated on: ${date.toLocaleString()}`;

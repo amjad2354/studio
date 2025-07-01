@@ -89,13 +89,20 @@ export default function LoadPassReportTab() {
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF();
+    
     doc.setFontSize(18);
-    doc.text('Load Pass Report', 14, 22);
+    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+
+    doc.setFontSize(12);
+    doc.text('Load Pass Summary', doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+    
     doc.setFontSize(11);
-    doc.text(`Date Range: ${date?.from ? format(date.from, "PPP") : ''} - ${date?.to ? format(date.to, "PPP") : ''}`, 14, 30);
+    doc.text(`Date Range: ${date?.from ? format(date.from, "PPP") : ''} - ${date?.to ? format(date.to, "PPP") : ''}`, 14, 35);
     
     (doc as any).autoTable({
-        startY: 35,
+        startY: 40,
         head: [['Order Booker Name', 'Total Load (Boxes)']],
         body: loadByOrderBooker.map(d => [d.name, d.load.toFixed(2)]),
         foot: [['Total', totalLoad.toFixed(2)]],

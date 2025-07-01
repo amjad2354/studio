@@ -76,8 +76,17 @@ export default function BillingReportTab() {
     if (!input) return;
     const elementsToHide = input.querySelectorAll('.no-print');
     elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+    
+    const header = document.createElement('div');
+    header.className = 'text-center p-4';
+    header.innerHTML = `
+      <h1 class="text-2xl font-bold">Laraib Traders</h1>
+      <p class="text-sm">Contact: 0341-3551934</p>
+    `;
+    input.prepend(header);
 
     html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+      header.remove();
       elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
