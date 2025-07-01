@@ -383,7 +383,7 @@ export default function DailyAssignmentManagement() {
     
     const doc = new jsPDF('p', 'mm', 'a4');
     const assignment = reportData.assignment;
-    const data = reportData.data;
+    const dataForPdf = reportData.data;
 
     // Header Text
     doc.setFontSize(16);
@@ -422,15 +422,16 @@ export default function DailyAssignmentManagement() {
     ];
 
     const body: any[] = [];
-    data.orders.forEach(order => {
+    dataForPdf.orders.forEach(order => {
+        const orderItemCount = order.items.length || 1;
         if (order.items.length === 0) {
             body.push([
-                { content: order.orderBookerName },
-                { content: order.shopName },
+                { content: order.orderBookerName, rowSpan: 1, styles: { valign: 'middle' } },
+                { content: order.shopName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: 'No items in this order', colSpan: 3 },
-                { content: `Rs. ${order.totalAmount.toFixed(2)}` },
-                { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
-                { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}` },
+                { content: `Rs. ${order.totalAmount.toFixed(2)}`, styles: { halign: 'right' } },
+                { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, styles: { halign: 'right' } },
+                { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { halign: 'right', textColor: [220, 38, 38] } },
                 '', '', ''
             ]);
         } else {
@@ -443,13 +444,13 @@ export default function DailyAssignmentManagement() {
 
                 if (index === 0) {
                     body.push([
-                        { content: order.orderBookerName, rowSpan: order.items.length },
-                        { content: order.shopName, rowSpan: order.items.length },
+                        { content: order.orderBookerName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
+                        { content: order.shopName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         ...orderDetailsRow,
-                        { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: order.items.length },
-                        { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: order.items.length },
-                        { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: order.items.length, styles: { textColor: [220, 38, 38] } },
-                        { content: '', rowSpan: order.items.length },
+                        { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right' } },
+                        { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right' } },
+                        { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right', textColor: [220, 38, 38] } },
+                        { content: '', rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         '', ''
                     ]);
                 } else {
@@ -462,12 +463,22 @@ export default function DailyAssignmentManagement() {
         }
     });
     
+    // Map out which rows belong to which order to handle borders correctly.
+    let rowIndex = 0;
+    const orderRowRanges = dataForPdf.orders.map(order => {
+        const start = rowIndex;
+        const itemCount = order.items.length > 0 ? order.items.length : 1;
+        rowIndex += itemCount;
+        const end = rowIndex - 1;
+        return { orderId: order.id, itemCount, start, end };
+    });
+
     const foot = [
         [
             { content: 'Grand Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${data.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold' } },
-            { content: `Rs. ${data.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold' } },
-            { content: `Rs. ${data.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38] } },
+            { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+            { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+            { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38] } },
             { content: '', colSpan: 3 },
         ],
     ];
@@ -507,18 +518,20 @@ export default function DailyAssignmentManagement() {
             9: { cellWidth: 10 },    // B (Return)
             10: { cellWidth: 10 },   // P (Return)
         },
-        didDrawCell: (data: any) => {
-            if (data.row.section === 'body') {
-                const order = data.orders.find((o: any) => o.shopName === data.row.cells.shop.content);
-                if (order && order.items.length > 1) {
-                    const isLastItem = (data.row.index - data.table.body.findIndex((r: any) => r.cells.shop.content === order.shopName)) === (order.items.length - 1);
+        didDrawCell: (hookData: any) => {
+            if (hookData.row.section === 'body') {
+                const currentRowIndex = hookData.row.index;
+                const orderInfo = orderRowRanges.find(range => currentRowIndex >= range.start && currentRowIndex <= range.end);
+                
+                if (orderInfo && orderInfo.itemCount > 1) {
+                    const isLastItem = currentRowIndex === orderInfo.end;
                     if (!isLastItem) {
-                        // Remove bottom border for all but the last item in a merged group
-                        if (data.cell.styles.lineWidth) {
-                            doc.setLineWidth(data.cell.styles.lineWidth);
-                        }
-                        doc.setDrawColor(data.cell.styles.drawColor);
-                        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+                        // This prevents drawing the horizontal line between items of the same order
+                         if (hookData.column.index > 1 && hookData.column.index < 5) { // Product, B, P columns
+                             doc.setDrawColor(255, 255, 255); // Draw a white line to cover the grid line
+                             doc.setLineWidth(0.1);
+                             doc.line(hookData.cell.x, hookData.cell.y + hookData.cell.height, hookData.cell.x + hookData.cell.width, hookData.cell.y + hookData.cell.height);
+                         }
                     }
                 }
             }
@@ -546,12 +559,12 @@ export default function DailyAssignmentManagement() {
 
     (doc as any).autoTable({
         head: [['Product Name', 'Total Boxes', 'Total Pieces']],
-        body: data.productSummary.map(item => [item.productName, item.totalBoxes, item.totalPieces]),
+        body: dataForPdf.productSummary.map(item => [item.productName, item.totalBoxes, item.totalPieces]),
         foot: [
             [
                 { content: 'Total', styles: { fontStyle: 'bold' } },
-                { content: data.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold' } },
-                { content: data.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold' } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold' } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold' } },
             ]
         ],
         startY: finalY,
