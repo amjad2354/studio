@@ -1,14 +1,15 @@
 {
-  "name": "StockFlow",
-  "short_name": "StockFlow",
-  "description": "Manage your stock and sales effortlessly with StockFlow.",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#E8EBF4",
   "theme_color": "#4285F4",
+  "background_color": "#E8EBF4",
+  "display": "standalone",
+  "scope": "/",
+  "start_url": "/",
+  "name": "Laraib Traders",
+  "short_name": "Laraib",
+  "description": "Inventory and sales management for Laraib Traders.",
   "icons": [
     {
-      "src": "icons/icon.svg",
+      "src": "/icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }

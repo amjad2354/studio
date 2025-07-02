@@ -4,7 +4,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
-import { LogOut, Building, UserCircle, SidebarOpen } from 'lucide-react';
+import { LogOut, GlassWater, UserCircle, SidebarOpen } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +21,7 @@ export default function AppHeader() {
   const { toggleSidebar, isMobile } = useSidebar();
 
   const getInitials = (name?: string | null) => {
-    if (!name) return 'SF';
+    if (!name) return 'LT';
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
@@ -34,8 +34,8 @@ export default function AppHeader() {
           </Button>
         )}
         <div className="flex items-center gap-2">
-          <Building className="h-7 w-7 text-primary" />
-          <h1 className="text-xl font-semibold font-headline text-primary">StockFlow</h1>
+          <GlassWater className="h-7 w-7 text-primary" />
+          <h1 className="text-xl font-semibold font-headline text-primary">Laraib Traders</h1>
         </div>
       </div>
       {currentUser && (

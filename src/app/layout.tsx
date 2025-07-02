@@ -4,8 +4,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from '@/components/auth/AuthProvider';
 
 export const metadata: Metadata = {
-  title: 'StockFlow',
-  description: 'Manage your stock and sales effortlessly with StockFlow.',
+  title: 'Laraib Traders',
+  description: 'Manage your stock and sales effortlessly with Laraib Traders.',
 };
 
 export default function RootLayout({

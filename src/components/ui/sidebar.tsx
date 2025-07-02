@@ -3,14 +3,14 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { VariantProps, cva } from "class-variance-authority"
-import { PanelLeft, Building } from "lucide-react" // Added Building
+import { PanelLeft, GlassWater } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet" // Added SheetHeader, SheetTitle
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
@@ -210,7 +210,7 @@ const Sidebar = React.forwardRef<
               <SheetTitle>
                 <span className="sr-only">Main Navigation Menu</span>
                 <div className="flex items-center gap-2 text-lg font-semibold text-sidebar-primary">
-                    <Building className="h-6 w-6" /> StockFlow Menu
+                    <GlassWater className="h-6 w-6" /> Laraib Traders Menu
                 </div>
               </SheetTitle>
             </SheetHeader>
@@ -559,12 +559,22 @@ const SidebarMenuButton = React.forwardRef<
       size = "default",
       tooltip,
       className,
+      onClick,
       ...props
     },
     ref
   ) => {
     const Comp = asChild ? Slot : "button"
-    const { isMobile, state } = useSidebar()
+    const { isMobile, state, setOpenMobile } = useSidebar()
+
+    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (onClick) {
+        onClick(event)
+      }
+      if (isMobile) {
+        setOpenMobile(false)
+      }
+    }
 
     const button = (
       <Comp
@@ -573,6 +583,7 @@ const SidebarMenuButton = React.forwardRef<
         data-size={size}
         data-active={isActive}
         className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+        onClick={handleClick}
         {...props}
       />
     )

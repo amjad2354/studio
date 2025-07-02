@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
-import { Building, LogIn, UserPlus, KeyRound, Loader2 } from 'lucide-react';
+import { GlassWater, LogIn, UserPlus, KeyRound, Loader2 } from 'lucide-react';
 import type { UserRole } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { addDoc, collection } from 'firebase/firestore';
@@ -103,9 +103,9 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="text-center">
           <div className="mx-auto bg-primary text-primary-foreground rounded-full p-3 w-fit mb-4">
-            <Building size={32} />
+            <GlassWater size={32} />
           </div>
-          <CardTitle className="text-3xl font-headline">StockFlow</CardTitle>
+          <CardTitle className="text-3xl font-headline">Laraib Traders</CardTitle>
           <CardDescription>Manage your stock and orders effortlessly.</CardDescription>
         </CardHeader>
         <CardContent>

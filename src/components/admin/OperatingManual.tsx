@@ -21,7 +21,7 @@ export default function OperatingManual() {
 
       doc.setFontSize(22);
       doc.setFont('helvetica', 'bold');
-      doc.text("StockFlow Operating Manual", doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+      doc.text("Laraib Traders Operating Manual", doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
       
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
@@ -65,7 +65,7 @@ export default function OperatingManual() {
 
       addFooter(doc);
 
-      doc.save('StockFlow_Operating_Manual.pdf');
+      doc.save('Laraib_Traders_Operating_Manual.pdf');
     } catch (error) {
       console.error("PDF Generation Error:", error);
       toast({ title: 'Download Failed', description: 'There was an error generating the PDF.', variant: 'destructive' });
@@ -78,10 +78,10 @@ export default function OperatingManual() {
         <div>
             <CardTitle className="text-2xl font-headline flex items-center">
               <HelpCircle className="mr-2 h-6 w-6 text-primary" />
-              StockFlow Operating Manual
+              Laraib Traders Operating Manual
             </CardTitle>
             <CardDescription>
-              A complete guide to using the StockFlow application for all user roles.
+              A complete guide to using the Laraib Traders application for all user roles.
             </CardDescription>
         </div>
         <Button onClick={handleDownload}>
@@ -94,10 +94,10 @@ export default function OperatingManual() {
             <thead><tr><th>Section</th></tr></thead>
             <tbody>
                 <tr><td><h2>Introduction</h2></td></tr>
-                <tr><td>Welcome to StockFlow, your comprehensive solution for managing inventory, sales, and field operations. This manual will guide you through the features available for each user role.</td></tr>
+                <tr><td>Welcome to Laraib Traders, your comprehensive solution for managing inventory, sales, and field operations. This manual will guide you through the features available for each user role.</td></tr>
 
                 <tr><td><h2>User Roles</h2></td></tr>
-                <tr><td>StockFlow has two primary roles: <strong>Admin</strong> and <strong>Order Booker</strong>. Admins have full access to all system functions, while Order Bookers have a focused interface for daily sales tasks.</td></tr>
+                <tr><td>Laraib Traders has two primary roles: <strong>Admin</strong> and <strong>Order Booker</strong>. Admins have full access to all system functions, while Order Bookers have a focused interface for daily sales tasks.</td></tr>
 
                 <tr><td><h2>Admin Functions</h2></td></tr>
                 <tr><td><h3>Dashboard Overview</h3></td></tr>
@@ -162,12 +162,12 @@ export default function OperatingManual() {
         <div className="space-y-6">
             <section>
                 <h2 className="text-xl font-bold border-b pb-2 mb-2">Introduction</h2>
-                <p>Welcome to StockFlow, your comprehensive solution for managing inventory, sales, and field operations. This manual will guide you through the features available for each user role.</p>
+                <p>Welcome to Laraib Traders, your comprehensive solution for managing inventory, sales, and field operations. This manual will guide you through the features available for each user role.</p>
             </section>
 
             <section>
                 <h2 className="text-xl font-bold border-b pb-2 mb-2">User Roles</h2>
-                <p>StockFlow has two primary roles: <strong>Admin</strong> and <strong>Order Booker</strong>. Admins have full access to all system functions, while Order Bookers have a focused interface for daily sales tasks.</p>
+                <p>Laraib Traders has two primary roles: <strong>Admin</strong> and <strong>Order Booker</strong>. Admins have full access to all system functions, while Order Bookers have a focused interface for daily sales tasks.</p>
             </section>
 
             <section>
