@@ -66,7 +66,7 @@ export default function NewOrderView() {
       amountPaid: 0,
     },
   });
-  const { control, watch, setValue, handleSubmit, formState: { errors } } = form;
+  const { control, watch, setValue, getValues, handleSubmit, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchedFormValues = watch();
@@ -392,8 +392,8 @@ export default function NewOrderView() {
                   <Table>
                     <TableHeader><TableRow>
                         <TableHead className="w-[20%]">Product</TableHead>
-                        <TableHead>Box Qty</TableHead>
-                        <TableHead>Piece Qty</TableHead>
+                        <TableHead className="w-36 text-center">Box Qty</TableHead>
+                        <TableHead className="w-36 text-center">Piece Qty</TableHead>
                         <TableHead className="w-[15%]">Discount</TableHead>
                         <TableHead>Value</TableHead>
                         <TableHead className="text-right">Item Total</TableHead>
@@ -418,10 +418,26 @@ export default function NewOrderView() {
                               )}/>
                             </TableCell>
                             <TableCell>
-                                <Input type="number" min={0} className="h-10 text-center" {...form.register(`items.${index}.boxQuantity`)} />
+                                <div className="flex items-center justify-center space-x-1">
+                                    <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.boxQuantity`)) || 0; setValue(`items.${index}.boxQuantity`, Math.max(0, currentVal - 1)); }}>
+                                        <Minus className="h-4 w-4" />
+                                    </Button>
+                                    <Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.boxQuantity`)} />
+                                    <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.boxQuantity`)) || 0; setValue(`items.${index}.boxQuantity`, currentVal + 1); }}>
+                                        <Plus className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             </TableCell>
                             <TableCell>
-                                <Input type="number" min={0} className="h-10 text-center" {...form.register(`items.${index}.pieceQuantity`)} />
+                               <div className="flex items-center justify-center space-x-1">
+                                    <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0; setValue(`items.${index}.pieceQuantity`, Math.max(0, currentVal - 1)); }}>
+                                        <Minus className="h-4 w-4" />
+                                    </Button>
+                                    <Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.pieceQuantity`)} />
+                                    <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0; setValue(`items.${index}.pieceQuantity`, currentVal + 1); }}>
+                                        <Plus className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             </TableCell>
                             <TableCell>
                                 <Controller name={`items.${index}.discountType`} control={control} render={({field}) => (
