@@ -153,30 +153,44 @@ export default function InventoryReportTab() {
                   <TableHead className="text-right">Piece Price</TableHead>
                   <TableHead className="text-right">Box Price</TableHead>
                   <TableHead className="text-right">Pieces/Box</TableHead>
-                  <TableHead className="text-right">Current Stock</TableHead>
-                  <TableHead>Unit</TableHead>
+                  <TableHead className="text-right">Stock (Boxes)</TableHead>
+                  <TableHead className="text-right">Stock (Pieces)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredProducts.map((product) => (
-                  <TableRow key={product.id}>
-                    <TableCell className="font-medium">{product.name}</TableCell>
-                    <TableCell>{product.sku || '-'}</TableCell>
-                    <TableCell>
-                        <div className="flex items-center">
-                            <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
-                            {product.assignedStoreName || product.assignedStoreId}
-                        </div>
-                    </TableCell>
-                    <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right">{product.piecesPerBox || '-'}</TableCell>
-                    <TableCell className={`text-right font-semibold ${product.currentStock < 50 ? 'text-destructive' : (product.currentStock < 200 ? 'text-orange-500' : 'text-green-600')}`}>
-                      {product.currentStock}
-                    </TableCell>
-                    <TableCell>{product.unitOfMeasure || '-'}</TableCell>
-                  </TableRow>
-                ))}
+                {filteredProducts.map((product) => {
+                  const piecesPerBox = product.piecesPerBox || 1;
+                  const stockInBoxes = Math.floor(product.currentStock / piecesPerBox);
+                  const stockInPieces = product.currentStock % piecesPerBox;
+                  const lowStockThresholdBoxes = 5;
+                  const mediumStockThresholdBoxes = 10;
+                  
+                  const stockLevelClass = stockInBoxes < lowStockThresholdBoxes ? 'text-destructive' : 
+                                          stockInBoxes < mediumStockThresholdBoxes ? 'text-orange-500' : 
+                                          'text-green-600';
+
+                  return (
+                    <TableRow key={product.id}>
+                      <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell>{product.sku || '-'}</TableCell>
+                      <TableCell>
+                          <div className="flex items-center">
+                              <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
+                              {product.assignedStoreName || product.assignedStoreId}
+                          </div>
+                      </TableCell>
+                      <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">{product.piecesPerBox || '-'}</TableCell>
+                      <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
+                        {stockInBoxes}
+                      </TableCell>
+                      <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
+                        {stockInPieces}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
