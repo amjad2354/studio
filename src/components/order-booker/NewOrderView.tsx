@@ -143,7 +143,7 @@ export default function NewOrderView() {
         }, 0);
         discountAmount = totalPieces * discountValueNum;
     } else if (discountType === 'per_product') {
-        discountAmount = items.reduce((acc, item) => acc + (item.itemDiscount || 0), 0);
+        discountAmount = items.reduce((acc, item) => acc + (Number(item.itemDiscount) || 0), 0);
     }
     
     if (discountAmount > subtotal) {
