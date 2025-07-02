@@ -17,9 +17,9 @@ import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyAkF1Xcy1SWLRnX42M02el8If-aHrAhzNo",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "laraib-traders-app.firebaseapp.com",
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "laraib-traders-app",
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "laraib-traders-app.appspot.com",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "stockflow-hj38r.firebaseapp.com",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "stockflow-hj38r",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "stockflow-hj38r.appspot.com",
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "666710165270",
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:666710165270:web:232c4a0b4cc6943a06b237",
   // measurementId is optional and will be used if NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID is set
