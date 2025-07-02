@@ -1,17 +1,17 @@
 {
-  "theme_color": "#4285F4",
-  "background_color": "#E8EBF4",
-  "display": "standalone",
-  "scope": "/",
-  "start_url": "/",
   "name": "Laraib Traders",
-  "short_name": "Laraib",
-  "description": "Inventory and sales management for Laraib Traders.",
+  "short_name": "Laraib Traders",
+  "description": "Manage your stock and sales effortlessly with Laraib Traders.",
   "icons": [
     {
-      "src": "/icons/icon.svg",
+      "src": "icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }
-  ]
+  ],
+  "theme_color": "#4285F4",
+  "background_color": "#E8EBF4",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait"
 }
