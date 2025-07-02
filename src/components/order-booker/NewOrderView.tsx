@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus } from 'lucide-react';
 import type { Shop, Product, Store, Area, Order, DailyAssignment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -27,6 +27,7 @@ const orderItemSchema = z.object({
   productName: z.string(),
   boxQuantity: z.coerce.number().int().min(0).default(0),
   pieceQuantity: z.coerce.number().int().min(0).default(0),
+  itemDiscount: z.coerce.number().min(0).default(0),
 }).refine(data => data.boxQuantity > 0 || data.pieceQuantity > 0, {
   message: "At least one box or piece is required.",
   path: ["boxQuantity"],
@@ -141,6 +142,8 @@ export default function NewOrderView() {
             return acc + (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
         }, 0);
         discountAmount = totalPieces * discountValueNum;
+    } else if (discountType === 'per_product') {
+        discountAmount = items.reduce((acc, item) => acc + (item.itemDiscount || 0), 0);
     }
     
     if (discountAmount > subtotal) {
@@ -177,6 +180,7 @@ export default function NewOrderView() {
           productName: "",
           boxQuantity: 0,
           pieceQuantity: 0,
+          itemDiscount: 0,
       });
   }
 
@@ -187,6 +191,7 @@ export default function NewOrderView() {
         setValue(`items.${index}.productId`, productId, { shouldValidate: true });
         setValue(`items.${index}.boxQuantity`, 0);
         setValue(`items.${index}.pieceQuantity`, 0);
+        setValue(`items.${index}.itemDiscount`, 0);
     }
   };
   
@@ -257,7 +262,8 @@ export default function NewOrderView() {
                   pricePerPiece: i.pricePerPiece,
                   totalPrice: i.totalPrice,
                   quantity: (i.boxQuantity * (productInfo?.piecesPerBox || 1)) + i.pieceQuantity,
-                  pricingUnit: 'piece' 
+                  pricingUnit: 'piece',
+                  itemDiscount: i.itemDiscount || 0,
               }
           }),
           paymentType: data.paymentType,
@@ -376,19 +382,20 @@ export default function NewOrderView() {
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader><TableRow>
-                        <TableHead className="w-1/3">Product</TableHead>
+                        <TableHead className="min-w-[200px]">Product</TableHead>
                         <TableHead>Box Qty</TableHead>
                         <TableHead>Piece Qty</TableHead>
+                        <TableHead className="text-right">Discount (Rs.)</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                         <TableHead>Action</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
                       {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={5} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={6} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
                       ) : (
                         fields.map((field, index) => (
                           <TableRow key={field.id}>
-                            <TableCell className="min-w-[200px]">
+                            <TableCell>
                               <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
                                 <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
                                     <SelectTrigger><SelectValue placeholder="Select a product..." /></SelectTrigger>
@@ -400,8 +407,50 @@ export default function NewOrderView() {
                                 </Select>
                               )}/>
                             </TableCell>
-                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
-                            <TableCell><Input type="number" min={0} placeholder="0" {...form.register(`items.${index}.pieceQuantity`)} /></TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-1 w-32 md:w-36">
+                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
+                                  const currentVal = form.getValues(`items.${index}.boxQuantity`);
+                                  if (currentVal > 0) form.setValue(`items.${index}.boxQuantity`, currentVal - 1);
+                                }}>
+                                  <Minus className="h-4 w-4" />
+                                </Button>
+                                <Input type="number" min={0} className="h-10 text-center px-1" {...form.register(`items.${index}.boxQuantity`)} />
+                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
+                                  const currentVal = form.getValues(`items.${index}.boxQuantity`);
+                                  form.setValue(`items.${index}.boxQuantity`, currentVal + 1);
+                                }}>
+                                  <Plus className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                             <TableCell>
+                              <div className="flex items-center gap-1 w-32 md:w-36">
+                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
+                                  const currentVal = form.getValues(`items.${index}.pieceQuantity`);
+                                  if (currentVal > 0) form.setValue(`items.${index}.pieceQuantity`, currentVal - 1);
+                                }}>
+                                  <Minus className="h-4 w-4" />
+                                </Button>
+                                <Input type="number" min={0} className="h-10 text-center px-1" {...form.register(`items.${index}.pieceQuantity`)} />
+                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
+                                  const currentVal = form.getValues(`items.${index}.pieceQuantity`);
+                                  form.setValue(`items.${index}.pieceQuantity`, currentVal + 1);
+                                }}>
+                                  <Plus className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  placeholder="0"
+                                  disabled={watchedFormValues.discountType !== 'per_product'}
+                                  className="h-10 text-right w-24"
+                                  {...form.register(`items.${index}.itemDiscount`)}
+                                />
+                            </TableCell>
                             <TableCell className="text-right font-medium min-w-[120px]">Rs. {summary.processedItems[index]?.totalPrice.toFixed(2) ?? '0.00'}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                           </TableRow>
@@ -429,11 +478,12 @@ export default function NewOrderView() {
                                         <SelectItem value="percentage">Percentage (%)</SelectItem>
                                         <SelectItem value="fixed">Fixed Amount (Rs.)</SelectItem>
                                         <SelectItem value="per_piece">Per Piece (Rs.)</SelectItem>
+                                        <SelectItem value="per_product">Per Product (Rs.)</SelectItem>
                                     </SelectContent>
                                 </Select>
                             )} />
                              <Controller name="discountValue" control={control} render={({field}) => (
-                                <Input type="number" placeholder="0" {...field} disabled={watchedFormValues.discountType === 'none'}/>
+                                <Input type="number" placeholder="0" {...field} disabled={watchedFormValues.discountType === 'none' || watchedFormValues.discountType === 'per_product'}/>
                              )} />
                         </div>
                     </div>

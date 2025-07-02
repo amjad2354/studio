@@ -87,6 +87,7 @@ export interface OrderItem {
   totalPrice: number;
   pricingUnit?: 'box' | 'piece';
   quantity: number;
+  itemDiscount?: number;
 }
 
 export interface ReturnedItem {
