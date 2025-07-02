@@ -84,11 +84,19 @@ export interface OrderItem {
   pieceQuantity: number;
   pricePerBox: number;
   pricePerPiece: number;
-  totalPrice: number;
+  totalPrice: number; // This is the final price for the item after discount
+  
+  // new fields for detailed discount info
+  itemSubtotal: number; 
+  itemDiscount: number;
+  discountType: 'none' | 'fixed' | 'per_box' | 'per_piece';
+  discountValue: number;
+
+  // Legacy fields
   pricingUnit?: 'box' | 'piece';
   quantity: number;
-  itemDiscount?: number;
 }
+
 
 export interface ReturnedItem {
   productId: string;
@@ -109,8 +117,6 @@ export interface Order {
   returnedItems?: ReturnedItem[];
   paymentType: string;
   subtotal: number;
-  discountType: string;
-  discountValue: number;
   discountAmount: number;
   totalAmount: number;
   amountPaid: number;

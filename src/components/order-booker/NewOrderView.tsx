@@ -27,7 +27,8 @@ const orderItemSchema = z.object({
   productName: z.string(),
   boxQuantity: z.coerce.number().int().min(0).default(0),
   pieceQuantity: z.coerce.number().int().min(0).default(0),
-  itemDiscount: z.coerce.number().min(0).default(0),
+  discountType: z.enum(['none', 'fixed', 'per_box', 'per_piece']).default('none'),
+  discountValue: z.coerce.number().min(0).default(0),
 }).refine(data => data.boxQuantity > 0 || data.pieceQuantity > 0, {
   message: "At least one box or piece is required.",
   path: ["boxQuantity"],
@@ -38,8 +39,6 @@ const newOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
   paymentType: z.string().min(1, "Payment type is required"),
   amountPaid: z.coerce.number().min(0).default(0),
-  discountType: z.string().optional(),
-  discountValue: z.coerce.number().min(0).default(0),
 });
 
 type NewOrderFormValues = z.infer<typeof newOrderSchema>;
@@ -65,8 +64,6 @@ export default function NewOrderView() {
       items: [], 
       paymentType: 'credit', 
       amountPaid: 0,
-      discountType: 'none',
-      discountValue: 0
     },
   });
   const { control, watch, setValue, handleSubmit, formState: { errors } } = form;
@@ -116,48 +113,57 @@ export default function NewOrderView() {
 
 
   const summary = useMemo(() => {
-    const { items, discountType, discountValue, amountPaid } = watchedFormValues;
+    const { items, amountPaid } = watchedFormValues;
   
+    let subtotal = 0;
+    let totalDiscount = 0;
+
     const processedItems = items.map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
         if (!product) {
-            return { ...item, pricePerBox: 0, pricePerPiece: 0, totalPrice: 0 };
+            return { ...item, itemSubtotal: 0, itemDiscount: 0, itemTotal: 0, pricePerBox: 0, pricePerPiece: 0 };
         }
-        const totalPrice = (item.boxQuantity * product.pricePerBox) + (item.pieceQuantity * product.pricePerPiece);
-        return { ...item, pricePerBox: product.pricePerBox, pricePerPiece: product.pricePerPiece, totalPrice };
+        
+        const itemSubtotal = (item.boxQuantity * product.pricePerBox) + (item.pieceQuantity * product.pricePerPiece);
+        
+        let itemDiscount = 0;
+        const discountValueNum = Number(item.discountValue) || 0;
+
+        switch(item.discountType) {
+            case 'fixed':
+                itemDiscount = discountValueNum;
+                break;
+            case 'per_box':
+                itemDiscount = item.boxQuantity * discountValueNum;
+                break;
+            case 'per_piece':
+                const totalPieces = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
+                itemDiscount = totalPieces * discountValueNum;
+                break;
+            default: // 'none'
+                itemDiscount = 0;
+        }
+
+        if (itemDiscount > itemSubtotal) {
+            itemDiscount = itemSubtotal;
+        }
+        
+        const itemTotal = itemSubtotal - itemDiscount;
+
+        subtotal += itemSubtotal;
+        totalDiscount += itemDiscount;
+
+        return { ...item, itemSubtotal, itemDiscount, itemTotal, pricePerBox: product.pricePerBox, pricePerPiece: product.pricePerPiece };
     });
 
-    const subtotal = processedItems.reduce((acc, item) => acc + item.totalPrice, 0);
-
-    let discountAmount = 0;
-    const discountValueNum = Number(discountValue) || 0;
-    if (discountType === 'percentage' && discountValueNum > 0) {
-        discountAmount = subtotal * (discountValueNum / 100);
-    } else if (discountType === 'fixed' && discountValueNum > 0) {
-        discountAmount = discountValueNum;
-    } else if (discountType === 'per_piece' && discountValueNum > 0) {
-        const totalPieces = items.reduce((acc, item) => {
-            const product = availableProducts.find(p => p.id === item.productId);
-            if (!product) return acc;
-            return acc + (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
-        }, 0);
-        discountAmount = totalPieces * discountValueNum;
-    } else if (discountType === 'per_product') {
-        discountAmount = items.reduce((acc, item) => acc + (Number(item.itemDiscount) || 0), 0);
-    }
-    
-    if (discountAmount > subtotal) {
-        discountAmount = subtotal;
-    }
-
-    const totalAmount = subtotal - discountAmount;
+    const totalAmount = subtotal - totalDiscount;
     const amountPaidNum = Number(amountPaid) || 0;
     const outstandingAmountForThisOrder = totalAmount - amountPaidNum;
 
     return {
         processedItems,
         subtotal,
-        discountAmount,
+        discountAmount: totalDiscount,
         totalAmount,
         outstandingAmountForThisOrder,
     };
@@ -180,7 +186,8 @@ export default function NewOrderView() {
           productName: "",
           boxQuantity: 0,
           pieceQuantity: 0,
-          itemDiscount: 0,
+          discountType: 'none',
+          discountValue: 0,
       });
   }
 
@@ -191,7 +198,8 @@ export default function NewOrderView() {
         setValue(`items.${index}.productId`, productId, { shouldValidate: true });
         setValue(`items.${index}.boxQuantity`, 0);
         setValue(`items.${index}.pieceQuantity`, 0);
-        setValue(`items.${index}.itemDiscount`, 0);
+        setValue(`items.${index}.discountType`, 'none');
+        setValue(`items.${index}.discountValue`, 0);
     }
   };
   
@@ -260,16 +268,17 @@ export default function NewOrderView() {
                   pieceQuantity: i.pieceQuantity,
                   pricePerBox: i.pricePerBox,
                   pricePerPiece: i.pricePerPiece,
-                  totalPrice: i.totalPrice,
+                  totalPrice: i.itemTotal,
+                  itemSubtotal: i.itemSubtotal,
+                  itemDiscount: i.itemDiscount,
+                  discountType: i.discountType,
+                  discountValue: i.discountValue,
                   quantity: (i.boxQuantity * (productInfo?.piecesPerBox || 1)) + i.pieceQuantity,
                   pricingUnit: 'piece',
-                  itemDiscount: i.itemDiscount || 0,
               }
           }),
           paymentType: data.paymentType,
           subtotal: summary.subtotal,
-          discountType: data.discountType || 'none',
-          discountValue: data.discountValue || 0,
           discountAmount: summary.discountAmount,
           totalAmount: summary.totalAmount,
           amountPaid: Number(data.amountPaid) || 0,
@@ -280,7 +289,7 @@ export default function NewOrderView() {
       });
 
       toast({title: "Success", description: `Order for ${selectedShop.name} has been created.`});
-      form.reset({ shopId: '', items: [], paymentType: 'credit', amountPaid: 0, discountType: 'none', discountValue: 0 });
+      form.reset({ shopId: '', items: [], paymentType: 'credit', amountPaid: 0 });
       setNewlyCreatedOrder(orderToCreate);
       setIsBillDialogOpen(true);
     } catch (error: any) {
@@ -382,77 +391,60 @@ export default function NewOrderView() {
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader><TableRow>
-                        <TableHead className="min-w-[200px]">Product</TableHead>
+                        <TableHead className="w-[20%]">Product</TableHead>
                         <TableHead>Box Qty</TableHead>
                         <TableHead>Piece Qty</TableHead>
-                        <TableHead className="text-right">Discount (Rs.)</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead className="w-[15%]">Discount</TableHead>
+                        <TableHead>Value</TableHead>
+                        <TableHead className="text-right">Item Total</TableHead>
                         <TableHead>Action</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
                       {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={6} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={7} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
                       ) : (
                         fields.map((field, index) => (
-                          <TableRow key={field.id}>
+                          <TableRow key={field.id} className="align-top">
                             <TableCell>
                               <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
                                 <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
-                                    <SelectTrigger><SelectValue placeholder="Select a product..." /></SelectTrigger>
+                                    <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
                                     <SelectContent>{availableProducts.map(p=>{
                                         const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
                                         const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
-                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes} boxes, {stockInPieces} pieces)</SelectItem>
+                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes}b, {stockInPieces}p)</SelectItem>
                                     })}</SelectContent>
                                 </Select>
                               )}/>
                             </TableCell>
                             <TableCell>
-                              <div className="flex items-center gap-1 w-32 md:w-36">
-                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
-                                  const currentVal = form.getValues(`items.${index}.boxQuantity`);
-                                  if (currentVal > 0) form.setValue(`items.${index}.boxQuantity`, currentVal - 1);
-                                }}>
-                                  <Minus className="h-4 w-4" />
-                                </Button>
-                                <Input type="number" min={0} className="h-10 text-center px-1" {...form.register(`items.${index}.boxQuantity`)} />
-                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
-                                  const currentVal = form.getValues(`items.${index}.boxQuantity`);
-                                  form.setValue(`items.${index}.boxQuantity`, currentVal + 1);
-                                }}>
-                                  <Plus className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                             <TableCell>
-                              <div className="flex items-center gap-1 w-32 md:w-36">
-                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
-                                  const currentVal = form.getValues(`items.${index}.pieceQuantity`);
-                                  if (currentVal > 0) form.setValue(`items.${index}.pieceQuantity`, currentVal - 1);
-                                }}>
-                                  <Minus className="h-4 w-4" />
-                                </Button>
-                                <Input type="number" min={0} className="h-10 text-center px-1" {...form.register(`items.${index}.pieceQuantity`)} />
-                                <Button type="button" size="icon" variant="outline" className="h-10 w-10" onClick={() => {
-                                  const currentVal = form.getValues(`items.${index}.pieceQuantity`);
-                                  form.setValue(`items.${index}.pieceQuantity`, currentVal + 1);
-                                }}>
-                                  <Plus className="h-4 w-4" />
-                                </Button>
-                              </div>
+                                <Input type="number" min={0} className="h-10 text-center" {...form.register(`items.${index}.boxQuantity`)} />
                             </TableCell>
                             <TableCell>
-                                <Input
-                                  type="number"
-                                  min={0}
-                                  placeholder="0"
-                                  disabled={watchedFormValues.discountType !== 'per_product'}
-                                  className="h-10 text-right w-24"
-                                  {...form.register(`items.${index}.itemDiscount`)}
-                                />
+                                <Input type="number" min={0} className="h-10 text-center" {...form.register(`items.${index}.pieceQuantity`)} />
                             </TableCell>
-                            <TableCell className="text-right font-medium min-w-[120px]">Rs. {summary.processedItems[index]?.totalPrice.toFixed(2) ?? '0.00'}</TableCell>
-                            <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
+                            <TableCell>
+                                <Controller name={`items.${index}.discountType`} control={control} render={({field}) => (
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="none">None</SelectItem>
+                                            <SelectItem value="fixed">Fixed (Rs.)</SelectItem>
+                                            <SelectItem value="per_box">Per Box (Rs.)</SelectItem>
+                                            <SelectItem value="per_piece">Per Piece (Rs.)</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )}/>
+                            </TableCell>
+                            <TableCell>
+                                <Input type="number" min={0} disabled={watchedFormValues.items[index].discountType === 'none'} {...form.register(`items.${index}.discountValue`)} />
+                            </TableCell>
+                            <TableCell className="text-right font-medium">
+                                Rs. {summary.processedItems[index]?.itemTotal.toFixed(2) ?? '0.00'}
+                            </TableCell>
+                            <TableCell>
+                                <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button>
+                            </TableCell>
                           </TableRow>
                         ))
                       )}
@@ -464,56 +456,34 @@ export default function NewOrderView() {
             </Card>
             
             {watchedFormValues.items.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8 mt-6">
-                <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">Discount & Payment</h3>
-                    <div className="space-y-2">
-                        <Label>Discount</Label>
-                        <div className="flex gap-2">
-                            <Controller name="discountType" control={control} render={({field}) => (
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                    <SelectTrigger className="w-2/3"><SelectValue/></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="none">None</SelectItem>
-                                        <SelectItem value="percentage">Percentage (%)</SelectItem>
-                                        <SelectItem value="fixed">Fixed Amount (Rs.)</SelectItem>
-                                        <SelectItem value="per_piece">Per Piece (Rs.)</SelectItem>
-                                        <SelectItem value="per_product">Per Product (Rs.)</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            )} />
-                             <Controller name="discountValue" control={control} render={({field}) => (
-                                <Input type="number" placeholder="0" {...field} disabled={watchedFormValues.discountType === 'none' || watchedFormValues.discountType === 'per_product'}/>
-                             )} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8 mt-6">
+                     <div></div>
+                     <div className="w-full space-y-4 rounded-lg bg-muted p-4">
+                        <div className="space-y-2">
+                           <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
+                           <div className="flex justify-between items-center"><span className="text-muted-foreground">Total Discount</span><span className='text-destructive'>- Rs. {summary.discountAmount.toFixed(2)}</span></div>
+                           <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
                         </div>
-                    </div>
-                    <div className="space-y-2">
-                        <Label>Payment</Label>
-                        <div className="grid grid-cols-2 gap-2">
-                           <Controller name="paymentType" control={control} render={({field}) => (
-                                 <Select onValueChange={field.onChange} value={field.value}>
-                                    <SelectTrigger><SelectValue/></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="credit">Credit</SelectItem>
-                                        <SelectItem value="full_payment">Full Payment</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            )} />
-                           <Controller name="amountPaid" control={control} render={({field}) => (
-                               <Input type="number" placeholder="Amount Paid" {...field} disabled={watchedFormValues.paymentType === 'full_payment'}/>
-                            )} />
+                        <div className="space-y-2 border-t pt-4">
+                            <Label>Payment</Label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Controller name="paymentType" control={control} render={({field}) => (
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="credit">Credit</SelectItem>
+                                            <SelectItem value="full_payment">Full Payment</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )} />
+                                <Controller name="amountPaid" control={control} render={({field}) => (
+                                    <Input type="number" placeholder="Amount Paid" {...field} disabled={watchedFormValues.paymentType === 'full_payment'}/>
+                                )} />
+                            </div>
                         </div>
+                         <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span className="text-red-600">Balance Due</span><span className="text-red-600">Rs. {summary.outstandingAmountForThisOrder.toFixed(2)}</span></div>
                     </div>
                 </div>
-
-                <div className="w-full space-y-2 rounded-lg bg-muted p-4">
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Discount</span><span className='text-destructive'>- Rs. {summary.discountAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Amount Paid</span><span>Rs. {(Number(watchedFormValues.amountPaid) || 0).toFixed(2)}</span></div>
-                  <div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span className="text-red-600">Balance Due</span><span className="text-red-600">Rs. {summary.outstandingAmountForThisOrder.toFixed(2)}</span></div>
-                </div>
-              </div>
             )}
         </CardContent>
         <CardFooter>
