@@ -395,7 +395,7 @@ export default function NewOrderView() {
                         <TableHead className="w-36 text-center">Box Qty</TableHead>
                         <TableHead className="w-36 text-center">Piece Qty</TableHead>
                         <TableHead className="w-[15%]">Discount</TableHead>
-                        <TableHead>Value</TableHead>
+                        <TableHead className="w-28">Value</TableHead>
                         <TableHead className="text-right">Item Total</TableHead>
                         <TableHead>Action</TableHead>
                     </TableRow></TableHeader>
