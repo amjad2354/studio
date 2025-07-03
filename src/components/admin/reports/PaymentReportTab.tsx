@@ -1,11 +1,10 @@
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DollarSign, TrendingUp, TrendingDown, Loader2, Download } from 'lucide-react';
 import type { Order, Shop } from '@/types';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -14,13 +13,17 @@ import html2canvas from 'html2canvas';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 
+interface PaymentReportTabProps {
+  storeId: string;
+}
+
 interface PaymentSummary {
   totalPaidFromOrders: number;
   totalShopOutstanding: number;
   paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }>;
 }
 
-export default function PaymentReportTab() {
+export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -28,16 +31,30 @@ export default function PaymentReportTab() {
   const { currentUser } = useAuth();
 
   useEffect(() => {
+    if (!currentUser || !storeId) return;
+
     const fetchDataAndCalculateSummary = async () => {
-      if (!currentUser) return;
       setIsLoading(true);
       try {
-        const ordersSnapshot = await getDocs(collection(db, "orders"));
+        const ordersQuery = query(collection(db, "orders"), where("storeId", "==", storeId));
+        const ordersSnapshot = await getDocs(ordersQuery);
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
 
-        const shopsSnapshot = await getDocs(collection(db, "shops"));
-        const fetchedShops = shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop));
-
+        const shopIds = [...new Set(fetchedOrders.map(o => o.shopId))];
+        let fetchedShops: Shop[] = [];
+        
+        if (shopIds.length > 0) {
+            const chunkSize = 30;
+            for (let i = 0; i < shopIds.length; i += chunkSize) {
+                const chunk = shopIds.slice(i, i + chunkSize);
+                if (chunk.length > 0) {
+                    const shopsQuery = query(collection(db, "shops"), where('__name__', 'in', chunk));
+                    const shopsSnapshot = await getDocs(shopsQuery);
+                    fetchedShops.push(...shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+                }
+            }
+        }
+        
         let totalPaid = 0;
         let totalOutstandingOverall = 0;
         const paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }> = {};
@@ -64,12 +81,12 @@ export default function PaymentReportTab() {
 
       } catch (error) {
         console.error("Error fetching payment data:", error);
-        toast({ title: "Error", description: "Could not fetch payment report data.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch payment report data for this store.", variant: "destructive" });
       }
       setIsLoading(false);
     };
     fetchDataAndCalculateSummary();
-  }, [toast, currentUser]);
+  }, [toast, currentUser, storeId]);
   
   const handleDownloadPdf = () => {
     const input = document.getElementById('payment-report-card');
@@ -134,7 +151,7 @@ export default function PaymentReportTab() {
                 <CardTitle className="text-xl font-headline flex items-center">
                 <DollarSign className="mr-2 h-5 w-5 text-primary" /> Payment & Receivables Summary
                 </CardTitle>
-                <CardDescription>Overview of payments and outstanding amounts. Summary cards show overall totals.</CardDescription>
+                <CardDescription>Overview of payments and outstanding amounts for the selected store.</CardDescription>
             </div>
              <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline">
                 <Download className="mr-2 h-4 w-4" /> Download PDF
@@ -153,7 +170,7 @@ export default function PaymentReportTab() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="bg-muted/30">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Amount Paid (Overall)</CardTitle>
+                    <CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Amount Paid</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-green-600">Rs. {summary.totalPaidFromOrders.toFixed(2)}</p>
@@ -161,7 +178,7 @@ export default function PaymentReportTab() {
             </Card>
             <Card className="bg-muted/30">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-red-500 mr-2"/>Total Outstanding (Overall)</CardTitle>
+                    <CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-red-500 mr-2"/>Total Outstanding</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-3xl font-bold text-red-600">Rs. {summary.totalShopOutstanding.toFixed(2)}</p>
@@ -172,7 +189,7 @@ export default function PaymentReportTab() {
         <div>
             <h3 className="text-lg font-semibold mb-2">Receivables by Shop</h3>
              {filteredPaymentsByShop.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">No shop data found for the current search.</p>
+                <p className="text-muted-foreground text-center py-4">No shop data found for this store.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>

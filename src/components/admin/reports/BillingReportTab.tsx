@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -19,7 +18,11 @@ import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
 
-export default function BillingReportTab() {
+interface BillingReportTabProps {
+  storeId: string;
+}
+
+export default function BillingReportTab({ storeId }: BillingReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -30,24 +33,29 @@ export default function BillingReportTab() {
   const [date, setDate] = useState<DateRange | undefined>({ from: startOfDay(new Date()), to: endOfDay(new Date()) });
 
   useEffect(() => {
+    if (!currentUser || !storeId) return;
+    
     const fetchData = async () => {
-      if (!currentUser) return;
       setIsLoading(true);
       try {
+        const ordersQuery = query(
+          collection(db, "orders"),
+          where("storeId", "==", storeId)
+        );
         const [ordersSnapshot, usersSnapshot] = await Promise.all([
-          getDocs(query(collection(db, "orders"), orderBy("date", "desc"))),
+          getDocs(ordersQuery),
           getDocs(query(collection(db, "users"), where("role", "==", "order booker")))
         ]);
 
-        setOrders(ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
+        setOrders(ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
         setOrderBookers(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
       } catch (error) {
-        toast({ title: "Error", description: "Could not fetch report data.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch report data for this store.", variant: "destructive" });
       }
       setIsLoading(false);
     };
     fetchData();
-  }, [toast, currentUser]);
+  }, [toast, currentUser, storeId]);
 
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {

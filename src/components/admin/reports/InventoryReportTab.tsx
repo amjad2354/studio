@@ -1,58 +1,55 @@
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PackageSearch, Loader2, Landmark, Download } from 'lucide-react';
-import type { Product, Store } from '@/types';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import type { Product } from '@/types';
+import { collection, getDocs, query, orderBy, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/useAuth';
 
-export default function InventoryReportTab() {
+interface InventoryReportTabProps {
+  storeId: string;
+}
+
+export default function InventoryReportTab({ storeId }: InventoryReportTabProps) {
   const [products, setProducts] = useState<Product[]>([]);
-  const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
-
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedStore, setSelectedStore] = useState('all');
 
   useEffect(() => {
+    if (!currentUser || !storeId) return;
+
     const fetchData = async () => {
-      if (!currentUser) return;
       setIsLoading(true);
       try {
-        const productsQuery = query(collection(db, "products"), orderBy("name"));
+        const productsQuery = query(
+          collection(db, "products"),
+          where("assignedStoreId", "==", storeId),
+          orderBy("name")
+        );
         const productsSnapshot = await getDocs(productsQuery);
         const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
         setProducts(fetchedProducts);
-
-        const storesSnapshot = await getDocs(collection(db, "stores"));
-        const fetchedStores = storesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
-        setStores(fetchedStores);
-
       } catch (error) {
         console.error("Error fetching products for report:", error);
-        toast({ title: "Error", description: "Could not fetch product inventory.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch product inventory for this store.", variant: "destructive" });
       }
       setIsLoading(false);
     };
     fetchData();
-  }, [toast, currentUser]);
+  }, [toast, currentUser, storeId]);
 
   const filteredProducts = products.filter(product => {
-    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (product.sku || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStore = selectedStore === 'all' || product.assignedStoreId === selectedStore;
-    return matchesSearch && matchesStore;
+    return product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+           (product.sku || '').toLowerCase().includes(searchTerm.toLowerCase());
   });
 
   const handleDownloadPdf = () => {
@@ -113,7 +110,7 @@ export default function InventoryReportTab() {
             <CardTitle className="text-xl font-headline flex items-center">
               <PackageSearch className="mr-2 h-5 w-5 text-primary" /> Product Stock Levels
             </CardTitle>
-            <CardDescription>Overview of stock for products in their assigned stores.</CardDescription>
+            <CardDescription>Overview of stock for products in the selected store.</CardDescription>
           </div>
           <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline">
             <Download className="mr-2 h-4 w-4" /> Download PDF
@@ -125,23 +122,11 @@ export default function InventoryReportTab() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
             />
-            <Select value={selectedStore} onValueChange={setSelectedStore}>
-                <SelectTrigger>
-                    <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <SelectValue placeholder="Filter by store" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="all">All Stores</SelectItem>
-                    {stores.map(store => (
-                        <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
         </div>
       </CardHeader>
       <CardContent>
         {filteredProducts.length === 0 ? (
-          <p className="text-muted-foreground text-center py-6">No products found matching your filters.</p>
+          <p className="text-muted-foreground text-center py-6">No products found for this store.</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -149,7 +134,6 @@ export default function InventoryReportTab() {
                 <TableRow>
                   <TableHead>Product Name</TableHead>
                   <TableHead>SKU</TableHead>
-                  <TableHead>Assigned Store</TableHead>
                   <TableHead className="text-right">Piece Price</TableHead>
                   <TableHead className="text-right">Box Price</TableHead>
                   <TableHead className="text-right">Pieces/Box</TableHead>
@@ -173,12 +157,6 @@ export default function InventoryReportTab() {
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.sku || '-'}</TableCell>
-                      <TableCell>
-                          <div className="flex items-center">
-                              <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
-                              {product.assignedStoreName || product.assignedStoreId}
-                          </div>
-                      </TableCell>
                       <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">{product.piecesPerBox || '-'}</TableCell>

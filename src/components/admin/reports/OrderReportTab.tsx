@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -20,7 +19,11 @@ import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
 
-export default function OrderReportTab() {
+interface OrderReportTabProps {
+  storeId: string;
+}
+
+export default function OrderReportTab({ storeId }: OrderReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -33,14 +36,18 @@ export default function OrderReportTab() {
   const [date, setDate] = useState<DateRange | undefined>();
 
   useEffect(() => {
+    if (!currentUser || !storeId) return;
+
     const fetchData = async () => {
-      if (!currentUser) return;
       setIsLoading(true);
       try {
-        const ordersQuery = query(collection(db, "orders"), orderBy("date", "desc"));
+        const ordersQuery = query(
+          collection(db, "orders"),
+          where("storeId", "==", storeId)
+        );
         const ordersSnapshot = await getDocs(ordersQuery);
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
-        setOrders(fetchedOrders);
+        setOrders(fetchedOrders.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
 
         const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
         const orderBookersSnapshot = await getDocs(orderBookersQuery);
@@ -48,12 +55,12 @@ export default function OrderReportTab() {
 
       } catch (error) {
         console.error("Error fetching orders for report:", error);
-        toast({ title: "Error", description: "Could not fetch report data.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch report data for this store.", variant: "destructive" });
       }
       setIsLoading(false);
     };
     fetchData();
-  }, [toast, currentUser]);
+  }, [toast, currentUser, storeId]);
   
   const filteredOrders = orders.filter(order => {
     const orderDate = new Date(order.date);
