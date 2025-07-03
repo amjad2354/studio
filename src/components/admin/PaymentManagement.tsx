@@ -21,6 +21,7 @@ import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { addReportFooter, addReportHeader, getHeadStyles } from '@/lib/pdfUtils';
 
 const paymentSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
@@ -170,29 +171,9 @@ export default function PaymentManagement() {
 
   const filteredShops = shops.filter(shop => shop.name.toLowerCase().includes(searchTerm.toLowerCase()) || (shop.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()));
 
-  const addPdfFooter = (doc: jsPDF) => {
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-        doc.setPage(i);
-        const pageSize = doc.internal.pageSize;
-        const pgWidth = pageSize.getWidth();
-        const pgHeight = pageSize.getHeight();
-        doc.setFontSize(8);
-        doc.setTextColor(150);
-        doc.text("This report is computer-generated and does not require the signature.", pgWidth / 2, pgHeight - 15, { align: 'center' });
-        doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
-    }
-  };
-
   const handleDownloadVouchers = () => {
     const doc = new jsPDF();
-    doc.setFontSize(18);
-    doc.text("Laraib Traders", 14, 15);
-    doc.setFontSize(12);
-    doc.text("Recent Vouchers / Expenses", 14, 22);
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 27);
+    addReportHeader(doc, "Recent Vouchers / Expenses");
     
     (doc as any).autoTable({
         head: [['Date', 'Type', 'Details', 'Amount (Rs.)']],
@@ -203,22 +184,17 @@ export default function PaymentManagement() {
             v.amount.toFixed(2)
         ]),
         startY: 32,
-        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244], textColor: [0, 0, 0] },
-        didDrawPage: () => addPdfFooter(doc)
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
+        didDrawPage: () => addReportFooter(doc)
     });
-    addPdfFooter(doc);
+    addReportFooter(doc);
     doc.save(`vouchers_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
   const handleDownloadOrderPayments = () => {
     const doc = new jsPDF();
-    doc.setFontSize(18);
-    doc.text("Laraib Traders", 14, 15);
-    doc.setFontSize(12);
-    doc.text("Recent Payments from Orders", 14, 22);
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 27);
+    addReportHeader(doc, "Recent Payments from Orders");
 
     (doc as any).autoTable({
         head: [['Date', 'Shop', 'Order ID', 'Order Total (Rs.)', 'Amount Paid (Rs.)']],
@@ -230,22 +206,17 @@ export default function PaymentManagement() {
             (o.amountPaid || 0).toFixed(2)
         ]),
         startY: 32,
-        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244], textColor: [0, 0, 0] },
-        didDrawPage: () => addPdfFooter(doc)
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
+        didDrawPage: () => addReportFooter(doc)
     });
-    addPdfFooter(doc);
+    addReportFooter(doc);
     doc.save(`order_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };
   
   const handleDownloadManualPayments = () => {
     const doc = new jsPDF();
-    doc.setFontSize(18);
-    doc.text("Laraib Traders", 14, 15);
-    doc.setFontSize(12);
-    doc.text("Recent Manual Payments", 14, 22);
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 27);
+    addReportHeader(doc, "Recent Manual Payments");
 
     (doc as any).autoTable({
         head: [['Date', 'Shop', 'Method', 'Recorded By', 'Amount (Rs.)']],
@@ -257,10 +228,11 @@ export default function PaymentManagement() {
             p.amount.toFixed(2)
         ]),
         startY: 32,
-        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244], textColor: [0, 0, 0] },
-        didDrawPage: () => addPdfFooter(doc)
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
+        didDrawPage: () => addReportFooter(doc)
     });
-    addPdfFooter(doc);
+    addReportFooter(doc);
     doc.save(`manual_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };
 

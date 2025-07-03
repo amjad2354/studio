@@ -22,6 +22,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface BillingData {
     orders: Order[];
@@ -39,35 +40,6 @@ interface BillingData {
       productId: string;
     }[];
 }
-
-const addPdfHeader = (doc: jsPDF, title: string) => {
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text(`Generated on: ${new Date().toLocaleString()}`, doc.internal.pageSize.getWidth() / 2, 32, { align: 'center' });
-};
-
-const addPdfFooter = (doc: jsPDF) => {
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      const pageSize = doc.internal.pageSize;
-      const pgWidth = pageSize.getWidth();
-      const pgHeight = pageSize.getHeight();
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text("This report is computer-generated and does not require the signature.", pgWidth / 2, pgHeight - 15, { align: 'center' });
-      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
-    }
-};
 
 const NO_AREA_VALUE = "no-area-value-placeholder";
 
@@ -399,7 +371,7 @@ export default function DailyAssignmentManagement() {
     const assignment = reportData.assignment;
     const dataForPdf = reportData.data;
 
-    addPdfHeader(doc, "Salesman Daily Report");
+    addReportHeader(doc, "Salesman Daily Report");
     
     const topMargin = 35;
     doc.setFontSize(10);
@@ -421,10 +393,10 @@ export default function DailyAssignmentManagement() {
         ],
         [
             { content: 'Product' },
-            { content: 'B', styles: { halign: 'center' } },
-            { content: 'P', styles: { halign: 'center' } },
-            { content: 'B', styles: { halign: 'center' } },
-            { content: 'P', styles: { halign: 'center' } },
+            { content: 'B' },
+            { content: 'P' },
+            { content: 'B' },
+            { content: 'P' },
         ]
     ];
 
@@ -437,9 +409,9 @@ export default function DailyAssignmentManagement() {
                 { content: order.orderBookerName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: order.shopName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: 'No items in this order', colSpan: 3 },
-                { content: `Rs. ${order.totalAmount.toFixed(2)}`, styles: { halign: 'right' } },
-                { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, styles: { halign: 'right' } },
-                { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { halign: 'right', textColor: [220, 38, 38] } },
+                { content: `Rs. ${order.totalAmount.toFixed(2)}` },
+                { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
+                { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { textColor: [220, 38, 38] } },
                 { content: '', rowSpan: 1, styles: { valign: 'middle' } },
                 '', '' // Returns B & P
             ]);
@@ -447,8 +419,8 @@ export default function DailyAssignmentManagement() {
             order.items.forEach((item, index) => {
                 const orderDetailsRow = [
                     item.productName,
-                    { content: item.boxQuantity || 0, styles: { halign: 'center' } },
-                    { content: item.pieceQuantity || 0, styles: { halign: 'center' } },
+                    { content: item.boxQuantity || 0 },
+                    { content: item.pieceQuantity || 0 },
                 ];
 
                 if (index === 0) {
@@ -457,9 +429,9 @@ export default function DailyAssignmentManagement() {
                         { content: order.orderBookerName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: order.shopName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         ...orderDetailsRow,
-                        { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right' } },
-                        { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right' } },
-                        { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', halign: 'right', textColor: [220, 38, 38] } },
+                        { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
+                        { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
+                        { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', textColor: [220, 38, 38] } },
                         { content: '', rowSpan: orderItemCount, styles: { valign: 'middle' } }, // Payment Received
                         '', '' // Return B
                     ]);
@@ -473,9 +445,9 @@ export default function DailyAssignmentManagement() {
     const foot = [
         [
             { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', textColor: [0,0,0] } },
-            { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
-            { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
-            { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], halign: 'right' } },
+            { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0] } },
+            { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0] } },
+            { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38] } },
             '', // Payment Received
             { content: '', colSpan: 2 },
         ],
@@ -487,25 +459,15 @@ export default function DailyAssignmentManagement() {
         foot: foot,
         startY: topMargin + 10,
         theme: 'grid',
-        headStyles: {
-            fillColor: [227, 235, 244],
-            textColor: [0, 0, 0],
-            fontStyle: 'bold',
-            halign: 'center',
-            valign: 'middle'
-        },
-        footStyles: { fillColor: [243, 244, 246], textColor: [0,0,0] },
-        styles: { fontSize: 7, cellPadding: 1.5, valign: 'middle' },
+        headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
+        bodyStyles: { valign: 'middle', halign: 'center' },
+        footStyles: { fillColor: [243, 244, 246], textColor: [0,0,0], halign: 'center' },
+        styles: { fontSize: 7, cellPadding: 1.5 },
         columnStyles: {
             0: { cellWidth: 8 }, // S.No
             1: { cellWidth: 'auto' }, // Booker
             2: { cellWidth: 'auto' }, // Shop
             3: { cellWidth: 'auto' }, // Product
-            4: { cellWidth: 8 },    // B
-            5: { cellWidth: 8 },    // P
-            6: { halign: 'right' },  // Total
-            7: { halign: 'right' },  // Paid
-            8: { halign: 'right' },  // Outstanding
             9: { cellWidth: 'auto'}, // Payment Received
             10: { cellWidth: 8 },    // B (Return)
             11: { cellWidth: 8 },   // P (Return)
@@ -531,23 +493,21 @@ export default function DailyAssignmentManagement() {
         foot: [
             [
                 { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 0, 0] } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { halign: 'center', fontStyle: 'bold', textColor: [0, 0, 0] } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { halign: 'center', fontStyle: 'bold', textColor: [0, 0, 0] } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold', textColor: [0, 0, 0] } },
+                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold', textColor: [0, 0, 0] } },
             ]
         ],
         startY: finalY,
         theme: 'striped',
-        headStyles: { fillColor: [227, 235, 244], textColor: [0, 0, 0], fontStyle: 'bold' },
-        footStyles: { fillColor: [243, 244, 246], fontStyle: 'bold', textColor: [0,0,0] },
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
+        footStyles: { fillColor: [243, 244, 246], fontStyle: 'bold', textColor: [0,0,0], halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
-            1: { halign: 'left' },
-            2: { halign: 'center' },
-            3: { halign: 'center' },
         }
     });
 
-    addPdfFooter(doc);
+    addReportFooter(doc);
     doc.save(`billing_${assignment.salesmanName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
   };
 

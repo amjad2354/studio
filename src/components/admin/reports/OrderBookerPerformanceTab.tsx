@@ -137,7 +137,8 @@ export default function OrderBookerPerformanceTab() {
             d.totalBillingAmount.toFixed(2)
         ]),
         startY: 35,
-        headStyles: getHeadStyles(),
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
         didDrawPage: () => addReportFooter(doc)
     });
 
@@ -175,7 +176,8 @@ export default function OrderBookerPerformanceTab() {
                     head: [['S.No.', 'Product', 'Boxes', 'Pieces']],
                     body: productLoadBody,
                     startY: finalY,
-                    headStyles: getHeadStyles(),
+                    headStyles: { ...getHeadStyles(), halign: 'center' },
+                    bodyStyles: { halign: 'center' },
                     didDrawPage: () => addReportFooter(doc)
                 });
                 finalY = (doc as any).lastAutoTable.finalY + 5;

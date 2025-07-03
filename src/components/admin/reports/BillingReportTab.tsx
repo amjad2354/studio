@@ -100,20 +100,17 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
         ]),
         foot: [[
             { content: 'Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${summary.subtotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${summary.totalAmount.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${summary.amountPaid.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${summary.outstanding.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [220, 38, 38] } }
+            { content: `Rs. ${summary.subtotal.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+            { content: `Rs. ${summary.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+            { content: `Rs. ${summary.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+            { content: `Rs. ${summary.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38] } }
         ]],
         startY: 35,
-        headStyles: getHeadStyles(),
-        footStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
+        footStyles: { fontStyle: 'bold', fillColor: [227, 235, 244], halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
-            5: { halign: 'right' },
-            6: { halign: 'right' },
-            7: { halign: 'right' },
-            8: { halign: 'right' },
         },
         didDrawPage: () => addReportFooter(doc),
     });

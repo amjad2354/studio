@@ -118,11 +118,10 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
             `Rs. ${data.currentOutstanding.toFixed(2)}`
         ]),
         startY: 50,
-        headStyles: getHeadStyles(),
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
-            2: { halign: 'right' },
-            3: { halign: 'right' }
         },
         didDrawPage: () => addReportFooter(doc),
     });

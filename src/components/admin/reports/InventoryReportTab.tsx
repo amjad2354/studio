@@ -76,14 +76,10 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
             ]
         }),
         startY: 35,
-        headStyles: getHeadStyles(),
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
-            3: { halign: 'right' },
-            4: { halign: 'right' },
-            5: { halign: 'right' },
-            6: { halign: 'right' },
-            7: { halign: 'right' },
         },
         didDrawPage: () => addReportFooter(doc),
     });
