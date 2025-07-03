@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PackageSearch, Loader2, Landmark, Download } from 'lucide-react';
 import type { Product } from '@/types';
-import { collection, getDocs, query, orderBy, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -32,11 +32,11 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
       try {
         const productsQuery = query(
           collection(db, "products"),
-          where("assignedStoreId", "==", storeId),
-          orderBy("name")
+          where("assignedStoreId", "==", storeId)
         );
         const productsSnapshot = await getDocs(productsQuery);
         const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+        fetchedProducts.sort((a, b) => a.name.localeCompare(b.name));
         setProducts(fetchedProducts);
       } catch (error) {
         console.error("Error fetching products for report:", error);
