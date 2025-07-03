@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, Download, Calendar as CalendarIcon } from 'lucide-react';
 import type { Order, Product } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
@@ -17,6 +17,10 @@ import { format, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
 
+interface ProductLoadInfo {
+  totalPieces: number;
+}
+
 interface PerformanceData {
     bookerId: string;
     bookerName: string;
@@ -24,6 +28,7 @@ interface PerformanceData {
     totalItemsBooked: number;
     totalLoadInBoxes: number;
     totalBillingAmount: number;
+    productLoads: Record<string, ProductLoadInfo>; // productId -> { totalPieces }
 }
 
 export default function OrderBookerPerformanceTab() {
@@ -34,6 +39,7 @@ export default function OrderBookerPerformanceTab() {
   const { currentUser } = useAuth();
 
   const [date, setDate] = useState<Date | undefined>(new Date());
+  const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -86,7 +92,8 @@ export default function OrderBookerPerformanceTab() {
                 totalOrders: 0,
                 totalItemsBooked: 0,
                 totalLoadInBoxes: 0,
-                totalBillingAmount: 0
+                totalBillingAmount: 0,
+                productLoads: {}
             };
         }
 
@@ -95,15 +102,18 @@ export default function OrderBookerPerformanceTab() {
         bookerData.totalBillingAmount += order.totalAmount;
 
         order.items.forEach(item => {
-            bookerData.totalItemsBooked += item.quantity;
-            
             const product = products.find(p => p.id === item.productId);
-            if (product && product.piecesPerBox > 0) {
-                const piecesInItem = item.pricingUnit === 'box' 
-                    ? item.quantity * product.piecesPerBox
-                    : item.quantity;
-                bookerData.totalLoadInBoxes += piecesInItem / product.piecesPerBox;
+            if (!product || !product.piecesPerBox) return;
+            
+            const totalPiecesForItem = item.quantity ?? ((item.boxQuantity || 0) * product.piecesPerBox + (item.pieceQuantity || 0));
+
+            bookerData.totalItemsBooked += totalPiecesForItem;
+            bookerData.totalLoadInBoxes += totalPiecesForItem / product.piecesPerBox;
+            
+            if (!bookerData.productLoads[item.productId]) {
+                bookerData.productLoads[item.productId] = { totalPieces: 0 };
             }
+            bookerData.productLoads[item.productId].totalPieces += totalPiecesForItem;
         });
     });
 
@@ -158,7 +168,7 @@ export default function OrderBookerPerformanceTab() {
             <CardTitle className="text-xl font-headline flex items-center">
               Daily Booker Performance
             </CardTitle>
-            <CardDescription>Performance metrics for all order bookers for the selected day.</CardDescription>
+            <CardDescription>Performance metrics for all order bookers for the selected day. Click a row to expand.</CardDescription>
           </div>
           <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={performanceData.length === 0}><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
         </div>
@@ -186,7 +196,7 @@ export default function OrderBookerPerformanceTab() {
               <TableRow>
                 <TableHead>Booker Name</TableHead>
                 <TableHead className="text-right">Total Orders</TableHead>
-                <TableHead className="text-right">Total Items Booked</TableHead>
+                <TableHead className="text-right">Total Items (Pieces)</TableHead>
                 <TableHead className="text-right">Total Load (Boxes)</TableHead>
                 <TableHead className="text-right">Total Billing (Rs.)</TableHead>
               </TableRow>
@@ -196,13 +206,58 @@ export default function OrderBookerPerformanceTab() {
                 <TableRow><TableCell colSpan={5} className="text-center h-24">No orders found for the selected date.</TableCell></TableRow>
               ) : (
                 performanceData.map(data => (
-                  <TableRow key={data.bookerId}>
-                    <TableCell className="font-medium">{data.bookerName}</TableCell>
-                    <TableCell className="text-right">{data.totalOrders}</TableCell>
-                    <TableCell className="text-right">{data.totalItemsBooked}</TableCell>
-                    <TableCell className="text-right">{data.totalLoadInBoxes.toFixed(2)}</TableCell>
-                    <TableCell className="text-right font-semibold">{data.totalBillingAmount.toFixed(2)}</TableCell>
-                  </TableRow>
+                  <React.Fragment key={data.bookerId}>
+                    <TableRow onClick={() => setExpandedRow(expandedRow === data.bookerId ? null : data.bookerId)} className="cursor-pointer hover:bg-muted/50">
+                      <TableCell className="font-medium">{data.bookerName}</TableCell>
+                      <TableCell className="text-right">{data.totalOrders}</TableCell>
+                      <TableCell className="text-right">{data.totalItemsBooked}</TableCell>
+                      <TableCell className="text-right">{data.totalLoadInBoxes.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-semibold">{data.totalBillingAmount.toFixed(2)}</TableCell>
+                    </TableRow>
+                    {expandedRow === data.bookerId && (
+                      <TableRow className="bg-muted/20 hover:bg-muted/30">
+                        <TableCell colSpan={5} className="p-0">
+                          <div className="p-4">
+                            <h4 className="font-semibold mb-2 ml-2 text-primary">Product-wise Load for {data.bookerName}</h4>
+                            <div className="rounded-md border bg-background">
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead>Product</TableHead>
+                                    <TableHead className="text-right">Boxes</TableHead>
+                                    <TableHead className="text-right">Pieces</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {Object.entries(data.productLoads).length > 0 ? (
+                                    Object.entries(data.productLoads).sort(([pIdA], [pIdB]) => {
+                                      const productA = products.find(p => p.id === pIdA)?.name || '';
+                                      const productB = products.find(p => p.id === pIdB)?.name || '';
+                                      return productA.localeCompare(productB);
+                                    }).map(([productId, loadData]) => {
+                                      const product = products.find(p => p.id === productId);
+                                      if (!product || !product.piecesPerBox) return null;
+                                      const boxes = Math.floor(loadData.totalPieces / product.piecesPerBox);
+                                      const pieces = loadData.totalPieces % product.piecesPerBox;
+                                      return (
+                                        <TableRow key={productId} className="border-none">
+                                          <TableCell>{product.name}</TableCell>
+                                          <TableCell className="text-right">{boxes}</TableCell>
+                                          <TableCell className="text-right">{pieces}</TableCell>
+                                        </TableRow>
+                                      );
+                                    })
+                                  ) : (
+                                    <TableRow><TableCell colSpan={3} className="text-center h-16">No load data to display.</TableCell></TableRow>
+                                  )}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </React.Fragment>
                 ))
               )}
             </TableBody>
