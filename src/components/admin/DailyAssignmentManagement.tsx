@@ -40,6 +40,32 @@ interface BillingData {
     }[];
 }
 
+const addPdfHeader = (doc: jsPDF, title: string) => {
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+};
+
+const addPdfFooter = (doc: jsPDF) => {
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      const pageSize = doc.internal.pageSize;
+      const pgWidth = pageSize.getWidth();
+      const pgHeight = pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(150);
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
+      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
+    }
+};
+
 const NO_AREA_VALUE = "no-area-value-placeholder";
 
 export default function DailyAssignmentManagement() {
@@ -363,22 +389,6 @@ export default function DailyAssignmentManagement() {
       setIsReportLoading(false);
   }
 
-  const addPdfFooter = (pdf: jsPDF, pageNumber: number, totalPages: number) => {
-      const date = new Date();
-      const footerText1 = `Generated on: ${date.toLocaleString()}`;
-      const footerText2 = "This is a system-generated document.";
-      const footerText3 = `Page ${pageNumber} of ${totalPages}`;
-
-      const pageSize = pdf.internal.pageSize;
-      const pgWidth = pageSize.getWidth();
-      const pgHeight = pageSize.getHeight();
-      pdf.setFontSize(8);
-      pdf.setTextColor(150);
-      pdf.text(footerText1, 14, pgHeight - 10);
-      pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
-      pdf.text(footerText3, pgWidth - 14, pgHeight - 10, { align: 'right' });
-  };
-
   const handleDownloadPdf = () => {
     if (!reportData.data || !reportData.assignment) return;
     
@@ -386,26 +396,17 @@ export default function DailyAssignmentManagement() {
     const assignment = reportData.assignment;
     const dataForPdf = reportData.data;
 
-    // Header Text
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text("Laraib Traders", doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    addPdfHeader(doc, "Salesman Daily Report");
     
-    doc.setFontSize(10);
-    doc.text("Contact: 0341-3551934", doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'normal');
-    doc.text("Salesman Daily Report", doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
-    
-    doc.setFontSize(10);
     const topMargin = 35;
+    doc.setFontSize(10);
     doc.text(`Salesman: ${assignment.salesmanName}`, 14, topMargin);
     doc.text(`Date: ${format(new Date(assignment.date), 'PPP')}`, doc.internal.pageSize.getWidth() - 14, topMargin, { align: 'right' });
     doc.text(`Assigned Areas: ${assignment.assignedAreaNames.join(', ')}`, 14, topMargin + 5);
 
     const head = [
         [
+            { content: 'S.No', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Order\nBooker', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Shop', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Order Details', colSpan: 3, styles: { halign: 'center' } },
@@ -425,10 +426,11 @@ export default function DailyAssignmentManagement() {
     ];
 
     const body: any[] = [];
-    dataForPdf.orders.forEach(order => {
+    dataForPdf.orders.forEach((order, orderIndex) => {
         const orderItemCount = order.items.length || 1;
         if (order.items.length === 0) {
             body.push([
+                { content: orderIndex + 1, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: order.orderBookerName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: order.shopName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: 'No items in this order', colSpan: 3 },
@@ -448,6 +450,7 @@ export default function DailyAssignmentManagement() {
 
                 if (index === 0) {
                     body.push([
+                        { content: orderIndex + 1, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: order.orderBookerName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: order.shopName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         ...orderDetailsRow,
@@ -458,29 +461,15 @@ export default function DailyAssignmentManagement() {
                         '', '' // Return B
                     ]);
                 } else {
-                    body.push([
-                        ...orderDetailsRow,
-                         '', ''
-                    ]);
+                    body.push([ ...orderDetailsRow, '', '' ]);
                 }
             });
         }
     });
-
-    const orderRowRanges = (() => {
-        let rowIndex = 0;
-        return dataForPdf.orders.map(order => {
-            const start = rowIndex;
-            const itemCount = order.items.length > 0 ? order.items.length : 1;
-            rowIndex += itemCount;
-            const end = rowIndex - 1;
-            return { orderId: order.id, itemCount, start, end };
-        });
-    })();
-
+    
     const foot = [
         [
-            { content: 'Grand Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold', textColor: [0,0,0] } },
+            { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', textColor: [0,0,0] } },
             { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
             { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0], halign: 'right' } },
             { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], halign: 'right' } },
@@ -496,69 +485,37 @@ export default function DailyAssignmentManagement() {
         startY: topMargin + 10,
         theme: 'grid',
         headStyles: {
-            fillColor: [243, 244, 246],
+            fillColor: [227, 235, 244],
             textColor: [55, 65, 81],
             fontStyle: 'bold',
             halign: 'center',
             valign: 'middle'
         },
-        footStyles: {
-            fillColor: [243, 244, 246],
-            textColor: [0,0,0]
-        },
-        styles: {
-            fontSize: 7,
-            cellPadding: 1.5,
-            valign: 'middle',
-        },
+        footStyles: { fillColor: [243, 244, 246], textColor: [0,0,0] },
+        styles: { fontSize: 7, cellPadding: 1.5, valign: 'middle' },
         columnStyles: {
-            0: { cellWidth: 'auto' }, // Booker
-            1: { cellWidth: 'auto' }, // Shop
-            2: { cellWidth: 'auto' }, // Product
-            3: { cellWidth: 10 },    // B
-            4: { cellWidth: 10 },    // P
-            5: { halign: 'right' },  // Total
-            6: { halign: 'right' },  // Paid
-            7: { halign: 'right' },  // Outstanding
-            8: { cellWidth: 'auto'}, // Payment Received
-            9: { cellWidth: 10 },    // B (Return)
-            10: { cellWidth: 10 },   // P (Return)
-        },
-        didDrawCell: (hookData: any) => {
-            if (hookData.row.section === 'body') {
-                const orderInfo = orderRowRanges.find(range => hookData.row.index >= range.start && hookData.row.index <= range.end);
-                
-                if (orderInfo && orderInfo.itemCount > 1) {
-                    const isLastItem = hookData.row.index === orderInfo.end;
-                    if (!isLastItem) {
-                         if (hookData.column.index > 1 && hookData.column.index < 5) {
-                             doc.setDrawColor(255, 255, 255);
-                             doc.setLineWidth(0.1);
-                             doc.line(hookData.cell.x, hookData.cell.y + hookData.cell.height, hookData.cell.x + hookData.cell.width, hookData.cell.y + hookData.cell.height);
-                         }
-                    }
-                }
-            }
+            0: { cellWidth: 8 }, // S.No
+            1: { cellWidth: 'auto' }, // Booker
+            2: { cellWidth: 'auto' }, // Shop
+            3: { cellWidth: 'auto' }, // Product
+            4: { cellWidth: 8 },    // B
+            5: { cellWidth: 8 },    // P
+            6: { halign: 'right' },  // Total
+            7: { halign: 'right' },  // Paid
+            8: { halign: 'right' },  // Outstanding
+            9: { cellWidth: 'auto'}, // Payment Received
+            10: { cellWidth: 8 },    // B (Return)
+            11: { cellWidth: 8 },   // P (Return)
         }
     });
 
     let finalY = (doc as any).lastAutoTable.finalY || 0;
     
-    const checkAndAddPage = (requiredSpace: number) => {
-        if (finalY + requiredSpace > doc.internal.pageSize.getHeight() - 20) {
-            addPdfFooter(doc, doc.internal.getNumberOfPages(), doc.internal.getNumberOfPages());
-            doc.addPage();
-            finalY = 15;
-        }
+    if (finalY + 30 > doc.internal.pageSize.getHeight() - 20) {
+        doc.addPage();
+        finalY = 15;
     }
     
-    checkAndAddPage(20);
-    finalY += 10;
-
-
-    checkAndAddPage(30);
-    finalY = (doc as any).lastAutoTable.finalY || finalY;
-    if (finalY === 0) finalY = topMargin + 10;
     finalY += 10;
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
@@ -566,40 +523,28 @@ export default function DailyAssignmentManagement() {
     finalY += 7;
 
     (doc as any).autoTable({
-        head: [['Product Name', 'Total Boxes', 'Total Pieces']],
-        body: dataForPdf.productSummary.map(item => [item.productName, item.totalBoxes, item.totalPieces]),
+        head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
+        body: dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]),
         foot: [
             [
-                { content: 'Total', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 0, 0] } },
+                { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 0, 0] } },
                 { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { halign: 'center', fontStyle: 'bold', textColor: [0, 0, 0] } },
                 { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { halign: 'center', fontStyle: 'bold', textColor: [0, 0, 0] } },
             ]
         ],
         startY: finalY,
         theme: 'striped',
-        headStyles: {
-            fillColor: [243, 244, 246],
-            textColor: [55, 65, 81],
-            fontStyle: 'bold',
-        },
-        footStyles: {
-            fillColor: [243, 244, 246],
-            fontStyle: 'bold',
-            textColor: [0,0,0]
-        },
+        headStyles: { fillColor: [227, 235, 244], textColor: [55, 65, 81], fontStyle: 'bold' },
+        footStyles: { fillColor: [243, 244, 246], fontStyle: 'bold', textColor: [0,0,0] },
         columnStyles: {
-            0: { halign: 'left' },
-            1: { halign: 'center' },
+            0: { cellWidth: 10 },
+            1: { halign: 'left' },
             2: { halign: 'center' },
+            3: { halign: 'center' },
         }
     });
 
-    const pageCount = (doc as any).internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-        doc.setPage(i);
-        addPdfFooter(doc, i, pageCount);
-    }
-    
+    addPdfFooter(doc);
     doc.save(`billing_${assignment.salesmanName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
   };
 
@@ -1002,9 +947,3 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
-
-    
-
-    
-
-    

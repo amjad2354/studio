@@ -31,6 +31,32 @@ interface PerformanceData {
     productLoads: Record<string, ProductLoadInfo>; // productId -> { totalPieces }
 }
 
+const addHeader = (doc: jsPDF, title: string) => {
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+};
+
+const addFooter = (doc: jsPDF) => {
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      const pageSize = doc.internal.pageSize;
+      const pgWidth = pageSize.getWidth();
+      const pgHeight = pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(150);
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
+      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
+    }
+};
+
 export default function OrderBookerPerformanceTab() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -121,19 +147,13 @@ export default function OrderBookerPerformanceTab() {
   }, [orders, products]);
   
   const handleDownloadPdf = () => {
-    const doc = new jsPDF();
-    
-    doc.setFontSize(18);
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    doc.setFontSize(10);
-    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-
-    doc.setFontSize(12);
-    doc.text(`Order Booker Performance Report - ${date ? format(date, 'PPP') : ''}`, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+    const doc = new jsPDF('p', 'mm', 'a4');
+    addHeader(doc, `Order Booker Performance - ${date ? format(date, 'PPP') : ''}`);
     
     (doc as any).autoTable({
-        head: [['Booker Name', 'Orders', 'Items Booked', 'Load (Boxes)', 'Billing (Rs.)']],
-        body: performanceData.map(d => [
+        head: [['S.No.', 'Booker Name', 'Orders', 'Items Booked (Pcs)', 'Load (Boxes)', 'Billing (Rs.)']],
+        body: performanceData.map((d, i) => [
+            i + 1,
             d.bookerName,
             d.totalOrders,
             d.totalItemsBooked,
@@ -141,18 +161,50 @@ export default function OrderBookerPerformanceTab() {
             d.totalBillingAmount.toFixed(2)
         ]),
         startY: 35,
-        didDrawPage: (data: any) => {
-            const date = new Date();
-            const footerText1 = `Generated on: ${date.toLocaleString()}`;
-            const footerText2 = "This is a system-generated document.";
-            const pageHeight = doc.internal.pageSize.getHeight();
-            const pageWidth = doc.internal.pageSize.getWidth();
-            doc.setFontSize(8);
-            doc.setTextColor(150);
-            doc.text(footerText1, data.settings.margin.left, pageHeight - 10);
-            doc.text(footerText2, pageWidth / 2, pageHeight - 10, { align: 'center' });
-        }
+        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
     });
+
+    let finalY = (doc as any).lastAutoTable.finalY || 0;
+
+    if (performanceData.some(d => Object.keys(d.productLoads).length > 0)) {
+        if (finalY > 180) doc.addPage();
+        doc.addPage();
+        addHeader(doc, 'Product-wise Load Details');
+        finalY = 35;
+
+        performanceData.forEach(data => {
+            if (Object.keys(data.productLoads).length === 0) return;
+
+            const productLoadBody = Object.entries(data.productLoads).map(([productId, loadData], index) => {
+                const product = products.find(p => p.id === productId);
+                if (!product || !product.piecesPerBox) return [] as any;
+                const boxes = Math.floor(loadData.totalPieces / product.piecesPerBox);
+                const pieces = loadData.totalPieces % product.piecesPerBox;
+                return [index + 1, product.name, boxes, pieces];
+            }).filter(row => row.length > 0);
+
+            if (productLoadBody.length > 0) {
+                 (doc as any).autoTable({
+                    head: [[data.bookerName]],
+                    body: [],
+                    startY: finalY,
+                    theme: 'plain',
+                    styles: {fontStyle: 'bold'}
+                });
+                finalY = (doc as any).lastAutoTable.finalY;
+
+                (doc as any).autoTable({
+                    head: [['S.No.', 'Product', 'Boxes', 'Pieces']],
+                    body: productLoadBody,
+                    startY: finalY,
+                    headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+                });
+                finalY = (doc as any).lastAutoTable.finalY + 5;
+            }
+        });
+    }
+
+    addFooter(doc);
     doc.save(`order_booker_performance_${date ? format(date, 'yyyy-MM-dd') : ''}.pdf`);
   };
 

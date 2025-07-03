@@ -1,15 +1,16 @@
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { BarChart, Loader2, Download, Calendar as CalendarIcon, User } from 'lucide-react';
 import type { Order, UserProfile } from '@/types';
-import { collection, getDocs, query, orderBy, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import 'jspdf-autotable';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,6 +22,32 @@ import { useAuth } from '@/hooks/useAuth';
 interface BillingReportTabProps {
   storeId: string;
 }
+
+const addHeader = (doc: jsPDF, title: string) => {
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+};
+
+const addFooter = (doc: jsPDF) => {
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      const pageSize = doc.internal.pageSize;
+      const pgWidth = pageSize.getWidth();
+      const pgHeight = pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(150);
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
+      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
+    }
+};
 
 export default function BillingReportTab({ storeId }: BillingReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -80,47 +107,43 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
   }, [filteredOrders]);
 
   const handleDownloadPdf = () => {
-    const input = document.getElementById('billing-report-card');
-    if (!input) return;
-    const elementsToHide = input.querySelectorAll('.no-print');
-    elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
-    
-    const header = document.createElement('div');
-    header.className = 'text-center p-4';
-    header.innerHTML = `
-      <h1 class="text-2xl font-bold">Laraib Traders</h1>
-      <p class="text-sm">Contact: 0341-3551934</p>
-    `;
-    input.prepend(header);
+    const doc = new jsPDF('l', 'mm', 'a4'); // Landscape for more columns
+    addHeader(doc, 'Billing Log Report');
 
-    html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-      header.remove();
-      elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const imgProps = pdf.getImageProperties(imgData);
-      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-
-      const pageCount = pdf.internal.getNumberOfPages();
-      const date = new Date();
-      const footerText1 = `Generated on: ${date.toLocaleString()}`;
-      const footerText2 = "This is a system-generated document.";
-
-      for (let i = 1; i <= pageCount; i++) {
-          pdf.setPage(i);
-          const pageSize = pdf.internal.pageSize;
-          const pgWidth = pageSize.getWidth();
-          const pgHeight = pageSize.getHeight();
-          pdf.setFontSize(8);
-          pdf.setTextColor(150);
-          pdf.text(footerText1, 14, pgHeight - 10);
-          pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
-      }
-
-      pdf.save('Billing_Log_Report.pdf');
+    (doc as any).autoTable({
+        head: [['S.No.', 'Order ID', 'Date', 'Order Booker', 'Shop', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
+        body: filteredOrders.map((order, i) => [
+            i + 1,
+            order.orderId,
+            new Date(order.date).toLocaleDateString(),
+            order.orderBookerName,
+            order.shopName,
+            order.subtotal.toFixed(2),
+            order.totalAmount.toFixed(2),
+            order.amountPaid.toFixed(2),
+            order.outstandingAmountForThisOrder.toFixed(2)
+        ]),
+        foot: [[
+            { content: 'Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: `Rs. ${summary.subtotal.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: `Rs. ${summary.totalAmount.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: `Rs. ${summary.amountPaid.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: `Rs. ${summary.outstanding.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [220, 38, 38] } }
+        ]],
+        startY: 35,
+        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        footStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        columnStyles: {
+            0: { cellWidth: 10 },
+            5: { halign: 'right' },
+            6: { halign: 'right' },
+            7: { halign: 'right' },
+            8: { halign: 'right' },
+        }
     });
+
+    addFooter(doc);
+    doc.save('Billing_Log_Report.pdf');
   };
 
   if (isLoading) {
@@ -137,7 +160,7 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
             </CardTitle>
             <CardDescription>Detailed financial log of all orders based on filters.</CardDescription>
           </div>
-          <Button onClick={handleDownloadPdf} size="sm" variant="outline"><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
+          <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={filteredOrders.length === 0}><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 no-print">
           <Popover>
@@ -195,7 +218,7 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
             </TableBody>
             <TableFooter>
                 <TableRow className="bg-muted/50 font-bold">
-                    <TableCell colSpan={4}>Total</TableCell>
+                    <TableCell colSpan={4} className="text-right">Total</TableCell>
                     <TableCell className="text-right">Rs. {summary.subtotal.toFixed(2)}</TableCell>
                     <TableCell className="text-right">Rs. {summary.totalAmount.toFixed(2)}</TableCell>
                     <TableCell className="text-right text-blue-600">Rs. {summary.amountPaid.toFixed(2)}</TableCell>

@@ -1,5 +1,6 @@
+
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DollarSign, TrendingUp, TrendingDown, Loader2, Download } from 'lucide-react';
@@ -9,7 +10,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -22,6 +23,32 @@ interface PaymentSummary {
   totalShopOutstanding: number;
   paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }>;
 }
+
+const addHeader = (doc: jsPDF, title: string) => {
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+};
+
+const addFooter = (doc: jsPDF) => {
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      const pageSize = doc.internal.pageSize;
+      const pgWidth = pageSize.getWidth();
+      const pgHeight = pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(150);
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
+      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
+    }
+};
 
 export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
@@ -88,60 +115,49 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
     fetchDataAndCalculateSummary();
   }, [toast, currentUser, storeId]);
   
+  const filteredPaymentsByShop = useMemo(() => {
+    if (!summary) return [];
+    return Object.entries(summary.paymentsByShop)
+      .filter(([shopName]) => shopName.toLowerCase().includes(searchTerm.toLowerCase()))
+      .sort(([, a], [, b]) => b.currentOutstanding - a.currentOutstanding);
+  }, [summary, searchTerm]);
+  
   const handleDownloadPdf = () => {
-    const input = document.getElementById('payment-report-card');
-    if (input) {
-      const elementsToHide = input.querySelectorAll('.no-print');
-      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+    if (!summary) return;
+    const doc = new jsPDF('p', 'mm', 'a4');
+    addHeader(doc, 'Payment & Receivables Summary');
+    
+    const summaryText = [
+        `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,
+        `Total Outstanding Balance: Rs. ${summary.totalShopOutstanding.toFixed(2)}`
+    ];
+    doc.setFontSize(10);
+    doc.text(summaryText, 14, 35);
 
-      const header = document.createElement('div');
-      header.className = 'text-center p-4';
-      header.innerHTML = `
-        <h1 class="text-2xl font-bold">Laraib Traders</h1>
-        <p class="text-sm">Contact: 0341-3551934</p>
-      `;
-      input.prepend(header);
-
-      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        header.remove();
-        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
-
-        const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const imgProps = pdf.getImageProperties(imgData);
-        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-
-        const pageCount = pdf.internal.getNumberOfPages();
-        const date = new Date();
-        const footerText1 = `Generated on: ${date.toLocaleString()}`;
-        const footerText2 = "This is a system-generated document.";
-
-        for (let i = 1; i <= pageCount; i++) {
-            pdf.setPage(i);
-            const pageSize = pdf.internal.pageSize;
-            const pgWidth = pageSize.getWidth();
-            const pgHeight = pageSize.getHeight();
-            pdf.setFontSize(8);
-            pdf.setTextColor(150);
-            pdf.text(footerText1, 14, pgHeight - 10);
-            pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
+    (doc as any).autoTable({
+        head: [['S.No.', 'Shop Name', 'Total Paid (from orders)', 'Current Outstanding Balance']],
+        body: filteredPaymentsByShop.map(([shopName, data], i) => [
+            i + 1,
+            shopName,
+            `Rs. ${data.paidFromOrders.toFixed(2)}`,
+            `Rs. ${data.currentOutstanding.toFixed(2)}`
+        ]),
+        startY: 45,
+        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        columnStyles: {
+            0: { cellWidth: 10 },
+            2: { halign: 'right' },
+            3: { halign: 'right' }
         }
+    });
 
-        pdf.save('Payment_Receivables_Report.pdf');
-      });
-    }
+    addFooter(doc);
+    doc.save('Payment_Receivables_Report.pdf');
   };
-
 
   if (isLoading || !summary) {
     return <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-pulse text-primary" /> <p className="ml-2">Loading payment report...</p></div>;
   }
-
-  const filteredPaymentsByShop = Object.entries(summary.paymentsByShop)
-    .filter(([shopName]) => shopName.toLowerCase().includes(searchTerm.toLowerCase()))
-    .sort(([, a], [, b]) => b.currentOutstanding - a.currentOutstanding);
 
   return (
     <Card id="payment-report-card">
@@ -153,7 +169,7 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
                 </CardTitle>
                 <CardDescription>Overview of payments and outstanding amounts for the selected store.</CardDescription>
             </div>
-             <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline">
+             <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline" disabled={filteredPaymentsByShop.length === 0}>
                 <Download className="mr-2 h-4 w-4" /> Download PDF
             </Button>
         </div>
