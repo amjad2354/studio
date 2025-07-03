@@ -19,36 +19,11 @@ import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } fro
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface OrderReportTabProps {
   storeId: string;
 }
-
-const addHeader = (doc: jsPDF, title: string) => {
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
-};
-
-const addFooter = (doc: jsPDF) => {
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      const pageSize = doc.internal.pageSize;
-      const pgWidth = pageSize.getWidth();
-      const pgHeight = pageSize.getHeight();
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
-      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
-    }
-};
 
 export default function OrderReportTab({ storeId }: OrderReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -127,7 +102,7 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF('p', 'mm', 'a4');
-    addHeader(doc, 'Order Summary Report');
+    addReportHeader(doc, 'Order Summary Report');
     
     const summaryText = [
         `Filters: ${date?.from ? format(date.from, 'PP') : ''}${date?.to ? ` - ${format(date.to, 'PP')}` : ''} | ${selectedOrderBooker === 'all' ? 'All Bookers' : orderBookers.find(b => b.uid === selectedOrderBooker)?.displayName}`,
@@ -135,7 +110,7 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
         `Total Value (Filtered): Rs. ${totalOrderValue.toFixed(2)}`
     ];
     doc.setFontSize(10);
-    doc.text(summaryText, 14, 35);
+    doc.text(summaryText, 14, 40);
     
     (doc as any).autoTable({
         head: [['S.No.', 'Order Booker Name', 'Number of Orders', 'Total Value Ordered (Rs.)']],
@@ -145,16 +120,17 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
             data.count,
             data.totalValue.toFixed(2)
         ]),
-        startY: 50,
-        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        startY: 55,
+        headStyles: getHeadStyles(),
         columnStyles: {
             0: { cellWidth: 10 },
             2: { halign: 'right' },
             3: { halign: 'right' }
-        }
+        },
+        didDrawPage: () => addReportFooter(doc),
     });
 
-    addFooter(doc);
+    addReportFooter(doc);
     doc.save('Order_Report.pdf');
   };
 

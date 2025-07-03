@@ -13,6 +13,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface PaymentReportTabProps {
   storeId: string;
@@ -23,32 +24,6 @@ interface PaymentSummary {
   totalShopOutstanding: number;
   paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }>;
 }
-
-const addHeader = (doc: jsPDF, title: string) => {
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
-};
-
-const addFooter = (doc: jsPDF) => {
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      const pageSize = doc.internal.pageSize;
-      const pgWidth = pageSize.getWidth();
-      const pgHeight = pageSize.getHeight();
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
-      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
-    }
-};
 
 export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
@@ -125,14 +100,14 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
   const handleDownloadPdf = () => {
     if (!summary) return;
     const doc = new jsPDF('p', 'mm', 'a4');
-    addHeader(doc, 'Payment & Receivables Summary');
+    addReportHeader(doc, 'Payment & Receivables Summary');
     
     const summaryText = [
         `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,
         `Total Outstanding Balance: Rs. ${summary.totalShopOutstanding.toFixed(2)}`
     ];
     doc.setFontSize(10);
-    doc.text(summaryText, 14, 35);
+    doc.text(summaryText, 14, 40);
 
     (doc as any).autoTable({
         head: [['S.No.', 'Shop Name', 'Total Paid (from orders)', 'Current Outstanding Balance']],
@@ -142,16 +117,17 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
             `Rs. ${data.paidFromOrders.toFixed(2)}`,
             `Rs. ${data.currentOutstanding.toFixed(2)}`
         ]),
-        startY: 45,
-        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        startY: 50,
+        headStyles: getHeadStyles(),
         columnStyles: {
             0: { cellWidth: 10 },
             2: { halign: 'right' },
             3: { halign: 'right' }
-        }
+        },
+        didDrawPage: () => addReportFooter(doc),
     });
 
-    addFooter(doc);
+    addReportFooter(doc);
     doc.save('Payment_Receivables_Report.pdf');
   };
 

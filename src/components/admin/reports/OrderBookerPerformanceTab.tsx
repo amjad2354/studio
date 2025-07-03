@@ -16,6 +16,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { format, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface ProductLoadInfo {
   totalPieces: number;
@@ -30,32 +31,6 @@ interface PerformanceData {
     totalBillingAmount: number;
     productLoads: Record<string, ProductLoadInfo>; // productId -> { totalPieces }
 }
-
-const addHeader = (doc: jsPDF, title: string) => {
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
-};
-
-const addFooter = (doc: jsPDF) => {
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      const pageSize = doc.internal.pageSize;
-      const pgWidth = pageSize.getWidth();
-      const pgHeight = pageSize.getHeight();
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
-      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
-    }
-};
 
 export default function OrderBookerPerformanceTab() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -148,7 +123,8 @@ export default function OrderBookerPerformanceTab() {
   
   const handleDownloadPdf = () => {
     const doc = new jsPDF('p', 'mm', 'a4');
-    addHeader(doc, `Order Booker Performance - ${date ? format(date, 'PPP') : ''}`);
+    const reportTitle = `Order Booker Performance - ${date ? format(date, 'PPP') : ''}`;
+    addReportHeader(doc, reportTitle);
     
     (doc as any).autoTable({
         head: [['S.No.', 'Booker Name', 'Orders', 'Items Booked (Pcs)', 'Load (Boxes)', 'Billing (Rs.)']],
@@ -161,15 +137,17 @@ export default function OrderBookerPerformanceTab() {
             d.totalBillingAmount.toFixed(2)
         ]),
         startY: 35,
-        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        headStyles: getHeadStyles(),
+        didDrawPage: () => addReportFooter(doc)
     });
 
     let finalY = (doc as any).lastAutoTable.finalY || 0;
 
     if (performanceData.some(d => Object.keys(d.productLoads).length > 0)) {
         if (finalY > 180) doc.addPage();
+        
         doc.addPage();
-        addHeader(doc, 'Product-wise Load Details');
+        addReportHeader(doc, 'Product-wise Load Details');
         finalY = 35;
 
         performanceData.forEach(data => {
@@ -197,14 +175,15 @@ export default function OrderBookerPerformanceTab() {
                     head: [['S.No.', 'Product', 'Boxes', 'Pieces']],
                     body: productLoadBody,
                     startY: finalY,
-                    headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+                    headStyles: getHeadStyles(),
+                    didDrawPage: () => addReportFooter(doc)
                 });
                 finalY = (doc as any).lastAutoTable.finalY + 5;
             }
         });
     }
 
-    addFooter(doc);
+    addReportFooter(doc);
     doc.save(`order_booker_performance_${date ? format(date, 'yyyy-MM-dd') : ''}.pdf`);
   };
 

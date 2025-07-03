@@ -1,3 +1,4 @@
+
 "use client";
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -26,6 +27,9 @@ export default function OperatingManual() {
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
       doc.text("Contact: 0341-3551934", doc.internal.pageSize.getWidth() / 2, 26, { align: 'center' });
+      doc.setFontSize(9);
+      doc.setTextColor(100);
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, doc.internal.pageSize.getWidth() / 2, 31, { align: 'center' });
 
       const addFooter = (pdf: jsPDF) => {
         const pageCount = pdf.internal.getNumberOfPages();
@@ -36,7 +40,7 @@ export default function OperatingManual() {
           const pgHeight = pageSize.getHeight();
           pdf.setFontSize(8);
           pdf.setTextColor(150);
-          pdf.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
+          pdf.text("This document is computer-generated and does not require a signature.", pgWidth / 2, pgHeight - 15, { align: 'center' });
           pdf.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
         }
       };
@@ -47,7 +51,7 @@ export default function OperatingManual() {
         theme: 'grid',
         headStyles: {
             fillColor: [243, 244, 246],
-            textColor: [55, 65, 81],
+            textColor: [0, 0, 0],
             fontStyle: 'bold',
         },
         didParseCell: function (data: any) {

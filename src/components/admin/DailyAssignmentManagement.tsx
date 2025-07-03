@@ -50,6 +50,9 @@ const addPdfHeader = (doc: jsPDF, title: string) => {
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
     doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+    doc.setFontSize(9);
+    doc.setTextColor(100);
+    doc.text(`Generated on: ${new Date().toLocaleString()}`, doc.internal.pageSize.getWidth() / 2, 32, { align: 'center' });
 };
 
 const addPdfFooter = (doc: jsPDF) => {
@@ -61,7 +64,7 @@ const addPdfFooter = (doc: jsPDF) => {
       const pgHeight = pageSize.getHeight();
       doc.setFontSize(8);
       doc.setTextColor(150);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
+      doc.text("This report is computer-generated and does not require the signature.", pgWidth / 2, pgHeight - 15, { align: 'center' });
       doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
     }
 };
@@ -486,7 +489,7 @@ export default function DailyAssignmentManagement() {
         theme: 'grid',
         headStyles: {
             fillColor: [227, 235, 244],
-            textColor: [55, 65, 81],
+            textColor: [0, 0, 0],
             fontStyle: 'bold',
             halign: 'center',
             valign: 'middle'
@@ -534,7 +537,7 @@ export default function DailyAssignmentManagement() {
         ],
         startY: finalY,
         theme: 'striped',
-        headStyles: { fillColor: [227, 235, 244], textColor: [55, 65, 81], fontStyle: 'bold' },
+        headStyles: { fillColor: [227, 235, 244], textColor: [0, 0, 0], fontStyle: 'bold' },
         footStyles: { fillColor: [243, 244, 246], fontStyle: 'bold', textColor: [0,0,0] },
         columnStyles: {
             0: { cellWidth: 10 },

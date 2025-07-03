@@ -18,36 +18,11 @@ import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface BillingReportTabProps {
   storeId: string;
 }
-
-const addHeader = (doc: jsPDF, title: string) => {
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(title, doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
-};
-
-const addFooter = (doc: jsPDF) => {
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      const pageSize = doc.internal.pageSize;
-      const pgWidth = pageSize.getWidth();
-      const pgHeight = pageSize.getHeight();
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, pgHeight - 10);
-      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - 10, { align: 'right' });
-    }
-};
 
 export default function BillingReportTab({ storeId }: BillingReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -108,7 +83,7 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF('l', 'mm', 'a4'); // Landscape for more columns
-    addHeader(doc, 'Billing Log Report');
+    addReportHeader(doc, 'Billing Log Report');
 
     (doc as any).autoTable({
         head: [['S.No.', 'Order ID', 'Date', 'Order Booker', 'Shop', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
@@ -131,7 +106,7 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
             { content: `Rs. ${summary.outstanding.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [220, 38, 38] } }
         ]],
         startY: 35,
-        headStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
+        headStyles: getHeadStyles(),
         footStyles: { fontStyle: 'bold', fillColor: [227, 235, 244] },
         columnStyles: {
             0: { cellWidth: 10 },
@@ -139,10 +114,11 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
             6: { halign: 'right' },
             7: { halign: 'right' },
             8: { halign: 'right' },
-        }
+        },
+        didDrawPage: () => addReportFooter(doc),
     });
 
-    addFooter(doc);
+    addReportFooter(doc);
     doc.save('Billing_Log_Report.pdf');
   };
 
