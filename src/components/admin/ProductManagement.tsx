@@ -331,6 +331,7 @@ export default function ProductManagement() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>S.No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Assigned Store</TableHead>
@@ -342,8 +343,9 @@ export default function ProductManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredProducts.map((product) => (
+              {filteredProducts.map((product, index) => (
                 <TableRow key={product.id}>
+                  <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{product.name}</TableCell>
                   <TableCell>{product.sku || '-'}</TableCell>
                   <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>

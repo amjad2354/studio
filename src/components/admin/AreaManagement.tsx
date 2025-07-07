@@ -174,15 +174,15 @@ export default function AreaManagement() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>ID</TableHead>
+                <TableHead>S.No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredAreas.map((area) => (
+              {filteredAreas.map((area, index) => (
                 <TableRow key={area.id}>
-                  <TableCell className="font-mono text-xs">{area.id}</TableCell>
+                  <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{area.name}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(area)} aria-label="Edit area" disabled={isSubmitting}>

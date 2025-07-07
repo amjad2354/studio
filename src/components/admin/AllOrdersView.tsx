@@ -271,6 +271,7 @@ export default function AllOrdersView() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>S.No.</TableHead>
                 <TableHead>Order ID</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Order Booker</TableHead>
@@ -281,8 +282,9 @@ export default function AllOrdersView() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredOrders.map((order) => (
+              {filteredOrders.map((order, index) => (
                 <TableRow key={order.id}>
+                  <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
                   <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
                   <TableCell className="font-medium">{order.orderBookerName || order.orderBookerId}</TableCell>

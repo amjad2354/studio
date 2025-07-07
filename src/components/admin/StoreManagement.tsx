@@ -162,14 +162,16 @@ export default function StoreManagement() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>S.No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Location</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {stores.map((store) => (
+              {stores.map((store, index) => (
                 <TableRow key={store.id}>
+                  <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{store.name}</TableCell>
                   <TableCell>{store.location}</TableCell>
                   <TableCell className="text-right space-x-2">

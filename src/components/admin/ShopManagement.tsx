@@ -251,6 +251,7 @@ export default function ShopManagement() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>S.No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Location</TableHead>
                 <TableHead>Area</TableHead>
@@ -263,8 +264,9 @@ export default function ShopManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {shops.map((shop) => (
+              {shops.map((shop, index) => (
                 <TableRow key={shop.id}>
+                  <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{shop.name}</TableCell>
                   <TableCell>{shop.location}</TableCell>
                   <TableCell>{shop.areaName || '-'}</TableCell>
