@@ -27,11 +27,11 @@ interface PerformanceData {
     bookerName: string;
     totalOrders: number;
     totalItemsBooked: number;
-    totalLoadInBoxes: number; // The total load as a decimal value
-    totalLoadInBoxesInteger: number; // The sum of full boxes
-    totalLoadInPieces: number; // The sum of remaining pieces
+    totalLoadInBoxes: number; 
+    totalLoadInBoxesInteger: number;
+    totalLoadInPieces: number; 
     totalBillingAmount: number;
-    productLoads: Record<string, ProductLoadInfo>; // productId -> { totalPieces }
+    productLoads: Record<string, ProductLoadInfo>;
 }
 
 export default function OrderBookerPerformanceTab() {
@@ -84,13 +84,13 @@ export default function OrderBookerPerformanceTab() {
   const performanceData = useMemo((): PerformanceData[] => {
     if (orders.length === 0 || products.length === 0) return [];
     
-    const dataByBooker: Record<string, PerformanceData> = {};
+    const dataByBooker = new Map<string, PerformanceData>();
 
     orders.forEach(order => {
-        const bookerId = order.orderBookerId;
-        if (!dataByBooker[bookerId]) {
-            dataByBooker[bookerId] = {
-                bookerId,
+        let bookerData = dataByBooker.get(order.orderBookerId);
+        if (!bookerData) {
+            bookerData = {
+                bookerId: order.orderBookerId,
                 bookerName: order.orderBookerName || 'Unknown',
                 totalOrders: 0,
                 totalItemsBooked: 0,
@@ -102,7 +102,6 @@ export default function OrderBookerPerformanceTab() {
             };
         }
 
-        const bookerData = dataByBooker[bookerId];
         bookerData.totalOrders += 1;
         bookerData.totalBillingAmount += order.totalAmount;
 
@@ -114,34 +113,40 @@ export default function OrderBookerPerformanceTab() {
             const totalPiecesForItem = (item.boxQuantity || 0) * piecesPerBox + (item.pieceQuantity || 0);
 
             bookerData.totalItemsBooked += totalPiecesForItem;
-            if (piecesPerBox > 0) {
-              bookerData.totalLoadInBoxes += totalPiecesForItem / piecesPerBox;
-            }
             
             if (!bookerData.productLoads[item.productId]) {
                 bookerData.productLoads[item.productId] = { totalPieces: 0 };
             }
             bookerData.productLoads[item.productId].totalPieces += totalPiecesForItem;
         });
+
+        dataByBooker.set(order.orderBookerId, bookerData);
     });
 
-    Object.values(dataByBooker).forEach(bookerData => {
-        let totalBoxes = 0;
-        let totalPieces = 0;
+    const finalData: PerformanceData[] = [];
+    for (const bookerData of dataByBooker.values()) {
+        let grandTotalBoxes = 0;
+        let grandTotalRemainingPieces = 0;
+        let totalLoadDecimal = 0;
+
         Object.entries(bookerData.productLoads).forEach(([productId, loadData]) => {
             const product = products.find(p => p.id === productId);
             if (product && product.piecesPerBox > 0) {
-                totalBoxes += Math.floor(loadData.totalPieces / product.piecesPerBox);
-                totalPieces += loadData.totalPieces % product.piecesPerBox;
+                grandTotalBoxes += Math.floor(loadData.totalPieces / product.piecesPerBox);
+                grandTotalRemainingPieces += loadData.totalPieces % product.piecesPerBox;
+                totalLoadDecimal += loadData.totalPieces / product.piecesPerBox;
             } else if (product) {
-                totalPieces += loadData.totalPieces;
+                grandTotalRemainingPieces += loadData.totalPieces;
             }
         });
-        bookerData.totalLoadInBoxesInteger = totalBoxes;
-        bookerData.totalLoadInPieces = totalPieces;
-    });
 
-    return Object.values(dataByBooker).sort((a,b) => b.totalBillingAmount - a.totalBillingAmount);
+        bookerData.totalLoadInBoxesInteger = grandTotalBoxes;
+        bookerData.totalLoadInPieces = grandTotalRemainingPieces;
+        bookerData.totalLoadInBoxes = totalLoadDecimal;
+        finalData.push(bookerData);
+    }
+
+    return finalData.sort((a,b) => b.totalBillingAmount - a.totalBillingAmount);
   }, [orders, products]);
   
   const handleDownloadPdf = () => {
