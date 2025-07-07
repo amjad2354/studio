@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search } from 'lucide-react';
 import type { Product, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
@@ -43,6 +43,7 @@ export default function ProductManagement() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const { toast } = useToast();
   const { currentUser } = useAuth();
+  const [searchTerm, setSearchTerm] = useState('');
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -96,6 +97,11 @@ export default function ProductManagement() {
     };
     fetchData();
   }, [toast, currentUser]);
+
+  const filteredProducts = products.filter(product =>
+    product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (product.sku || '').toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const onSubmit: SubmitHandler<ProductFormValues> = async (data) => {
     setIsSubmitting(true);
@@ -304,10 +310,21 @@ export default function ProductManagement() {
         </Dialog>
       </CardHeader>
       <CardContent>
-        {products.length === 0 && !isLoading ? (
+        <div className="mb-4">
+          <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                  placeholder="Search by product name or SKU..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-8 w-full md:w-1/3"
+              />
+          </div>
+        </div>
+        {filteredProducts.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             <PackageSearch size={48} className="mx-auto mb-2" />
-            <p>No products found. Add a new product to get started.</p>
+            <p>{products.length === 0 ? "No products found. Add a new product to get started." : "No products found matching your search."}</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -325,7 +342,7 @@ export default function ProductManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {products.map((product) => (
+              {filteredProducts.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell className="font-medium">{product.name}</TableCell>
                   <TableCell>{product.sku || '-'}</TableCell>
