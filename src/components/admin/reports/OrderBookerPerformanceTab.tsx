@@ -84,7 +84,8 @@ export default function OrderBookerPerformanceTab() {
   const performanceData = useMemo((): PerformanceData[] => {
     if (orders.length === 0 || products.length === 0) return [];
     
-    const dataByBooker = new Map<string, PerformanceData>();
+    // Step 1: Aggregate data per booker
+    const dataByBooker = new Map<string, Omit<PerformanceData, 'totalLoadInBoxes' | 'totalLoadInBoxesInteger' | 'totalLoadInPieces'>>();
 
     orders.forEach(order => {
         let bookerData = dataByBooker.get(order.orderBookerId);
@@ -94,9 +95,6 @@ export default function OrderBookerPerformanceTab() {
                 bookerName: order.orderBookerName || 'Unknown',
                 totalOrders: 0,
                 totalItemsBooked: 0,
-                totalLoadInBoxes: 0,
-                totalLoadInBoxesInteger: 0,
-                totalLoadInPieces: 0,
                 totalBillingAmount: 0,
                 productLoads: {}
             };
@@ -110,7 +108,7 @@ export default function OrderBookerPerformanceTab() {
             if (!product) return;
             
             const piecesPerBox = product.piecesPerBox || 1;
-            const totalPiecesForItem = (item.boxQuantity || 0) * piecesPerBox + (item.pieceQuantity || 0);
+            const totalPiecesForItem = (Number(item.boxQuantity) || 0) * piecesPerBox + (Number(item.pieceQuantity) || 0);
 
             bookerData.totalItemsBooked += totalPiecesForItem;
             
@@ -122,29 +120,33 @@ export default function OrderBookerPerformanceTab() {
 
         dataByBooker.set(order.orderBookerId, bookerData);
     });
-
-    const finalData: PerformanceData[] = [];
-    for (const bookerData of dataByBooker.values()) {
-        let grandTotalBoxes = 0;
-        let grandTotalRemainingPieces = 0;
+    
+    // Step 2: Calculate final load metrics from aggregated data
+    const finalData: PerformanceData[] = Array.from(dataByBooker.values()).map(bookerAgg => {
+        let totalLoadInBoxesInteger = 0;
+        let totalLoadInPieces = 0;
         let totalLoadDecimal = 0;
 
-        Object.entries(bookerData.productLoads).forEach(([productId, loadData]) => {
+        Object.entries(bookerAgg.productLoads).forEach(([productId, loadData]) => {
             const product = products.find(p => p.id === productId);
             if (product && product.piecesPerBox > 0) {
-                grandTotalBoxes += Math.floor(loadData.totalPieces / product.piecesPerBox);
-                grandTotalRemainingPieces += loadData.totalPieces % product.piecesPerBox;
-                totalLoadDecimal += loadData.totalPieces / product.piecesPerBox;
+                const piecesPerBox = product.piecesPerBox;
+                totalLoadInBoxesInteger += Math.floor(loadData.totalPieces / piecesPerBox);
+                totalLoadInPieces += loadData.totalPieces % piecesPerBox;
+                totalLoadDecimal += loadData.totalPieces / piecesPerBox;
             } else if (product) {
-                grandTotalRemainingPieces += loadData.totalPieces;
+                // Handle items that don't have a box concept
+                totalLoadInPieces += loadData.totalPieces;
             }
         });
 
-        bookerData.totalLoadInBoxesInteger = grandTotalBoxes;
-        bookerData.totalLoadInPieces = grandTotalRemainingPieces;
-        bookerData.totalLoadInBoxes = totalLoadDecimal;
-        finalData.push(bookerData);
-    }
+        return {
+            ...bookerAgg,
+            totalLoadInBoxes: totalLoadDecimal,
+            totalLoadInBoxesInteger,
+            totalLoadInPieces,
+        };
+    });
 
     return finalData.sort((a,b) => b.totalBillingAmount - a.totalBillingAmount);
   }, [orders, products]);
