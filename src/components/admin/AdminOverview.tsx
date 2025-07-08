@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag, UserSquare, UserCheck, HelpCircle } from 'lucide-react';
+import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag, UserSquare, UserCheck, HelpCircle, CreditCard, ArrowLeftRight, TrendingUp, FileText } from 'lucide-react';
 import { collection, getCountFromServer, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -12,6 +12,7 @@ import { useAuth } from '@/hooks/useAuth';
 interface OverviewStats {
   products: number;
   salesmen: number;
+  bookers: number;
   shops: number;
   stores: number;
   areas: number;
@@ -24,14 +25,18 @@ interface AdminOverviewProps {
   setActiveView: (view: string) => void;
 }
 
-const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: string; value: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; }) => (
+const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; }) => (
   <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer" onClick={onClick}>
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium">{title}</CardTitle>
       <Icon className="h-5 w-5 text-muted-foreground" />
     </CardHeader>
     <CardContent>
-      <div className="text-2xl font-bold">{value}</div>
+      {value !== undefined ? (
+        <div className="text-2xl font-bold">{value}</div>
+      ) : (
+         <div className="h-7" />
+      )}
       {description && <p className="text-xs text-muted-foreground">{description}</p>}
     </CardContent>
   </Card>
@@ -41,6 +46,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   const [stats, setStats] = useState<OverviewStats>({
     products: 0,
     salesmen: 0,
+    bookers: 0,
     shops: 0,
     stores: 0,
     areas: 0,
@@ -63,6 +69,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
     try {
       const productsSnapPromise = getCountFromServer(collection(db, "products"));
       const salesmenSnapPromise = getCountFromServer(collection(db, "salesmen"));
+      const bookersSnapPromise = getCountFromServer(query(collection(db, "users"), where("role", "==", "order booker")));
       const shopsSnapPromise = getCountFromServer(collection(db, "shops"));
       const storesSnapPromise = getDocs(collection(db, "stores"));
       const areasSnapPromise = getCountFromServer(collection(db, "areas"));
@@ -92,10 +99,10 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
       const ordersMonthSnapPromise = getDocs(ordersMonthQuery);
 
       const [
-        productsCount, salesmenCount, shopsCount, storesSnap, areasCount, 
+        productsCount, salesmenCount, bookersCount, shopsCount, storesSnap, areasCount, 
         assignmentsCount, pendingSignupsSnap, ordersTodaySnap, ordersMonthSnap
       ] = await Promise.all([
-        productsSnapPromise, salesmenSnapPromise, shopsSnapPromise, storesSnapPromise, areasSnapPromise,
+        productsSnapPromise, salesmenSnapPromise, bookersSnapPromise, shopsSnapPromise, storesSnapPromise, areasSnapPromise,
         assignmentsSnapPromise, pendingSignupsSnapPromise, ordersTodaySnapPromise, ordersMonthSnapPromise
       ]);
 
@@ -110,6 +117,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
       setStats({
         products: productsCount.data().count,
         salesmen: salesmenCount.data().count,
+        bookers: bookersCount.data().count,
         shops: shopsCount.data().count,
         stores: storesSnap.size,
         areas: areasCount.data().count,
@@ -158,12 +166,17 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
               <StatCard title="Total Salesmen" value={stats.salesmen} icon={UserSquare} description="Field staff for deliveries" onClick={() => setActiveView('salesmen')} />
+              <StatCard title="Total Order Bookers" value={stats.bookers} icon={UserCheck} description="Staff who take orders" onClick={() => setActiveView('bookers')} />
               <StatCard title="Managed Shops" value={stats.shops} icon={ShoppingCart} description="Shops receiving orders" onClick={() => setActiveView('shops')} />
               <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
               <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" onClick={() => setActiveView('areas')} />
-              <StatCard title="Today's Orders" value={stats.ordersToday} icon={ShoppingBag} description="Orders created today" onClick={() => setActiveView('orders')} />
-              <StatCard title="Sales This Month" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={DollarSign} description="Total sales value this month" onClick={() => setActiveView('reports')} />
-              <StatCard title="Total Assignments" value={stats.pendingAssignments} icon={Route} description="Overall route assignments" onClick={() => setActiveView('assignments')} />
+              <StatCard title="Daily Assignments" value={stats.pendingAssignments} icon={Route} description="Daily route assignments" onClick={() => setActiveView('assignments')} />
+              <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} description="Orders created today" onClick={() => setActiveView('orders')} />
+              <StatCard title="Payment Management" icon={CreditCard} description="Manage shop receivables and expenses" onClick={() => setActiveView('payments')} />
+              <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={FileText} description="Sales this month" onClick={() => setActiveView('reports')} />
+              <StatCard title="Returns Management" icon={ArrowLeftRight} description="Process product returns from the field" onClick={() => setActiveView('returns')} />
+              <StatCard title="Performance Reports" icon={TrendingUp} description="Analyze team performance and metrics" onClick={() => setActiveView('performance')} />
+              <StatCard title="Operating Manual" icon={HelpCircle} description="View the system usage guide" onClick={() => setActiveView('manual')} />
             </div>
           </>
         )}
