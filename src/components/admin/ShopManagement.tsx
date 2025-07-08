@@ -36,6 +36,7 @@ export default function ShopManagement() {
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormData);
   const { currentUser } = useAuth();
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -56,6 +57,14 @@ export default function ShopManagement() {
     };
     fetchData();
   }, [toast, currentUser]);
+
+  const filteredShops = shops.filter(shop =>
+    shop.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (shop.areaName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (shop.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (shop.contactPhone || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (shop.shopType || '').toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type } = e.target;
@@ -241,10 +250,21 @@ export default function ShopManagement() {
         </Dialog>
       </CardHeader>
       <CardContent>
-        {shops.length === 0 && !isLoading ? (
+        <div className="mb-4">
+          <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                  placeholder="Search by name, area, contact, type..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-8 w-full md:w-1/3"
+              />
+          </div>
+        </div>
+        {filteredShops.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No shops found. Add a new shop to get started.</p>
+            <p>{shops.length === 0 ? "No shops found. Add one to get started." : "No shops found matching your search."}</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -264,7 +284,7 @@ export default function ShopManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {shops.map((shop, index) => (
+              {filteredShops.map((shop, index) => (
                 <TableRow key={shop.id}>
                   <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{shop.name}</TableCell>
