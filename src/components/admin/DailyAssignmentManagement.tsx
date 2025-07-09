@@ -278,21 +278,12 @@ export default function DailyAssignmentManagement() {
       setReportData({ data: null, assignment });
       
       try {
-        // FIX: The original logic was sensitive to the client's timezone, causing inconsistencies.
-        // The new logic performs a timezone-agnostic comparison by creating a 24-hour window
-        // based on the assignment's UTC start date.
-        
-        // assignment.date is an ISO string like '2024-07-29T19:00:00.000Z' (start of day in creator's timezone)
         const assignmentDayStart = new Date(assignment.date);
-        
-        // The end of the day is exactly 24 hours after the start, creating a fixed window.
         const assignmentDayEnd = new Date(assignmentDayStart.getTime() + 24 * 60 * 60 * 1000);
 
         const relevantOrders = orders.filter(order => {
             const orderDate = new Date(order.date);
             const bookerMatch = assignment.assignedOrderBookerIds.includes(order.orderBookerId);
-            
-            // isWithinInterval compares the underlying UTC timestamps of the Date objects.
             const dateMatch = isWithinInterval(orderDate, { start: assignmentDayStart, end: assignmentDayEnd });
             
             return bookerMatch && dateMatch;
@@ -306,7 +297,7 @@ export default function DailyAssignmentManagement() {
         }
 
         const totals = relevantOrders.reduce((acc, order) => {
-            acc.totalAmount += order.totalAmount;
+            acc.totalAmount += order.totalAmount || 0;
             acc.amountPaid += order.amountPaid || 0;
             acc.outstanding += order.outstandingAmountForThisOrder || 0;
             if(order.returnedItems) {
@@ -419,7 +410,7 @@ export default function DailyAssignmentManagement() {
                 { content: order.orderBookerName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: order.shopName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: 'No items in this order', colSpan: 3 },
-                { content: `Rs. ${order.totalAmount.toFixed(2)}` },
+                { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}` },
                 { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
                 { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { textColor: [220, 38, 38] } },
                 { content: '', rowSpan: 1, styles: { valign: 'middle' } },
@@ -439,7 +430,7 @@ export default function DailyAssignmentManagement() {
                         { content: order.orderBookerName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: order.shopName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         ...orderDetailsRow,
-                        { content: `Rs. ${order.totalAmount.toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
+                        { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', textColor: [220, 38, 38] } },
                         { content: '', rowSpan: orderItemCount, styles: { valign: 'middle' } }, // Payment Received
@@ -452,26 +443,23 @@ export default function DailyAssignmentManagement() {
         }
     });
     
-    const foot = [
-        [
-            { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', textColor: [0,0,0] } },
-            { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0] } },
-            { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [0,0,0] } },
-            { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38] } },
-            '', // Payment Received
-            { content: '', colSpan: 2 },
-        ],
+    const grandTotalRow = [
+        { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
+        { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
+        { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
+        { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], fillColor: [243, 244, 246] } },
+        { content: '', styles: { fillColor: [243, 244, 246] } }, // Payment Received
+        { content: '', colSpan: 2, styles: { fillColor: [243, 244, 246] } },
     ];
+    body.push(grandTotalRow);
 
     (doc as any).autoTable({
         head: head,
         body: body,
-        foot: foot,
         startY: topMargin + 10,
         theme: 'grid',
         headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
         bodyStyles: { valign: 'middle', halign: 'center' },
-        footStyles: { fillColor: [243, 244, 246], textColor: [0,0,0], halign: 'center' },
         styles: { fontSize: 7, cellPadding: 1.5 },
         columnStyles: {
             0: { cellWidth: 8 }, // S.No
@@ -497,21 +485,21 @@ export default function DailyAssignmentManagement() {
     doc.text("Product-wise Summary", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
     finalY += 7;
 
+    const productSummaryBody = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]);
+    const productSummaryTotalRow = [
+        { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+    ];
+    productSummaryBody.push(productSummaryTotalRow);
+
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
-        body: dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]),
-        foot: [
-            [
-                { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 0, 0] } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold', textColor: [0, 0, 0] } },
-                { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold', textColor: [0, 0, 0] } },
-            ]
-        ],
+        body: productSummaryBody,
         startY: finalY,
         theme: 'striped',
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
-        footStyles: { fillColor: [243, 244, 246], fontStyle: 'bold', textColor: [0,0,0], halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
         }
@@ -803,7 +791,7 @@ export default function DailyAssignmentManagement() {
                                       <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.orderBookerName}</TableCell>
                                       <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.shopName}</TableCell>
                                       <TableCell colSpan={3} style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>No items in this order</TableCell>
-                                      <TableCell className="text-right font-semibold" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                      <TableCell className="text-right font-semibold" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
                                       <TableCell className="text-right" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                                       <TableCell className="text-right text-red-600" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                       <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}></TableCell>
@@ -843,7 +831,7 @@ export default function DailyAssignmentManagement() {
                                           <TableCell className="text-center" style={firstItemCellStyle}>{item.pieceQuantity || 0}</TableCell>
                                           {itemIndex === 0 && (
                                             <>
-                                              <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={mergedCellStyle}>Rs. {order.totalAmount.toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={mergedCellStyle}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} className="text-right" style={mergedCellStyle}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
