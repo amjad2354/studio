@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where, runTransaction, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { startOfDay } from 'date-fns';
+import { startOfDay, endOfDay } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import OrderBillView from '@/components/shared/OrderBillView';
 import jsPDF from 'jspdf';
@@ -78,11 +78,14 @@ export default function NewOrderView() {
     }
     setIsLoading(true);
     try {
-        const todayStr = startOfDay(new Date()).toISOString();
+        const todayStart = startOfDay(new Date());
+        const todayEnd = endOfDay(new Date());
+
         const assignmentQuery = query(
             collection(db, "assignments"),
             where("orderBookerId", "==", currentUser.uid),
-            where("date", "==", todayStr)
+            where("date", ">=", todayStart.toISOString()),
+            where("date", "<=", todayEnd.toISOString())
         );
         const assignmentSnap = await getDocs(assignmentQuery);
 
