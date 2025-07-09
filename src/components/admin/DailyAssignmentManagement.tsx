@@ -278,13 +278,23 @@ export default function DailyAssignmentManagement() {
       setReportData({ data: null, assignment });
       
       try {
-        const startDate = startOfDay(new Date(assignment.date));
-        const endDate = endOfDay(new Date(assignment.date));
+        // FIX: The original logic was sensitive to the client's timezone, causing inconsistencies.
+        // The new logic performs a timezone-agnostic comparison by creating a 24-hour window
+        // based on the assignment's UTC start date.
+        
+        // assignment.date is an ISO string like '2024-07-29T19:00:00.000Z' (start of day in creator's timezone)
+        const assignmentDayStart = new Date(assignment.date);
+        
+        // The end of the day is exactly 24 hours after the start, creating a fixed window.
+        const assignmentDayEnd = new Date(assignmentDayStart.getTime() + 24 * 60 * 60 * 1000);
 
         const relevantOrders = orders.filter(order => {
             const orderDate = new Date(order.date);
             const bookerMatch = assignment.assignedOrderBookerIds.includes(order.orderBookerId);
-            const dateMatch = isWithinInterval(orderDate, { start: startDate, end: endDate });
+            
+            // isWithinInterval compares the underlying UTC timestamps of the Date objects.
+            const dateMatch = isWithinInterval(orderDate, { start: assignmentDayStart, end: assignmentDayEnd });
+            
             return bookerMatch && dateMatch;
         });
 
