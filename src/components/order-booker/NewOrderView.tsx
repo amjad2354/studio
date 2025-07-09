@@ -97,7 +97,6 @@ export default function NewOrderView() {
             setAssignment(null);
             setAvailableShops([]);
             setAvailableProducts([]);
-            toast({ title: "No Assignment", description: "You do not have a duty assignment for today.", variant: "destructive" });
         } else {
             setAssignment(todaysAssignment);
             
@@ -358,6 +357,21 @@ export default function NewOrderView() {
     );
   }
 
+  if (availableShops.length === 0) {
+    return (
+        <Card className="shadow-lg border-orange-500 dark:border-orange-400">
+            <CardHeader>
+                <CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Shops Found in Area</CardTitle>
+                <CardDescription>
+                    There are no shops yet added in your assigned area: <strong>{assignment.areaName}</strong>. 
+                    <br/>
+                    Please go to "My Shops" to add one, or contact your administrator if shops should be available.
+                </CardDescription>
+            </CardHeader>
+        </Card>
+    );
+  }
+
   return (
     <>
     <form onSubmit={handleSubmit(onSubmit)}>
@@ -548,5 +562,3 @@ export default function NewOrderView() {
     </>
   );
 }
-
-    
