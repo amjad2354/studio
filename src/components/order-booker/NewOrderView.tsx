@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFo
 import OrderBillView from '@/components/shared/OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product must be selected."),
@@ -85,10 +86,9 @@ export default function NewOrderView() {
         const assignmentsSnap = await getDocs(assignmentQuery);
         const allAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
 
-        const todayStart = startOfDay(new Date());
-        const todayEnd = endOfDay(new Date());
-
         const todaysAssignment = allAssignments.find(a => {
+            const todayStart = startOfDay(new Date());
+            const todayEnd = endOfDay(new Date());
             const assignmentDate = new Date(a.date);
             return isWithinInterval(assignmentDate, { start: todayStart, end: todayEnd });
         });
@@ -105,7 +105,32 @@ export default function NewOrderView() {
                 getDocs(query(collection(db, "shops"), where("areaId", "==", todaysAssignment.areaId)))
             ]);
 
-            setAvailableProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
+            const fetchedProducts = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+
+            const customSort = (a: Product, b: Product) => {
+                const regex = /^(.*?)\s*(\d*\.?\d+)\s*(ml|l|g|kg|ltr)?\s*$/i;
+
+                const matchA = a.name.match(regex);
+                const matchB = b.name.match(regex);
+
+                if (matchA && matchB) {
+                    const nameA = matchA[1].trim();
+                    const nameB = matchB[1].trim();
+
+                    if (nameA.toLowerCase() === nameB.toLowerCase()) {
+                        const capacityA = parseFloat(matchA[2]);
+                        const capacityB = parseFloat(matchB[2]);
+                        return capacityA - capacityB;
+                    }
+                    return nameA.localeCompare(nameB);
+                }
+                
+                return a.name.localeCompare(b.name);
+            };
+
+            fetchedProducts.sort(customSort);
+            setAvailableProducts(fetchedProducts);
+
             setAvailableShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
         }
     } catch (error: any) {
@@ -431,11 +456,15 @@ export default function NewOrderView() {
                               <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
                                 <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
                                     <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
-                                    <SelectContent>{availableProducts.map(p=>{
-                                        const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                                        const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
-                                        return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes}b, {stockInPieces}p)</SelectItem>
-                                    })}</SelectContent>
+                                    <SelectContent>
+                                      <ScrollArea className="h-72 w-full pr-3">
+                                        {availableProducts.map(p=>{
+                                            const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
+                                            const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                                            return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes}b, {stockInPieces}p)</SelectItem>
+                                        })}
+                                      </ScrollArea>
+                                    </SelectContent>
                                 </Select>
                               )}/>
                             </TableCell>
