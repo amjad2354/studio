@@ -1,6 +1,5 @@
-
 "use client";
-import React from 'react';
+import React, { useState } from 'react';
 import NewOrderView from './NewOrderView';
 import MyShopsView from './MyShopsView';
 import MyOrdersView from './MyOrdersView';
@@ -13,17 +12,32 @@ interface OrderBookerDashboardProps {
 }
 
 export default function OrderBookerDashboard({ activeView, setActiveView }: OrderBookerDashboardProps) {
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+
+  const handleEditOrder = (orderId: string) => {
+    setEditingOrderId(orderId);
+    setActiveView('new-order');
+  };
+  
+  const handleOrderProcessed = () => {
+    setEditingOrderId(null); 
+    // After creating or updating, we can decide where to navigate.
+    // Navigating back to the orders list seems sensible.
+    setActiveView('my-orders');
+  }
 
   const renderActiveView = () => {
     switch (activeView) {
       case 'dashboard':
         return <OrderBookerOverview setActiveView={setActiveView} />;
       case 'new-order':
-        return <NewOrderView />;
+        // Pass the order ID to edit and a callback for when processing is done
+        return <NewOrderView orderIdToEdit={editingOrderId} onOrderProcessed={handleOrderProcessed} />;
       case 'my-shops':
         return <MyShopsView />;
       case 'my-orders':
-        return <MyOrdersView />;
+        // Pass the handler to initiate editing
+        return <MyOrdersView onEditOrder={handleEditOrder} />;
       case 'my-assignments':
         return <MyAssignmentsView />;
       default:

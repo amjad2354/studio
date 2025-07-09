@@ -1,10 +1,9 @@
-
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, Loader2, Download, CreditCard, BadgeDollarSign } from 'lucide-react';
+import { ShoppingBag, FileSearch, Printer, Loader2, Download, CreditCard, BadgeDollarSign, Edit } from 'lucide-react';
 import type { Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +15,11 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { useAuth } from '@/hooks/useAuth';
 
-export default function MyOrdersView() {
+interface MyOrdersViewProps {
+  onEditOrder: (orderId: string) => void;
+}
+
+export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -147,9 +150,12 @@ export default function MyOrdersView() {
                           {order.paymentType.replace('_', ' ')}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
                         <Button variant="outline" size="sm" onClick={() => handleViewBill(order)}>
                           <Printer className="mr-2 h-4 w-4" /> View Bill
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => onEditOrder(order.id)}>
+                          <Edit className="mr-2 h-4 w-4" /> Edit
                         </Button>
                       </TableCell>
                     </TableRow>
