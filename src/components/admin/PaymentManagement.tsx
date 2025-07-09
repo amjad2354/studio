@@ -154,11 +154,11 @@ export default function PaymentManagement() {
     
     const manualPaymentsToday = payments.filter(p => isWithinInterval(new Date(p.date), { start: todayStart, end: todayEnd }));
     const ordersToday = orders.filter(o => isWithinInterval(new Date(o.date), { start: todayStart, end: todayEnd }));
-    const totalCashIn = manualPaymentsToday.reduce((acc, p) => acc + p.amount, 0) + ordersToday.reduce((acc, o) => acc + (o.amountPaid || 0), 0);
+    const totalCashIn = manualPaymentsToday.reduce((acc, p) => acc + (p.amount || 0), 0) + ordersToday.reduce((acc, o) => acc + (o.amountPaid || 0), 0);
 
     const vouchersToday = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }));
-    const companyPaymentsToday = vouchersToday.filter(v => v.type === 'Company Payment').reduce((acc, v) => acc + v.amount, 0);
-    const otherExpensesToday = vouchersToday.filter(v => v.type === 'Other Expense').reduce((acc, v) => acc + v.amount, 0);
+    const companyPaymentsToday = vouchersToday.filter(v => v.type === 'Company Payment').reduce((acc, v) => acc + (v.amount || 0), 0);
+    const otherExpensesToday = vouchersToday.filter(v => v.type === 'Other Expense').reduce((acc, v) => acc + (v.amount || 0), 0);
     const totalCashOut = companyPaymentsToday + otherExpensesToday;
     
     return {
@@ -181,7 +181,7 @@ export default function PaymentManagement() {
             new Date(v.date).toLocaleString(),
             v.type,
             v.details,
-            v.amount.toFixed(2)
+            (v.amount || 0).toFixed(2)
         ]),
         startY: 32,
         headStyles: { ...getHeadStyles(), halign: 'center' },
@@ -202,7 +202,7 @@ export default function PaymentManagement() {
             new Date(o.date).toLocaleString(),
             o.shopName,
             o.orderId,
-            o.totalAmount.toFixed(2),
+            (o.totalAmount || 0).toFixed(2),
             (o.amountPaid || 0).toFixed(2)
         ]),
         startY: 32,
@@ -225,7 +225,7 @@ export default function PaymentManagement() {
             p.shopName,
             p.paymentMethod,
             p.recordedByName,
-            p.amount.toFixed(2)
+            (p.amount || 0).toFixed(2)
         ]),
         startY: 32,
         headStyles: { ...getHeadStyles(), halign: 'center' },
@@ -251,7 +251,7 @@ export default function PaymentManagement() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
             <CardHeader><CardTitle className="text-xl font-headline">Shop Receivables</CardTitle><CardDescription>Record payments from shops against their balances.</CardDescription><div className="relative pt-4"><Search className="absolute left-2.5 top-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search for a shop..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 w-full" /></div></CardHeader>
-            <CardContent><Table><TableHeader><TableRow><TableHead>Shop Name</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredShops.map(shop => (<TableRow key={shop.id}><TableCell className="font-medium">{shop.name}</TableCell><TableCell className="text-right font-semibold text-red-600">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell><TableCell className="text-right"><Button onClick={() => handleOpenPaymentDialog(shop)} size="sm"><CreditCard className="mr-2 h-4 w-4" /> Record</Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
+            <CardContent><Table><TableHeader><TableRow><TableHead>Shop Name</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredShops.map(shop => (<TableRow key={shop.id}><TableCell className="font-medium">{shop.name}</TableCell><TableCell className="text-right font-semibold text-red-600">Rs. {(shop.outstandingAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right"><Button onClick={() => handleOpenPaymentDialog(shop)} size="sm"><CreditCard className="mr-2 h-4 w-4" /> Record</Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
         </Card>
          <Card>
             <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
@@ -272,7 +272,7 @@ export default function PaymentManagement() {
         <CardContent>
           <Table>
             <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.details}</TableCell><TableCell className="text-right font-medium">Rs. {v.amount.toFixed(2)}</TableCell></TableRow>))}</TableBody>
+            <TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.details}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>
         </CardContent>
       </Card>
@@ -290,7 +290,7 @@ export default function PaymentManagement() {
         <CardContent>
           <Table>
             <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
-            <TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.shopName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
+            <TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.shopName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>
         </CardContent>
       </Card>
@@ -308,7 +308,7 @@ export default function PaymentManagement() {
         <CardContent>
           <Table>
             <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.shopName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {p.amount.toFixed(2)}</TableCell></TableRow>))}</TableBody>
+            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.shopName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>
         </CardContent>
       </Card>
