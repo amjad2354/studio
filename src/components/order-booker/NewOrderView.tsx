@@ -22,9 +22,6 @@ import OrderBillView from '@/components/shared/OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { cn } from '@/lib/utils';
 
 
 const orderItemSchema = z.object({
@@ -51,7 +48,6 @@ type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 export default function NewOrderView() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const isMobile = useIsMobile();
   
   const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
   const [availableShops, setAvailableShops] = useState<Shop[]>([]);
@@ -62,9 +58,9 @@ export default function NewOrderView() {
   
   const [newlyCreatedOrder, setNewlyCreatedOrder] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
-
-  const [openSheetForIndex, setOpenSheetForIndex] = useState<number | null>(null);
-  const [sheetSearchTerm, setSheetSearchTerm] = useState('');
+  
+  const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
+  const [productSearchTerm, setProductSearchTerm] = useState('');
 
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
@@ -214,33 +210,17 @@ export default function NewOrderView() {
       setValue('amountPaid', summary.totalAmount > 0 ? summary.totalAmount : 0, { shouldValidate: true });
     }
   }, [watchedFormValues.paymentType, summary.totalAmount, setValue]);
-
   
-  const handleAddProduct = () => {
-      if (availableProducts.length === 0) {
-        toast({ title: "No Products Available", description: "No products found for your assigned store.", variant: "destructive"});
-        return;
-      };
-      append({
-          productId: "",
-          productName: "",
-          boxQuantity: 0,
-          pieceQuantity: 0,
-          discountType: 'none',
-          discountValue: 0,
-      });
-  }
-
-  const handleProductChange = (index: number, productId: string) => {
-    const product = availableProducts.find(p => p.id === productId);
-    if (product) {
-        setValue(`items.${index}.productName`, product.name);
-        setValue(`items.${index}.productId`, productId, { shouldValidate: true });
-        setValue(`items.${index}.boxQuantity`, 0);
-        setValue(`items.${index}.pieceQuantity`, 0);
-        setValue(`items.${index}.discountType`, 'none');
-        setValue(`items.${index}.discountValue`, 0);
-    }
+  const handleSelectAndAppend = (product: Product) => {
+    append({
+        productId: product.id,
+        productName: product.name,
+        boxQuantity: 1, // Default to 1 box
+        pieceQuantity: 0,
+        discountType: 'none',
+        discountValue: 0,
+    });
+    setIsProductSelectorOpen(false);
   };
   
   const onSubmit = async (data: NewOrderFormValues) => {
@@ -344,9 +324,13 @@ export default function NewOrderView() {
     const input = document.getElementById(`bill-${newlyCreatedOrder.id}`);
     if (input) {
       const elementsToHide = input.querySelectorAll('.no-print');
-      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+      elementsToHide.forEach(el => {
+        (el as HTMLElement).style.display = 'none';
+      });
       html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+        elementsToHide.forEach(el => {
+          (el as HTMLElement).style.display = '';
+        });
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('p', 'mm', 'a4');
         const pdfWidth = pdf.internal.pageSize.getWidth();
@@ -374,6 +358,11 @@ export default function NewOrderView() {
       });
     }
   };
+
+  const filteredModalProducts = useMemo(() => 
+    availableProducts.filter(p => 
+        p.name.toLowerCase().includes(productSearchTerm.toLowerCase())
+    ), [availableProducts, productSearchTerm]);
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading assignment...</p></div>;
@@ -439,7 +428,7 @@ export default function NewOrderView() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center justify-between">
                     Order Items
-                    <Button type="button" size="sm" onClick={handleAddProduct}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button>
+                    <Button type="button" size="sm" onClick={() => { setProductSearchTerm(''); setIsProductSelectorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button>
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -460,102 +449,8 @@ export default function NewOrderView() {
                       ) : (
                         fields.map((field, index) => (
                           <TableRow key={field.id} className="align-top">
-                            <TableCell>
-                                {isMobile ? (
-                                    <Controller
-                                        name={`items.${index}.productId`}
-                                        control={control}
-                                        render={({ field }) => {
-                                            const selectedProduct = availableProducts.find(p => p.id === field.value);
-                                            const filteredProducts = availableProducts.filter(p => 
-                                                p.name.toLowerCase().includes(sheetSearchTerm.toLowerCase())
-                                            );
-                                            return (
-                                                <>
-                                                    <div className="font-medium mb-2 truncate h-6">{selectedProduct?.name || "Select a product"}</div>
-                                                    <Sheet
-                                                        open={openSheetForIndex === index}
-                                                        onOpenChange={(isOpen) => {
-                                                            if (isOpen) {
-                                                                setOpenSheetForIndex(index);
-                                                                setSheetSearchTerm('');
-                                                            } else {
-                                                                setOpenSheetForIndex(null);
-                                                            }
-                                                        }}
-                                                    >
-                                                        <SheetTrigger asChild>
-                                                            <Button variant="outline" size="sm">
-                                                                <PackageSearch className="mr-2 h-4 w-4" />
-                                                                {selectedProduct ? 'Change' : 'Select'}
-                                                            </Button>
-                                                        </SheetTrigger>
-                                                        <SheetContent side="bottom" className="h-[90vh] flex flex-col p-0">
-                                                            <SheetHeader className="p-4 border-b">
-                                                                <SheetTitle>Select a Product</SheetTitle>
-                                                            </SheetHeader>
-                                                            <div className="p-4 border-b">
-                                                                <Input
-                                                                    placeholder="Search products..."
-                                                                    value={sheetSearchTerm}
-                                                                    onChange={(e) => setSheetSearchTerm(e.target.value)}
-                                                                />
-                                                            </div>
-                                                            <ScrollArea className="flex-1">
-                                                                <div className="p-4 space-y-1">
-                                                                    {filteredProducts.map(p => {
-                                                                        const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                                                                        const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
-                                                                        return (
-                                                                            <Button
-                                                                                key={p.id}
-                                                                                variant={field.value === p.id ? "default" : "outline"}
-                                                                                className="w-full justify-between h-auto min-h-[4rem] py-2 text-left flex items-center"
-                                                                                onClick={() => {
-                                                                                    handleProductChange(index, p.id);
-                                                                                    field.onChange(p.id);
-                                                                                    setOpenSheetForIndex(null);
-                                                                                }}
-                                                                            >
-                                                                                <div className="flex-1 flex flex-col pr-2">
-                                                                                    <span className={cn(
-                                                                                        "whitespace-normal",
-                                                                                        field.value === p.id && "font-bold"
-                                                                                    )}>{p.name}</span>
-                                                                                    <span className="text-xs text-muted-foreground">
-                                                                                        Rs. {p.pricePerPiece} / Rs. {p.pricePerBox}
-                                                                                    </span>
-                                                                                </div>
-                                                                                <span className="text-sm font-semibold whitespace-nowrap">
-                                                                                    {stockInBoxes}b, {stockInPieces}p
-                                                                                </span>
-                                                                            </Button>
-                                                                        );
-                                                                    })}
-                                                                </div>
-                                                            </ScrollArea>
-                                                        </SheetContent>
-                                                    </Sheet>
-                                                </>
-                                            );
-                                        }}
-                                    />
-                                ) : (
-                                    <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
-                                        <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
-                                            <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
-                                            <SelectContent>
-                                            <ScrollArea className="h-72 w-full pr-3">
-                                                {availableProducts.map(p=>{
-                                                    const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                                                    const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
-                                                    return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes}b, {stockInPieces}p)</SelectItem>
-                                                })}
-                                            </ScrollArea>
-                                            </SelectContent>
-                                        </Select>
-                                    )}/>
-                                )}
+                            <TableCell className="font-medium">
+                                {watchedFormValues.items[index]?.productName}
                                 {errors.items?.[index]?.productId && (
                                     <p className="text-sm text-destructive mt-1">{errors.items[index]?.productId?.message}</p>
                                 )}
@@ -660,6 +555,53 @@ export default function NewOrderView() {
         </CardFooter>
       </Card>
     </form>
+    
+    <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Select a Product</DialogTitle>
+        </DialogHeader>
+        <div className="p-4 border-b border-t">
+          <Input 
+            placeholder="Search products..."
+            value={productSearchTerm}
+            onChange={(e) => setProductSearchTerm(e.target.value)}
+          />
+        </div>
+        <ScrollArea className="h-[60vh]">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product Name</TableHead>
+                <TableHead>Stock (Box/Piece)</TableHead>
+                <TableHead className="text-right">Price</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredModalProducts.map(p => {
+                const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
+                const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                const isOutOfStock = p.currentStock <= 0;
+                return (
+                  <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}>
+                    <TableCell className="font-medium">{p.name}</TableCell>
+                    <TableCell>{stockInBoxes}b, {stockInPieces}p</TableCell>
+                    <TableCell className="text-right">Rs. {p.pricePerBox} / {p.pricePerPiece}</TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>
+                        Select
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+
 
     <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
         <DialogContent className="max-w-3xl">
@@ -683,3 +625,4 @@ export default function NewOrderView() {
     </>
   );
 }
+
