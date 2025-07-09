@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where, runTransaction, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { startOfDay, endOfDay } from 'date-fns';
+import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import OrderBillView from '@/components/shared/OrderBillView';
 import jsPDF from 'jspdf';
@@ -78,25 +78,32 @@ export default function NewOrderView() {
     }
     setIsLoading(true);
     try {
-        const todayStart = startOfDay(new Date());
-
         const assignmentQuery = query(
             collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid),
-            where("date", "==", todayStart.toISOString())
+            where("orderBookerId", "==", currentUser.uid)
         );
-        const assignmentSnap = await getDocs(assignmentQuery);
+        const assignmentsSnap = await getDocs(assignmentQuery);
+        const allAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
 
-        if (assignmentSnap.empty) {
+        const todayStart = startOfDay(new Date());
+        const todayEnd = endOfDay(new Date());
+
+        const todaysAssignment = allAssignments.find(a => {
+            const assignmentDate = new Date(a.date);
+            return isWithinInterval(assignmentDate, { start: todayStart, end: todayEnd });
+        });
+
+        if (!todaysAssignment) {
             setAssignment(null);
+            setAvailableShops([]);
+            setAvailableProducts([]);
             toast({ title: "No Assignment", description: "You do not have a duty assignment for today.", variant: "destructive" });
         } else {
-            const currentAssignment = { id: assignmentSnap.docs[0].id, ...assignmentSnap.docs[0].data() } as DailyAssignment;
-            setAssignment(currentAssignment);
+            setAssignment(todaysAssignment);
             
             const [productsSnap, shopsSnap] = await Promise.all([
-                getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentAssignment.storeId))),
-                getDocs(query(collection(db, "shops"), where("areaId", "==", currentAssignment.areaId)))
+                getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId))),
+                getDocs(query(collection(db, "shops"), where("areaId", "==", todaysAssignment.areaId)))
             ]);
 
             setAvailableProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
