@@ -79,13 +79,11 @@ export default function NewOrderView() {
     setIsLoading(true);
     try {
         const todayStart = startOfDay(new Date());
-        const todayEnd = endOfDay(new Date());
 
         const assignmentQuery = query(
             collection(db, "assignments"),
             where("orderBookerId", "==", currentUser.uid),
-            where("date", ">=", todayStart.toISOString()),
-            where("date", "<=", todayEnd.toISOString())
+            where("date", "==", todayStart.toISOString())
         );
         const assignmentSnap = await getDocs(assignmentQuery);
 
@@ -502,7 +500,7 @@ export default function NewOrderView() {
                                             <SelectItem value="full_payment">Full Payment</SelectItem>
                                         </SelectContent>
                                     </Select>
-                                )} />
+                                )}/>
                                 <Controller name="amountPaid" control={control} render={({field}) => (
                                     <Input type="number" placeholder="Amount Paid" {...field} disabled={watchedFormValues.paymentType === 'full_payment'}/>
                                 )} />
@@ -543,3 +541,5 @@ export default function NewOrderView() {
     </>
   );
 }
+
+    
