@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DollarSign, TrendingUp, TrendingDown, Loader2, Download } from 'lucide-react';
-import type { Order, Shop } from '@/types';
+import { DollarSign, TrendingUp, Loader2, Download } from 'lucide-react';
+import type { Order } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -21,8 +21,7 @@ interface PaymentReportTabProps {
 
 interface PaymentSummary {
   totalPaidFromOrders: number;
-  totalShopOutstanding: number;
-  paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }>;
+  paymentsByShop: Record<string, { paidFromOrders: number }>;
 }
 
 export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
@@ -41,45 +40,21 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
         const ordersQuery = query(collection(db, "orders"), where("storeId", "==", storeId));
         const ordersSnapshot = await getDocs(ordersQuery);
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
-
-        const shopIds = [...new Set(fetchedOrders.map(o => o.shopId))];
-        let fetchedShops: Shop[] = [];
-        
-        if (shopIds.length > 0) {
-            const chunkSize = 30;
-            for (let i = 0; i < shopIds.length; i += chunkSize) {
-                const chunk = shopIds.slice(i, i + chunkSize);
-                if (chunk.length > 0) {
-                    const shopsQuery = query(collection(db, "shops"), where('__name__', 'in', chunk));
-                    const shopsSnapshot = await getDocs(shopsQuery);
-                    fetchedShops.push(...shopsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
-                }
-            }
-        }
         
         let totalPaid = 0;
-        let totalOutstandingOverall = 0;
-        const paymentsByShop: Record<string, { paidFromOrders: number, currentOutstanding: number }> = {};
+        const paymentsByShop: Record<string, { paidFromOrders: number }> = {};
 
         fetchedOrders.forEach(order => {
           totalPaid += order.amountPaid || 0;
-        });
-
-        fetchedShops.forEach(shop => {
-            totalOutstandingOverall += shop.outstandingAmount;
-            const shopName = shop.name || shop.id || 'Unknown Shop';
+          const shopName = order.shopName || order.shopId || 'Unknown Shop';
             
-            const ordersForShop = fetchedOrders.filter(d => d.shopId === shop.id);
-            const paidForShop = ordersForShop.reduce((sum, d) => sum + (d.amountPaid || 0), 0);
-
-            if (!paymentsByShop[shopName]) {
-                paymentsByShop[shopName] = { paidFromOrders: 0, currentOutstanding: 0 };
-            }
-            paymentsByShop[shopName].currentOutstanding = shop.outstandingAmount;
-            paymentsByShop[shopName].paidFromOrders = paidForShop;
+          if (!paymentsByShop[shopName]) {
+              paymentsByShop[shopName] = { paidFromOrders: 0 };
+          }
+          paymentsByShop[shopName].paidFromOrders += order.amountPaid || 0;
         });
         
-        setSummary({ totalPaidFromOrders: totalPaid, totalShopOutstanding: totalOutstandingOverall, paymentsByShop });
+        setSummary({ totalPaidFromOrders: totalPaid, paymentsByShop });
 
       } catch (error) {
         console.error("Error fetching payment data:", error);
@@ -93,29 +68,27 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
   const filteredPaymentsByShop = useMemo(() => {
     if (!summary) return [];
     return Object.entries(summary.paymentsByShop)
-      .filter(([shopName]) => shopName.toLowerCase().includes(searchTerm.toLowerCase()))
-      .sort(([, a], [, b]) => b.currentOutstanding - a.currentOutstanding);
+      .filter(([shopName, data]) => shopName.toLowerCase().includes(searchTerm.toLowerCase()) && data.paidFromOrders > 0)
+      .sort(([, dataA], [, dataB]) => dataB.paidFromOrders - dataA.paidFromOrders);
   }, [summary, searchTerm]);
   
   const handleDownloadPdf = () => {
     if (!summary) return;
     const doc = new jsPDF('p', 'mm', 'a4');
-    addReportHeader(doc, 'Payment & Receivables Summary');
+    addReportHeader(doc, 'Payments Received from Orders');
     
     const summaryText = [
         `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,
-        `Total Outstanding Balance: Rs. ${summary.totalShopOutstanding.toFixed(2)}`
     ];
     doc.setFontSize(10);
     doc.text(summaryText, 14, 40);
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Shop Name', 'Total Paid (from orders)', 'Current Outstanding Balance']],
+        head: [['S.No.', 'Shop Name', 'Total Paid (from orders)']],
         body: filteredPaymentsByShop.map(([shopName, data], i) => [
             i + 1,
             shopName,
             `Rs. ${data.paidFromOrders.toFixed(2)}`,
-            `Rs. ${data.currentOutstanding.toFixed(2)}`
         ]),
         startY: 50,
         headStyles: { ...getHeadStyles(), halign: 'center' },
@@ -127,7 +100,7 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
     });
 
     addReportFooter(doc);
-    doc.save('Payment_Receivables_Report.pdf');
+    doc.save('Order_Payments_Report.pdf');
   };
 
   if (isLoading || !summary) {
@@ -140,9 +113,9 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
         <div className="flex justify-between items-start no-print">
             <div>
                 <CardTitle className="text-xl font-headline flex items-center">
-                <DollarSign className="mr-2 h-5 w-5 text-primary" /> Payment & Receivables Summary
+                <DollarSign className="mr-2 h-5 w-5 text-primary" /> Payments from Orders
                 </CardTitle>
-                <CardDescription>Overview of payments and outstanding amounts for the selected store.</CardDescription>
+                <CardDescription>Overview of payments collected at the time of order creation.</CardDescription>
             </div>
              <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline" disabled={filteredPaymentsByShop.length === 0}>
                 <Download className="mr-2 h-4 w-4" /> Download PDF
@@ -167,20 +140,12 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
                     <p className="text-3xl font-bold text-green-600">Rs. {summary.totalPaidFromOrders.toFixed(2)}</p>
                 </CardContent>
             </Card>
-            <Card className="bg-muted/30">
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-red-500 mr-2"/>Total Outstanding</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-3xl font-bold text-red-600">Rs. {summary.totalShopOutstanding.toFixed(2)}</p>
-                </CardContent>
-            </Card>
         </div>
 
         <div>
-            <h3 className="text-lg font-semibold mb-2">Receivables by Shop</h3>
+            <h3 className="text-lg font-semibold mb-2">Payments by Shop</h3>
              {filteredPaymentsByShop.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">No shop data found for this store.</p>
+                <p className="text-muted-foreground text-center py-4">No payments from orders found for this store.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>
@@ -188,15 +153,13 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
                     <TableRow>
                         <TableHead>Shop Name</TableHead>
                         <TableHead className="text-right">Total Paid (from orders)</TableHead>
-                        <TableHead className="text-right">Current Outstanding Balance</TableHead>
                     </TableRow>
                     </TableHeader>
                     <TableBody>
                     {filteredPaymentsByShop.map(([shopName, data]) => (
                         <TableRow key={shopName}>
                         <TableCell className="font-medium">{shopName}</TableCell>
-                        <TableCell className="text-right">Rs. {data.paidFromOrders.toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-semibold text-red-600">Rs. {data.currentOutstanding.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-semibold text-green-600">Rs. {data.paidFromOrders.toFixed(2)}</TableCell>
                         </TableRow>
                     ))}
                     </TableBody>
