@@ -22,6 +22,9 @@ import OrderBillView from '@/components/shared/OrderBillView';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+
 
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product must be selected."),
@@ -47,6 +50,7 @@ type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 export default function NewOrderView() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
+  const isMobile = useIsMobile();
   
   const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
   const [availableShops, setAvailableShops] = useState<Shop[]>([]);
@@ -57,6 +61,9 @@ export default function NewOrderView() {
   
   const [newlyCreatedOrder, setNewlyCreatedOrder] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+
+  const [openSheetForIndex, setOpenSheetForIndex] = useState<number | null>(null);
+  const [sheetSearchTerm, setSheetSearchTerm] = useState('');
 
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
@@ -453,20 +460,90 @@ export default function NewOrderView() {
                         fields.map((field, index) => (
                           <TableRow key={field.id} className="align-top">
                             <TableCell>
-                              <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
-                                <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
-                                    <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
-                                    <SelectContent>
-                                      <ScrollArea className="h-72 w-full pr-3">
-                                        {availableProducts.map(p=>{
-                                            const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                                            const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
-                                            return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes}b, {stockInPieces}p)</SelectItem>
-                                        })}
-                                      </ScrollArea>
-                                    </SelectContent>
-                                </Select>
-                              )}/>
+                                {isMobile ? (
+                                    <Controller
+                                    name={`items.${index}.productId`}
+                                    control={control}
+                                    render={({ field }) => {
+                                        const selectedProduct = availableProducts.find(p => p.id === field.value);
+                                        const filteredProducts = availableProducts.filter(p => 
+                                          p.name.toLowerCase().includes(sheetSearchTerm.toLowerCase())
+                                        );
+
+                                        return (
+                                        <Sheet
+                                            open={openSheetForIndex === index}
+                                            onOpenChange={(isOpen) => {
+                                            if (isOpen) {
+                                                setOpenSheetForIndex(index);
+                                                setSheetSearchTerm('');
+                                            } else {
+                                                setOpenSheetForIndex(null);
+                                            }
+                                            }}
+                                        >
+                                            <SheetTrigger asChild>
+                                            <Button variant="outline" className="w-full justify-start text-left truncate">
+                                                {selectedProduct ? selectedProduct.name : "Select..."}
+                                            </Button>
+                                            </SheetTrigger>
+                                            <SheetContent side="bottom" className="h-[90vh] flex flex-col p-0">
+                                            <SheetHeader className="p-4 border-b">
+                                                <SheetTitle>Select a Product</SheetTitle>
+                                            </SheetHeader>
+                                            <div className="p-4 border-b">
+                                                <Input
+                                                placeholder="Search products..."
+                                                value={sheetSearchTerm}
+                                                onChange={(e) => setSheetSearchTerm(e.target.value)}
+                                                />
+                                            </div>
+                                            <ScrollArea className="flex-1">
+                                                <div className="p-4 space-y-1">
+                                                {filteredProducts.map(p => {
+                                                    const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
+                                                    const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                                                    return (
+                                                    <Button
+                                                        key={p.id}
+                                                        variant={field.value === p.id ? "default" : "outline"}
+                                                        className="w-full justify-between h-auto py-3 text-left"
+                                                        onClick={() => {
+                                                        handleProductChange(index, p.id);
+                                                        setOpenSheetForIndex(null);
+                                                        }}
+                                                    >
+                                                        <div className="flex flex-col">
+                                                            <span>{p.name}</span>
+                                                            <span className="text-xs text-muted-foreground">Rs. {p.pricePerPiece} / Rs. {p.pricePerBox}</span>
+                                                        </div>
+                                                        <span className="text-sm font-semibold">{stockInBoxes}b, {stockInPieces}p</span>
+                                                    </Button>
+                                                    );
+                                                })}
+                                                </div>
+                                            </ScrollArea>
+                                            </SheetContent>
+                                        </Sheet>
+                                        );
+                                    }}
+                                    />
+                                ) : (
+                                    <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
+                                        <Select value={field.value} onValueChange={(v) => handleProductChange(index, v)}>
+                                            <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
+                                            <SelectContent>
+                                            <ScrollArea className="h-72 w-full pr-3">
+                                                {availableProducts.map(p=>{
+                                                    const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
+                                                    const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                                                    return <SelectItem key={p.id} value={p.id}>{p.name} ({stockInBoxes}b, {stockInPieces}p)</SelectItem>
+                                                })}
+                                            </ScrollArea>
+                                            </SelectContent>
+                                        </Select>
+                                    )}/>
+                                )}
                             </TableCell>
                             <TableCell>
                                 <div className="flex items-center justify-center space-x-1">
