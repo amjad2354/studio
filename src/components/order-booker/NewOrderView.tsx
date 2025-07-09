@@ -24,6 +24,7 @@ import html2canvas from 'html2canvas';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 
 
 const orderItemSchema = z.object({
@@ -507,17 +508,24 @@ export default function NewOrderView() {
                                                     <Button
                                                         key={p.id}
                                                         variant={field.value === p.id ? "default" : "outline"}
-                                                        className="w-full justify-between h-auto py-3 text-left"
+                                                        className="w-full justify-between h-auto min-h-[4rem] py-2 text-left flex items-center"
                                                         onClick={() => {
-                                                        handleProductChange(index, p.id);
-                                                        setOpenSheetForIndex(null);
+                                                            handleProductChange(index, p.id);
+                                                            setOpenSheetForIndex(null);
                                                         }}
                                                     >
-                                                        <div className="flex flex-col">
-                                                            <span>{p.name}</span>
-                                                            <span className="text-xs text-muted-foreground">Rs. {p.pricePerPiece} / Rs. {p.pricePerBox}</span>
+                                                        <div className="flex-1 flex flex-col pr-2">
+                                                            <span className={cn(
+                                                                "whitespace-normal",
+                                                                field.value === p.id && "font-bold"
+                                                            )}>{p.name}</span>
+                                                            <span className="text-xs text-muted-foreground">
+                                                                Rs. {p.pricePerPiece} / Rs. {p.pricePerBox}
+                                                            </span>
                                                         </div>
-                                                        <span className="text-sm font-semibold">{stockInBoxes}b, {stockInPieces}p</span>
+                                                        <span className="text-sm font-semibold whitespace-nowrap">
+                                                            {stockInBoxes}b, {stockInPieces}p
+                                                        </span>
                                                     </Button>
                                                     );
                                                 })}
