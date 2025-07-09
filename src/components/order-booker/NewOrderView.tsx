@@ -463,78 +463,82 @@ export default function NewOrderView() {
                             <TableCell>
                                 {isMobile ? (
                                     <Controller
-                                    name={`items.${index}.productId`}
-                                    control={control}
-                                    render={({ field }) => {
-                                        const selectedProduct = availableProducts.find(p => p.id === field.value);
-                                        const filteredProducts = availableProducts.filter(p => 
-                                          p.name.toLowerCase().includes(sheetSearchTerm.toLowerCase())
-                                        );
-
-                                        return (
-                                        <Sheet
-                                            open={openSheetForIndex === index}
-                                            onOpenChange={(isOpen) => {
-                                            if (isOpen) {
-                                                setOpenSheetForIndex(index);
-                                                setSheetSearchTerm('');
-                                            } else {
-                                                setOpenSheetForIndex(null);
-                                            }
-                                            }}
-                                        >
-                                            <SheetTrigger asChild>
-                                            <Button variant="outline" className="w-full justify-start text-left truncate">
-                                                {selectedProduct ? selectedProduct.name : "Select..."}
-                                            </Button>
-                                            </SheetTrigger>
-                                            <SheetContent side="bottom" className="h-[90vh] flex flex-col p-0">
-                                            <SheetHeader className="p-4 border-b">
-                                                <SheetTitle>Select a Product</SheetTitle>
-                                            </SheetHeader>
-                                            <div className="p-4 border-b">
-                                                <Input
-                                                placeholder="Search products..."
-                                                value={sheetSearchTerm}
-                                                onChange={(e) => setSheetSearchTerm(e.target.value)}
-                                                />
-                                            </div>
-                                            <ScrollArea className="flex-1">
-                                                <div className="p-4 space-y-1">
-                                                {filteredProducts.map(p => {
-                                                    const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                                                    const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
-                                                    return (
-                                                    <Button
-                                                        key={p.id}
-                                                        variant={field.value === p.id ? "default" : "outline"}
-                                                        className="w-full justify-between h-auto min-h-[4rem] py-2 text-left flex items-center"
-                                                        onClick={() => {
-                                                            handleProductChange(index, p.id);
-                                                            setOpenSheetForIndex(null);
+                                        name={`items.${index}.productId`}
+                                        control={control}
+                                        render={({ field }) => {
+                                            const selectedProduct = availableProducts.find(p => p.id === field.value);
+                                            const filteredProducts = availableProducts.filter(p => 
+                                                p.name.toLowerCase().includes(sheetSearchTerm.toLowerCase())
+                                            );
+                                            return (
+                                                <>
+                                                    <div className="font-medium mb-2 truncate h-6">{selectedProduct?.name || "Select a product"}</div>
+                                                    <Sheet
+                                                        open={openSheetForIndex === index}
+                                                        onOpenChange={(isOpen) => {
+                                                            if (isOpen) {
+                                                                setOpenSheetForIndex(index);
+                                                                setSheetSearchTerm('');
+                                                            } else {
+                                                                setOpenSheetForIndex(null);
+                                                            }
                                                         }}
                                                     >
-                                                        <div className="flex-1 flex flex-col pr-2">
-                                                            <span className={cn(
-                                                                "whitespace-normal",
-                                                                field.value === p.id && "font-bold"
-                                                            )}>{p.name}</span>
-                                                            <span className="text-xs text-muted-foreground">
-                                                                Rs. {p.pricePerPiece} / Rs. {p.pricePerBox}
-                                                            </span>
-                                                        </div>
-                                                        <span className="text-sm font-semibold whitespace-nowrap">
-                                                            {stockInBoxes}b, {stockInPieces}p
-                                                        </span>
-                                                    </Button>
-                                                    );
-                                                })}
-                                                </div>
-                                            </ScrollArea>
-                                            </SheetContent>
-                                        </Sheet>
-                                        );
-                                    }}
+                                                        <SheetTrigger asChild>
+                                                            <Button variant="outline" size="sm">
+                                                                <PackageSearch className="mr-2 h-4 w-4" />
+                                                                {selectedProduct ? 'Change' : 'Select'}
+                                                            </Button>
+                                                        </SheetTrigger>
+                                                        <SheetContent side="bottom" className="h-[90vh] flex flex-col p-0">
+                                                            <SheetHeader className="p-4 border-b">
+                                                                <SheetTitle>Select a Product</SheetTitle>
+                                                            </SheetHeader>
+                                                            <div className="p-4 border-b">
+                                                                <Input
+                                                                    placeholder="Search products..."
+                                                                    value={sheetSearchTerm}
+                                                                    onChange={(e) => setSheetSearchTerm(e.target.value)}
+                                                                />
+                                                            </div>
+                                                            <ScrollArea className="flex-1">
+                                                                <div className="p-4 space-y-1">
+                                                                    {filteredProducts.map(p => {
+                                                                        const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
+                                                                        const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                                                                        return (
+                                                                            <Button
+                                                                                key={p.id}
+                                                                                variant={field.value === p.id ? "default" : "outline"}
+                                                                                className="w-full justify-between h-auto min-h-[4rem] py-2 text-left flex items-center"
+                                                                                onClick={() => {
+                                                                                    handleProductChange(index, p.id);
+                                                                                    field.onChange(p.id);
+                                                                                    setOpenSheetForIndex(null);
+                                                                                }}
+                                                                            >
+                                                                                <div className="flex-1 flex flex-col pr-2">
+                                                                                    <span className={cn(
+                                                                                        "whitespace-normal",
+                                                                                        field.value === p.id && "font-bold"
+                                                                                    )}>{p.name}</span>
+                                                                                    <span className="text-xs text-muted-foreground">
+                                                                                        Rs. {p.pricePerPiece} / Rs. {p.pricePerBox}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <span className="text-sm font-semibold whitespace-nowrap">
+                                                                                    {stockInBoxes}b, {stockInPieces}p
+                                                                                </span>
+                                                                            </Button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </ScrollArea>
+                                                        </SheetContent>
+                                                    </Sheet>
+                                                </>
+                                            );
+                                        }}
                                     />
                                 ) : (
                                     <Controller name={`items.${index}.productId`} control={control} render={({field}) => (
@@ -551,6 +555,9 @@ export default function NewOrderView() {
                                             </SelectContent>
                                         </Select>
                                     )}/>
+                                )}
+                                {errors.items?.[index]?.productId && (
+                                    <p className="text-sm text-destructive mt-1">{errors.items[index]?.productId?.message}</p>
                                 )}
                             </TableCell>
                             <TableCell>
