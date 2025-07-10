@@ -371,7 +371,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         totalAmount: summary.totalAmount,
         amountPaid: Number(data.amountPaid) || 0,
         outstandingAmountForThisOrder: newOutstandingForThisOrder,
-        previousShopBalance: originalOrder.previousShopBalance,
+        previousShopBalance: originalOrder.previousShopBalance || 0,
       };
       transaction.update(orderRef, updatedOrderData);
     });
