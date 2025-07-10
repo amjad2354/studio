@@ -89,8 +89,9 @@ export default function ReturnManagement() {
     setReturns({});
 
     try {
-      const startDate = startOfDay(new Date(assignment.date));
-      const endDate = endOfDay(new Date(assignment.date));
+      const assignmentStartUTC = new Date(assignment.date);
+      const assignmentEndUTC = new Date(assignmentStartUTC.getTime() + (24 * 60 * 60 * 1000 - 1));
+
       const ordersQuery = query(
         collection(db, 'orders'),
         where('orderBookerId', 'in', assignment.assignedOrderBookerIds)
@@ -100,8 +101,8 @@ export default function ReturnManagement() {
       const filteredOrders = ordersSnap.docs
         .map(doc => ({ id: doc.id, ...doc.data() } as Order))
         .filter(order => {
-            const orderDate = new Date(order.date);
-            return isWithinInterval(orderDate, { start: startDate, end: endDate });
+            const orderDateUTC = new Date(order.date);
+            return orderDateUTC >= assignmentStartUTC && orderDateUTC <= assignmentEndUTC;
         });
 
       setOrdersForAssignment(filteredOrders);
@@ -126,7 +127,8 @@ export default function ReturnManagement() {
 
   const calculateMaxReturnable = (orderItem: Order['items'][0], order: Order) => {
     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === orderItem.productId)?.returnedQuantity || 0;
-    return orderItem.quantity - previouslyReturned;
+    const totalOrdered = (orderItem.boxQuantity || 0) * (products.find(p=>p.id === orderItem.productId)?.piecesPerBox || 1) + (orderItem.pieceQuantity || 0)
+    return totalOrdered - previouslyReturned;
   };
   
   const handleSubmitReturns = async () => {
@@ -205,18 +207,18 @@ export default function ReturnManagement() {
               throw new Error(`Cannot return ${returnedQuantity} of ${productData.name}. Max is ${maxReturnable}.`);
             }
 
-            const piecesToReturn = originalOrderItem.pricingUnit === 'box' ? returnedQuantity * (productData.piecesPerBox || 1) : returnedQuantity;
-            const newStock = productData.currentStock + piecesToReturn;
+            const newStock = productData.currentStock + returnedQuantity;
             transaction.update(docsToRead.products.get(productId), { currentStock: newStock });
 
-            const returnValue = (originalOrderItem.pricingUnit === 'box' ? productData.pricePerBox : productData.pricePerPiece) * returnedQuantity;
+            const returnValue = productData.pricePerPiece * returnedQuantity;
             totalReturnValueForOrder += returnValue;
 
             const existingReturnIndex = newReturnedItemsForOrder.findIndex(ri => ri.productId === productId);
             if (existingReturnIndex > -1) {
               newReturnedItemsForOrder[existingReturnIndex].returnedQuantity += returnedQuantity;
             } else {
-              newReturnedItemsForOrder.push({ productId, returnedQuantity, unitPrice: originalOrderItem.unitPrice });
+              const unitPrice = originalOrderItem.pricePerPiece || productData.pricePerPiece || 0;
+              newReturnedItemsForOrder.push({ productId, returnedQuantity, unitPrice: unitPrice });
             }
           }
 
@@ -242,10 +244,9 @@ export default function ReturnManagement() {
     return ordersForAssignment.reduce((total, order) => {
         const orderReturns = returns[order.id] || {};
         return total + Object.entries(orderReturns).reduce((orderTotal, [productId, quantity]) => {
-            const item = order.items.find(i => i.productId === productId);
             const productInfo = products.find(p => p.id === productId);
-            if (!item || !productInfo) return orderTotal;
-            const unitPrice = item.pricingUnit === 'box' ? productInfo.pricePerBox : productInfo.pricePerPiece;
+            if (!productInfo) return orderTotal;
+            const unitPrice = productInfo.pricePerPiece || 0;
             return orderTotal + (unitPrice * quantity);
         }, 0);
     }, 0);
@@ -293,7 +294,7 @@ export default function ReturnManagement() {
               {assignments.map(a => (
                 <TableRow key={a.id}>
                   <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
-                  <TableCell>{a.assignedOrderBookerNames.join(', ')}</TableCell>
+                  <TableCell>{(a.assignedOrderBookerNames || []).join(', ')}</TableCell>
                   <TableCell className="text-right">
                     <Button onClick={() => handleOpenReturnDialog(a)}>Process Returns</Button>
                   </TableCell>
@@ -334,21 +335,22 @@ export default function ReturnManagement() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Product</TableHead>
-                                    <TableHead className='text-center'>Unit</TableHead>
-                                    <TableHead className='text-center'>Ordered</TableHead>
+                                    <TableHead className='text-center'>Ordered (Pieces)</TableHead>
                                     <TableHead className='text-center'>Returned Previously</TableHead>
-                                    <TableHead className="w-40 text-center">Return Quantity</TableHead>
+                                    <TableHead className="w-40 text-center">Return Quantity (Pieces)</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {order.items.map(item => {
                                     const maxReturnable = calculateMaxReturnable(item, order);
+                                    const previouslyReturned = order.returnedItems?.find(ri => ri.productId === item.productId)?.returnedQuantity || 0;
+                                    const totalOrdered = (item.boxQuantity || 0) * (products.find(p=>p.id === item.productId)?.piecesPerBox || 1) + (item.pieceQuantity || 0);
+
                                     return(
                                         <TableRow key={item.productId}>
                                             <TableCell>{item.productName}</TableCell>
-                                            <TableCell className='text-center capitalize'>{item.pricingUnit}</TableCell>
-                                            <TableCell className='text-center'>{item.quantity}</TableCell>
-                                            <TableCell className='text-center'>{item.quantity - maxReturnable}</TableCell>
+                                            <TableCell className='text-center capitalize'>{totalOrdered}</TableCell>
+                                            <TableCell className='text-center'>{previouslyReturned}</TableCell>
                                             <TableCell>
                                                 <Input 
                                                     type="number"
