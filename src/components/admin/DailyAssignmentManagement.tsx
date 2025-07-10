@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { format, isValid, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import { format, isValid, startOfDay, endOfDay, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, Timestamp, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -63,6 +63,7 @@ export default function DailyAssignmentManagement() {
   // State for Order Booker Assignment Dialog
   const [isBookerDialogOpen, setIsBookerDialogOpen] = useState(false);
   const [editingBookerAssignment, setEditingBookerAssignment] = useState<DailyAssignment | null>(null);
+  const [bookerDutyDate, setBookerDutyDate] = useState<Date | undefined>(new Date());
   const [bookerFormData, setBookerFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaIds: string[], storeId: string }>({
     date: new Date(),
     orderBookerId: "",
@@ -127,6 +128,16 @@ export default function DailyAssignmentManagement() {
   }, [fetchData]);
 
   // --- Order Booker Assignment Logic ---
+
+  const filteredBookerAssignments = useMemo(() => {
+    if (!bookerDutyDate) {
+      return [];
+    }
+    const selectedDate = startOfDay(bookerDutyDate);
+    return bookerAssignments.filter(a => isSameDay(new Date(a.date), selectedDate));
+  }, [bookerAssignments, bookerDutyDate]);
+
+
   const handleBookerFormSubmit = async () => {
     if (!bookerFormData.date || !bookerFormData.orderBookerId || bookerFormData.areaIds.length === 0 || !bookerFormData.storeId) {
       toast({ title: "Validation Error", description: "Date, order booker, store, and at least one area are required.", variant: "destructive" });
@@ -292,8 +303,8 @@ export default function DailyAssignmentManagement() {
       setReportData({ data: null, assignment });
       
       try {
-        const assignmentStartUTC = new Date(assignment.date);
-        const assignmentEndUTC = new Date(assignmentStartUTC.getTime() + (24 * 60 * 60 * 1000 - 1));
+        const assignmentStartUTC = startOfDay(new Date(assignment.date));
+        const assignmentEndUTC = endOfDay(new Date(assignment.date));
 
         const relevantOrders = orders.filter(order => {
             const orderDateUTC = new Date(order.date);
@@ -600,18 +611,29 @@ export default function DailyAssignmentManagement() {
             </TabsList>
             
             <TabsContent value="booker" className="mt-4">
-              <div className="flex justify-end mb-4">
+              <div className="flex justify-between items-center mb-4">
+                 <Popover>
+                    <PopoverTrigger asChild>
+                      <Button id="date" variant={"outline"} className={cn("w-[240px] justify-start text-left font-normal", !bookerDutyDate && "text-muted-foreground")}>
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {bookerDutyDate ? format(bookerDutyDate, "PPP") : <span>Pick a date</span>}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar initialFocus mode="single" selected={bookerDutyDate} onSelect={setBookerDutyDate} />
+                    </PopoverContent>
+                  </Popover>
                 <Button onClick={openNewBookerDialog} className="bg-accent hover:bg-accent/90">
                   <PlusCircle className="mr-2 h-5 w-5" /> Assign Order Booker
                 </Button>
               </div>
-              {bookerAssignments.length === 0 ? (
-                <p className="text-center text-muted-foreground py-4">No order booker assignments found.</p>
+              {filteredBookerAssignments.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">No order booker assignments found for the selected date.</p>
               ) : (
                 <Table>
                   <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area(s)</TableHead><TableHead>Store</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
-                    {bookerAssignments.map((a) => (
+                    {filteredBookerAssignments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
                         <TableCell>{a.orderBookerName}</TableCell>
