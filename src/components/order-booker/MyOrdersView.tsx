@@ -1,9 +1,10 @@
+
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, Loader2, Download, CreditCard, BadgeDollarSign, Edit } from 'lucide-react';
+import { ShoppingBag, FileSearch, Printer, Loader2, Download, CreditCard, BadgeDollarSign, Edit, Calendar as CalendarIcon, Filter } from 'lucide-react';
 import type { Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,11 @@ import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { useAuth } from '@/hooks/useAuth';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import type { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
 
 interface MyOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -26,6 +32,12 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   const { currentUser } = useAuth();
   const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+  
+  // Date filter state
+  const [date, setDate] = useState<DateRange | undefined>({
+    from: startOfDay(new Date()),
+    to: endOfDay(new Date()),
+  });
 
   const fetchOrders = useCallback(async () => {
     if (!currentUser) {
@@ -55,6 +67,30 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
+  
+  const filteredOrders = useMemo(() => {
+    return orders.filter(order => {
+      const orderDate = new Date(order.date);
+      
+      const fromDate = date?.from ? startOfDay(date.from) : null;
+      const toDate = date?.to ? endOfDay(date.to) : null;
+      
+      let matchesDate = true;
+      if (fromDate && toDate) {
+        matchesDate = isWithinInterval(orderDate, { start: fromDate, end: toDate });
+      } else if (fromDate) {
+        matchesDate = isAfter(orderDate, fromDate);
+      } else if (toDate) {
+        matchesDate = isBefore(orderDate, toDate);
+      } else {
+        // If no date is selected, show all orders
+        matchesDate = true;
+      }
+
+      return matchesDate;
+    });
+  }, [orders, date]);
+
 
   const handleViewBill = (order: Order) => {
     setSelectedOrderBill(order);
@@ -116,13 +152,51 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> My Orders</CardTitle>
-          <CardDescription>A history of all the orders you have placed.</CardDescription>
+          <CardDescription>A history of all the orders you have placed. Defaults to today's orders.</CardDescription>
+          <div className="pt-4">
+             <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  id="date"
+                  variant={"outline"}
+                  className={cn(
+                    "w-full md:w-[300px] justify-start text-left font-normal",
+                    !date && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {date?.from ? (
+                    date.to ? (
+                      <>
+                        {format(date.from, "LLL dd, y")} -{" "}
+                        {format(date.to, "LLL dd, y")}
+                      </>
+                    ) : (
+                      format(date.from, "LLL dd, y")
+                    )
+                  ) : (
+                    <span>Pick a date range</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  initialFocus
+                  mode="range"
+                  defaultMonth={date?.from}
+                  selected={date}
+                  onSelect={setDate}
+                  numberOfMonths={2}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
         </CardHeader>
         <CardContent>
-          {orders.length === 0 ? (
+          {filteredOrders.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <FileSearch size={48} className="mx-auto mb-2" />
-              <p>You haven't placed any orders yet.</p>
+              <p>You haven't placed any orders for the selected date range.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -138,7 +212,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {orders.map((order) => (
+                  {filteredOrders.map((order) => (
                     <TableRow key={order.id}>
                       <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
                       <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
