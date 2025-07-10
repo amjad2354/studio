@@ -64,6 +64,7 @@ export default function DailyAssignmentManagement() {
   const [isBookerDialogOpen, setIsBookerDialogOpen] = useState(false);
   const [editingBookerAssignment, setEditingBookerAssignment] = useState<DailyAssignment | null>(null);
   const [bookerDutyDate, setBookerDutyDate] = useState<Date | undefined>(new Date());
+  const [salesmanDutyDate, setSalesmanDutyDate] = useState<Date | undefined>(new Date());
   const [bookerFormData, setBookerFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaIds: string[], storeId: string }>({
     date: new Date(),
     orderBookerId: "",
@@ -136,6 +137,14 @@ export default function DailyAssignmentManagement() {
     const selectedDate = startOfDay(bookerDutyDate);
     return bookerAssignments.filter(a => isSameDay(new Date(a.date), selectedDate));
   }, [bookerAssignments, bookerDutyDate]);
+  
+  const filteredSalesmanAssignments = useMemo(() => {
+    if (!salesmanDutyDate) {
+      return [];
+    }
+    const selectedDate = startOfDay(salesmanDutyDate);
+    return salesmanAssignments.filter(a => isSameDay(new Date(a.date), selectedDate));
+  }, [salesmanAssignments, salesmanDutyDate]);
 
 
   const handleBookerFormSubmit = async () => {
@@ -304,7 +313,7 @@ export default function DailyAssignmentManagement() {
       
       try {
         const assignmentStartUTC = startOfDay(new Date(assignment.date));
-        const assignmentEndUTC = endOfDay(new Date(assignment.date));
+        const assignmentEndUTC = new Date(assignmentStartUTC.getTime() + (24 * 60 * 60 * 1000 - 1));
 
         const relevantOrders = orders.filter(order => {
             const orderDateUTC = new Date(order.date);
@@ -476,15 +485,16 @@ export default function DailyAssignmentManagement() {
         { content: '', styles: { fillColor: [243, 244, 246] } }, // Payment Received
         { content: '', colSpan: 2, styles: { fillColor: [243, 244, 246] } },
     ];
-    body.push(grandTotalRow);
-
+    
     (doc as any).autoTable({
         head: head,
         body: body,
+        foot: [grandTotalRow],
         startY: topMargin + 10,
         theme: 'grid',
         headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
         bodyStyles: { valign: 'middle', halign: 'center' },
+        footStyles: { halign: 'center' },
         styles: { fontSize: 7, cellPadding: 1.5 },
         columnStyles: {
             0: { cellWidth: 8 }, // S.No
@@ -516,15 +526,16 @@ export default function DailyAssignmentManagement() {
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
     ];
-    productSummaryBody.push(productSummaryTotalRow);
-
+    
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
         body: productSummaryBody,
+        foot: [productSummaryTotalRow],
         startY: finalY,
         theme: 'striped',
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
+        footStyles: { halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
         }
@@ -651,18 +662,29 @@ export default function DailyAssignmentManagement() {
             </TabsContent>
 
             <TabsContent value="salesman" className="mt-4">
-              <div className="flex justify-end mb-4">
+              <div className="flex justify-between items-center mb-4">
+                <Popover>
+                    <PopoverTrigger asChild>
+                      <Button id="salesman-date" variant={"outline"} className={cn("w-[240px] justify-start text-left font-normal", !salesmanDutyDate && "text-muted-foreground")}>
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {salesmanDutyDate ? format(salesmanDutyDate, "PPP") : <span>Pick a date</span>}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar initialFocus mode="single" selected={salesmanDutyDate} onSelect={setSalesmanDutyDate} />
+                    </PopoverContent>
+                  </Popover>
                 <Button onClick={openNewSalesmanDialog} className="bg-accent hover:bg-accent/90">
                   <PlusCircle className="mr-2 h-5 w-5" /> Assign Salesman
                 </Button>
               </div>
-              {salesmanAssignments.length === 0 ? (
-                <p className="text-center text-muted-foreground py-4">No salesman assignments found.</p>
+              {filteredSalesmanAssignments.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">No salesman assignments found for the selected date.</p>
               ) : (
                 <Table>
                   <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned Areas</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
-                    {salesmanAssignments.map((a) => (
+                    {filteredSalesmanAssignments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
                         <TableCell>{a.salesmanName}</TableCell>
@@ -900,7 +922,7 @@ export default function DailyAssignmentManagement() {
                       </TableBody>
                        <TableFooter>
                         <TableRow className="font-bold bg-gray-100 text-xs">
-                            <TableCell colSpan={5} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
+                            <TableCell colSpan={6} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
                             <TableCell className="text-center border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.previousBalance || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
