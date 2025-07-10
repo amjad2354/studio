@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -9,11 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit } from 'lucide-react';
-import type { Shop, Product, Store, Area, Order, DailyAssignment, OrderItem as OrderItemType } from '@/types';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package } from 'lucide-react';
+import type { Shop, Product, Store, Area, Order, DailyAssignment, OrderItem as OrderItemType, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, query, getDocs, where, runTransaction, doc, getDoc } from 'firebase/firestore';
+import { collection, query, getDocs, where, runTransaction, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
@@ -47,15 +48,17 @@ type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 interface NewOrderViewProps {
   orderIdToEdit?: string | null;
   onOrderProcessed: () => void;
+  isAdminEdit?: boolean;
 }
 
-export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrderViewProps) {
+export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminEdit = false }: NewOrderViewProps) {
   const { currentUser } = useAuth();
   const { toast } = useToast();
   
   const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
-  const [availableShops, setAvailableShops] = useState<Shop[]>([]);
-  const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
+  const [allShops, setAllShops] = useState<Shop[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -89,19 +92,42 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
     }
     setIsLoading(true);
     try {
-        const assignmentQuery = query(
-            collection(db, "assignments"),
-            where("orderBookerId", "==", currentUser.uid)
-        );
+      if (isAdminEdit && orderIdToEdit) {
+        // Admin is editing, fetch all necessary data
+        const [productsSnap, shopsSnap, usersSnap, orderSnap] = await Promise.all([
+          getDocs(collection(db, "products")),
+          getDocs(collection(db, "shops")),
+          getDocs(collection(db, "users")),
+          getDoc(doc(db, 'orders', orderIdToEdit))
+        ]);
+
+        const fetchedProducts = productsSnap.docs.map(d => ({id: d.id, ...d.data()} as Product)).sort((a,b)=>a.name.localeCompare(b.name));
+        setAllProducts(fetchedProducts);
+        setAllShops(shopsSnap.docs.map(d => ({id: d.id, ...d.data()} as Shop)));
+        setAllUsers(usersSnap.docs.map(d => ({uid: d.id, ...d.data()} as UserProfile)));
+
+        if (orderSnap.exists()) {
+          const orderData = orderSnap.data() as Order;
+          form.reset({
+            shopId: orderData.shopId,
+            paymentType: orderData.paymentType,
+            amountPaid: orderData.amountPaid,
+            items: orderData.items.map(item => ({
+              productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity,
+              pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
+            }))
+          });
+        } else {
+          toast({ title: "Error", description: "Order to edit not found.", variant: "destructive" });
+          onOrderProcessed();
+        }
+
+      } else { // Order Booker flow
+        const assignmentQuery = query(collection(db, "assignments"), where("orderBookerId", "==", currentUser.uid));
         const assignmentsSnap = await getDocs(assignmentQuery);
         const allAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
 
-        const todaysAssignment = allAssignments.find(a => {
-            const todayStart = startOfDay(new Date());
-            const todayEnd = endOfDay(new Date());
-            const assignmentDate = new Date(a.date);
-            return isWithinInterval(assignmentDate, { start: todayStart, end: todayEnd });
-        });
+        const todaysAssignment = allAssignments.find(a => isWithinInterval(new Date(), { start: startOfDay(new Date(a.date)), end: endOfDay(new Date(a.date)) }));
 
         if (!todaysAssignment) {
             setAssignment(null);
@@ -110,13 +136,14 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
             
             const [productsSnap, shopsSnap] = await Promise.all([
                 getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId))),
-                getDocs(query(collection(db, "shops"), where("areaId", "==", todaysAssignment.areaId)))
+                getDocs(query(collection(db, "shops"), where("areaId", "in", todaysAssignment.areaIds)))
             ]);
 
             const fetchedProducts = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
             fetchedProducts.sort((a,b) => a.name.localeCompare(b.name));
-            setAvailableProducts(fetchedProducts);
-            setAvailableShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+            setAllProducts(fetchedProducts);
+            setAllShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+            setAllUsers([currentUser as UserProfile]);
 
             if (isEditMode && orderIdToEdit) {
               const orderDocRef = doc(db, 'orders', orderIdToEdit);
@@ -124,16 +151,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
               if (orderSnap.exists()) {
                 const orderData = orderSnap.data() as Order;
                 form.reset({
-                  shopId: orderData.shopId,
-                  paymentType: orderData.paymentType,
-                  amountPaid: orderData.amountPaid,
+                  shopId: orderData.shopId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid,
                   items: orderData.items.map(item => ({
-                    productId: item.productId,
-                    productName: item.productName,
-                    boxQuantity: item.boxQuantity,
-                    pieceQuantity: item.pieceQuantity,
-                    discountType: item.discountType,
-                    discountValue: item.discountValue,
+                    productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity, pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
                   }))
                 });
               } else {
@@ -142,17 +162,20 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
               }
             }
         }
+      }
     } catch (error: any) {
         toast({ title: "Data Loading Error", description: `Could not load data: ${error.message}`, variant: "destructive" });
     }
     setIsLoading(false);
-  }, [currentUser, toast, isEditMode, orderIdToEdit, form, onOrderProcessed]);
+  }, [currentUser, toast, isEditMode, orderIdToEdit, isAdminEdit, form, onOrderProcessed]);
 
 
   useEffect(() => {
     fetchAndPrepareData();
   }, [fetchAndPrepareData]);
 
+  const availableProducts = allProducts;
+  const availableShops = allShops;
 
   const summary = useMemo(() => {
     const { items, amountPaid } = watchedFormValues;
@@ -160,7 +183,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
     let subtotal = 0;
     let totalDiscount = 0;
 
-    const processedItems = items.map(item => {
+    const processedItems = (items || []).map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
         if (!product) {
             return { ...item, itemSubtotal: 0, itemDiscount: 0, itemTotal: 0, pricePerBox: 0, pricePerPiece: 0 };
@@ -172,26 +195,15 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
         const discountValueNum = Number(item.discountValue) || 0;
 
         switch(item.discountType) {
-            case 'fixed':
-                itemDiscount = discountValueNum;
-                break;
-            case 'per_box':
-                itemDiscount = item.boxQuantity * discountValueNum;
-                break;
-            case 'per_piece':
-                const totalPieces = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
-                itemDiscount = totalPieces * discountValueNum;
-                break;
-            default:
-                itemDiscount = 0;
+            case 'fixed': itemDiscount = discountValueNum; break;
+            case 'per_box': itemDiscount = item.boxQuantity * discountValueNum; break;
+            case 'per_piece': itemDiscount = ((item.boxQuantity * product.piecesPerBox) + item.pieceQuantity) * discountValueNum; break;
+            default: itemDiscount = 0;
         }
 
-        if (itemDiscount > itemSubtotal) {
-            itemDiscount = itemSubtotal;
-        }
+        if (itemDiscount > itemSubtotal) itemDiscount = itemSubtotal;
         
         const itemTotal = itemSubtotal - itemDiscount;
-
         subtotal += itemSubtotal;
         totalDiscount += itemDiscount;
 
@@ -202,13 +214,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
     const amountPaidNum = Number(amountPaid) || 0;
     const outstandingAmountForThisOrder = totalAmount - amountPaidNum;
 
-    return {
-        processedItems,
-        subtotal,
-        discountAmount: totalDiscount,
-        totalAmount,
-        outstandingAmountForThisOrder,
-    };
+    return { processedItems, subtotal, discountAmount: totalDiscount, totalAmount, outstandingAmountForThisOrder };
   }, [watchedFormValues, availableProducts]);
 
   useEffect(() => {
@@ -219,21 +225,22 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
   
   const handleSelectAndAppend = (product: Product) => {
     append({
-        productId: product.id,
-        productName: product.name,
-        boxQuantity: 1,
-        pieceQuantity: 0,
-        discountType: 'none',
-        discountValue: 0,
+        productId: product.id, productName: product.name, boxQuantity: 1, pieceQuantity: 0,
+        discountType: 'none', discountValue: 0,
     });
     setIsProductSelectorOpen(false);
   };
   
   const handleCreateOrder = async (data: NewOrderFormValues) => {
-    if (!currentUser || !assignment) throw new Error("User or assignment not found.");
+    if (!currentUser) throw new Error("User not found.");
+    if (!isAdminEdit && !assignment) throw new Error("Assignment not found.");
     
     const selectedShop = availableShops.find(s => s.id === data.shopId);
     if (!selectedShop) throw new Error("Selected shop not found.");
+
+    const orderCreator = isAdminEdit ? (allUsers.find(u => u.uid === currentUser.uid) || currentUser) : currentUser;
+    const storeForOrder = isAdminEdit ? (allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId) : assignment?.storeId;
+    if (!storeForOrder) throw new Error("Could not determine store for this order.");
 
     const orderToCreate = await runTransaction(db, async (transaction) => {
       const productRefs = data.items.map(item => doc(db, "products", item.productId));
@@ -243,6 +250,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
       const shopDoc = await transaction.get(shopRef);
 
       if (!shopDoc.exists()) throw new Error("Shop not found in transaction.");
+      const shopData = shopDoc.data() as Shop;
+      const previousShopBalance = shopData.outstandingAmount || 0;
       
       const productDataMap = new Map(productDocs.map(p => [p.id, p.data() as Product]));
       
@@ -258,44 +267,34 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
         transaction.update(productRef, { currentStock: productData.currentStock - piecesRequested });
       }
 
-      const shopData = shopDoc.data() as Shop;
       const finalOutstanding = summary.totalAmount - (Number(data.amountPaid) || 0);
-      const newOutstandingAmount = (shopData.outstandingAmount || 0) + finalOutstanding;
+      const newOutstandingAmount = previousShopBalance + finalOutstanding;
       transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
 
       const orderDocRef = doc(collection(db, "orders"));
       const finalOrder: Omit<Order, 'id'> = {
         orderId: `ORD-${orderDocRef.id.substring(0, 6).toUpperCase()}${Date.now().toString().slice(-4)}`,
-        orderBookerId: currentUser.uid,
-        orderBookerName: currentUser.displayName || '',
+        orderBookerId: orderCreator.uid,
+        orderBookerName: orderCreator.displayName || '',
         shopId: selectedShop.id,
         shopName: selectedShop.name,
-        storeId: assignment.storeId,
+        storeId: storeForOrder, 
         date: new Date().toISOString(),
-        items: summary.processedItems.map(i => {
-            const productInfo = availableProducts.find(p => p.id === i.productId);
-            return {
-                productId: i.productId,
-                productName: i.productName,
-                boxQuantity: i.boxQuantity,
-                pieceQuantity: i.pieceQuantity,
-                pricePerBox: i.pricePerBox,
-                pricePerPiece: i.pricePerPiece,
-                totalPrice: i.itemTotal,
-                itemSubtotal: i.itemSubtotal,
-                itemDiscount: i.itemDiscount,
-                discountType: i.discountType,
-                discountValue: i.discountValue,
-                quantity: (i.boxQuantity * (productInfo?.piecesPerBox || 1)) + i.pieceQuantity,
-                pricingUnit: 'piece',
-            } as OrderItemType;
-        }),
+        items: summary.processedItems.map(i => ({
+          productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
+          pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
+          totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount,
+          discountType: i.discountType, discountValue: i.discountValue,
+          quantity: (i.boxQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerBox || 1)) + i.pieceQuantity,
+          pricingUnit: 'piece',
+        } as OrderItemType)),
         paymentType: data.paymentType,
         subtotal: summary.subtotal,
         discountAmount: summary.discountAmount,
         totalAmount: summary.totalAmount,
         amountPaid: Number(data.amountPaid) || 0,
-        outstandingAmountForThisOrder: summary.outstandingAmountForThisOrder,
+        outstandingAmountForThisOrder: finalOutstanding,
+        previousShopBalance: previousShopBalance,
       };
       transaction.set(orderDocRef, finalOrder);
       return {id: orderDocRef.id, ...finalOrder};
@@ -308,7 +307,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
   };
 
   const handleUpdateOrder = async (data: NewOrderFormValues) => {
-    if (!orderIdToEdit || !currentUser || !assignment) throw new Error("Missing data for update.");
+    if (!orderIdToEdit || !currentUser) throw new Error("Missing data for update.");
 
     await runTransaction(db, async (transaction) => {
       const orderRef = doc(db, 'orders', orderIdToEdit);
@@ -324,22 +323,22 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
       const productIds = new Set([...originalOrder.items.map(i => i.productId), ...data.items.map(i => i.productId)]);
       const productRefs = Array.from(productIds).map(id => doc(db, 'products', id));
       const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
-      const productDataMap = new Map(productDocs.map(p => {
-        if (!p.exists()) throw new Error(`Product with ID ${p.id} not found.`);
-        return [p.id, p.data() as Product];
-      }));
+      const productDataMap = new Map(productDocs.map(p => [p.id, p.exists() ? p.data() as Product : null]));
 
       // Revert original transaction
       shopData.outstandingAmount -= originalOrder.outstandingAmountForThisOrder;
       for (const item of originalOrder.items) {
-        const productData = productDataMap.get(item.productId)!;
-        const piecesToRevert = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
-        productData.currentStock += piecesToRevert;
+        const productData = productDataMap.get(item.productId);
+        if(productData) {
+          const piecesToRevert = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+          productData.currentStock += piecesToRevert;
+        }
       }
       
       // Apply new transaction
       for (const item of data.items) {
-        const productData = productDataMap.get(item.productId)!;
+        const productData = productDataMap.get(item.productId);
+        if(!productData) throw new Error(`Product ${item.productName} not found during update.`);
         const piecesToDeduct = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
         if (productData.currentStock < piecesToDeduct) {
           throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} pieces.`);
@@ -353,28 +352,26 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
       // Commit writes
       transaction.update(shopRef, { outstandingAmount: shopData.outstandingAmount });
       productDataMap.forEach((productData, productId) => {
-        transaction.update(doc(db, 'products', productId), { currentStock: productData.currentStock });
+        if(productData) transaction.update(doc(db, 'products', productId), { currentStock: productData.currentStock });
       });
 
       const updatedOrderData: Partial<Order> = {
         date: new Date().toISOString(),
-        items: summary.processedItems.map(i => {
-            const productInfo = availableProducts.find(p => p.id === i.productId);
-            return {
-                productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
-                pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
-                totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount,
-                discountType: i.discountType, discountValue: i.discountValue,
-                quantity: (i.boxQuantity * (productInfo?.piecesPerBox || 1)) + i.pieceQuantity,
-                pricingUnit: 'piece',
-            } as OrderItemType;
-        }),
+        items: summary.processedItems.map(i => ({
+            productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
+            pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
+            totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount,
+            discountType: i.discountType, discountValue: i.discountValue,
+            quantity: (i.boxQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerBox||1)) + i.pieceQuantity,
+            pricingUnit: 'piece',
+        } as OrderItemType)),
         paymentType: data.paymentType,
         subtotal: summary.subtotal,
         discountAmount: summary.discountAmount,
         totalAmount: summary.totalAmount,
         amountPaid: Number(data.amountPaid) || 0,
         outstandingAmountForThisOrder: newOutstandingForThisOrder,
+        previousShopBalance: originalOrder.previousShopBalance,
       };
       transaction.update(orderRef, updatedOrderData);
     });
@@ -387,11 +384,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
   const onSubmit = async (data: NewOrderFormValues) => {
     setIsSubmitting(true);
     try {
-      if (isEditMode) {
-        await handleUpdateOrder(data);
-      } else {
-        await handleCreateOrder(data);
-      }
+      if (isEditMode) await handleUpdateOrder(data);
+      else await handleCreateOrder(data);
     } catch (error: any) {
       console.error("Order submission error:", error);
       toast({ title: "Order Failed", description: error.message, variant: "destructive" });
@@ -422,20 +416,22 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
     availableProducts.filter(p => 
         p.name.toLowerCase().includes(productSearchTerm.toLowerCase())
     ), [availableProducts, productSearchTerm]);
+  
+  const shopForOrder = availableShops.find(s => s.id === watchedFormValues.shopId);
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading assignment...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
   }
   
-  if (!assignment) {
+  if (!isAdminEdit && !assignment) {
     return (
         <Card className="shadow-lg border-destructive"><CardHeader><CardTitle className="flex items-center"><AlertCircle className="mr-2 h-6 w-6 text-destructive" /> No Assignment Found</CardTitle><CardDescription>You do not have a duty assignment for today. Please contact your administrator.</CardDescription></CardHeader></Card>
     );
   }
 
-  if (availableShops.length === 0) {
+  if (!isAdminEdit && availableShops.length === 0) {
     return (
-        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Shops Found in Area</CardTitle><CardDescription>There are no shops yet added in your assigned area: <strong>{assignment.areaName}</strong>.<br/>Please go to "My Shops" to add one, or contact your administrator if shops should be available.</CardDescription></CardHeader></Card>
+        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Shops Found in Area</CardTitle><CardDescription>There are no shops yet added in your assigned area(s).<br/>Please go to "My Shops" to add one, or contact your administrator if shops should be available.</CardDescription></CardHeader></Card>
     );
   }
 
@@ -449,13 +445,22 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
             {isEditMode ? 'Edit Order' : 'New Order'}
           </CardTitle>
           <CardDescription>
-            {isEditMode ? `Editing order for ${getValues('shopId') ? availableShops.find(s=>s.id === getValues('shopId'))?.name : ''}` : 'Your assignment for today is set. Select a shop to begin.'}
+            {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Your assignment for today is set. Select a shop to begin.')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-2"><Label>Assigned Store</Label><Input value={assignment.storeName} disabled leftIcon={Landmark} /></div>
-            <div className="space-y-2"><Label>Assigned Area</Label><Input value={assignment.areaName} disabled leftIcon={MapPin}/></div>
+            {isAdminEdit ? (
+                <>
+                <div className="space-y-2"><Label>Order Booker</Label><Input value={allUsers.find(u => u.uid === getValues().items[0] && availableProducts.find(p=>p.id === '...'))?.displayName || 'N/A'} disabled leftIcon={BookUser} /></div>
+                </>
+            ) : assignment && (
+                <>
+                <div className="space-y-2"><Label>Assigned Store</Label><Input value={assignment.storeName} disabled leftIcon={Landmark} /></div>
+                <div className="space-y-2"><Label>Assigned Area(s)</Label><Input value={(assignment.areaNames || []).join(', ')} disabled leftIcon={MapPin}/></div>
+                </>
+            )}
+
             <div className="space-y-2">
                 <Label htmlFor="shopId">Select Shop</Label>
                 <Controller name="shopId" control={control} render={({ field }) => (
@@ -465,7 +470,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
                   </Select>
                 )} />
                 {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
-              </div>
+            </div>
           </div>
 
           <Card className="mt-6 border-dashed">
@@ -536,7 +541,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
             )}
         </CardContent>
         <CardFooter>
-          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || watchedFormValues.items.length === 0}>
+          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || (watchedFormValues.items || []).length === 0}>
             {isSubmitting ? <><Loader2 className="mr-2 h-5 w-5 animate-spin"/> Processing...</> : (isEditMode ? <><Edit className="mr-2 h-5 w-5"/> Update Order</> : <><ShoppingCart className="mr-2 h-5 w-5"/> Create Order</>)}
           </Button>
         </CardFooter>
@@ -544,7 +549,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed }: NewOrd
     </form>
     
     <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}>
-      <DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle>Select a Product</DialogTitle></DialogHeader>
+      <DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader>
         <div className="p-4 border-b border-t"><Input placeholder="Search products..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/></div>
         <ScrollArea className="h-[60vh]">
           <Table>

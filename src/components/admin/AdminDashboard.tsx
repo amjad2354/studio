@@ -1,3 +1,4 @@
+
 "use client";
 import React from 'react';
 import ProductManagement from './ProductManagement';
@@ -18,9 +19,10 @@ import OperatingManual from './OperatingManual';
 interface AdminDashboardProps {
   activeView: string;
   setActiveView: (view: string) => void;
+  onEditOrder: (orderId: string) => void;
 }
 
-export default function AdminDashboard({ activeView, setActiveView }: AdminDashboardProps) {
+export default function AdminDashboard({ activeView, setActiveView, onEditOrder }: AdminDashboardProps) {
 
   const renderActiveView = () => {
     switch (activeView) {
@@ -41,7 +43,7 @@ export default function AdminDashboard({ activeView, setActiveView }: AdminDashb
       case 'assignments':
         return <DailyAssignmentManagement />;
       case 'orders':
-        return <AllOrdersView />;
+        return <AllOrdersView onEditOrder={onEditOrder} />;
       case 'payments':
         return <PaymentManagement />;
       case 'reports':

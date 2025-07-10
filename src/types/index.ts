@@ -60,8 +60,8 @@ export interface DailyAssignment {
   date: string; // ISO string
   orderBookerId: string; 
   orderBookerName?: string; 
-  areaId: string;
-  areaName?: string; 
+  areaIds: string[];
+  areaNames?: string[]; 
   storeId: string;
   storeName?: string;
 }
@@ -121,6 +121,7 @@ export interface Order {
   totalAmount: number;
   amountPaid: number;
   outstandingAmountForThisOrder: number;
+  previousShopBalance?: number;
 }
 
 export interface PendingSignup {

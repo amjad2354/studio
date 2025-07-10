@@ -7,16 +7,28 @@ import AdminDashboard from '@/components/admin/AdminDashboard';
 import OrderBookerDashboard from '@/components/order-booker/OrderBookerDashboard';
 import DashboardShell from '@/components/layout/DashboardShell';
 import { Loader2 } from 'lucide-react';
+import NewOrderView from '@/components/order-booker/NewOrderView';
 
 export default function HomePage() {
   const { currentUser, loading } = useAuth();
-  const [activeView, setActiveView] = useState('dashboard'); 
+  const [activeView, setActiveView] = useState('dashboard');
+  const [adminEditingOrderId, setAdminEditingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (currentUser) {
       setActiveView('dashboard');
     }
   }, [currentUser]);
+
+  const handleAdminEditOrder = (orderId: string) => {
+    setAdminEditingOrderId(orderId);
+    setActiveView('admin-edit-order');
+  };
+
+  const handleAdminOrderProcessed = () => {
+    setAdminEditingOrderId(null);
+    setActiveView('orders');
+  };
 
   if (loading) {
     return (
@@ -31,9 +43,21 @@ export default function HomePage() {
     return <LoginPage />;
   }
   
+  if (activeView === 'admin-edit-order' && currentUser.role === 'admin') {
+    return (
+      <DashboardShell activeView={activeView} setActiveView={setActiveView}>
+        <NewOrderView 
+          orderIdToEdit={adminEditingOrderId} 
+          onOrderProcessed={handleAdminOrderProcessed} 
+          isAdminEdit={true}
+        />
+      </DashboardShell>
+    );
+  }
+
   return (
     <DashboardShell activeView={activeView} setActiveView={setActiveView}>
-      {currentUser.role === 'admin' && <AdminDashboard activeView={activeView} setActiveView={setActiveView} />}
+      {currentUser.role === 'admin' && <AdminDashboard activeView={activeView} setActiveView={setActiveView} onEditOrder={handleAdminEditOrder} />}
       
       {currentUser.role === 'order booker' && <OrderBookerDashboard activeView={activeView} setActiveView={setActiveView} />}
 

@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -7,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark } from 'lucide-react';
-import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order, Store, ReturnedItem } from '@/types';
+import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order, Store, ReturnedItem, Shop } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -16,7 +17,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format, isValid, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import { cn } from "@/lib/utils";
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, Timestamp, query, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, Timestamp, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -32,6 +33,7 @@ interface BillingData {
         outstanding: number;
         returnedBoxes: number;
         returnedPieces: number;
+        previousBalance: number;
     };
     productSummary: {
       productName: string;
@@ -52,6 +54,7 @@ export default function DailyAssignmentManagement() {
   const [products, setProducts] = useState<Product[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [shops, setShops] = useState<Shop[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -60,10 +63,10 @@ export default function DailyAssignmentManagement() {
   // State for Order Booker Assignment Dialog
   const [isBookerDialogOpen, setIsBookerDialogOpen] = useState(false);
   const [editingBookerAssignment, setEditingBookerAssignment] = useState<DailyAssignment | null>(null);
-  const [bookerFormData, setBookerFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaId: string, storeId: string }>({
+  const [bookerFormData, setBookerFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaIds: string[], storeId: string }>({
     date: new Date(),
     orderBookerId: "",
-    areaId: "",
+    areaIds: [],
     storeId: ""
   });
 
@@ -90,7 +93,7 @@ export default function DailyAssignmentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap, ordersSnap] = await Promise.all([
+      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap, ordersSnap, shopsSnap] = await Promise.all([
         getDocs(collection(db, "assignments")),
         getDocs(collection(db, "salesmanAssignments")),
         getDocs(collection(db, "users")),
@@ -99,6 +102,7 @@ export default function DailyAssignmentManagement() {
         getDocs(collection(db, "products")),
         getDocs(collection(db, "stores")),
         getDocs(query(collection(db, "orders"))),
+        getDocs(collection(db, "shops")),
       ]);
 
       setBookerAssignments(bookerAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment)));
@@ -109,6 +113,7 @@ export default function DailyAssignmentManagement() {
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
       setStores(storesSnap.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
       setOrders(ordersSnap.docs.map(o => ({ id: o.id, ...o.data() } as Order)));
+      setShops(shopsSnap.docs.map(s => ({ id: s.id, ...s.data() } as Shop)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -123,21 +128,21 @@ export default function DailyAssignmentManagement() {
 
   // --- Order Booker Assignment Logic ---
   const handleBookerFormSubmit = async () => {
-    if (!bookerFormData.date || !bookerFormData.orderBookerId || !bookerFormData.areaId || !bookerFormData.storeId) {
-      toast({ title: "Validation Error", description: "Date, order booker, area, and store are required.", variant: "destructive" });
+    if (!bookerFormData.date || !bookerFormData.orderBookerId || bookerFormData.areaIds.length === 0 || !bookerFormData.storeId) {
+      toast({ title: "Validation Error", description: "Date, order booker, store, and at least one area are required.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
     const selectedBooker = orderBookers.find(d => d.uid === bookerFormData.orderBookerId);
-    const selectedArea = areas.find(a => a.id === bookerFormData.areaId);
+    const selectedAreas = areas.filter(a => bookerFormData.areaIds.includes(a.id));
     const selectedStore = stores.find(s => s.id === bookerFormData.storeId);
 
     const assignmentData = {
       date: startOfDay(bookerFormData.date).toISOString(),
       orderBookerId: bookerFormData.orderBookerId,
       orderBookerName: selectedBooker?.displayName || '',
-      areaId: bookerFormData.areaId,
-      areaName: selectedArea?.name || '',
+      areaIds: bookerFormData.areaIds,
+      areaNames: selectedAreas.map(a => a.name),
       storeId: bookerFormData.storeId,
       storeName: selectedStore?.name || '',
     };
@@ -163,7 +168,7 @@ export default function DailyAssignmentManagement() {
     setBookerFormData({
         date: new Date(assignment.date),
         orderBookerId: assignment.orderBookerId,
-        areaId: assignment.areaId,
+        areaIds: assignment.areaIds || [],
         storeId: assignment.storeId || ""
     });
     setIsBookerDialogOpen(true);
@@ -178,8 +183,17 @@ export default function DailyAssignmentManagement() {
 
   const openNewBookerDialog = () => {
     setEditingBookerAssignment(null);
-    setBookerFormData({ date: new Date(), orderBookerId: "", areaId: "", storeId: "" });
+    setBookerFormData({ date: new Date(), orderBookerId: "", areaIds: [], storeId: "" });
     setIsBookerDialogOpen(true);
+  };
+
+  const handleBookerAreaCheckboxChange = (areaId: string, checked: boolean) => {
+    setBookerFormData(prev => {
+        const newIds = checked 
+            ? [...prev.areaIds, areaId]
+            : prev.areaIds.filter(id => id !== areaId);
+        return {...prev, areaIds: newIds};
+    });
   };
   
   // --- Salesman Assignment Logic ---
@@ -278,14 +292,13 @@ export default function DailyAssignmentManagement() {
       setReportData({ data: null, assignment });
       
       try {
-        const assignmentDayStart = new Date(assignment.date);
-        const assignmentDayEnd = new Date(assignmentDayStart.getTime() + 24 * 60 * 60 * 1000);
+        const assignmentStartUTC = new Date(assignment.date);
+        const assignmentEndUTC = new Date(assignmentStartUTC.getTime() + (24 * 60 * 60 * 1000 - 1));
 
         const relevantOrders = orders.filter(order => {
-            const orderDate = new Date(order.date);
+            const orderDateUTC = new Date(order.date);
             const bookerMatch = assignment.assignedOrderBookerIds.includes(order.orderBookerId);
-            const dateMatch = isWithinInterval(orderDate, { start: assignmentDayStart, end: assignmentDayEnd });
-            
+            const dateMatch = orderDateUTC >= assignmentStartUTC && orderDateUTC <= assignmentEndUTC;
             return bookerMatch && dateMatch;
         });
 
@@ -300,6 +313,7 @@ export default function DailyAssignmentManagement() {
             acc.totalAmount += order.totalAmount || 0;
             acc.amountPaid += order.amountPaid || 0;
             acc.outstanding += order.outstandingAmountForThisOrder || 0;
+            acc.previousBalance += order.previousShopBalance || 0;
             if(order.returnedItems) {
                 order.returnedItems.forEach(ri => {
                     const product = products.find(p => p.id === ri.productId);
@@ -312,7 +326,7 @@ export default function DailyAssignmentManagement() {
                 });
             }
             return acc;
-        }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0 });
+        }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0, previousBalance: 0 });
 
         const productLoad = new Map<string, { productName: string; totalPieces: number }>();
         
@@ -368,7 +382,7 @@ export default function DailyAssignmentManagement() {
   const handleDownloadPdf = () => {
     if (!reportData.data || !reportData.assignment) return;
     
-    const doc = new jsPDF('p', 'mm', 'a4');
+    const doc = new jsPDF('l', 'mm', 'a4');
     const assignment = reportData.assignment;
     const dataForPdf = reportData.data;
 
@@ -386,8 +400,8 @@ export default function DailyAssignmentManagement() {
             { content: 'Order\nBooker', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Shop', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Order Details', colSpan: 3, styles: { halign: 'center' } },
-            { content: 'Total', rowSpan: 2, styles: { valign: 'middle' } },
-            { content: 'Paid', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'Prev\nBalance', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'Total Bill', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Outstanding', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Payment\nReceived', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Returns', colSpan: 2, styles: { halign: 'center' } },
@@ -410,8 +424,8 @@ export default function DailyAssignmentManagement() {
                 { content: order.orderBookerName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: order.shopName, rowSpan: 1, styles: { valign: 'middle' } },
                 { content: 'No items in this order', colSpan: 3 },
+                { content: `Rs. ${(order.previousShopBalance || 0).toFixed(2)}` },
                 { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}` },
-                { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
                 { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { textColor: [220, 38, 38] } },
                 { content: '', rowSpan: 1, styles: { valign: 'middle' } },
                 '', '' // Returns B & P
@@ -430,8 +444,8 @@ export default function DailyAssignmentManagement() {
                         { content: order.orderBookerName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: order.shopName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         ...orderDetailsRow,
+                        { content: `Rs. ${(order.previousShopBalance || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
-                        { content: `Rs. ${(order.amountPaid || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', textColor: [220, 38, 38] } },
                         { content: '', rowSpan: orderItemCount, styles: { valign: 'middle' } }, // Payment Received
                         '', '' // Return B
@@ -445,8 +459,8 @@ export default function DailyAssignmentManagement() {
     
     const grandTotalRow = [
         { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
+        { content: `Rs. ${dataForPdf.totals.previousBalance.toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
-        { content: `Rs. ${dataForPdf.totals.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], fillColor: [243, 244, 246] } },
         { content: '', styles: { fillColor: [243, 244, 246] } }, // Payment Received
         { content: '', colSpan: 2, styles: { fillColor: [243, 244, 246] } },
@@ -485,7 +499,7 @@ export default function DailyAssignmentManagement() {
     doc.text("Product-wise Summary", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
     finalY += 7;
 
-    const productSummaryBody = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]);
+    const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]);
     const productSummaryTotalRow = [
         { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
@@ -595,13 +609,13 @@ export default function DailyAssignmentManagement() {
                 <p className="text-center text-muted-foreground py-4">No order booker assignments found.</p>
               ) : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area</TableHead><TableHead>Store</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area(s)</TableHead><TableHead>Store</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {bookerAssignments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
                         <TableCell>{a.orderBookerName}</TableCell>
-                        <TableCell>{a.areaName}</TableCell>
+                        <TableCell>{(a.areaNames || []).join(', ')}</TableCell>
                         <TableCell>{a.storeName || 'N/A'}</TableCell>
                         <TableCell className="text-right space-x-2">
                           <Button variant="outline" size="icon" onClick={() => handleBookerEdit(a)}><Edit3 className="h-4 w-4" /></Button>
@@ -654,7 +668,23 @@ export default function DailyAssignmentManagement() {
           <div className="space-y-4 py-4">
             <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{bookerFormData.date ? format(bookerFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={bookerFormData.date} onSelect={(d) => setBookerFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
             <div><Label>Order Booker</Label><Select value={bookerFormData.orderBookerId} onValueChange={(v) => setBookerFormData(p => ({...p, orderBookerId: v}))}><SelectTrigger><SelectValue placeholder="Select booker..."/></SelectTrigger><SelectContent>{orderBookers.map(b => <SelectItem key={b.uid} value={b.uid}>{b.displayName}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>Area</Label><Select value={bookerFormData.areaId} onValueChange={(v) => setBookerFormData(p => ({...p, areaId: v}))}><SelectTrigger><SelectValue placeholder="Select area..."/></SelectTrigger><SelectContent>{areas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
+            <div>
+              <Label>Areas</Label>
+              <ScrollArea className="h-32 w-full rounded-md border p-2">
+                  <div className="grid grid-cols-1 gap-2">
+                      {areas.map(a => (
+                          <div key={a.id} className="flex items-center space-x-2">
+                            <Checkbox 
+                              id={`booker-area-${a.id}`} 
+                              checked={bookerFormData.areaIds.includes(a.id)}
+                              onCheckedChange={(checked) => handleBookerAreaCheckboxChange(a.id, !!checked)}
+                            />
+                            <Label htmlFor={`booker-area-${a.id}`} className="font-normal">{a.name}</Label>
+                          </div>
+                      ))}
+                  </div>
+              </ScrollArea>
+            </div>
             <div>
               <Label>Store</Label>
               <Select value={bookerFormData.storeId} onValueChange={(v) => setBookerFormData(p => ({...p, storeId: v}))}>
@@ -717,7 +747,7 @@ export default function DailyAssignmentManagement() {
 
       {/* Report Dialog */}
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="max-w-6xl">
           <DialogHeader>
             <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
             <DialogDescription>
@@ -765,9 +795,9 @@ export default function DailyAssignmentManagement() {
                                 <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Order Booker</TableHead>
                                 <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Shop</TableHead>
                                 <TableHead colSpan={3} className="text-center border-y border-b-2 border-gray-400">Order Details</TableHead>
-                                <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Total</TableHead>
-                                <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Paid</TableHead>
-                                <TableHead rowSpan={2} className="text-right border border-b-2 border-gray-400 align-middle">Outstanding</TableHead>
+                                <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Prev Balance</TableHead>
+                                <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Total Bill</TableHead>
+                                <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Outstanding</TableHead>
                                 <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Payment Received</TableHead>
                                 <TableHead colSpan={2} className="text-center border-y border-b-2 border-gray-400">Returns</TableHead>
                             </TableRow>
@@ -791,9 +821,9 @@ export default function DailyAssignmentManagement() {
                                       <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.orderBookerName}</TableCell>
                                       <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.shopName}</TableCell>
                                       <TableCell colSpan={3} style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>No items in this order</TableCell>
-                                      <TableCell className="text-right font-semibold" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
-                                      <TableCell className="text-right" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                                      <TableCell className="text-right text-red-600" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-center" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.previousShopBalance || 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-center font-semibold" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-center text-red-600" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                       <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}></TableCell>
                                       <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}></TableCell>
                                       <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db', borderRight: '1px solid #d1d5db' }}></TableCell>
@@ -831,9 +861,9 @@ export default function DailyAssignmentManagement() {
                                           <TableCell className="text-center" style={firstItemCellStyle}>{item.pieceQuantity || 0}</TableCell>
                                           {itemIndex === 0 && (
                                             <>
-                                              <TableCell rowSpan={order.items.length} className="text-right font-semibold" style={mergedCellStyle}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
-                                              <TableCell rowSpan={order.items.length} className="text-right" style={mergedCellStyle}>Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-                                              <TableCell rowSpan={order.items.length} className="text-right text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} className="text-center" style={mergedCellStyle}>Rs. {(order.previousShopBalance || 0).toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} className="text-center font-semibold" style={mergedCellStyle}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} className="text-center text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
                                             </>
                                           )}
@@ -849,9 +879,9 @@ export default function DailyAssignmentManagement() {
                        <TableFooter>
                         <TableRow className="font-bold bg-gray-100 text-xs">
                             <TableCell colSpan={5} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
-                            <TableCell className="text-right font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
-                            <TableCell className="text-right border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.amountPaid || 0).toFixed(2)}</TableCell>
-                            <TableCell className="text-right text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-center border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.previousBalance || 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-center font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
+                            <TableCell className="text-center text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
                             <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
                             <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
                             <TableCell className="border-x border-y-2 border-gray-400"></TableCell>

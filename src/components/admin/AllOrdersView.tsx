@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -25,7 +26,11 @@ import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
 
-export default function AllOrdersView() {
+interface AllOrdersViewProps {
+  onEditOrder: (orderId: string) => void;
+}
+
+export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
@@ -300,8 +305,8 @@ export default function AllOrdersView() {
                     <Button variant="outline" size="sm" onClick={() => handleViewBill(order)}>
                       <Printer className="mr-2 h-4 w-4" /> View Bill
                     </Button>
-                    <Button variant="outline" size="icon" disabled>
-                      <Edit className="h-4 w-4" />
+                    <Button variant="outline" size="sm" onClick={() => onEditOrder(order.id)}>
+                      <Edit className="h-4 w-4 mr-2" /> Edit
                     </Button>
                     <Button variant="destructive" size="icon" onClick={() => handleOpenDeleteDialog(order)}>
                       <Trash2 className="h-4 w-4" />
