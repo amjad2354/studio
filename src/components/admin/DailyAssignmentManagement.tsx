@@ -312,7 +312,7 @@ export default function DailyAssignmentManagement() {
       setReportData({ data: null, assignment });
       
       try {
-        const assignmentStartUTC = startOfDay(new Date(assignment.date));
+        const assignmentStartUTC = new Date(assignment.date);
         const assignmentEndUTC = new Date(assignmentStartUTC.getTime() + (24 * 60 * 60 * 1000 - 1));
 
         const relevantOrders = orders.filter(order => {
@@ -477,19 +477,18 @@ export default function DailyAssignmentManagement() {
         }
     });
     
-    const grandTotalRow = [
+    body.push([
         { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${dataForPdf.totals.previousBalance.toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${dataForPdf.totals.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${dataForPdf.totals.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], fillColor: [243, 244, 246] } },
         { content: '', styles: { fillColor: [243, 244, 246] } }, // Payment Received
         { content: '', colSpan: 2, styles: { fillColor: [243, 244, 246] } },
-    ];
+    ]);
     
     (doc as any).autoTable({
         head: head,
         body: body,
-        foot: [grandTotalRow],
         startY: topMargin + 10,
         theme: 'grid',
         headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
@@ -521,16 +520,15 @@ export default function DailyAssignmentManagement() {
     finalY += 7;
 
     const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]);
-    const productSummaryTotalRow = [
+    productSummaryBody.push([
         { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalBoxes, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
-    ];
+    ]);
     
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
         body: productSummaryBody,
-        foot: [productSummaryTotalRow],
         startY: finalY,
         theme: 'striped',
         headStyles: { ...getHeadStyles(), halign: 'center' },
