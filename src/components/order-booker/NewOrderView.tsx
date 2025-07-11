@@ -69,6 +69,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
   const [productSearchTerm, setProductSearchTerm] = useState('');
   
+  const [isShopSelectorOpen, setIsShopSelectorOpen] = useState(false);
+  const [shopSearchTerm, setShopSearchTerm] = useState('');
+  const [selectedAreaId, setSelectedAreaId] = useState<string>('');
+
   const isEditMode = !!orderIdToEdit;
 
   const form = useForm<NewOrderFormValues>({
@@ -133,6 +137,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             setAssignment(null);
         } else {
             setAssignment(todaysAssignment);
+            if (todaysAssignment.areaIds && todaysAssignment.areaIds.length > 0) {
+              setSelectedAreaId(todaysAssignment.areaIds[0]);
+            }
             
             const [productsSnap, shopsSnap] = await Promise.all([
                 getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId))),
@@ -150,6 +157,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               const orderSnap = await getDoc(orderDocRef);
               if (orderSnap.exists()) {
                 const orderData = orderSnap.data() as Order;
+                // Find the area of the shop in the order
+                const shopInOrder = allShops.find(s => s.id === orderData.shopId);
+                if(shopInOrder?.areaId) setSelectedAreaId(shopInOrder.areaId);
+
                 form.reset({
                   shopId: orderData.shopId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid,
                   items: orderData.items.map(item => ({
@@ -175,7 +186,17 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   }, [fetchAndPrepareData]);
 
   const availableProducts = allProducts;
-  const availableShops = allShops;
+  
+  const availableShopsForArea = useMemo(() => {
+    return allShops.filter(shop => shop.areaId === selectedAreaId);
+  }, [allShops, selectedAreaId]);
+  
+  const filteredModalShops = useMemo(() => {
+     return availableShopsForArea.filter(s =>
+        s.name.toLowerCase().includes(shopSearchTerm.toLowerCase())
+     );
+  }, [availableShopsForArea, shopSearchTerm]);
+
 
   const summary = useMemo(() => {
     const { items, amountPaid } = watchedFormValues;
@@ -235,7 +256,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     if (!currentUser) throw new Error("User not found.");
     if (!isAdminEdit && !assignment) throw new Error("Assignment not found.");
     
-    const selectedShop = availableShops.find(s => s.id === data.shopId);
+    const selectedShop = allShops.find(s => s.id === data.shopId);
     if (!selectedShop) throw new Error("Selected shop not found.");
 
     const orderCreator = isAdminEdit ? (allUsers.find(u => u.uid === currentUser.uid) || currentUser) : currentUser;
@@ -362,7 +383,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
             totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount,
             discountType: i.discountType, discountValue: i.discountValue,
-            quantity: (i.boxQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerBox||1)) + i.pieceQuantity,
+            quantity: (i.boxQuantity * (allProducts.find(p=>p.id===i.productId)?.piecesPerBox||1)) + i.pieceQuantity,
             pricingUnit: 'piece',
         } as OrderItemType)),
         paymentType: data.paymentType,
@@ -417,7 +438,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         p.name.toLowerCase().includes(productSearchTerm.toLowerCase())
     ), [availableProducts, productSearchTerm]);
   
-  const shopForOrder = availableShops.find(s => s.id === watchedFormValues.shopId);
+  const shopForOrder = allShops.find(s => s.id === watchedFormValues.shopId);
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
@@ -429,10 +450,15 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     );
   }
 
-  if (!isAdminEdit && availableShops.length === 0) {
+  if (!isAdminEdit && allShops.length === 0) {
     return (
         <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Shops Found in Area</CardTitle><CardDescription>There are no shops yet added in your assigned area(s).<br/>Please go to "My Shops" to add one, or contact your administrator if shops should be available.</CardDescription></CardHeader></Card>
     );
+  }
+
+  const handleSelectShop = (shop: Shop) => {
+    setValue('shopId', shop.id, { shouldValidate: true });
+    setIsShopSelectorOpen(false);
   }
 
   return (
@@ -449,28 +475,47 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {isAdminEdit ? (
                 <>
-                <div className="space-y-2"><Label>Order Booker</Label><Input value={allUsers.find(u => u.uid === getValues().items[0] && availableProducts.find(p=>p.id === '...'))?.displayName || 'N/A'} disabled leftIcon={BookUser} /></div>
+                {/* Admin edit specific fields if any */}
                 </>
             ) : assignment && (
                 <>
-                <div className="space-y-2"><Label>Assigned Store</Label><Input value={assignment.storeName} disabled leftIcon={Landmark} /></div>
-                <div className="space-y-2"><Label>Assigned Area(s)</Label><Input value={(assignment.areaNames || []).join(', ')} disabled leftIcon={MapPin}/></div>
+                <div className="space-y-2">
+                  <Label>Assigned Store</Label>
+                  <Input value={assignment.storeName} disabled leftIcon={Landmark} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="areaId">Select Working Area</Label>
+                    <Select onValueChange={(v) => { setSelectedAreaId(v); setValue('shopId', ''); }} value={selectedAreaId} disabled={isEditMode}>
+                      <SelectTrigger id="areaId">
+                          <MapPin className="mr-2 h-4 w-4 text-muted-foreground"/>
+                          <SelectValue placeholder="Choose an area..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {assignment.areaIds.map((id, index) => (
+                            <SelectItem key={id} value={id}>{assignment.areaNames?.[index] || id}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                </div>
                 </>
             )}
-
-            <div className="space-y-2">
-                <Label htmlFor="shopId">Select Shop</Label>
-                <Controller name="shopId" control={control} render={({ field }) => (
-                  <Select onValueChange={field.onChange} value={field.value} disabled={isEditMode}>
-                    <SelectTrigger id="shopId"><ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Choose a shop..." /></SelectTrigger>
-                    <SelectContent>{availableShops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-                  </Select>
-                )} />
-                {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
-            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Shop</Label>
+            <Button 
+                type="button" 
+                variant="outline" 
+                className="w-full justify-start text-left font-normal"
+                onClick={() => { setShopSearchTerm(''); setIsShopSelectorOpen(true); }}
+                disabled={!selectedAreaId || isEditMode}
+            >
+                <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
+                {shopForOrder ? shopForOrder.name : "Click to Select a Shop"}
+            </Button>
+             {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
           </div>
 
           <Card className="mt-6 border-dashed">
@@ -574,6 +619,28 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       </DialogContent>
     </Dialog>
 
+    <Dialog open={isShopSelectorOpen} onOpenChange={setIsShopSelectorOpen}>
+      <DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle className='flex items-center'><ShoppingCart className='mr-2' /> Select a Shop</DialogTitle></DialogHeader>
+        <div className="p-4 border-b border-t"><Input placeholder="Search shops in this area..." value={shopSearchTerm} onChange={(e) => setShopSearchTerm(e.target.value)}/></div>
+        <ScrollArea className="h-[60vh]">
+          <div className="p-2 space-y-1">
+            {filteredModalShops.length > 0 ? filteredModalShops.map(shop => (
+              <button
+                key={shop.id}
+                onClick={() => handleSelectShop(shop)}
+                className="w-full text-left p-3 rounded-md hover:bg-muted transition-colors"
+              >
+                <p className="font-semibold">{shop.name}</p>
+                <p className="text-sm text-muted-foreground">{shop.contactPerson}</p>
+              </button>
+            )) : (
+              <p className="text-center text-muted-foreground p-4">No shops found in this area or matching your search.</p>
+            )}
+          </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+
     <Dialog open={isBillDialogOpen} onOpenChange={(open) => { if(!open) setFinalizedOrderForBill(null); setIsBillDialogOpen(open); }}>
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Created Successfully</DialogTitle></DialogHeader>
@@ -588,3 +655,4 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
