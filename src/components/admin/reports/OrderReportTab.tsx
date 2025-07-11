@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ShoppingBag, Loader2, Download, Calendar as CalendarIcon, User } from 'lucide-react';
-import type { Order, UserProfile } from '@/types';
+import { ShoppingBag, Loader2, Download, Calendar as CalendarIcon, User, MapPin } from 'lucide-react';
+import type { Order, UserProfile, Area, Shop } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -28,6 +28,8 @@ interface OrderReportTabProps {
 export default function OrderReportTab({ storeId }: OrderReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [shops, setShops] = useState<Shop[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -35,6 +37,7 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
+  const [selectedArea, setSelectedArea] = useState('all');
   const [date, setDate] = useState<DateRange | undefined>();
 
   useEffect(() => {
@@ -47,13 +50,19 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
           collection(db, "orders"),
           where("storeId", "==", storeId)
         );
-        const ordersSnapshot = await getDocs(ordersQuery);
+        
+        const [ordersSnapshot, usersSnapshot, areasSnapshot, shopsSnapshot] = await Promise.all([
+            getDocs(ordersQuery),
+            getDocs(query(collection(db, "users"), where("role", "==", "order booker"))),
+            getDocs(collection(db, "areas")),
+            getDocs(collection(db, "shops"))
+        ]);
+
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         setOrders(fetchedOrders.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-
-        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
-        const orderBookersSnapshot = await getDocs(orderBookersQuery);
-        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        setOrderBookers(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+        setShops(shopsSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Shop)));
 
       } catch (error) {
         console.error("Error fetching orders for report:", error);
@@ -70,6 +79,9 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
       const matchesSearch = (order.shopName || '').toLowerCase().includes(searchTerm.toLowerCase());
       const matchesOrderBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
       
+      const shopAreaId = shops.find(s => s.id === order.shopId)?.areaId;
+      const matchesArea = selectedArea === 'all' || shopAreaId === selectedArea;
+
       const fromDate = date?.from ? startOfDay(date.from) : null;
       const toDate = date?.to ? endOfDay(date.to) : null;
       let matchesDate = true;
@@ -81,9 +93,9 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
         matchesDate = isBefore(orderDate, toDate);
       }
 
-      return matchesSearch && matchesOrderBooker && matchesDate;
+      return matchesSearch && matchesOrderBooker && matchesArea && matchesDate;
     });
-  }, [orders, searchTerm, selectedOrderBooker, date]);
+  }, [orders, searchTerm, selectedOrderBooker, selectedArea, date, shops]);
 
   const totalOrders = filteredOrders.length;
   const totalOrderValue = filteredOrders.reduce((sum, d) => sum + d.totalAmount, 0);
@@ -105,7 +117,9 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
     addReportHeader(doc, 'Order Summary Report');
     
     const summaryText = [
-        `Filters: ${date?.from ? format(date.from, 'PP') : ''}${date?.to ? ` - ${format(date.to, 'PP')}` : ''} | ${selectedOrderBooker === 'all' ? 'All Bookers' : orderBookers.find(b => b.uid === selectedOrderBooker)?.displayName}`,
+        `Filters: Date: ${date?.from ? format(date.from, 'PP') : 'N/A'}${date?.to ? ` - ${format(date.to, 'PP')}` : ''}`,
+        `Booker: ${selectedOrderBooker === 'all' ? 'All Bookers' : orderBookers.find(b => b.uid === selectedOrderBooker)?.displayName || 'N/A'}`,
+        `Area: ${selectedArea === 'all' ? 'All Areas' : areas.find(a => a.id === selectedArea)?.name || 'N/A'}`,
         `Total Orders (Filtered): ${totalOrders}`,
         `Total Value (Filtered): Rs. ${totalOrderValue.toFixed(2)}`
     ];
@@ -120,7 +134,7 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
             data.count,
             data.totalValue.toFixed(2)
         ]),
-        startY: 55,
+        startY: 65,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
         columnStyles: {
@@ -151,7 +165,7 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
             <Download className="mr-2 h-4 w-4" /> Download PDF
           </Button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 no-print">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 no-print">
           <Input 
             placeholder="Search by shop name..."
             value={searchTerm}
@@ -166,6 +180,18 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
                 <SelectItem value="all">All Order Bookers</SelectItem>
                 {orderBookers.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+           <Select value={selectedArea} onValueChange={setSelectedArea}>
+            <SelectTrigger>
+                <MapPin className="mr-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder="Filter by area" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all">All Areas</SelectItem>
+                {areas.map(area => (
+                    <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>
                 ))}
             </SelectContent>
           </Select>
