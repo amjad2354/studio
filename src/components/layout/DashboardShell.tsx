@@ -27,7 +27,6 @@ const adminNavItems = [
   { id: 'reports', label: 'Reports', icon: FileText },
   { id: 'returns', label: 'Returns', icon: ArrowLeftRight },
   { id: 'performance', label: 'Performance', icon: TrendingUp },
-  { id: 'manual', label: 'Operating Manual', icon: HelpCircle },
 ];
 
 const orderBookerNavItems = [

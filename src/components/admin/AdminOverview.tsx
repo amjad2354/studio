@@ -176,7 +176,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={FileText} description="Sales this month" onClick={() => setActiveView('reports')} />
               <StatCard title="Returns Management" icon={ArrowLeftRight} description="Process product returns from the field" onClick={() => setActiveView('returns')} />
               <StatCard title="Performance Reports" icon={TrendingUp} description="Analyze team performance and metrics" onClick={() => setActiveView('performance')} />
-              <StatCard title="Operating Manual" icon={HelpCircle} description="View the system usage guide" onClick={() => setActiveView('manual')} />
             </div>
           </>
         )}

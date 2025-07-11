@@ -14,7 +14,6 @@ import OrderBookerManagement from './OrderBookerManagement';
 import ReturnManagement from './ReturnManagement';
 import PaymentManagement from './PaymentManagement';
 import PerformanceManagement from './PerformanceManagement';
-import OperatingManual from './OperatingManual';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -52,8 +51,6 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <ReturnManagement />;
       case 'performance':
         return <PerformanceManagement />;
-      case 'manual':
-        return <OperatingManual />;
       default:
         return <AdminOverview setActiveView={setActiveView} />; 
     }
