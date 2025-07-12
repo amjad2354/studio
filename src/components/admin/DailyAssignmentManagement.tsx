@@ -494,7 +494,7 @@ export default function DailyAssignmentManagement() {
         }
     });
     
-    const grandTotalRow = [
+    body.push([
         { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${(dataForPdf.totals.previousBalance || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${(dataForPdf.totals.totalAmount || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
@@ -502,12 +502,11 @@ export default function DailyAssignmentManagement() {
         { content: '', styles: { fillColor: [243, 244, 246] } }, // Payment Received
         { content: (dataForPdf.totals.returnedBoxes || 0) > 0 ? dataForPdf.totals.returnedBoxes : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: (dataForPdf.totals.returnedPieces || 0) > 0 ? dataForPdf.totals.returnedPieces : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
-    ];
+    ]);
     
     (doc as any).autoTable({
         head: head,
         body: body,
-        foot: [grandTotalRow],
         startY: topMargin + 10,
         theme: 'grid',
         headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
@@ -539,18 +538,15 @@ export default function DailyAssignmentManagement() {
     finalY += 7;
 
     const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]);
-    const productSummaryFoot = [
-        [
-            { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
-            { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
-            { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalPieces || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
-        ]
-    ];
+    productSummaryBody.push([
+        { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalPieces || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+    ]);
     
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
         body: productSummaryBody,
-        foot: productSummaryFoot,
         startY: finalY,
         theme: 'striped',
         headStyles: { ...getHeadStyles(), halign: 'center' },
