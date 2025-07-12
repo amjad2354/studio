@@ -503,11 +503,11 @@ export default function DailyAssignmentManagement() {
         { content: dataForPdf.totals.returnedBoxes > 0 ? dataForPdf.totals.returnedBoxes : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: dataForPdf.totals.returnedPieces > 0 ? dataForPdf.totals.returnedPieces : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
     ];
+    body.push(grandTotalRow);
     
     (doc as any).autoTable({
         head: head,
         body: body,
-        foot: [grandTotalRow],
         startY: topMargin + 10,
         theme: 'grid',
         headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
@@ -546,11 +546,11 @@ export default function DailyAssignmentManagement() {
             { content: dataForPdf.productSummary.reduce((acc, item) => acc + item.totalPieces, 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
         ]
     ];
+    productSummaryBody.push(productSummaryFoot[0]);
     
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
         body: productSummaryBody,
-        foot: productSummaryFoot,
         startY: finalY,
         theme: 'striped',
         headStyles: { ...getHeadStyles(), halign: 'center' },
@@ -892,7 +892,7 @@ export default function DailyAssignmentManagement() {
                             return (
                                 <React.Fragment key={order.id}>
                                   {order.items.length === 0 && (
-                                    <TableRow className='text-xs'>
+                                    <TableRow key={`${order.id}-empty`} className='text-xs'>
                                       <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.orderBookerName}</TableCell>
                                       <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.shopName}</TableCell>
                                       <TableCell colSpan={3} style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>No items in this order</TableCell>
