@@ -89,8 +89,8 @@ export default function ReturnManagement() {
     setReturns({});
 
     try {
-      const assignmentStartUTC = new Date(assignment.date);
-      const assignmentEndUTC = new Date(assignmentStartUTC.getTime() + (24 * 60 * 60 * 1000 - 1));
+      const assignmentStartUTC = startOfDay(new Date(assignment.date));
+      const assignmentEndUTC = endOfDay(new Date(assignment.date));
 
       const ordersQuery = query(
         collection(db, 'orders'),
@@ -102,7 +102,7 @@ export default function ReturnManagement() {
         .map(doc => ({ id: doc.id, ...doc.data() } as Order))
         .filter(order => {
             const orderDateUTC = new Date(order.date);
-            return orderDateUTC >= assignmentStartUTC && orderDateUTC <= assignmentEndUTC;
+            return isWithinInterval(orderDateUTC, {start: assignmentStartUTC, end: assignmentEndUTC});
         });
 
       setOrdersForAssignment(filteredOrders);
@@ -127,7 +127,9 @@ export default function ReturnManagement() {
 
   const calculateMaxReturnable = (orderItem: Order['items'][0], order: Order) => {
     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === orderItem.productId)?.returnedQuantity || 0;
-    const totalOrdered = (orderItem.boxQuantity || 0) * (products.find(p=>p.id === orderItem.productId)?.piecesPerBox || 1) + (orderItem.pieceQuantity || 0)
+    const productInfo = products.find(p => p.id === orderItem.productId);
+    if (!productInfo) return 0;
+    const totalOrdered = (orderItem.boxQuantity || 0) * (productInfo.piecesPerBox || 1) + (orderItem.pieceQuantity || 0)
     return totalOrdered - previouslyReturned;
   };
   
@@ -141,7 +143,6 @@ export default function ReturnManagement() {
 
     try {
       await runTransaction(db, async (transaction) => {
-        // --- Stage 1: Collect all document references to read ---
         const docsToRead = {
           products: new Map<string, any>(),
           shops: new Map<string, any>(),
@@ -150,75 +151,77 @@ export default function ReturnManagement() {
 
         for (const order of ordersForAssignment) {
           const orderReturns = returns[order.id] || {};
-          if (Object.keys(orderReturns).length === 0) continue;
-
-          docsToRead.orders.set(order.id, doc(db, 'orders', order.id));
-          docsToRead.shops.set(order.shopId, doc(db, 'shops', order.shopId));
-          
-          for (const productId of Object.keys(orderReturns)) {
-            if (orderReturns[productId] > 0) {
-              docsToRead.products.set(productId, doc(db, 'products', productId));
+          if (Object.keys(orderReturns).some(productId => orderReturns[productId] > 0)) {
+            docsToRead.orders.set(order.id, doc(db, 'orders', order.id));
+            docsToRead.shops.set(order.shopId, doc(db, 'shops', order.shopId));
+            for (const productId of Object.keys(orderReturns)) {
+              if (orderReturns[productId] > 0) {
+                docsToRead.products.set(productId, doc(db, 'products', productId));
+              }
             }
           }
         }
 
-        // --- Stage 2: Perform all READS ---
-        const readDocs = {
-          products: new Map<string, any>(),
-          shops: new Map<string, any>(),
-        };
-
         const productRefs = Array.from(docsToRead.products.values());
         const shopRefs = Array.from(docsToRead.shops.values());
+        const orderRefs = Array.from(docsToRead.orders.values());
 
-        const productSnapshots = productRefs.length > 0 ? await Promise.all(productRefs.map(ref => transaction.get(ref))) : [];
-        const shopSnapshots = shopRefs.length > 0 ? await Promise.all(shopRefs.map(ref => transaction.get(ref))) : [];
+        const readProductSnaps = productRefs.length > 0 ? await Promise.all(productRefs.map(ref => transaction.get(ref))) : [];
+        const readShopSnaps = shopRefs.length > 0 ? await Promise.all(shopRefs.map(ref => transaction.get(ref))) : [];
+        const readOrderSnaps = orderRefs.length > 0 ? await Promise.all(orderRefs.map(ref => transaction.get(ref))) : [];
+        
+        const readProducts = new Map(Array.from(docsToRead.products.keys()).map((id, i) => [id, readProductSnaps[i]]));
+        const readShops = new Map(Array.from(docsToRead.shops.keys()).map((id, i) => [id, readShopSnaps[i]]));
+        const readOrders = new Map(Array.from(docsToRead.orders.keys()).map((id, i) => [id, readOrderSnaps[i]]));
 
-        Array.from(docsToRead.products.keys()).forEach((id, i) => readDocs.products.set(id, productSnapshots[i]));
-        Array.from(docsToRead.shops.keys()).forEach((id, i) => readDocs.shops.set(id, shopSnapshots[i]));
-
-        // --- Stage 3: Perform all calculations and prepare WRITES ---
         for (const order of ordersForAssignment) {
           const orderReturns = returns[order.id] || {};
-          if (Object.keys(orderReturns).length === 0) continue;
+          if (!Object.keys(orderReturns).some(productId => orderReturns[productId] > 0)) continue;
 
           const orderRef = docsToRead.orders.get(order.id);
+          const originalOrderSnap = readOrders.get(order.id);
+          const originalOrderData = originalOrderSnap.data() as Order;
+
           const shopRef = docsToRead.shops.get(order.shopId);
-          const shopDoc = readDocs.shops.get(order.shopId);
+          const shopDoc = readShops.get(order.shopId);
 
           if (!shopDoc || !shopDoc.exists()) throw new Error(`Shop ${order.shopId} not found.`);
           const shopData = shopDoc.data() as Shop;
           
           let totalReturnValueForOrder = 0;
-          const newReturnedItemsForOrder: ReturnedItem[] = [...(order.returnedItems || [])];
+          const newReturnedItemsForOrder: ReturnedItem[] = [...(originalOrderData.returnedItems || [])];
 
           for (const [productId, returnedQuantity] of Object.entries(orderReturns)) {
             if (returnedQuantity <= 0) continue;
 
-            const productDoc = readDocs.products.get(productId);
+            const productDoc = readProducts.get(productId);
             if (!productDoc || !productDoc.exists()) throw new Error(`Product ${productId} not found.`);
             const productData = productDoc.data() as Product;
 
-            const originalOrderItem = order.items.find(i => i.productId === productId);
-            if (!originalOrderItem) throw new Error(`Product ${productId} not in order ${order.orderId}.`);
+            const originalOrderItem = originalOrderData.items.find(i => i.productId === productId);
+            if (!originalOrderItem) throw new Error(`Product ${productId} not in order ${originalOrderData.orderId}.`);
 
-            const maxReturnable = calculateMaxReturnable(originalOrderItem, order);
+            const maxReturnable = calculateMaxReturnable(originalOrderItem, originalOrderData);
             if (returnedQuantity > maxReturnable) {
               throw new Error(`Cannot return ${returnedQuantity} of ${productData.name}. Max is ${maxReturnable}.`);
             }
 
-            const newStock = productData.currentStock + returnedQuantity;
+            const newStock = (productData.currentStock || 0) + returnedQuantity;
             transaction.update(docsToRead.products.get(productId), { currentStock: newStock });
 
-            const returnValue = productData.pricePerPiece * returnedQuantity;
+            const unitPrice = originalOrderItem.pricePerPiece || productData.pricePerPiece;
+            if (typeof unitPrice === 'undefined') {
+                throw new Error(`Price for product ${productData.name} is not available.`);
+            }
+
+            const returnValue = unitPrice * returnedQuantity;
             totalReturnValueForOrder += returnValue;
 
             const existingReturnIndex = newReturnedItemsForOrder.findIndex(ri => ri.productId === productId);
             if (existingReturnIndex > -1) {
               newReturnedItemsForOrder[existingReturnIndex].returnedQuantity += returnedQuantity;
             } else {
-              const unitPrice = originalOrderItem.pricePerPiece || productData.pricePerPiece || 0;
-              newReturnedItemsForOrder.push({ productId, returnedQuantity, unitPrice: unitPrice });
+              newReturnedItemsForOrder.push({ productId, returnedQuantity, unitPrice });
             }
           }
 
@@ -344,7 +347,9 @@ export default function ReturnManagement() {
                                 {order.items.map(item => {
                                     const maxReturnable = calculateMaxReturnable(item, order);
                                     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === item.productId)?.returnedQuantity || 0;
-                                    const totalOrdered = (item.boxQuantity || 0) * (products.find(p=>p.id === item.productId)?.piecesPerBox || 1) + (item.pieceQuantity || 0);
+                                    const productInfo = products.find(p=>p.id === item.productId);
+                                    if (!productInfo) return null;
+                                    const totalOrdered = (item.boxQuantity || 0) * (productInfo.piecesPerBox || 1) + (item.pieceQuantity || 0);
 
                                     return(
                                         <TableRow key={item.productId}>
