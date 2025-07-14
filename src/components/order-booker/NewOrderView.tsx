@@ -29,7 +29,7 @@ const orderItemSchema = z.object({
   productName: z.string(),
   boxQuantity: z.coerce.number().int().min(0).default(0),
   pieceQuantity: z.coerce.number().int().min(0).default(0),
-  discountType: z.enum(['none', 'fixed', 'per_box', 'per_piece']).default('none'),
+  discountType: z.enum(['none', 'fixed', 'per_box']).default('none'),
   discountValue: z.coerce.number().min(0).default(0),
 }).refine(data => data.boxQuantity > 0 || data.pieceQuantity > 0, {
   message: "At least one box or piece is required.",
@@ -218,7 +218,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         switch(item.discountType) {
             case 'fixed': itemDiscount = discountValueNum; break;
             case 'per_box': itemDiscount = item.boxQuantity * discountValueNum; break;
-            case 'per_piece': itemDiscount = ((item.boxQuantity * product.piecesPerBox) + item.pieceQuantity) * discountValueNum; break;
             default: itemDiscount = 0;
         }
 
@@ -392,7 +391,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         totalAmount: summary.totalAmount,
         amountPaid: Number(data.amountPaid) || 0,
         outstandingAmountForThisOrder: newOutstandingForThisOrder,
-        previousShopBalance: originalOrder.previousShopBalance || 0,
+        previousShopBalance: originalOrder.previousShopBalance,
       };
       transaction.update(orderRef, updatedOrderData);
     });
@@ -551,7 +550,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                                <div className="flex items-center justify-center space-x-1"><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0; setValue(`items.${index}.pieceQuantity`, Math.max(0, currentVal - 1)); }}><Minus className="h-4 w-4" /></Button><Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.pieceQuantity`)} /><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0; setValue(`items.${index}.pieceQuantity`, currentVal + 1); }}><Plus className="h-4 w-4" /></Button></div>
                             </TableCell>
                             <TableCell>
-                                <Controller name={`items.${index}.discountType`} control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="fixed">Fixed (Rs.)</SelectItem><SelectItem value="per_box">Per Box (Rs.)</SelectItem><SelectItem value="per_piece">Per Piece (Rs.)</SelectItem></SelectContent></Select>)}/>
+                                <Controller name={`items.${index}.discountType`} control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="fixed">Fixed (Rs.)</SelectItem><SelectItem value="per_box">Per Box (Rs.)</SelectItem></SelectContent></Select>)}/>
                             </TableCell>
                             <TableCell>
                                 <div className="flex items-center justify-center space-x-1"><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.discountValue`)) || 0; setValue(`items.${index}.discountValue`, Math.max(0, currentVal - 1)); }} disabled={watchedFormValues.items[index].discountType === 'none'}><Minus className="h-4 w-4" /></Button><Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.discountValue`)} disabled={watchedFormValues.items[index].discountType === 'none'} /><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.discountValue`)) || 0; setValue(`items.${index}.discountValue`, currentVal + 1); }} disabled={watchedFormValues.items[index].discountType === 'none'}><Plus className="h-4 w-4" /></Button></div>
@@ -655,4 +654,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
