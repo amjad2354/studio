@@ -299,7 +299,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         shopId: selectedShop.id,
         shopName: selectedShop.name,
         storeId: storeForOrder, 
-        date: new Date().toISOString(),
+        date: assignment ? assignment.date : new Date().toISOString(),
         items: summary.processedItems.map(i => ({
           productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
           pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
@@ -376,7 +376,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       });
 
       const updatedOrderData: Partial<Order> = {
-        date: new Date().toISOString(),
+        date: originalOrder.date, // Preserve original order date on update
         items: summary.processedItems.map(i => ({
             productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
             pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
