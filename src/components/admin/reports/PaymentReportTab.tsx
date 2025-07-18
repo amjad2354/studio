@@ -14,12 +14,12 @@ import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
-import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
+import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import type { DateRange } from "react-day-picker";
 
 interface PaymentReportTabProps {
   storeId: string;
-  year: number;
-  month: number;
+  dateRange?: DateRange;
 }
 
 interface PaymentSummary {
@@ -27,7 +27,7 @@ interface PaymentSummary {
   paymentsByShop: Record<string, { paidFromOrders: number }>;
 }
 
-export default function PaymentReportTab({ storeId, year, month }: PaymentReportTabProps) {
+export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTabProps) {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -44,12 +44,9 @@ export default function PaymentReportTab({ storeId, year, month }: PaymentReport
         const ordersSnapshot = await getDocs(ordersQuery);
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         
-        const startDate = startOfMonth(new Date(year, month));
-        const endDate = endOfMonth(new Date(year, month));
-
         const filteredOrders = fetchedOrders.filter(o => {
             const orderDate = new Date(o.date);
-            return isWithinInterval(orderDate, { start: startDate, end: endDate });
+            return dateRange?.from && dateRange?.to ? isWithinInterval(orderDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
         });
 
         let totalPaid = 0;
@@ -74,7 +71,7 @@ export default function PaymentReportTab({ storeId, year, month }: PaymentReport
       setIsLoading(false);
     };
     fetchDataAndCalculateSummary();
-  }, [toast, currentUser, storeId, year, month]);
+  }, [toast, currentUser, storeId, dateRange]);
   
   const filteredPaymentsByShop = useMemo(() => {
     if (!summary) return [];
@@ -86,7 +83,8 @@ export default function PaymentReportTab({ storeId, year, month }: PaymentReport
   const handleDownloadPdf = () => {
     if (!summary) return;
     const doc = new jsPDF('p', 'mm', 'a4');
-    addReportHeader(doc, `Payments Received from Orders - ${format(new Date(year, month), 'MMMM yyyy')}`);
+    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
+    addReportHeader(doc, `Payments Received from Orders - ${dateTitle}`);
     
     const summaryText = [
         `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,

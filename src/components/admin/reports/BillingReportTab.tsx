@@ -12,17 +12,17 @@ import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
+import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import type { DateRange } from "react-day-picker";
 import { useAuth } from '@/hooks/useAuth';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface BillingReportTabProps {
   storeId: string;
-  year: number;
-  month: number;
+  dateRange?: DateRange;
 }
 
-export default function BillingReportTab({ storeId, year, month }: BillingReportTabProps) {
+export default function BillingReportTab({ storeId, dateRange }: BillingReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -61,13 +61,11 @@ export default function BillingReportTab({ storeId, year, month }: BillingReport
       const orderDate = new Date(order.date);
       const matchesBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
       
-      const startDate = startOfMonth(new Date(year, month));
-      const endDate = endOfMonth(new Date(year, month));
-      const matchesDate = isWithinInterval(orderDate, { start: startDate, end: endDate });
+      const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(orderDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
       
       return matchesBooker && matchesDate;
     });
-  }, [orders, selectedOrderBooker, year, month]);
+  }, [orders, selectedOrderBooker, dateRange]);
 
   const summary = useMemo(() => {
     return filteredOrders.reduce((acc, order) => {
@@ -80,8 +78,9 @@ export default function BillingReportTab({ storeId, year, month }: BillingReport
   }, [filteredOrders]);
 
   const handleDownloadPdf = () => {
-    const doc = new jsPDF('l', 'mm', 'a4'); // Landscape for more columns
-    addReportHeader(doc, `Billing Log Report - ${format(new Date(year, month), 'MMMM yyyy')}`);
+    const doc = new jsPDF('l', 'mm', 'a4'); 
+    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
+    addReportHeader(doc, `Billing Log Report - ${dateTitle}`);
 
     (doc as any).autoTable({
         head: [['S.No.', 'Order ID', 'Date', 'Order Booker', 'Shop', 'Subtotal', 'Total', 'Paid', 'Outstanding']],

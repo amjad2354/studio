@@ -1,20 +1,25 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, Download, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2, Download } from 'lucide-react';
 import type { Order, Product } from '@/types';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { format, startOfMonth, endOfMonth, getYear, getMonth, isWithinInterval } from "date-fns";
+import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import type { DateRange } from "react-day-picker";
 import { useAuth } from '@/hooks/useAuth';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+
+interface OrderBookerPerformanceTabProps {
+  dateRange?: DateRange;
+}
 
 interface ProductLoadInfo {
   totalPieces: number;
@@ -32,21 +37,14 @@ interface PerformanceData {
     productLoads: Record<string, ProductLoadInfo>;
 }
 
-export default function OrderBookerPerformanceTab() {
+export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerformanceTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
 
-  const currentYear = getYear(new Date());
-  const currentMonth = getMonth(new Date());
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
-
-  const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
-  const months = Array.from({ length: 12 }, (_, i) => ({ value: i, name: format(new Date(0, i), 'MMMM') }));
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -68,13 +66,14 @@ export default function OrderBookerPerformanceTab() {
   }, [toast, currentUser]);
   
   const filteredOrders = useMemo(() => {
-    const startDate = startOfMonth(new Date(selectedYear, selectedMonth));
-    const endDate = endOfMonth(new Date(selectedYear, selectedMonth));
+    if (!dateRange?.from || !dateRange?.to) {
+        return orders;
+    }
     return orders.filter(o => {
         const orderDate = new Date(o.date);
-        return isWithinInterval(orderDate, { start: startDate, end: endDate });
+        return isWithinInterval(orderDate, { start: startOfDay(dateRange.from!), end: endOfDay(dateRange.to!) });
     });
-  }, [orders, selectedYear, selectedMonth]);
+  }, [orders, dateRange]);
 
   const performanceData = useMemo((): PerformanceData[] => {
     if (filteredOrders.length === 0 || products.length === 0) return [];
@@ -132,7 +131,8 @@ export default function OrderBookerPerformanceTab() {
   
   const handleDownloadPdf = () => {
     const doc = new jsPDF('p', 'mm', 'a4');
-    const reportTitle = `Order Booker Performance - ${format(new Date(selectedYear, selectedMonth), 'MMMM yyyy')}`;
+    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
+    const reportTitle = `Order Booker Performance - ${dateTitle}`;
     addReportHeader(doc, reportTitle);
     
     (doc as any).autoTable({
@@ -196,7 +196,7 @@ export default function OrderBookerPerformanceTab() {
     }
 
     addReportFooter(doc);
-    doc.save(`order_booker_performance_${selectedYear}-${selectedMonth+1}.pdf`);
+    doc.save(`order_booker_performance.pdf`);
   };
 
   if (isLoading && products.length === 0) {
@@ -209,25 +209,11 @@ export default function OrderBookerPerformanceTab() {
         <div className="flex justify-between items-start no-print">
           <div>
             <CardTitle className="text-xl font-headline flex items-center">
-              Monthly Booker Performance
+              Booker Performance
             </CardTitle>
-            <CardDescription>Performance metrics for all order bookers for the selected month. Click a row to expand.</CardDescription>
+            <CardDescription>Performance metrics for all order bookers for the selected period. Click a row to expand.</CardDescription>
           </div>
           <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={performanceData.length === 0}><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
-        </div>
-        <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 no-print">
-           <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
-              <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
-              <SelectContent>
-                  {years.map(y => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
-              </SelectContent>
-          </Select>
-           <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(parseInt(v))}>
-              <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
-              <SelectContent>
-                  {months.map(m => <SelectItem key={m.value} value={m.value.toString()}>{m.name}</SelectItem>)}
-              </SelectContent>
-          </Select>
         </div>
       </CardHeader>
       <CardContent>

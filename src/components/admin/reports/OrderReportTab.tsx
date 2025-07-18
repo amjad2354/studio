@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ShoppingBag, Loader2, Download, User, MapPin, Calendar } from 'lucide-react';
+import { ShoppingBag, Loader2, Download, User, MapPin } from 'lucide-react';
 import type { Order, UserProfile, Area, Shop } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -13,17 +13,17 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
+import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import type { DateRange } from "react-day-picker";
 import { useAuth } from '@/hooks/useAuth';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface OrderReportTabProps {
   storeId: string;
-  year: number;
-  month: number;
+  dateRange?: DateRange;
 }
 
-export default function OrderReportTab({ storeId, year, month }: OrderReportTabProps) {
+export default function OrderReportTab({ storeId, dateRange }: OrderReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
@@ -79,13 +79,11 @@ export default function OrderReportTab({ storeId, year, month }: OrderReportTabP
       const shopAreaId = shops.find(s => s.id === order.shopId)?.areaId;
       const matchesArea = selectedArea === 'all' || shopAreaId === selectedArea;
 
-      const startDate = startOfMonth(new Date(year, month));
-      const endDate = endOfMonth(new Date(year, month));
-      const matchesDate = isWithinInterval(orderDate, { start: startDate, end: endDate });
+      const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(orderDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
 
       return matchesSearch && matchesOrderBooker && matchesArea && matchesDate;
     });
-  }, [orders, searchTerm, selectedOrderBooker, selectedArea, year, month, shops]);
+  }, [orders, searchTerm, selectedOrderBooker, selectedArea, dateRange, shops]);
 
   const totalOrders = filteredOrders.length;
   const totalOrderValue = filteredOrders.reduce((sum, d) => sum + d.totalAmount, 0);
@@ -104,7 +102,8 @@ export default function OrderReportTab({ storeId, year, month }: OrderReportTabP
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF('p', 'mm', 'a4');
-    addReportHeader(doc, `Order Summary Report - ${format(new Date(year, month), 'MMMM yyyy')}`);
+    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
+    addReportHeader(doc, `Order Summary Report - ${dateTitle}`);
     
     const summaryText = [
         `Booker: ${selectedOrderBooker === 'all' ? 'All Bookers' : orderBookers.find(b => b.uid === selectedOrderBooker)?.displayName || 'N/A'}`,
