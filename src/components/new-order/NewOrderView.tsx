@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package } from 'lucide-react';
 import type { Shop, Product, Store, Area, Order, DailyAssignment, OrderItem as OrderItemType, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/hooks/use-auth';
 import { collection, query, getDocs, where, runTransaction, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
@@ -328,64 +328,65 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
   const handleUpdateOrder = async (data: NewOrderFormValues) => {
     if (!orderIdToEdit || !currentUser) throw new Error("Missing data for update.");
-
+  
     await runTransaction(db, async (transaction) => {
+      // 1. Get references to all documents
       const orderRef = doc(db, 'orders', orderIdToEdit);
       const originalOrderDoc = await transaction.get(orderRef);
       if (!originalOrderDoc.exists()) throw new Error("Original order not found.");
       const originalOrder = originalOrderDoc.data() as Order;
-
+  
       const shopRef = doc(db, 'shops', originalOrder.shopId);
+      const allProductIds = new Set([...originalOrder.items.map(i => i.productId), ...data.items.map(i => i.productId)]);
+      const productRefs = new Map(Array.from(allProductIds).map(id => [id, doc(db, 'products', id)]));
+  
+      // 2. Read all documents first
       const shopDoc = await transaction.get(shopRef);
       if (!shopDoc.exists()) throw new Error("Shop not found.");
-      let shopData = shopDoc.data() as Shop;
       
-      // A map to hold product data to avoid re-fetching
-      const productDataMap = new Map<string, Product>();
-
-      // 1. Revert original transaction's impact on shop balance and stock
-      let currentShopOutstanding = shopData.outstandingAmount;
-      currentShopOutstanding -= originalOrder.outstandingAmountForThisOrder;
-      
+      const productDocs = await Promise.all(Array.from(productRefs.values()).map(ref => transaction.get(ref)));
+      const productDataMap = new Map(productDocs.map(p => [p.id, p.exists() ? p.data() as Product : null]));
+  
+      // 3. Perform calculations with the read data
+      let shopOutstanding = shopDoc.data().outstandingAmount;
+  
+      // 3a. Revert old financial and stock impact
+      shopOutstanding -= originalOrder.outstandingAmountForThisOrder;
+  
       for (const item of originalOrder.items) {
-          const productRef = doc(db, 'products', item.productId);
-          const productDoc = await transaction.get(productRef);
-          if(!productDoc.exists()) throw new Error(`Product ${item.productName} not found`);
-          const product = productDoc.data() as Product;
-          const piecesToRevert = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
-          product.currentStock += piecesToRevert;
-          productDataMap.set(item.productId, product); // Store fetched product data
-          transaction.update(productRef, { currentStock: product.currentStock });
+        const productData = productDataMap.get(item.productId);
+        if (productData) {
+          const piecesToRevert = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+          productData.currentStock += piecesToRevert;
+        }
       }
-
-      // 2. Apply new transaction's impact
+  
+      // 3b. Calculate and apply new financial and stock impact
       const newOutstandingForThisOrder = summary.totalAmount - (Number(data.amountPaid) || 0);
-      currentShopOutstanding += newOutstandingForThisOrder;
-
+      shopOutstanding += newOutstandingForThisOrder;
+  
       for (const item of data.items) {
-        const productRef = doc(db, 'products', item.productId);
-        let product = productDataMap.get(item.productId);
-        // If product wasn't in original order, fetch it now
-        if (!product) {
-            const productDoc = await transaction.get(productRef);
-            if(!productDoc.exists()) throw new Error(`Product ${item.productName} not found`);
-            product = productDoc.data() as Product;
+        const productData = productDataMap.get(item.productId);
+        if (!productData) throw new Error(`Product ${item.productName} not found during update.`);
+        
+        const piecesToDeduct = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+        if (productData.currentStock < piecesToDeduct) {
+          throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock}, Needed: ${piecesToDeduct}.`);
         }
-
-        const piecesToDeduct = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
-        if (product.currentStock < piecesToDeduct) {
-          throw new Error(`Not enough stock for ${product.name}. Available: ${product.currentStock}, Needed: ${piecesToDeduct}.`);
-        }
-        product.currentStock -= piecesToDeduct;
-        productDataMap.set(item.productId, product); // Update map
-        transaction.update(productRef, { currentStock: product.currentStock });
+        productData.currentStock -= piecesToDeduct;
       }
-      
-      // 3. Commit all changes
-      transaction.update(shopRef, { outstandingAmount: currentShopOutstanding });
-
+  
+      // 4. Write all changes to Firestore
+      transaction.update(shopRef, { outstandingAmount: shopOutstanding });
+  
+      for (const [productId, productData] of productDataMap.entries()) {
+        if(productData) {
+          transaction.update(productRefs.get(productId)!, { currentStock: productData.currentStock });
+        }
+      }
+  
       const updatedOrderData: Partial<Order> = {
-        date: originalOrder.date, // Preserve original order date on update
+        date: originalOrder.date,
         items: summary.processedItems.map(i => ({
             productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
             pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
@@ -404,7 +405,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       };
       transaction.update(orderRef, updatedOrderData);
     });
-
+  
     toast({ title: 'Success', description: 'Order updated successfully.' });
     form.reset();
     onOrderProcessed();
