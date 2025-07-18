@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Calendar as CalendarIcon, Filter, Landmark, Edit, Trash2 } from 'lucide-react';
+import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Filter, Landmark, Edit, Trash2 } from 'lucide-react';
 import type { Order, UserProfile, Store } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
@@ -19,13 +19,12 @@ import html2canvas from 'html2canvas';
 
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { format, isWithinInterval, startOfMonth, endOfMonth, getYear, getMonth, startOfDay, endOfDay } from "date-fns";
+import { isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
+import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import { Label } from '../ui/label';
 
 interface AllOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -50,24 +49,6 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [selectedStore, setSelectedStore] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   
-  const currentYear = getYear(new Date());
-  const currentMonth = getMonth(new Date());
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
-
-  const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
-  const months = Array.from({ length: 12 }, (_, i) => ({ value: i, name: format(new Date(0, i), 'MMMM') }));
-  
-  const [filterType, setFilterType] = useState('month');
-  
-  useEffect(() => {
-    if (filterType === 'month') {
-        const from = startOfMonth(new Date(selectedYear, selectedMonth));
-        const to = endOfMonth(new Date(selectedYear, selectedMonth));
-        setDateRange({ from, to });
-    }
-  }, [selectedYear, selectedMonth, filterType]);
-
   useEffect(() => {
     const fetchOrders = async () => {
       if (!currentUser) return;
@@ -236,40 +217,10 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 <SelectItem value="credit">Credit</SelectItem>
             </SelectContent>
           </Select>
+          <div className="lg:col-span-3">
+             <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
+          </div>
         </div>
-        <Tabs value={filterType} onValueChange={setFilterType} className="pt-4">
-            <TabsList>
-                <TabsTrigger value="month">Month & Year</TabsTrigger>
-                <TabsTrigger value="range">Date Range</TabsTrigger>
-            </TabsList>
-            <TabsContent value="month" className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
-                    <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
-                    <SelectContent>
-                        {years.map(y => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(parseInt(v))}>
-                    <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
-                    <SelectContent>
-                        {months.map(m => <SelectItem key={m.value} value={m.value.toString()}>{m.name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-            </TabsContent>
-            <TabsContent value="range" className="pt-2">
-                 <Popover>
-                    <PopoverTrigger asChild>
-                      <Button id="date" variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dateRange && "text-muted-foreground")}>
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {dateRange?.from ? (dateRange.to ? <>{format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}</> : format(dateRange.from, "LLL dd, y")) : <span>Pick a date range</span>}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="range" selected={dateRange} onSelect={setDateRange} numberOfMonths={2} />
-                    </PopoverContent>
-                  </Popover>
-            </TabsContent>
-        </Tabs>
       </CardHeader>
       <CardContent>
         {filteredOrders.length === 0 && !isLoading ? (
