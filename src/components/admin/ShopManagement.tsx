@@ -7,12 +7,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info } from 'lucide-react';
-import type { Shop, Area, Order, Payment } from '@/types';
+import type { Shop, Area, Order } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, query, where, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
@@ -28,30 +28,27 @@ const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = {
   orderBookerId: "",
 };
 
-type CreditHistoryItem = (Order & { type: 'order' }) | (Payment & { type: 'payment' });
 
 const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
-    const [history, setHistory] = useState<CreditHistoryItem[]>([]);
+    const [outstandingOrders, setOutstandingOrders] = useState<Order[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 
     const fetchHistory = async () => {
         setIsLoading(true);
         try {
-            const ordersQuery = query(collection(db, 'orders'), where('shopId', '==', shopId));
-            const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', shopId));
+            const ordersQuery = query(
+                collection(db, 'orders'), 
+                where('shopId', '==', shopId),
+                where('outstandingAmountForThisOrder', '>', 0)
+            );
             
-            const [ordersSnap, paymentsSnap] = await Promise.all([
-                getDocs(ordersQuery),
-                getDocs(paymentsQuery),
-            ]);
+            const ordersSnap = await getDocs(ordersQuery);
             
-            const ordersData = ordersSnap.docs.map(d => ({ ...d.data(), id: d.id, type: 'order' } as Order & { type: 'order' }));
-            const paymentsData = paymentsSnap.docs.map(d => ({ ...d.data(), id: d.id, type: 'payment' } as Payment & { type: 'payment' }));
-            
-            const combinedHistory = [...ordersData, ...paymentsData]
+            const ordersData = ordersSnap.docs
+                .map(d => ({ ...d.data(), id: d.id } as Order))
                 .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
             
-            setHistory(combinedHistory);
+            setOutstandingOrders(ordersData);
 
         } catch (error) {
             console.error("Failed to fetch credit history:", error);
@@ -70,8 +67,8 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
             </PopoverTrigger>
             <PopoverContent className="w-80">
                 <div className="space-y-2">
-                    <h4 className="font-medium leading-none">Credit History</h4>
-                    <p className="text-sm text-muted-foreground">Recent transactions affecting balance.</p>
+                    <h4 className="font-medium leading-none">Outstanding Orders</h4>
+                    <p className="text-sm text-muted-foreground">List of orders with a pending balance.</p>
                 </div>
                 {isLoading ? (
                     <div className="flex items-center justify-center p-4">
@@ -80,17 +77,17 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
                 ) : (
                 <ScrollArea className="h-48 mt-4">
                     <div className="grid gap-4">
-                        {history.length === 0 ? <p className="text-sm text-muted-foreground">No transaction history found.</p> :
-                        history.map(item => (
-                            <div key={`${item.type}-${item.id}`} className="grid grid-cols-[1fr_auto] items-start gap-4">
+                        {outstandingOrders.length === 0 ? <p className="text-sm text-muted-foreground">No outstanding orders found.</p> :
+                        outstandingOrders.map(order => (
+                            <div key={order.id} className="grid grid-cols-[1fr_auto] items-start gap-4">
                                 <div className="grid gap-1">
-                                    <p className="text-sm font-medium leading-none capitalize">
-                                        {item.type === 'order' ? `Order #${item.orderId}` : 'Payment Received'}
+                                    <p className="text-sm font-medium leading-none">
+                                        Order #{order.orderId}
                                     </p>
-                                    <p className="text-sm text-muted-foreground">{new Date(item.date).toLocaleDateString()}</p>
+                                    <p className="text-sm text-muted-foreground">{new Date(order.date).toLocaleDateString()}</p>
                                 </div>
-                                <div className={`text-sm font-medium text-right ${item.type === 'order' ? 'text-destructive' : 'text-green-600'}`}>
-                                    {item.type === 'order' ? `+Rs. ${item.outstandingAmountForThisOrder.toFixed(2)}` : `-Rs. ${item.amount.toFixed(2)}`}
+                                <div className={`text-sm font-medium text-right text-destructive`}>
+                                    Rs. {order.outstandingAmountForThisOrder.toFixed(2)}
                                 </div>
                             </div>
                         ))}
