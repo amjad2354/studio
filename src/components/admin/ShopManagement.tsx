@@ -5,15 +5,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin } from 'lucide-react';
-import type { Shop, Area } from '@/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info } from 'lucide-react';
+import type { Shop, Area, Order, Payment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { ScrollArea } from '../ui/scroll-area';
 
 const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = { 
   name: "", 
@@ -25,6 +27,77 @@ const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = {
   areaId: "",
   orderBookerId: "",
 };
+
+const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
+    const [history, setHistory] = useState<(Order | Payment)[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const fetchHistory = async () => {
+        setIsLoading(true);
+        try {
+            const ordersQuery = query(collection(db, 'orders'), where('shopId', '==', shopId), orderBy('date', 'asc'));
+            const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', shopId), orderBy('date', 'asc'));
+
+            const [ordersSnap, paymentsSnap] = await Promise.all([
+                getDocs(ordersQuery),
+                getDocs(paymentsQuery),
+            ]);
+
+            const ordersData = ordersSnap.docs.map(d => ({ ...d.data(), id: d.id, type: 'order' } as Order & { type: 'order' }));
+            const paymentsData = paymentsSnap.docs.map(d => ({ ...d.data(), id: d.id, type: 'payment' } as Payment & { type: 'payment' }));
+            
+            const combinedHistory = [...ordersData, ...paymentsData].sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            setHistory(combinedHistory);
+
+        } catch (error) {
+            console.error("Failed to fetch credit history:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <Popover onOpenChange={(open) => { if (open && history.length === 0) fetchHistory() }}>
+            <PopoverTrigger asChild>
+                <Button variant="link" className="p-0 h-auto font-semibold text-red-600">
+                    <Info className="mr-1 h-3 w-3" />
+                    Details
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80">
+                <div className="space-y-2">
+                    <h4 className="font-medium leading-none">Credit History</h4>
+                    <p className="text-sm text-muted-foreground">Recent transactions affecting balance.</p>
+                </div>
+                {isLoading ? (
+                    <div className="flex items-center justify-center p-4">
+                        <Loader2 className="animate-spin" />
+                    </div>
+                ) : (
+                <ScrollArea className="h-48 mt-4">
+                    <div className="grid gap-4">
+                        {history.length === 0 ? <p className="text-sm text-muted-foreground">No transaction history found.</p> :
+                        history.map(item => (
+                            <div key={`${(item as any).type}-${item.id}`} className="grid grid-cols-[1fr_auto] items-start gap-4">
+                                <div className="grid gap-1">
+                                    <p className="text-sm font-medium leading-none capitalize">
+                                        {(item as any).type === 'order' ? `Order #${(item as Order).orderId}` : 'Payment Received'}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">{new Date(item.date).toLocaleDateString()}</p>
+                                </div>
+                                <div className={`text-sm font-medium text-right ${(item as any).type === 'order' ? 'text-destructive' : 'text-green-600'}`}>
+                                    {(item as any).type === 'order' ? `+Rs. ${(item as Order).outstandingAmountForThisOrder.toFixed(2)}` : `-Rs. ${(item as Payment).amount.toFixed(2)}`}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+                )}
+            </PopoverContent>
+        </Popover>
+    );
+};
+
 
 export default function ShopManagement() {
   const [shops, setShops] = useState<Shop[]>([]);
@@ -294,7 +367,12 @@ export default function ShopManagement() {
                   <TableCell>{shop.contactPhone || '-'}</TableCell>
                   <TableCell>{shop.shopType || '-'}</TableCell>
                   <TableCell>{shop.orderBookerName || 'N/A'}</TableCell>
-                  <TableCell className="text-right">Rs. {shop.outstandingAmount.toFixed(2)}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex flex-col items-end">
+                        <span className="font-semibold text-red-600">Rs. {shop.outstandingAmount.toFixed(2)}</span>
+                        {shop.outstandingAmount > 0 && <CreditHistoryPopover shopId={shop.id} />}
+                    </div>
+                  </TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(shop)} aria-label="Edit shop" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
