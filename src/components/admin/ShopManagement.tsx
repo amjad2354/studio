@@ -38,14 +38,14 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
         try {
             const ordersQuery = query(
                 collection(db, 'orders'), 
-                where('shopId', '==', shopId),
-                where('outstandingAmountForThisOrder', '>', 0)
+                where('shopId', '==', shopId)
             );
             
             const ordersSnap = await getDocs(ordersQuery);
             
             const ordersData = ordersSnap.docs
                 .map(d => ({ ...d.data(), id: d.id } as Order))
+                .filter(o => o.outstandingAmountForThisOrder > 0)
                 .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
             
             setOutstandingOrders(ordersData);
@@ -77,7 +77,7 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
                 ) : (
                 <ScrollArea className="h-48 mt-4">
                     <div className="grid gap-4">
-                        {outstandingOrders.length === 0 ? <p className="text-sm text-muted-foreground">No outstanding orders found.</p> :
+                        {outstandingOrders.length === 0 ? <p className="text-sm text-muted-foreground text-center">No outstanding orders found.</p> :
                         outstandingOrders.map(order => (
                             <div key={order.id} className="grid grid-cols-[1fr_auto] items-start gap-4">
                                 <div className="grid gap-1">
@@ -87,7 +87,7 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
                                     <p className="text-sm text-muted-foreground">{new Date(order.date).toLocaleDateString()}</p>
                                 </div>
                                 <div className={`text-sm font-medium text-right text-destructive`}>
-                                    Rs. {order.outstandingAmountForThisOrder.toFixed(2)}
+                                    Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}
                                 </div>
                             </div>
                         ))}
