@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
-import { BarChart, Loader2, Download, Calendar as CalendarIcon, User } from 'lucide-react';
+import { BarChart, Loader2, Download, User, Calendar } from 'lucide-react';
 import type { Order, UserProfile } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -11,20 +11,18 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
-import type { DateRange } from "react-day-picker";
-import { cn } from "@/lib/utils";
+import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
 import { useAuth } from '@/hooks/useAuth';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface BillingReportTabProps {
   storeId: string;
+  year: number;
+  month: number;
 }
 
-export default function BillingReportTab({ storeId }: BillingReportTabProps) {
+export default function BillingReportTab({ storeId, year, month }: BillingReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,7 +30,6 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
   const { currentUser } = useAuth();
 
   const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
-  const [date, setDate] = useState<DateRange | undefined>({ from: startOfDay(new Date()), to: endOfDay(new Date()) });
 
   useEffect(() => {
     if (!currentUser || !storeId) return;
@@ -63,13 +60,14 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
     return orders.filter(order => {
       const orderDate = new Date(order.date);
       const matchesBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
-      let matchesDate = true;
-      if (date?.from && date?.to) {
-        matchesDate = isWithinInterval(orderDate, { start: startOfDay(date.from), end: endOfDay(date.to) });
-      }
+      
+      const startDate = startOfMonth(new Date(year, month));
+      const endDate = endOfMonth(new Date(year, month));
+      const matchesDate = isWithinInterval(orderDate, { start: startDate, end: endDate });
+      
       return matchesBooker && matchesDate;
     });
-  }, [orders, selectedOrderBooker, date]);
+  }, [orders, selectedOrderBooker, year, month]);
 
   const summary = useMemo(() => {
     return filteredOrders.reduce((acc, order) => {
@@ -83,7 +81,7 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF('l', 'mm', 'a4'); // Landscape for more columns
-    addReportHeader(doc, 'Billing Log Report');
+    addReportHeader(doc, `Billing Log Report - ${format(new Date(year, month), 'MMMM yyyy')}`);
 
     (doc as any).autoTable({
         head: [['S.No.', 'Order ID', 'Date', 'Order Booker', 'Shop', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
@@ -136,17 +134,6 @@ export default function BillingReportTab({ storeId }: BillingReportTabProps) {
           <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={filteredOrders.length === 0}><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 no-print">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button id="date" variant={"outline"} className={cn("justify-start text-left font-normal", !date && "text-muted-foreground")}>
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {date?.from ? (date.to ? `${format(date.from, "LLL dd, y")} - ${format(date.to, "LLL dd, y")}` : format(date.from, "LLL dd, y")) : <span>Pick a date range</span>}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar initialFocus mode="range" defaultMonth={date?.from} selected={date} onSelect={setDate} numberOfMonths={2} />
-            </PopoverContent>
-          </Popover>
           <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
             <SelectTrigger><User className="mr-2 h-4 w-4 text-muted-foreground" /><SelectValue placeholder="Filter by order booker" /></SelectTrigger>
             <SelectContent>

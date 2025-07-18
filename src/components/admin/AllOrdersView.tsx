@@ -19,10 +19,7 @@ import html2canvas from 'html2canvas';
 
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
-import type { DateRange } from "react-day-picker";
+import { format, isWithinInterval, startOfMonth, endOfMonth, getYear, getMonth } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
 
@@ -47,8 +44,14 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
   const [selectedPaymentType, setSelectedPaymentType] = useState('all');
   const [selectedStore, setSelectedStore] = useState('all');
-  const [date, setDate] = useState<DateRange | undefined>();
+  
+  const currentYear = getYear(new Date());
+  const currentMonth = getMonth(new Date());
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
 
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
+  const months = Array.from({ length: 12 }, (_, i) => ({ value: i, name: format(new Date(0, i), 'MMMM') }));
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -88,17 +91,10 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     const matchesPaymentType = selectedPaymentType === 'all' || order.paymentType === selectedPaymentType;
     
     const matchesStore = selectedStore === 'all' || order.storeId === selectedStore;
-
-    const fromDate = date?.from ? startOfDay(date.from) : null;
-    const toDate = date?.to ? endOfDay(date.to) : null;
-    let matchesDate = true;
-    if (fromDate && toDate) {
-      matchesDate = isWithinInterval(orderDate, { start: fromDate, end: toDate });
-    } else if (fromDate) {
-      matchesDate = isAfter(orderDate, fromDate);
-    } else if (toDate) {
-      matchesDate = isBefore(orderDate, toDate);
-    }
+    
+    const startDate = startOfMonth(new Date(selectedYear, selectedMonth));
+    const endDate = endOfMonth(new Date(selectedYear, selectedMonth));
+    const matchesDate = isWithinInterval(orderDate, { start: startDate, end: endDate });
 
     return matchesSearch && matchesOrderBooker && matchesPaymentType && matchesStore && matchesDate;
   });
@@ -186,7 +182,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
       <CardHeader>
         <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> All Orders Log</CardTitle>
         <CardDescription>View and filter records of all orders made across the system.</CardDescription>
-         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 pt-4">
+         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 pt-4">
           <Input 
             placeholder="Search by shop or ID..."
             value={searchTerm}
@@ -227,42 +223,18 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 <SelectItem value="credit">Credit</SelectItem>
             </SelectContent>
           </Select>
-           <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                id="date"
-                variant={"outline"}
-                className={cn(
-                  "justify-start text-left font-normal",
-                  !date && "text-muted-foreground"
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {date?.from ? (
-                  date.to ? (
-                    <>
-                      {format(date.from, "LLL dd, y")} -{" "}
-                      {format(date.to, "LLL dd, y")}
-                    </>
-                  ) : (
-                    format(date.from, "LLL dd, y")
-                  )
-                ) : (
-                  <span>Pick a date range</span>
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                initialFocus
-                mode="range"
-                defaultMonth={date?.from}
-                selected={date}
-                onSelect={setDate}
-                numberOfMonths={2}
-              />
-            </PopoverContent>
-          </Popover>
+          <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
+              <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+              <SelectContent>
+                  {years.map(y => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
+              </SelectContent>
+          </Select>
+          <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(parseInt(v))}>
+              <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+              <SelectContent>
+                  {months.map(m => <SelectItem key={m.value} value={m.value.toString()}>{m.name}</SelectItem>)}
+              </SelectContent>
+          </Select>
         </div>
       </CardHeader>
       <CardContent>

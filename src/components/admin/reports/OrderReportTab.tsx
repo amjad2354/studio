@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ShoppingBag, Loader2, Download, Calendar as CalendarIcon, User, MapPin } from 'lucide-react';
+import { ShoppingBag, Loader2, Download, User, MapPin, Calendar } from 'lucide-react';
 import type { Order, UserProfile, Area, Shop } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -13,19 +13,17 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
-import type { DateRange } from "react-day-picker";
-import { cn } from "@/lib/utils";
+import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
 import { useAuth } from '@/hooks/useAuth';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface OrderReportTabProps {
   storeId: string;
+  year: number;
+  month: number;
 }
 
-export default function OrderReportTab({ storeId }: OrderReportTabProps) {
+export default function OrderReportTab({ storeId, year, month }: OrderReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
@@ -38,7 +36,6 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
   const [selectedArea, setSelectedArea] = useState('all');
-  const [date, setDate] = useState<DateRange | undefined>();
 
   useEffect(() => {
     if (!currentUser || !storeId) return;
@@ -82,20 +79,13 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
       const shopAreaId = shops.find(s => s.id === order.shopId)?.areaId;
       const matchesArea = selectedArea === 'all' || shopAreaId === selectedArea;
 
-      const fromDate = date?.from ? startOfDay(date.from) : null;
-      const toDate = date?.to ? endOfDay(date.to) : null;
-      let matchesDate = true;
-      if (fromDate && toDate) {
-        matchesDate = isWithinInterval(orderDate, { start: fromDate, end: toDate });
-      } else if (fromDate) {
-        matchesDate = isAfter(orderDate, fromDate);
-      } else if (toDate) {
-        matchesDate = isBefore(orderDate, toDate);
-      }
+      const startDate = startOfMonth(new Date(year, month));
+      const endDate = endOfMonth(new Date(year, month));
+      const matchesDate = isWithinInterval(orderDate, { start: startDate, end: endDate });
 
       return matchesSearch && matchesOrderBooker && matchesArea && matchesDate;
     });
-  }, [orders, searchTerm, selectedOrderBooker, selectedArea, date, shops]);
+  }, [orders, searchTerm, selectedOrderBooker, selectedArea, year, month, shops]);
 
   const totalOrders = filteredOrders.length;
   const totalOrderValue = filteredOrders.reduce((sum, d) => sum + d.totalAmount, 0);
@@ -114,10 +104,9 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF('p', 'mm', 'a4');
-    addReportHeader(doc, 'Order Summary Report');
+    addReportHeader(doc, `Order Summary Report - ${format(new Date(year, month), 'MMMM yyyy')}`);
     
     const summaryText = [
-        `Filters: Date: ${date?.from ? format(date.from, 'PP') : 'N/A'}${date?.to ? ` - ${format(date.to, 'PP')}` : ''}`,
         `Booker: ${selectedOrderBooker === 'all' ? 'All Bookers' : orderBookers.find(b => b.uid === selectedOrderBooker)?.displayName || 'N/A'}`,
         `Area: ${selectedArea === 'all' ? 'All Areas' : areas.find(a => a.id === selectedArea)?.name || 'N/A'}`,
         `Total Orders (Filtered): ${totalOrders}`,
@@ -165,7 +154,7 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
             <Download className="mr-2 h-4 w-4" /> Download PDF
           </Button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 no-print">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 no-print">
           <Input 
             placeholder="Search by shop name..."
             value={searchTerm}
@@ -195,42 +184,6 @@ export default function OrderReportTab({ storeId }: OrderReportTabProps) {
                 ))}
             </SelectContent>
           </Select>
-           <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                id="date"
-                variant={"outline"}
-                className={cn(
-                  "justify-start text-left font-normal",
-                  !date && "text-muted-foreground"
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {date?.from ? (
-                  date.to ? (
-                    <>
-                      {format(date.from, "LLL dd, y")} -{" "}
-                      {format(date.to, "LLL dd, y")}
-                    </>
-                  ) : (
-                    format(date.from, "LLL dd, y")
-                  )
-                ) : (
-                  <span>Pick a date range</span>
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                initialFocus
-                mode="range"
-                defaultMonth={date?.from}
-                selected={date}
-                onSelect={setDate}
-                numberOfMonths={2}
-              />
-            </PopoverContent>
-          </Popover>
         </div>
       </CardHeader>
       <CardContent className="space-y-6">

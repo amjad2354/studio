@@ -15,11 +15,8 @@ import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { useAuth } from '@/hooks/useAuth';
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { format, isAfter, isBefore, startOfDay, endOfDay, isWithinInterval } from "date-fns";
-import type { DateRange } from "react-day-picker";
-import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { format, isWithinInterval, startOfMonth, endOfMonth, getYear, getMonth } from "date-fns";
 
 interface MyOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -33,11 +30,13 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
   
-  // Date filter state
-  const [date, setDate] = useState<DateRange | undefined>({
-    from: startOfDay(new Date()),
-    to: endOfDay(new Date()),
-  });
+  const currentYear = getYear(new Date());
+  const currentMonth = getMonth(new Date());
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
+
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
+  const months = Array.from({ length: 12 }, (_, i) => ({ value: i, name: format(new Date(0, i), 'MMMM') }));
 
   const fetchOrders = useCallback(async () => {
     if (!currentUser) {
@@ -53,7 +52,6 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
       const ordersSnapshot = await getDocs(q);
       const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
       
-      // Sort on the client side to avoid needing a composite index
       fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
       setOrders(fetchedOrders);
@@ -71,25 +69,12 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
       const orderDate = new Date(order.date);
-      
-      const fromDate = date?.from ? startOfDay(date.from) : null;
-      const toDate = date?.to ? endOfDay(date.to) : null;
-      
-      let matchesDate = true;
-      if (fromDate && toDate) {
-        matchesDate = isWithinInterval(orderDate, { start: fromDate, end: toDate });
-      } else if (fromDate) {
-        matchesDate = isAfter(orderDate, fromDate);
-      } else if (toDate) {
-        matchesDate = isBefore(orderDate, toDate);
-      } else {
-        // If no date is selected, show all orders
-        matchesDate = true;
-      }
-
+      const startDate = startOfMonth(new Date(selectedYear, selectedMonth));
+      const endDate = endOfMonth(new Date(selectedYear, selectedMonth));
+      const matchesDate = isWithinInterval(orderDate, { start: startDate, end: endDate });
       return matchesDate;
     });
-  }, [orders, date]);
+  }, [orders, selectedYear, selectedMonth]);
 
 
   const handleViewBill = (order: Order) => {
@@ -152,51 +137,27 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> My Orders</CardTitle>
-          <CardDescription>A history of all the orders you have placed. Defaults to today's orders.</CardDescription>
-          <div className="pt-4">
-             <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  id="date"
-                  variant={"outline"}
-                  className={cn(
-                    "w-full md:w-[300px] justify-start text-left font-normal",
-                    !date && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date?.from ? (
-                    date.to ? (
-                      <>
-                        {format(date.from, "LLL dd, y")} -{" "}
-                        {format(date.to, "LLL dd, y")}
-                      </>
-                    ) : (
-                      format(date.from, "LLL dd, y")
-                    )
-                  ) : (
-                    <span>Pick a date range</span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  initialFocus
-                  mode="range"
-                  defaultMonth={date?.from}
-                  selected={date}
-                  onSelect={setDate}
-                  numberOfMonths={2}
-                />
-              </PopoverContent>
-            </Popover>
+          <CardDescription>A history of all the orders you have placed. Defaults to the current month.</CardDescription>
+          <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+             <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
+                <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+                <SelectContent>
+                    {years.map(y => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
+                </SelectContent>
+            </Select>
+             <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(parseInt(v))}>
+                <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+                <SelectContent>
+                    {months.map(m => <SelectItem key={m.value} value={m.value.toString()}>{m.name}</SelectItem>)}
+                </SelectContent>
+            </Select>
           </div>
         </CardHeader>
         <CardContent>
           {filteredOrders.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <FileSearch size={48} className="mx-auto mb-2" />
-              <p>You haven't placed any orders for the selected date range.</p>
+              <p>You haven't placed any orders for the selected period.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">

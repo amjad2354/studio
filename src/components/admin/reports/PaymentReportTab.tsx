@@ -14,9 +14,12 @@ import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { format, isWithinInterval, startOfMonth, endOfMonth } from "date-fns";
 
 interface PaymentReportTabProps {
   storeId: string;
+  year: number;
+  month: number;
 }
 
 interface PaymentSummary {
@@ -24,7 +27,7 @@ interface PaymentSummary {
   paymentsByShop: Record<string, { paidFromOrders: number }>;
 }
 
-export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
+export default function PaymentReportTab({ storeId, year, month }: PaymentReportTabProps) {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -41,10 +44,18 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
         const ordersSnapshot = await getDocs(ordersQuery);
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         
+        const startDate = startOfMonth(new Date(year, month));
+        const endDate = endOfMonth(new Date(year, month));
+
+        const filteredOrders = fetchedOrders.filter(o => {
+            const orderDate = new Date(o.date);
+            return isWithinInterval(orderDate, { start: startDate, end: endDate });
+        });
+
         let totalPaid = 0;
         const paymentsByShop: Record<string, { paidFromOrders: number }> = {};
 
-        fetchedOrders.forEach(order => {
+        filteredOrders.forEach(order => {
           totalPaid += order.amountPaid || 0;
           const shopName = order.shopName || order.shopId || 'Unknown Shop';
             
@@ -63,7 +74,7 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
       setIsLoading(false);
     };
     fetchDataAndCalculateSummary();
-  }, [toast, currentUser, storeId]);
+  }, [toast, currentUser, storeId, year, month]);
   
   const filteredPaymentsByShop = useMemo(() => {
     if (!summary) return [];
@@ -75,7 +86,7 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
   const handleDownloadPdf = () => {
     if (!summary) return;
     const doc = new jsPDF('p', 'mm', 'a4');
-    addReportHeader(doc, 'Payments Received from Orders');
+    addReportHeader(doc, `Payments Received from Orders - ${format(new Date(year, month), 'MMMM yyyy')}`);
     
     const summaryText = [
         `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,
@@ -145,7 +156,7 @@ export default function PaymentReportTab({ storeId }: PaymentReportTabProps) {
         <div>
             <h3 className="text-lg font-semibold mb-2">Payments by Shop</h3>
              {filteredPaymentsByShop.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">No payments from orders found for this store.</p>
+                <p className="text-muted-foreground text-center py-4">No payments from orders found for this period.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>
