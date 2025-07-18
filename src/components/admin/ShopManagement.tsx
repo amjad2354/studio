@@ -35,23 +35,24 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
     const fetchHistory = async () => {
         setIsLoading(true);
         try {
-            // Fetch all orders for the shop, sorted by date. Filter in the app.
-            const ordersQuery = query(collection(db, 'orders'), where('shopId', '==', shopId), orderBy('date', 'asc'));
-            const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', shopId), orderBy('date', 'asc'));
-
+            const ordersQuery = query(collection(db, 'orders'), where('shopId', '==', shopId));
+            const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', shopId));
+            
             const [ordersSnap, paymentsSnap] = await Promise.all([
                 getDocs(ordersQuery),
                 getDocs(paymentsQuery),
             ]);
             
-            // Filter orders with outstanding amounts client-side
             const ordersData = ordersSnap.docs
                 .map(d => ({ ...d.data(), id: d.id, type: 'order' } as Order & { type: 'order' }))
                 .filter(o => o.outstandingAmountForThisOrder > 0);
 
-            const paymentsData = paymentsSnap.docs.map(d => ({ ...d.data(), id: d.id, type: 'payment' } as Payment & { type: 'payment' }));
+            const paymentsData = paymentsSnap.docs
+                .map(d => ({ ...d.data(), id: d.id, type: 'payment' } as Payment & { type: 'payment' }));
             
-            const combinedHistory = [...ordersData, ...paymentsData].sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            const combinedHistory = [...ordersData, ...paymentsData]
+                .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            
             setHistory(combinedHistory);
 
         } catch (error) {
@@ -396,5 +397,3 @@ export default function ShopManagement() {
     </Card>
   );
 }
-
-
