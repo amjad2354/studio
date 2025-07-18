@@ -260,7 +260,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             </TableHeader>
             <TableBody>
               {filteredOrders.map((order, index) => (
-                <TableRow key={order.id}>
+                <TableRow key={`${order.id}-${index}`}>
                   <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
                   <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
