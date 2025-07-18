@@ -84,7 +84,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
     const matchesSearch = searchTerm === '' || 
                           (order.shopName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (order.orderId || order.id).toLowerCase().includes(searchTerm.toLowerCase());
+                          (order.orderId || '').toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesOrderBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
     
@@ -184,7 +184,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
         <CardDescription>View and filter records of all orders made across the system.</CardDescription>
          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 pt-4">
           <Input 
-            placeholder="Search by shop or ID..."
+            placeholder="Search by shop or Order ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
