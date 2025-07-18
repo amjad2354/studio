@@ -51,8 +51,8 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {order.items.map((item) => (
-              <TableRow key={item.productId} className="border-b-gray-200">
+            {order.items.map((item, index) => (
+              <TableRow key={`${item.productId}-${index}`} className="border-b-gray-200">
                 <TableCell className="font-medium">{item.productName}</TableCell>
                 <TableCell className="text-center">{item.boxQuantity || 0} / {item.pieceQuantity || 0}</TableCell>
                 <TableCell className="text-right">
