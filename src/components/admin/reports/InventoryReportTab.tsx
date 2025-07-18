@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PackageSearch, Loader2, Download } from 'lucide-react';
+import { PackageSearch, Loader2, Download, Search } from 'lucide-react';
 import type { Product } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -111,6 +111,7 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
                 placeholder="Search by product name or SKU..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
+                leftIcon={Search}
             />
         </div>
       </CardHeader>

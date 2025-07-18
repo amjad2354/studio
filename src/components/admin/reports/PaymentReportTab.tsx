@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DollarSign, TrendingUp, Loader2, Download } from 'lucide-react';
+import { DollarSign, TrendingUp, Loader2, Download, Search } from 'lucide-react';
 import type { Order } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -136,6 +136,7 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="max-w-sm"
+                leftIcon={Search}
             />
         </div>
       </CardHeader>
