@@ -177,7 +177,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={2} />
+                      <Calendar mode="range" selected={dateRange} onSelect={setDateRange} numberOfMonths={2} />
                     </PopoverContent>
                   </Popover>
             </TabsContent>
