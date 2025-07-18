@@ -22,7 +22,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format, isWithinInterval, startOfMonth, endOfMonth, getYear, getMonth, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
-import { cn } from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
 interface MyOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -177,7 +177,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar initialFocus mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={2} />
+                      <Calendar mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={2} />
                     </PopoverContent>
                   </Popover>
             </TabsContent>
