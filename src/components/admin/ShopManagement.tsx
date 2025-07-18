@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, query, where, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
@@ -28,8 +28,10 @@ const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = {
   orderBookerId: "",
 };
 
+type CreditHistoryItem = (Order & { type: 'order' }) | (Payment & { type: 'payment' });
+
 const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
-    const [history, setHistory] = useState<(Order | Payment)[]>([]);
+    const [history, setHistory] = useState<CreditHistoryItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 
     const fetchHistory = async () => {
@@ -43,12 +45,8 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
                 getDocs(paymentsQuery),
             ]);
             
-            const ordersData = ordersSnap.docs
-                .map(d => ({ ...d.data(), id: d.id, type: 'order' } as Order & { type: 'order' }))
-                .filter(o => o.outstandingAmountForThisOrder > 0);
-
-            const paymentsData = paymentsSnap.docs
-                .map(d => ({ ...d.data(), id: d.id, type: 'payment' } as Payment & { type: 'payment' }));
+            const ordersData = ordersSnap.docs.map(d => ({ ...d.data(), id: d.id, type: 'order' } as Order & { type: 'order' }));
+            const paymentsData = paymentsSnap.docs.map(d => ({ ...d.data(), id: d.id, type: 'payment' } as Payment & { type: 'payment' }));
             
             const combinedHistory = [...ordersData, ...paymentsData]
                 .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -84,15 +82,15 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
                     <div className="grid gap-4">
                         {history.length === 0 ? <p className="text-sm text-muted-foreground">No transaction history found.</p> :
                         history.map(item => (
-                            <div key={`${(item as any).type}-${item.id}`} className="grid grid-cols-[1fr_auto] items-start gap-4">
+                            <div key={`${item.type}-${item.id}`} className="grid grid-cols-[1fr_auto] items-start gap-4">
                                 <div className="grid gap-1">
                                     <p className="text-sm font-medium leading-none capitalize">
-                                        {(item as any).type === 'order' ? `Order #${(item as Order).orderId}` : 'Payment Received'}
+                                        {item.type === 'order' ? `Order #${item.orderId}` : 'Payment Received'}
                                     </p>
                                     <p className="text-sm text-muted-foreground">{new Date(item.date).toLocaleDateString()}</p>
                                 </div>
-                                <div className={`text-sm font-medium text-right ${(item as any).type === 'order' ? 'text-destructive' : 'text-green-600'}`}>
-                                    {(item as any).type === 'order' ? `+Rs. ${(item as Order).outstandingAmountForThisOrder.toFixed(2)}` : `-Rs. ${(item as Payment).amount.toFixed(2)}`}
+                                <div className={`text-sm font-medium text-right ${item.type === 'order' ? 'text-destructive' : 'text-green-600'}`}>
+                                    {item.type === 'order' ? `+Rs. ${item.outstandingAmountForThisOrder.toFixed(2)}` : `-Rs. ${item.amount.toFixed(2)}`}
                                 </div>
                             </div>
                         ))}
