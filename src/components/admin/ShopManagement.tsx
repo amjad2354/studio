@@ -33,9 +33,10 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
     const [isLoading, setIsLoading] = useState(false);
 
     const fetchHistory = async () => {
+        if (history.length > 0) return; // Don't refetch if already loaded
         setIsLoading(true);
         try {
-            const ordersQuery = query(collection(db, 'orders'), where('shopId', '==', shopId), orderBy('date', 'asc'));
+            const ordersQuery = query(collection(db, 'orders'), where('shopId', '==', shopId), where('outstandingAmountForThisOrder', '>', 0), orderBy('date', 'asc'));
             const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', shopId), orderBy('date', 'asc'));
 
             const [ordersSnap, paymentsSnap] = await Promise.all([
@@ -57,7 +58,7 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
     };
 
     return (
-        <Popover onOpenChange={(open) => { if (open && history.length === 0) fetchHistory() }}>
+        <Popover onOpenChange={(open) => { if (open) fetchHistory() }}>
             <PopoverTrigger asChild>
                 <Button variant="link" className="p-0 h-auto font-semibold text-red-600">
                     <Info className="mr-1 h-3 w-3" />
@@ -391,3 +392,4 @@ export default function ShopManagement() {
     </Card>
   );
 }
+
