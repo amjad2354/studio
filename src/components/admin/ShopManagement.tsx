@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download } from 'lucide-react';
 import type { Shop, Area, Order, Payment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,9 @@ import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, o
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
+import OrderBillView from '../shared/OrderBillView';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = { 
   name: "", 
@@ -29,8 +32,8 @@ const initialFormData: Omit<Shop, 'id' | 'orderBookerName' | 'areaName'> = {
 };
 
 
-const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
-    type Transaction = { date: Date; type: 'Order' | 'Payment'; amount: number; id: string; details: string };
+const CreditHistoryPopover = ({ shopId, onOrderClick }: { shopId: string; onOrderClick: (order: Order) => void; }) => {
+    type Transaction = { date: Date; type: 'Order' | 'Payment'; amount: number; id: string; details: string; orderObject?: Order };
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 
@@ -47,13 +50,14 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
             ]);
 
             const orderTransactions: Transaction[] = ordersSnap.docs.map(d => {
-                const order = d.data() as Order;
+                const order = { id: d.id, ...d.data() } as Order;
                 return {
                     id: d.id,
                     date: new Date(order.date),
                     type: 'Order',
                     amount: order.outstandingAmountForThisOrder,
-                    details: `Order #${order.orderId}`
+                    details: `Order #${order.orderId}`,
+                    orderObject: order,
                 };
             });
             
@@ -69,7 +73,7 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
             });
 
             const allTransactions = [...orderTransactions, ...paymentTransactions]
-              .sort((a, b) => a.date.getTime() - b.date.getTime());
+              .sort((a, b) => b.date.getTime() - a.date.getTime());
 
             setTransactions(allTransactions);
 
@@ -99,13 +103,19 @@ const CreditHistoryPopover = ({ shopId }: { shopId: string }) => {
                     </div>
                 ) : (
                 <ScrollArea className="h-48 mt-4">
-                    <div className="grid gap-4">
+                    <div className="grid gap-2">
                         {transactions.length === 0 ? <p className="text-sm text-muted-foreground text-center">No transaction history found.</p> :
                         transactions.map(t => (
                             <div key={t.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3">
                                 {t.type === 'Order' ? <ArrowUpCircle className="h-4 w-4 text-red-500"/> : <ArrowDownCircle className="h-4 w-4 text-green-500" />}
                                 <div className="grid gap-1">
-                                    <p className="text-sm font-medium leading-none">{t.details}</p>
+                                    {t.type === 'Order' && t.orderObject ? (
+                                        <button onClick={() => onOrderClick(t.orderObject!)} className="text-sm font-medium leading-none hover:underline text-left p-0">
+                                            {t.details}
+                                        </button>
+                                    ) : (
+                                        <p className="text-sm font-medium leading-none">{t.details}</p>
+                                    )}
                                     <p className="text-xs text-muted-foreground">{t.date.toLocaleDateString()}</p>
                                 </div>
                                 <div className={`text-sm font-medium text-right ${t.type === 'Order' ? 'text-destructive' : 'text-green-600'}`}>
@@ -133,6 +143,9 @@ export default function ShopManagement() {
   const [formData, setFormData] = useState(initialFormData);
   const { currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+
+  const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
+  const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -270,12 +283,38 @@ export default function ShopManagement() {
     setFormData(initialFormData);
     setIsDialogOpen(true);
   };
+
+  const handleViewBill = (order: Order) => {
+    setSelectedOrderBill(order);
+    setIsBillDialogOpen(true);
+  };
+  
+  const handleDownloadPdf = () => {
+    if (!selectedOrderBill) return;
+    const input = document.getElementById(`bill-${selectedOrderBill.id}`);
+    if (input) {
+      const elementsToHide = input.querySelectorAll('.no-print');
+      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+
+      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
+        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`Bill-${selectedOrderBill.orderId || selectedOrderBill.id}.pdf`);
+      });
+    }
+  };
   
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading shops...</p></div>;
   }
 
   return (
+    <>
     <Card className="shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
@@ -330,8 +369,8 @@ export default function ShopManagement() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="outstandingAmount">Outstanding Amount (Rs.)</Label>
-                <Input id="outstandingAmount" name="outstandingAmount" type="number" step="0.01" value={formData.outstandingAmount} onChange={handleInputChange} placeholder="0.00" />
+                <Label htmlFor="outstandingAmount">Initial Outstanding Amount (Rs.)</Label>
+                <Input id="outstandingAmount" name="outstandingAmount" type="number" step="0.01" value={formData.outstandingAmount} onChange={handleInputChange} placeholder="0.00" disabled={!!editingShop} />
               </div>
             </div>
             <DialogFooter>
@@ -393,7 +432,7 @@ export default function ShopManagement() {
                   <TableCell className="text-right">
                     <div className="flex flex-col items-end">
                         <span className="font-semibold text-red-600">Rs. {shop.outstandingAmount.toFixed(2)}</span>
-                        {shop.outstandingAmount > 0.01 && <CreditHistoryPopover shopId={shop.id} />}
+                        {shop.outstandingAmount > 0.01 && <CreditHistoryPopover shopId={shop.id} onOrderClick={handleViewBill} />}
                     </div>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
@@ -412,7 +451,24 @@ export default function ShopManagement() {
         )}
       </CardContent>
     </Card>
+
+    <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
+        </DialogHeader>
+        {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+        <DialogFooter className="gap-2 sm:justify-end no-print">
+          <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700">
+              <Download className="mr-2 h-4 w-4" /> Download PDF
+          </Button>
+          <Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90">
+            <Printer className="mr-2 h-4 w-4" /> Print Bill
+          </Button>
+          <DialogClose asChild><Button type="button" variant="outline">Close</Button></DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
-
-    
