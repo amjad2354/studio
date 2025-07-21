@@ -7,10 +7,24 @@ import { collection, query, where, getCountFromServer, getDocs } from 'firebase/
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import type { Order, Product } from '@/types';
+import type { Order, Product, UserProfile } from '@/types';
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+interface PerformanceData {
+    bookerId: string;
+    bookerName: string;
+    totalOrders: number;
+    totalItemsBooked: number;
+    totalLoadInBoxes: number; 
+    totalLoadInBoxesInteger: number;
+    totalLoadInPieces: number; 
+    totalBillingAmount: number;
+    productLoads: Record<string, { totalPieces: number }>;
+}
+
 
 const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
   <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
@@ -48,6 +62,7 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfDay(new Date()), to: endOfDay(new Date()) });
 
@@ -93,47 +108,56 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
     fetchOverviewData();
   }, [fetchOverviewData]);
   
-  const performanceData = useMemo(() => {
-    if (!dateRange?.from) {
-      return { totalOrders: 0, totalItemsBooked: 0, totalLoadInBoxes: 0, totalLoadInPieces: 0, totalBillingAmount: 0 };
-    }
+  const filteredOrders = useMemo(() => {
+    if (!dateRange?.from) return [];
     
-    const filtered = allOrders.filter(o => {
+    return allOrders.filter(o => {
         const orderDate = new Date(o.date);
         return isWithinInterval(orderDate, { start: startOfDay(dateRange.from!), end: endOfDay(dateRange.to || dateRange.from!) });
     });
+  }, [dateRange, allOrders]);
 
-    let totalItemsBooked = 0;
-    let totalLoadInBoxes = 0;
-    let totalLoadInPieces = 0;
+  const performanceData: PerformanceData | null = useMemo(() => {
+    if (!currentUser || filteredOrders.length === 0 || allProducts.length === 0) return null;
 
-    filtered.forEach(order => {
-      order.items.forEach(item => {
-        const product = allProducts.find(p => p.id === item.productId);
-        if(product && product.piecesPerBox > 0){
-          const totalPiecesForItem = (item.boxQuantity || 0) * product.piecesPerBox + (item.pieceQuantity || 0);
-          totalItemsBooked += totalPiecesForItem;
-          totalLoadInBoxes += Math.floor(totalPiecesForItem / product.piecesPerBox);
-          totalLoadInPieces += totalPiecesForItem % product.piecesPerBox;
+    const perf: PerformanceData = {
+        bookerId: currentUser.uid,
+        bookerName: currentUser.displayName || 'Me',
+        totalOrders: filteredOrders.length,
+        totalBillingAmount: filteredOrders.reduce((sum, o) => sum + o.totalAmount, 0),
+        totalItemsBooked: 0,
+        totalLoadInBoxes: 0,
+        totalLoadInBoxesInteger: 0,
+        totalLoadInPieces: 0,
+        productLoads: {},
+    };
+    
+    const productTotals = new Map<string, number>();
+    
+    filteredOrders.forEach(order => {
+        order.items.forEach(item => {
+            const product = allProducts.find(p => p.id === item.productId);
+            if (product && product.piecesPerBox > 0) {
+                const totalPiecesForItem = (Number(item.boxQuantity) || 0) * product.piecesPerBox + (Number(item.pieceQuantity) || 0);
+                perf.totalItemsBooked += totalPiecesForItem;
+                const currentPieces = productTotals.get(item.productId) || 0;
+                productTotals.set(item.productId, currentPieces + totalPiecesForItem);
+            }
+        });
+    });
+    
+    productTotals.forEach((totalPieces, productId) => {
+        const product = allProducts.find(p => p.id === productId);
+        if (product && product.piecesPerBox > 0) {
+            perf.productLoads[productId] = { totalPieces: totalPieces };
+            perf.totalLoadInBoxes += totalPieces / product.piecesPerBox;
+            perf.totalLoadInBoxesInteger += Math.floor(totalPieces / product.piecesPerBox);
+            perf.totalLoadInPieces += totalPieces % product.piecesPerBox;
         }
-      });
     });
 
-    // Handle pieces overflow
-    if (allProducts.length > 0 && totalLoadInPieces > 0) {
-        const avgPiecesPerBox = allProducts.reduce((sum, p) => sum + p.piecesPerBox, 0) / allProducts.length || 12;
-        totalLoadInBoxes += Math.floor(totalLoadInPieces / avgPiecesPerBox);
-        totalLoadInPieces %= avgPiecesPerBox;
-    }
-
-    return {
-      totalOrders: filtered.length,
-      totalItemsBooked,
-      totalLoadInBoxes,
-      totalLoadInPieces,
-      totalBillingAmount: filtered.reduce((sum, o) => sum + o.totalAmount, 0),
-    };
-  }, [dateRange, allOrders, allProducts]);
+    return perf;
+  }, [currentUser, filteredOrders, allProducts]);
 
 
   if (isLoading) {
@@ -165,16 +189,88 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
             <CardTitle className="text-xl font-headline flex items-center">
               <TrendingUp className="mr-2 h-5 w-5 text-primary" /> My Performance Summary
             </CardTitle>
-            <CardDescription>Analyze your performance over different time periods.</CardDescription>
+            <CardDescription>Analyze your performance over different time periods. Click the row to see a product-wise breakdown.</CardDescription>
             <div className="pt-4 max-w-md">
                 <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} defaultFilterType="day" />
             </div>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <MiniStat title="Total Orders" value={performanceData.totalOrders} icon={BookCopy} />
-            <MiniStat title="Total Items Booked" value={`${performanceData.totalItemsBooked} pcs`} icon={Inbox} />
-            <MiniStat title="Total Load" value={`${performanceData.totalLoadInBoxes} B, ${performanceData.totalLoadInPieces} P`} icon={Archive} />
-            <MiniStat title="Total Billing" value={`Rs. ${performanceData.totalBillingAmount.toFixed(2)}`} icon={BarChart} />
+          <CardContent>
+            {isLoading ? (
+                <div className="flex items-center justify-center h-48"><Loader2 className="w-10 h-10 animate-spin text-primary" /></div>
+            ) : !performanceData ? (
+                <div className="text-center py-8 text-muted-foreground">
+                    <Inbox size={48} className="mx-auto mb-2" />
+                    <p>No performance data available for the selected period.</p>
+                </div>
+            ) : (
+                <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                        <TableRow>
+                            <TableHead>Total Orders</TableHead>
+                            <TableHead className="text-right">Total Items (Pcs)</TableHead>
+                            <TableHead className="text-right">Product-wise Load</TableHead>
+                            <TableHead className="text-right">Total Load (Boxes)</TableHead>
+                            <TableHead className="text-right">Total Billing (Rs.)</TableHead>
+                        </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                        <React.Fragment>
+                            <TableRow onClick={() => setExpandedRow(expandedRow === performanceData.bookerId ? null : performanceData.bookerId)} className="cursor-pointer hover:bg-muted/50">
+                                <TableCell className="font-medium">{performanceData.totalOrders}</TableCell>
+                                <TableCell className="text-right">{performanceData.totalItemsBooked}</TableCell>
+                                <TableCell className="text-right font-medium">{`${performanceData.totalLoadInBoxesInteger} B, ${performanceData.totalLoadInPieces} P`}</TableCell>
+                                <TableCell className="text-right">{performanceData.totalLoadInBoxes.toFixed(2)}</TableCell>
+                                <TableCell className="text-right font-semibold">{performanceData.totalBillingAmount.toFixed(2)}</TableCell>
+                            </TableRow>
+                            {expandedRow === performanceData.bookerId && (
+                            <TableRow className="bg-muted/20 hover:bg-muted/30">
+                                <TableCell colSpan={5} className="p-0">
+                                <div className="p-4">
+                                    <h4 className="font-semibold mb-2 ml-2 text-primary">Your Product-wise Load</h4>
+                                    <div className="rounded-md border bg-background">
+                                    <Table>
+                                        <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Product</TableHead>
+                                            <TableHead className="text-right">Boxes</TableHead>
+                                            <TableHead className="text-right">Pieces</TableHead>
+                                        </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                        {Object.entries(performanceData.productLoads).length > 0 ? (
+                                            Object.entries(performanceData.productLoads).sort(([pIdA], [pIdB]) => {
+                                            const productA = allProducts.find(p => p.id === pIdA)?.name || '';
+                                            const productB = allProducts.find(p => p.id === pIdB)?.name || '';
+                                            return productA.localeCompare(productB);
+                                            }).map(([productId, loadData]) => {
+                                            const product = allProducts.find(p => p.id === productId);
+                                            if (!product || !product.piecesPerBox) return null;
+                                            const boxes = Math.floor(loadData.totalPieces / product.piecesPerBox);
+                                            const pieces = loadData.totalPieces % product.piecesPerBox;
+                                            return (
+                                                <TableRow key={productId} className="border-none">
+                                                <TableCell>{product.name}</TableCell>
+                                                <TableCell className="text-right">{boxes}</TableCell>
+                                                <TableCell className="text-right">{pieces}</TableCell>
+                                                </TableRow>
+                                            );
+                                            })
+                                        ) : (
+                                            <TableRow><TableCell colSpan={3} className="text-center h-16">No load data to display.</TableCell></TableRow>
+                                        )}
+                                        </TableBody>
+                                    </Table>
+                                    </div>
+                                </div>
+                                </TableCell>
+                            </TableRow>
+                            )}
+                        </React.Fragment>
+                        </TableBody>
+                    </Table>
+                </div>
+            )}
           </CardContent>
         </Card>
 
@@ -207,5 +303,3 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
     </div>
   )
 }
-
-    
