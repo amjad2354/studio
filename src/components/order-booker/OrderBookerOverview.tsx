@@ -1,14 +1,16 @@
 
 "use client";
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ShoppingCart, Package, Loader2, FileText, PlusCircle } from 'lucide-react';
+import { ShoppingCart, Package, Loader2, FileText, PlusCircle, TrendingUp, Archive, BarChart, Inbox, BookCopy, Calendar } from 'lucide-react';
 import { collection, query, where, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import type { Order } from '@/types';
+import type { Order, Product } from '@/types';
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
+import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import type { DateRange } from 'react-day-picker';
 
 const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
   <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
@@ -28,46 +30,53 @@ const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { tit
   </Card>
 );
 
+const MiniStat = ({ title, value, icon: Icon }: { title: string, value: string | number, icon: React.ElementType}) => (
+  <div className="flex items-center gap-4 rounded-lg bg-background p-3">
+    <Icon className="h-8 w-8 text-primary" />
+    <div>
+      <p className="text-sm text-muted-foreground">{title}</p>
+      <p className="text-xl font-bold">{value}</p>
+    </div>
+  </div>
+);
+
+
 export default function OrderBookerOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const [stats, setStats] = useState({ ordersToday: 0, shopsCreated: 0 });
-  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
+  const [allOrders, setAllOrders] = useState<Order[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfDay(new Date()), to: endOfDay(new Date()) });
+
   const fetchOverviewData = useCallback(async () => {
-    if (!currentUser) return;
+    if (!currentUser?.uid) return;
     setIsLoading(true);
 
     try {
-        const todayStart = startOfDay(new Date());
-        const todayEnd = endOfDay(new Date());
+        const ordersQuery = query(collection(db, "orders"), where("orderBookerId", "==", currentUser.uid));
+        const shopsCreatedQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
         
-        const ordersQuery = query(
-            collection(db, "orders"),
-            where("orderBookerId", "==", currentUser.uid)
-        );
-
-        const shopsCreatedQuery = query(
-            collection(db, "shops"),
-            where("orderBookerId", "==", currentUser.uid)
-        );
-        
-        const [ordersSnap, shopsCountSnap] = await Promise.all([
+        const [ordersSnap, shopsCountSnap, productsSnap] = await Promise.all([
             getDocs(ordersQuery),
             getCountFromServer(shopsCreatedQuery),
+            getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId)))
         ]);
         
-        const allOrders = ordersSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Order));
-        
-        const ordersToday = allOrders.filter(order => {
+        const fetchedOrders = ordersSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Order));
+        fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        setAllOrders(fetchedOrders);
+        setAllProducts(productsSnap.docs.map(p => ({id: p.id, ...p.data()} as Product)));
+
+        const todayStart = startOfDay(new Date());
+        const todayEnd = endOfDay(new Date());
+        const ordersToday = fetchedOrders.filter(order => {
             const orderDate = new Date(order.date);
             return isWithinInterval(orderDate, { start: todayStart, end: todayEnd });
         });
         
-        allOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        setRecentOrders(allOrders.slice(0, 5));
-
         setStats({
             ordersToday: ordersToday.length,
             shopsCreated: shopsCountSnap.data().count,
@@ -83,6 +92,49 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
   useEffect(() => {
     fetchOverviewData();
   }, [fetchOverviewData]);
+  
+  const performanceData = useMemo(() => {
+    if (!dateRange?.from) {
+      return { totalOrders: 0, totalItemsBooked: 0, totalLoadInBoxes: 0, totalLoadInPieces: 0, totalBillingAmount: 0 };
+    }
+    
+    const filtered = allOrders.filter(o => {
+        const orderDate = new Date(o.date);
+        return isWithinInterval(orderDate, { start: startOfDay(dateRange.from!), end: endOfDay(dateRange.to || dateRange.from!) });
+    });
+
+    let totalItemsBooked = 0;
+    let totalLoadInBoxes = 0;
+    let totalLoadInPieces = 0;
+
+    filtered.forEach(order => {
+      order.items.forEach(item => {
+        const product = allProducts.find(p => p.id === item.productId);
+        if(product && product.piecesPerBox > 0){
+          const totalPiecesForItem = (item.boxQuantity || 0) * product.piecesPerBox + (item.pieceQuantity || 0);
+          totalItemsBooked += totalPiecesForItem;
+          totalLoadInBoxes += Math.floor(totalPiecesForItem / product.piecesPerBox);
+          totalLoadInPieces += totalPiecesForItem % product.piecesPerBox;
+        }
+      });
+    });
+
+    // Handle pieces overflow
+    if (allProducts.length > 0 && totalLoadInPieces > 0) {
+        const avgPiecesPerBox = allProducts.reduce((sum, p) => sum + p.piecesPerBox, 0) / allProducts.length || 12;
+        totalLoadInBoxes += Math.floor(totalLoadInPieces / avgPiecesPerBox);
+        totalLoadInPieces %= avgPiecesPerBox;
+    }
+
+    return {
+      totalOrders: filtered.length,
+      totalItemsBooked,
+      totalLoadInBoxes,
+      totalLoadInPieces,
+      totalBillingAmount: filtered.reduce((sum, o) => sum + o.totalAmount, 0),
+    };
+  }, [dateRange, allOrders, allProducts]);
+
 
   if (isLoading) {
     return (
@@ -107,15 +159,34 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
             <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} description="Total orders you've created today." onClick={() => setActiveView('my-orders')} cta="View My Orders"/>
             <StatCard title="My Shops" value={stats.shopsCreated} icon={Package} description="Total shops you have added." onClick={() => setActiveView('my-shops')} cta="View My Shops"/>
         </div>
+        
+         <Card>
+          <CardHeader>
+            <CardTitle className="text-xl font-headline flex items-center">
+              <TrendingUp className="mr-2 h-5 w-5 text-primary" /> My Performance Summary
+            </CardTitle>
+            <CardDescription>Analyze your performance over different time periods.</CardDescription>
+            <div className="pt-4 max-w-md">
+                <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} defaultFilterType="day" />
+            </div>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <MiniStat title="Total Orders" value={performanceData.totalOrders} icon={BookCopy} />
+            <MiniStat title="Total Items Booked" value={`${performanceData.totalItemsBooked} pcs`} icon={Inbox} />
+            <MiniStat title="Total Load" value={`${performanceData.totalLoadInBoxes} B, ${performanceData.totalLoadInPieces} P`} icon={Archive} />
+            <MiniStat title="Total Billing" value={`Rs. ${performanceData.totalBillingAmount.toFixed(2)}`} icon={BarChart} />
+          </CardContent>
+        </Card>
+
 
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center"><FileText className="mr-2"/> Your Recent Orders</CardTitle>
+                <CardTitle className="flex items-center"><FileText className="mr-2"/> Your 5 Most Recent Orders</CardTitle>
             </CardHeader>
             <CardContent>
-                {recentOrders.length > 0 ? (
+                {allOrders.length > 0 ? (
                     <ul className="space-y-2">
-                        {recentOrders.map(order => (
+                        {allOrders.slice(0, 5).map(order => (
                             <li key={order.id} className="flex justify-between items-center p-2 rounded-md hover:bg-muted">
                                 <div>
                                     <p className="font-semibold">{order.shopName}</p>
@@ -136,3 +207,5 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
     </div>
   )
 }
+
+    
