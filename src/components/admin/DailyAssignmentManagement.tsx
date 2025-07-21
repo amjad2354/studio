@@ -99,7 +99,7 @@ export default function DailyAssignmentManagement() {
       const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap, ordersSnap, shopsSnap] = await Promise.all([
         getDocs(collection(db, "assignments")),
         getDocs(collection(db, "salesmanAssignments")),
-        getDocs(collection(db, "users")),
+        getDocs(query(collection(db, "users"), where("role", "==", "order booker"))),
         getDocs(collection(db, "areas")),
         getDocs(collection(db, "salesmen")),
         getDocs(collection(db, "products")),
@@ -110,7 +110,7 @@ export default function DailyAssignmentManagement() {
 
       setBookerAssignments(bookerAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment)));
       setSalesmanAssignments(salesmanAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalesmanAssignment)));
-      setOrderBookers(usersSnap.docs.filter(d => d.data().role === 'order booker').map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+      setOrderBookers(usersSnap.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
       setAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
       setSalesmen(salesmenSnap.docs.map(s => ({ id: s.id, ...s.data() } as Salesman)));
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
@@ -303,103 +303,106 @@ export default function DailyAssignmentManagement() {
 
   // --- Report Generation Logic ---
   const handleViewReport = async (assignment: SalesmanAssignment) => {
-      if (!assignment.assignedOrderBookerIds || assignment.assignedOrderBookerIds.length === 0) {
-        toast({ title: "No Bookers Assigned", description: "This salesman has no order bookers assigned for this duty.", variant: "destructive" });
+    if (!assignment.assignedOrderBookerIds || assignment.assignedOrderBookerIds.length === 0) {
+      toast({ title: "No Bookers Assigned", description: "This salesman has no order bookers assigned for this duty.", variant: "destructive" });
+      return;
+    }
+      
+    setIsReportLoading(true);
+    setIsReportDialogOpen(true);
+    setReportData({ data: null, assignment });
+      
+    try {
+      const assignmentStartUTC = startOfDay(new Date(assignment.date));
+      const assignmentEndUTC = endOfDay(new Date(assignment.date));
+
+      const allRelevantShops = shops.filter(shop => assignment.assignedAreaIds.includes(shop.areaId || ''));
+
+      const relevantOrders = orders.filter(order => {
+        const orderDateUTC = new Date(order.date);
+        const bookerMatch = assignment.assignedOrderBookerIds.includes(order.orderBookerId);
+        const areaMatch = allRelevantShops.some(shop => shop.id === order.shopId);
+        const dateMatch = isWithinInterval(orderDateUTC, { start: assignmentStartUTC, end: assignmentEndUTC });
+        return bookerMatch && areaMatch && dateMatch;
+      });
+
+      if (relevantOrders.length === 0) {
+        toast({ title: "No Data", description: "No orders found for this assignment's date, bookers, and areas." });
+        setReportData({ data: { orders: [], totals: {} as any, productSummary: [] }, assignment });
+        setIsReportLoading(false);
         return;
       }
-      
-      setIsReportLoading(true);
-      setIsReportDialogOpen(true);
-      setReportData({ data: null, assignment });
-      
-      try {
-        const assignmentStartUTC = startOfDay(new Date(assignment.date));
-        const assignmentEndUTC = endOfDay(new Date(assignment.date));
 
-        const relevantOrders = orders.filter(order => {
-            const orderDateUTC = new Date(order.date);
-            const bookerMatch = assignment.assignedOrderBookerIds.includes(order.orderBookerId);
-            const dateMatch = isWithinInterval(orderDateUTC, { start: assignmentStartUTC, end: assignmentEndUTC });
-            return bookerMatch && dateMatch;
-        });
-
-        if (relevantOrders.length === 0) {
-            toast({ title: "No Data", description: "No orders found for this assignment's date and order bookers." });
-            setReportData({ data: { orders: [], totals: {} as any, productSummary: [] }, assignment });
-            setIsReportLoading(false);
-            return;
-        }
-
-        const totals = relevantOrders.reduce((acc, order) => {
-            acc.totalAmount += order.totalAmount || 0;
-            acc.amountPaid += order.amountPaid || 0;
-            acc.outstanding += order.outstandingAmountForThisOrder || 0;
-            acc.previousBalance += order.previousShopBalance || 0;
-            if(order.returnedItems) {
-                order.returnedItems.forEach(ri => {
-                    const product = products.find(p => p.id === ri.productId);
-                    const returnValue = (ri.returnedQuantity || 0) * (ri.unitPrice || 0);
-                    acc.totalReturnValue += returnValue;
-                    if(product && product.piecesPerBox > 0){
-                        acc.returnedBoxes += Math.floor((ri.returnedQuantity || 0) / product.piecesPerBox);
-                        acc.returnedPieces += (ri.returnedQuantity || 0) % product.piecesPerBox;
-                    } else {
-                        acc.returnedPieces += (ri.returnedQuantity || 0);
-                    }
-                });
-            }
-            return acc;
-        }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0, previousBalance: 0, totalReturnValue: 0 });
-
-        const productLoad = new Map<string, { productName: string; totalPieces: number }>();
-        
-        relevantOrders.forEach(order => {
-          order.items.forEach(item => {
-            const product = products.find(p => p.id === item.productId);
-            if (!product) return;
-        
-            const piecesPerBox = Number(product.piecesPerBox) || 0;
-            if (piecesPerBox <= 0) return;
-            
-            const boxQty = Number(item.boxQuantity) || 0;
-            const pieceQty = Number(item.pieceQuantity) || 0;
-        
-            const totalPiecesForItem = (boxQty * piecesPerBox) + pieceQty;
-        
-            const existingLoad = productLoad.get(item.productId);
-            if (existingLoad) {
-              existingLoad.totalPieces = (Number(existingLoad.totalPieces) || 0) + totalPiecesForItem;
+      const totals = relevantOrders.reduce((acc, order) => {
+        acc.totalAmount += order.totalAmount || 0;
+        acc.amountPaid += order.amountPaid || 0;
+        acc.outstanding += order.outstandingAmountForThisOrder || 0;
+        acc.previousBalance += order.previousShopBalance || 0;
+        if(order.returnedItems) {
+          order.returnedItems.forEach(ri => {
+            const product = products.find(p => p.id === ri.productId);
+            const returnValue = (ri.returnedQuantity || 0) * (ri.unitPrice || 0);
+            acc.totalReturnValue += returnValue;
+            if(product && product.piecesPerBox > 0){
+                acc.returnedBoxes += Math.floor((ri.returnedQuantity || 0) / product.piecesPerBox);
+                acc.returnedPieces += (ri.returnedQuantity || 0) % product.piecesPerBox;
             } else {
-              productLoad.set(item.productId, {
-                productName: item.productName,
-                totalPieces: totalPiecesForItem,
-              });
+                acc.returnedPieces += (ri.returnedQuantity || 0);
             }
           });
-        });
+        }
+        return acc;
+      }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0, previousBalance: 0, totalReturnValue: 0 });
+
+      const productLoad = new Map<string, { productName: string; totalPieces: number }>();
         
-        const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
-            const product = products.find(p => p.id === productId);
-            const piecesPerBox = Number(product?.piecesPerBox) || 1;
-            const totalPieces = Number(load.totalPieces) || 0;
+      relevantOrders.forEach(order => {
+        order.items.forEach(item => {
+          const product = products.find(p => p.id === item.productId);
+          if (!product) return;
+        
+          const piecesPerBox = Number(product.piecesPerBox) || 0;
+          if (piecesPerBox <= 0) return;
+            
+          const boxQty = Number(item.boxQuantity) || 0;
+          const pieceQty = Number(item.pieceQuantity) || 0;
+        
+          const totalPiecesForItem = (boxQty * piecesPerBox) + pieceQty;
+        
+          const existingLoad = productLoad.get(item.productId);
+          if (existingLoad) {
+            existingLoad.totalPieces = (Number(existingLoad.totalPieces) || 0) + totalPiecesForItem;
+          } else {
+            productLoad.set(item.productId, {
+              productName: item.productName,
+              totalPieces: totalPiecesForItem,
+            });
+          }
+        });
+      });
+        
+      const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
+        const product = products.find(p => p.id === productId);
+        const piecesPerBox = Number(product?.piecesPerBox) || 1;
+        const totalPieces = Number(load.totalPieces) || 0;
 
-            return {
-                productId,
-                productName: load.productName,
-                totalBoxes: Math.floor(totalPieces / piecesPerBox),
-                totalPieces: totalPieces % piecesPerBox,
-            };
-        }).sort((a, b) => a.productName.localeCompare(b.productName));
+        return {
+          productId,
+          productName: load.productName,
+          totalBoxes: Math.floor(totalPieces / piecesPerBox),
+          totalPieces: totalPieces % piecesPerBox,
+        };
+      }).sort((a, b) => a.productName.localeCompare(b.productName));
 
 
-        setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
+      setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
 
-      } catch (e: any) {
-          console.error("Error generating report:", e);
-          toast({ title: "Error", description: `Failed to generate report: ${e.message}`, variant: "destructive" });
-          setIsReportDialogOpen(false);
-      }
-      setIsReportLoading(false);
+    } catch (e: any) {
+      console.error("Error generating report:", e);
+      toast({ title: "Error", description: `Failed to generate report: ${e.message}`, variant: "destructive" });
+      setIsReportDialogOpen(false);
+    }
+    setIsReportLoading(false);
   }
 
   const handleDownloadPdf = () => {
@@ -647,7 +650,7 @@ export default function DailyAssignmentManagement() {
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar initialFocus mode="single" selected={bookerDutyDate} onSelect={setBookerDutyDate} />
+                      <Calendar mode="single" selected={bookerDutyDate} onSelect={setBookerDutyDate} />
                     </PopoverContent>
                   </Popover>
                 <Button onClick={openNewBookerDialog} className="bg-accent hover:bg-accent/90">
@@ -687,7 +690,7 @@ export default function DailyAssignmentManagement() {
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar initialFocus mode="single" selected={salesmanDutyDate} onSelect={setSalesmanDutyDate} />
+                      <Calendar mode="single" selected={salesmanDutyDate} onSelect={setSalesmanDutyDate} />
                     </PopoverContent>
                   </Popover>
                 <Button onClick={openNewSalesmanDialog} className="bg-accent hover:bg-accent/90">
