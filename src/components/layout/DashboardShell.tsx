@@ -1,3 +1,4 @@
+
 "use client";
 import React from 'react';
 import AppHeader from './AppHeader';
@@ -35,6 +36,7 @@ const orderBookerNavItems = [
   { id: 'my-shops', label: 'My Shops', icon: ShoppingBag },
   { id: 'my-orders', label: 'My Orders', icon: FileText },
   { id: 'my-assignments', label: 'My Assignments', icon: BookUser },
+  { id: 'performance', label: 'Performance', icon: TrendingUp },
 ];
 
 

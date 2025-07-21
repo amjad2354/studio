@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState } from 'react';
 import NewOrderView from './NewOrderView';
@@ -40,6 +41,8 @@ export default function OrderBookerDashboard({ activeView, setActiveView }: Orde
         return <MyOrdersView onEditOrder={handleEditOrder} />;
       case 'my-assignments':
         return <MyAssignmentsView />;
+      case 'performance':
+        return <OrderBookerOverview setActiveView={setActiveView} />;
       default:
         return <OrderBookerOverview setActiveView={setActiveView} />; 
     }
