@@ -1,7 +1,7 @@
 
 import { initializeApp, getApp, getApps } from 'firebase/app';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, enableIndexedDbPersistence } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 // IMPORTANT: Firebase Configuration
 // The credentials below are used if environment variables are not set.
@@ -37,21 +37,6 @@ if (!getApps().length) {
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// Enable offline persistence
-if (typeof window !== 'undefined') {
-  try {
-    enableIndexedDbPersistence(db)
-      .catch((err) => {
-        if (err.code == 'failed-precondition') {
-          console.warn("Firestore: Multiple tabs open, persistence can only be enabled in one tab at a time.");
-        } else if (err.code == 'unimplemented') {
-          console.warn("Firestore: The current browser does not support all of the features required to enable persistence.");
-        }
-      });
-  } catch(error) {
-    console.error("Error enabling Firestore persistence", error);
-  }
-}
 
 // If running in development, connect to emulators (optional)
 // Ensure emulators are started (e.g., firebase emulators:start)
