@@ -59,6 +59,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const [allShops, setAllShops] = useState<Shop[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [allAreas, setAllAreas] = useState<Area[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -98,17 +99,19 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     try {
       if (isAdminEdit && orderIdToEdit) {
         // Admin is editing, fetch all necessary data
-        const [productsSnap, shopsSnap, usersSnap, orderSnap] = await Promise.all([
+        const [productsSnap, shopsSnap, usersSnap, orderSnap, areasSnap] = await Promise.all([
           getDocs(collection(db, "products")),
           getDocs(collection(db, "shops")),
           getDocs(collection(db, "users")),
-          getDoc(doc(db, 'orders', orderIdToEdit))
+          getDoc(doc(db, 'orders', orderIdToEdit)),
+          getDocs(collection(db, 'areas'))
         ]);
 
         const fetchedProducts = productsSnap.docs.map(d => ({id: d.id, ...d.data()} as Product)).sort((a,b)=>a.name.localeCompare(b.name));
         setAllProducts(fetchedProducts);
         setAllShops(shopsSnap.docs.map(d => ({id: d.id, ...d.data()} as Shop)));
         setAllUsers(usersSnap.docs.map(d => ({uid: d.id, ...d.data()} as UserProfile)));
+        setAllAreas(areasSnap.docs.map(d => ({id: d.id, ...d.data()} as Area)));
 
         if (orderSnap.exists()) {
           const orderData = orderSnap.data() as Order;
@@ -137,13 +140,16 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             setAssignment(null);
         } else {
             setAssignment(todaysAssignment);
-            if (todaysAssignment.areaIds && todaysAssignment.areaIds.length > 0) {
-              setSelectedAreaId(todaysAssignment.areaIds[0]);
+            
+            const areaIdsToFetch = todaysAssignment.areaIds || [];
+            if (areaIdsToFetch.length > 0) {
+              setSelectedAreaId(areaIdsToFetch[0]);
             }
             
-            const [productsSnap, shopsSnap] = await Promise.all([
+            const [productsSnap, shopsSnap, areasSnap] = await Promise.all([
                 getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId))),
-                getDocs(query(collection(db, "shops"), where("areaId", "in", todaysAssignment.areaIds)))
+                getDocs(query(collection(db, "shops"), where("areaId", "in", areaIdsToFetch.length > 0 ? areaIdsToFetch : ["dummy-id-to-prevent-error"])) ),
+                getDocs(collection(db, 'areas'))
             ]);
 
             const fetchedProducts = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
@@ -151,13 +157,15 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             setAllProducts(fetchedProducts);
             setAllShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
             setAllUsers([currentUser as UserProfile]);
+            setAllAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+
 
             if (isEditMode && orderIdToEdit) {
               const orderDocRef = doc(db, 'orders', orderIdToEdit);
               const orderSnap = await getDoc(orderDocRef);
               if (orderSnap.exists()) {
                 const orderData = orderSnap.data() as Order;
-                // Find the area of the shop in the order
+                
                 const shopInOrder = allShops.find(s => s.id === orderData.shopId);
                 if(shopInOrder?.areaId) setSelectedAreaId(shopInOrder.areaId);
 
@@ -188,8 +196,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const availableProducts = allProducts;
   
   const availableShopsForArea = useMemo(() => {
+    if (isAdminEdit) {
+      return allShops; // Admins can see all shops
+    }
     return allShops.filter(shop => shop.areaId === selectedAreaId);
-  }, [allShops, selectedAreaId]);
+  }, [allShops, selectedAreaId, isAdminEdit]);
   
   const filteredModalShops = useMemo(() => {
      return availableShopsForArea.filter(s =>
@@ -477,7 +488,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {isAdminEdit ? (
                 <>
-                {/* Admin edit specific fields if any */}
+                  <div className="space-y-2">
+                    <Label>Order Booker</Label>
+                    <Input value={allUsers.find(u => u.uid === watchedFormValues.orderBookerId)?.displayName || 'N/A'} disabled leftIcon={BookUser} />
+                  </div>
                 </>
             ) : assignment && (
                 <>
@@ -493,9 +507,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                           <SelectValue placeholder="Choose an area..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {assignment.areaIds.map((id, index) => (
-                            <SelectItem key={id} value={id}>{assignment.areaNames?.[index] || id}</SelectItem>
-                        ))}
+                        {assignment.areaIds.map((id, index) => {
+                          const area = allAreas.find(a => a.id === id);
+                          return (
+                            <SelectItem key={id} value={id}>{area?.name || assignment.areaNames?.[index] || id}</SelectItem>
+                          )
+                        })}
                       </SelectContent>
                     </Select>
                 </div>
@@ -509,7 +526,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 variant="outline" 
                 className="w-full justify-start text-left font-normal"
                 onClick={() => { setShopSearchTerm(''); setIsShopSelectorOpen(true); }}
-                disabled={!selectedAreaId || isEditMode}
+                disabled={(!isAdminEdit && !selectedAreaId) || isEditMode}
             >
                 <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
                 {shopForOrder ? shopForOrder.name : "Click to Select a Shop"}
