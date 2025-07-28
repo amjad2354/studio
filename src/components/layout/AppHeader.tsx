@@ -21,7 +21,7 @@ export default function AppHeader() {
   const { toggleSidebar, isMobile } = useSidebar();
 
   const getInitials = (name?: string | null) => {
-    if (!name) return 'LT';
+    if (!name) return 'KM';
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
@@ -35,7 +35,7 @@ export default function AppHeader() {
         )}
         <div className="flex items-center gap-2">
           <GlassWater className="h-7 w-7 text-primary" />
-          <h1 className="text-xl font-semibold font-headline text-primary">Laraib Traders</h1>
+          <h1 className="text-xl font-semibold font-headline text-primary">KM-Company</h1>
         </div>
       </div>
       {currentUser && (

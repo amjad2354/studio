@@ -146,7 +146,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
         <CardTitle className="text-3xl font-headline flex items-center">
           <Activity className="mr-3 h-8 w-8 text-primary" /> Admin Dashboard Overview
         </CardTitle>
-        <CardDescription>A quick glance at your Laraib Traders operations.</CardDescription>
+        <CardDescription>A quick glance at your KM-Company operations.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {isLoading ? (

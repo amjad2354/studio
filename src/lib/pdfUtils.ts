@@ -4,7 +4,7 @@ import jsPDF from 'jspdf';
 export const addReportHeader = (doc: jsPDF, title: string) => {
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.text('KM-Company', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
     doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });

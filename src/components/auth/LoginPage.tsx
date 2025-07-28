@@ -105,7 +105,7 @@ export default function LoginPage() {
           <div className="mx-auto bg-primary text-primary-foreground rounded-full p-3 w-fit mb-4">
             <GlassWater size={32} />
           </div>
-          <CardTitle className="text-3xl font-headline">Laraib Traders</CardTitle>
+          <CardTitle className="text-3xl font-headline">KM-Company</CardTitle>
           <CardDescription>Manage your stock and orders effortlessly.</CardDescription>
         </CardHeader>
         <CardContent>

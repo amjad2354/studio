@@ -91,7 +91,7 @@ export default function LoadPassReportTab() {
     const doc = new jsPDF();
     
     doc.setFontSize(18);
-    doc.text('Laraib Traders', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.text('KM-Company', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
     doc.setFontSize(10);
     doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
 

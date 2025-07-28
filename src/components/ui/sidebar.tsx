@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -210,7 +211,7 @@ const Sidebar = React.forwardRef<
               <SheetTitle>
                 <span className="sr-only">Main Navigation Menu</span>
                 <div className="flex items-center gap-2 text-lg font-semibold text-sidebar-primary">
-                    <GlassWater className="h-6 w-6" /> Laraib Traders Menu
+                    <GlassWater className="h-6 w-6" /> KM-Company Menu
                 </div>
               </SheetTitle>
             </SheetHeader>
