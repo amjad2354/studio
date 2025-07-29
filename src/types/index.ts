@@ -1,5 +1,4 @@
 
-
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -193,3 +192,5 @@ export interface SalesReportItem {
 
 // Legacy Shop type, will be fully replaced by SubDistributor
 export interface Shop extends SubDistributor {}
+
+    

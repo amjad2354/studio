@@ -1,14 +1,12 @@
 
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark } from 'lucide-react';
-import type { DailyAssignment, UserProfile, Area, Salesman, SalesmanAssignment, Product, Order, Store, ReturnedItem, Shop } from '@/types';
+import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, Shop } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -44,41 +42,27 @@ interface BillingData {
     }[];
 }
 
-const NO_AREA_VALUE = "no-area-value-placeholder";
-
 export default function DailyAssignmentManagement() {
-  const [bookerAssignments, setBookerAssignments] = useState<DailyAssignment[]>([]);
-  const [salesmanAssignments, setSalesmanAssignments] = useState<SalesmanAssignment[]>([]);
+  const [deliveryManAssignments, setDeliveryManAssignments] = useState<DeliveryManAssignment[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
-  const [salesmen, setSalesmen] = useState<Salesman[]>([]);
+  const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [stores, setStores] = useState<Store[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const { currentUser } = useAuth();
+  
+  const [deliveryManDutyDate, setDeliveryManDutyDate] = useState<Date | undefined>(new Date());
 
-  // State for Order Booker Assignment Dialog
-  const [isBookerDialogOpen, setIsBookerDialogOpen] = useState(false);
-  const [editingBookerAssignment, setEditingBookerAssignment] = useState<DailyAssignment | null>(null);
-  const [bookerDutyDate, setBookerDutyDate] = useState<Date | undefined>(new Date());
-  const [salesmanDutyDate, setSalesmanDutyDate] = useState<Date | undefined>(new Date());
-  const [bookerFormData, setBookerFormData] = useState<{ date: Date | undefined, orderBookerId: string, areaIds: string[], storeId: string }>({
+  // State for Delivery Man Assignment Dialog
+  const [isDeliveryManDialogOpen, setIsDeliveryManDialogOpen] = useState(false);
+  const [editingDeliveryManAssignment, setEditingDeliveryManAssignment] = useState<DeliveryManAssignment | null>(null);
+  const [deliveryManFormData, setDeliveryManFormData] = useState<{ date: Date | undefined, deliveryManId: string, assignedOrderBookerIds: string[], assignedAreaIds: string[] }>({
     date: new Date(),
-    orderBookerId: "",
-    areaIds: [],
-    storeId: ""
-  });
-
-  // State for Salesman Assignment Dialog
-  const [isSalesmanDialogOpen, setIsSalesmanDialogOpen] = useState(false);
-  const [editingSalesmanAssignment, setEditingSalesmanAssignment] = useState<SalesmanAssignment | null>(null);
-  const [salesmanFormData, setSalesmanFormData] = useState<{ date: Date | undefined, salesmanId: string, assignedOrderBookerIds: string[], assignedAreaIds: string[] }>({
-    date: new Date(),
-    salesmanId: "",
+    deliveryManId: "",
     assignedOrderBookerIds: [],
     assignedAreaIds: [],
   });
@@ -88,7 +72,7 @@ export default function DailyAssignmentManagement() {
   const [isReportLoading, setIsReportLoading] = useState(false);
   const [reportData, setReportData] = useState<{
     data: BillingData | null;
-    assignment: SalesmanAssignment | null;
+    assignment: DeliveryManAssignment | null;
   }>({ data: null, assignment: null });
 
 
@@ -96,25 +80,21 @@ export default function DailyAssignmentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [bookerAssignmentsSnap, salesmanAssignmentsSnap, usersSnap, areasSnap, salesmenSnap, productsSnap, storesSnap, ordersSnap, shopsSnap] = await Promise.all([
-        getDocs(collection(db, "assignments")),
-        getDocs(collection(db, "salesmanAssignments")),
-        getDocs(query(collection(db, "users"), where("role", "==", "order booker"))),
+      const [deliveryManAssignmentsSnap, usersSnap, areasSnap, deliveryMenSnap, productsSnap, ordersSnap, shopsSnap] = await Promise.all([
+        getDocs(collection(db, "deliveryManAssignments")),
+        getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
         getDocs(collection(db, "areas")),
-        getDocs(collection(db, "salesmen")),
+        getDocs(collection(db, "deliveryMen")),
         getDocs(collection(db, "products")),
-        getDocs(collection(db, "stores")),
         getDocs(query(collection(db, "orders"))),
         getDocs(collection(db, "shops")),
       ]);
 
-      setBookerAssignments(bookerAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment)));
-      setSalesmanAssignments(salesmanAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalesmanAssignment)));
+      setDeliveryManAssignments(deliveryManAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryManAssignment)));
       setOrderBookers(usersSnap.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
       setAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
-      setSalesmen(salesmenSnap.docs.map(s => ({ id: s.id, ...s.data() } as Salesman)));
+      setDeliveryMen(deliveryMenSnap.docs.map(s => ({ id: s.id, ...s.data() } as DeliveryMan)));
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
-      setStores(storesSnap.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
       setOrders(ordersSnap.docs.map(o => ({ id: o.id, ...o.data() } as Order)));
       setShops(shopsSnap.docs.map(s => ({ id: s.id, ...s.data() } as Shop)));
 
@@ -128,148 +108,68 @@ export default function DailyAssignmentManagement() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  // --- Order Booker Assignment Logic ---
-
-  const filteredBookerAssignments = useMemo(() => {
-    if (!bookerDutyDate) {
-      return [];
-    }
-    const selectedDate = startOfDay(bookerDutyDate);
-    return bookerAssignments.filter(a => isSameDay(new Date(a.date), selectedDate));
-  }, [bookerAssignments, bookerDutyDate]);
   
-  const filteredSalesmanAssignments = useMemo(() => {
-    if (!salesmanDutyDate) {
+  const filteredDeliveryManAssignments = useMemo(() => {
+    if (!deliveryManDutyDate) {
       return [];
     }
-    const selectedDate = startOfDay(salesmanDutyDate);
-    return salesmanAssignments.filter(a => isSameDay(new Date(a.date), selectedDate));
-  }, [salesmanAssignments, salesmanDutyDate]);
+    const selectedDate = startOfDay(deliveryManDutyDate);
+    return deliveryManAssignments.filter(a => isSameDay(new Date(a.date), selectedDate));
+  }, [deliveryManAssignments, deliveryManDutyDate]);
 
-
-  const handleBookerFormSubmit = async () => {
-    if (!bookerFormData.date || !bookerFormData.orderBookerId || bookerFormData.areaIds.length === 0 || !bookerFormData.storeId) {
-      toast({ title: "Validation Error", description: "Date, order booker, store, and at least one area are required.", variant: "destructive" });
+  // --- Delivery Man Assignment Logic ---
+  const handleDeliveryManFormSubmit = async () => {
+    if (!deliveryManFormData.date || !deliveryManFormData.deliveryManId || deliveryManFormData.assignedOrderBookerIds.length === 0 || deliveryManFormData.assignedAreaIds.length === 0) {
+      toast({ title: "Validation Error", description: "Date, Delivery Man, at least one TSO, and at least one area are required.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
-    const selectedBooker = orderBookers.find(d => d.uid === bookerFormData.orderBookerId);
-    const selectedAreas = areas.filter(a => bookerFormData.areaIds.includes(a.id));
-    const selectedStore = stores.find(s => s.id === bookerFormData.storeId);
+    const selectedDeliveryMan = deliveryMen.find(s => s.id === deliveryManFormData.deliveryManId);
+    const selectedBookers = orderBookers.filter(b => deliveryManFormData.assignedOrderBookerIds.includes(b.uid));
+    const selectedAreas = areas.filter(a => deliveryManFormData.assignedAreaIds.includes(a.id));
 
     const assignmentData = {
-      date: startOfDay(bookerFormData.date).toISOString(),
-      orderBookerId: bookerFormData.orderBookerId,
-      orderBookerName: selectedBooker?.displayName || '',
-      areaIds: bookerFormData.areaIds,
-      areaNames: selectedAreas.map(a => a.name),
-      storeId: bookerFormData.storeId,
-      storeName: selectedStore?.name || '',
-    };
-
-    try {
-      if (editingBookerAssignment) {
-        await updateDoc(doc(db, "assignments", editingBookerAssignment.id), assignmentData);
-        toast({ title: "Success", description: "Assignment updated." });
-      } else {
-        await addDoc(collection(db, "assignments"), assignmentData);
-        toast({ title: "Success", description: "Assignment created." });
-      }
-      setIsBookerDialogOpen(false);
-      fetchData(); // Refresh data
-    } catch (error) {
-      toast({ title: "Error", description: "Could not save assignment.", variant: "destructive" });
-    }
-    setIsSubmitting(false);
-  };
-  
-  const handleBookerEdit = (assignment: DailyAssignment) => {
-    setEditingBookerAssignment(assignment);
-    setBookerFormData({
-        date: new Date(assignment.date),
-        orderBookerId: assignment.orderBookerId,
-        areaIds: assignment.areaIds || [],
-        storeId: assignment.storeId || ""
-    });
-    setIsBookerDialogOpen(true);
-  };
-
-  const handleBookerDelete = async (assignmentId: string) => {
-    if (!confirm("Delete this assignment?")) return;
-    await deleteDoc(doc(db, "assignments", assignmentId));
-    toast({ title: "Success", description: "Assignment deleted." });
-    fetchData();
-  };
-
-  const openNewBookerDialog = () => {
-    setEditingBookerAssignment(null);
-    setBookerFormData({ date: new Date(), orderBookerId: "", areaIds: [], storeId: "" });
-    setIsBookerDialogOpen(true);
-  };
-
-  const handleBookerAreaCheckboxChange = (areaId: string, checked: boolean) => {
-    setBookerFormData(prev => {
-        const newIds = checked 
-            ? [...prev.areaIds, areaId]
-            : prev.areaIds.filter(id => id !== areaId);
-        return {...prev, areaIds: newIds};
-    });
-  };
-  
-  // --- Salesman Assignment Logic ---
-  const handleSalesmanFormSubmit = async () => {
-    if (!salesmanFormData.date || !salesmanFormData.salesmanId || salesmanFormData.assignedOrderBookerIds.length === 0 || salesmanFormData.assignedAreaIds.length === 0) {
-      toast({ title: "Validation Error", description: "Date, salesman, at least one order booker, and at least one area are required.", variant: "destructive" });
-      return;
-    }
-    setIsSubmitting(true);
-    const selectedSalesman = salesmen.find(s => s.id === salesmanFormData.salesmanId);
-    const selectedBookers = orderBookers.filter(b => salesmanFormData.assignedOrderBookerIds.includes(b.uid));
-    const selectedAreas = areas.filter(a => salesmanFormData.assignedAreaIds.includes(a.id));
-
-    const assignmentData = {
-      date: startOfDay(salesmanFormData.date).toISOString(),
-      salesmanId: salesmanFormData.salesmanId,
-      salesmanName: selectedSalesman?.name || '',
-      assignedOrderBookerIds: selectedBookers.map(b => b.uid),
-      assignedOrderBookerNames: selectedBookers.map(b => b.displayName || ''),
+      date: startOfDay(deliveryManFormData.date).toISOString(),
+      deliveryManId: deliveryManFormData.deliveryManId,
+      deliveryManName: selectedDeliveryMan?.name || '',
+      assignedTsoIds: selectedBookers.map(b => b.uid),
+      assignedTsoNames: selectedBookers.map(b => b.displayName || ''),
       assignedAreaIds: selectedAreas.map(a => a.id),
       assignedAreaNames: selectedAreas.map(a => a.name),
     };
 
     try {
-      if (editingSalesmanAssignment) {
-        await updateDoc(doc(db, "salesmanAssignments", editingSalesmanAssignment.id), assignmentData as any);
-        toast({ title: "Success", description: "Salesman assignment updated." });
+      if (editingDeliveryManAssignment) {
+        await updateDoc(doc(db, "deliveryManAssignments", editingDeliveryManAssignment.id), assignmentData as any);
+        toast({ title: "Success", description: "Delivery Man assignment updated." });
       } else {
-        await addDoc(collection(db, "salesmanAssignments"), assignmentData);
-        toast({ title: "Success", description: "Salesman assignment created." });
+        await addDoc(collection(db, "deliveryManAssignments"), assignmentData);
+        toast({ title: "Success", description: "Delivery Man assignment created." });
       }
-      setIsSalesmanDialogOpen(false);
+      setIsDeliveryManDialogOpen(false);
       fetchData(); // Refresh data
     } catch (error) {
-      toast({ title: "Error", description: "Could not save salesman assignment.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not save Delivery Man assignment.", variant: "destructive" });
     }
     setIsSubmitting(false);
   };
 
-  const handleSalesmanEdit = (assignment: SalesmanAssignment) => {
-    setEditingSalesmanAssignment(assignment);
-    setSalesmanFormData({
+  const handleDeliveryManEdit = (assignment: DeliveryManAssignment) => {
+    setEditingDeliveryManAssignment(assignment);
+    setDeliveryManFormData({
         date: new Date(assignment.date),
-        salesmanId: assignment.salesmanId,
-        assignedOrderBookerIds: assignment.assignedOrderBookerIds,
+        deliveryManId: assignment.deliveryManId,
+        assignedOrderBookerIds: assignment.assignedTsoIds,
         assignedAreaIds: assignment.assignedAreaIds || []
     });
-    setIsSalesmanDialogOpen(true);
+    setIsDeliveryManDialogOpen(true);
   };
 
-  const handleSalesmanDelete = async (assignmentId: string) => {
+  const handleDeliveryManDelete = async (assignmentId: string) => {
     if (!confirm("Delete this assignment?")) return;
     try {
-      await deleteDoc(doc(db, "salesmanAssignments", assignmentId));
-      setSalesmanAssignments(prev => prev.filter(a => a.id !== assignmentId));
+      await deleteDoc(doc(db, "deliveryManAssignments", assignmentId));
+      setDeliveryManAssignments(prev => prev.filter(a => a.id !== assignmentId));
       toast({ title: "Success", description: "Assignment deleted." });
     } catch (error) {
       console.error("Error deleting assignment:", error);
@@ -277,14 +177,14 @@ export default function DailyAssignmentManagement() {
     }
   };
 
-  const openNewSalesmanDialog = () => {
-    setEditingSalesmanAssignment(null);
-    setSalesmanFormData({ date: new Date(), salesmanId: "", assignedOrderBookerIds: [], assignedAreaIds: [] });
-    setIsSalesmanDialogOpen(true);
+  const openNewDeliveryManDialog = () => {
+    setEditingDeliveryManAssignment(null);
+    setDeliveryManFormData({ date: new Date(), deliveryManId: "", assignedOrderBookerIds: [], assignedAreaIds: [] });
+    setIsDeliveryManDialogOpen(true);
   };
 
   const handleBookerCheckboxChange = (bookerId: string, checked: boolean) => {
-    setSalesmanFormData(prev => {
+    setDeliveryManFormData(prev => {
         const newIds = checked 
             ? [...prev.assignedOrderBookerIds, bookerId]
             : prev.assignedOrderBookerIds.filter(id => id !== bookerId);
@@ -293,7 +193,7 @@ export default function DailyAssignmentManagement() {
   };
 
    const handleAreaCheckboxChange = (areaId: string, checked: boolean) => {
-    setSalesmanFormData(prev => {
+    setDeliveryManFormData(prev => {
         const newIds = checked 
             ? [...prev.assignedAreaIds, areaId]
             : prev.assignedAreaIds.filter(id => id !== areaId);
@@ -302,9 +202,9 @@ export default function DailyAssignmentManagement() {
   };
 
   // --- Report Generation Logic ---
-  const handleViewReport = async (assignment: SalesmanAssignment) => {
-    if (!assignment.assignedOrderBookerIds || assignment.assignedOrderBookerIds.length === 0) {
-      toast({ title: "No Bookers Assigned", description: "This salesman has no order bookers assigned for this duty.", variant: "destructive" });
+  const handleViewReport = async (assignment: DeliveryManAssignment) => {
+    if (!assignment.assignedTsoIds || assignment.assignedTsoIds.length === 0) {
+      toast({ title: "No TSOs Assigned", description: "This Delivery Man has no TSOs assigned for this duty.", variant: "destructive" });
       return;
     }
       
@@ -316,18 +216,18 @@ export default function DailyAssignmentManagement() {
       const assignmentStartUTC = startOfDay(new Date(assignment.date));
       const assignmentEndUTC = endOfDay(new Date(assignment.date));
 
-      const allRelevantShops = shops.filter(shop => assignment.assignedAreaIds.includes(shop.areaId || ''));
+      const allRelevantShops = shops.filter(shop => (assignment.assignedAreaIds || []).includes(shop.areaId || ''));
 
       const relevantOrders = orders.filter(order => {
         const orderDateUTC = new Date(order.date);
-        const bookerMatch = assignment.assignedOrderBookerIds.includes(order.orderBookerId);
-        const areaMatch = allRelevantShops.some(shop => shop.id === order.shopId);
+        const bookerMatch = assignment.assignedTsoIds.includes(order.tsoId);
+        const areaMatch = allRelevantShops.some(shop => shop.id === order.sdId);
         const dateMatch = isWithinInterval(orderDateUTC, { start: assignmentStartUTC, end: assignmentEndUTC });
         return bookerMatch && areaMatch && dateMatch;
       });
 
       if (relevantOrders.length === 0) {
-        toast({ title: "No Data", description: "No orders found for this assignment's date, bookers, and areas." });
+        toast({ title: "No Data", description: "No orders found for this assignment's date, TSOs, and areas." });
         setReportData({ data: { orders: [], totals: {} as any, productSummary: [] }, assignment });
         setIsReportLoading(false);
         return;
@@ -337,7 +237,7 @@ export default function DailyAssignmentManagement() {
         acc.totalAmount += order.totalAmount || 0;
         acc.amountPaid += order.amountPaid || 0;
         acc.outstanding += order.outstandingAmountForThisOrder || 0;
-        acc.previousBalance += order.previousShopBalance || 0;
+        acc.previousBalance += order.previousSDBalance || 0;
         if(order.returnedItems) {
           order.returnedItems.forEach(ri => {
             const product = products.find(p => p.id === ri.productId);
@@ -412,19 +312,19 @@ export default function DailyAssignmentManagement() {
     const assignment = reportData.assignment;
     const dataForPdf = reportData.data;
 
-    addReportHeader(doc, "Salesman Daily Report");
+    addReportHeader(doc, "Delivery Man Daily Report");
     
     const topMargin = 35;
     doc.setFontSize(10);
-    doc.text(`Salesman: ${assignment.salesmanName}`, 14, topMargin);
+    doc.text(`Delivery Man: ${assignment.deliveryManName}`, 14, topMargin);
     doc.text(`Date: ${format(new Date(assignment.date), 'PPP')}`, doc.internal.pageSize.getWidth() - 14, topMargin, { align: 'right' });
-    doc.text(`Assigned Areas: ${assignment.assignedAreaNames.join(', ')}`, 14, topMargin + 5);
+    doc.text(`Assigned Areas: ${(assignment.assignedAreaNames || []).join(', ')}`, 14, topMargin + 5);
 
     const head = [
         [
             { content: 'S.No', rowSpan: 2, styles: { valign: 'middle' } },
-            { content: 'Order\nBooker', rowSpan: 2, styles: { valign: 'middle' } },
-            { content: 'Shop', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'TSO', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'SD', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Order Details', colSpan: 3, styles: { halign: 'center' } },
             { content: 'Prev\nBalance', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Total Bill', rowSpan: 2, styles: { valign: 'middle' } },
@@ -459,10 +359,10 @@ export default function DailyAssignmentManagement() {
         if (order.items.length === 0) {
             body.push([
                 { content: orderIndex + 1 },
-                { content: order.orderBookerName },
-                { content: order.shopName },
+                { content: order.tsoName },
+                { content: order.sdName },
                 { content: 'No items in this order', colSpan: 3 },
-                { content: `Rs. ${(order.previousShopBalance || 0).toFixed(2)}` },
+                { content: `Rs. ${(order.previousSDBalance || 0).toFixed(2)}` },
                 { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}` },
                 { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { textColor: [220, 38, 38] } },
                 { content: '' },
@@ -480,10 +380,10 @@ export default function DailyAssignmentManagement() {
                 if (index === 0) {
                     body.push([
                         { content: orderIndex + 1, rowSpan: orderItemCount, styles: { valign: 'middle' } },
-                        { content: order.orderBookerName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
-                        { content: order.shopName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
+                        { content: order.tsoName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
+                        { content: order.sdName, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         ...orderDetailsRow,
-                        { content: `Rs. ${(order.previousShopBalance || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
+                        { content: `Rs. ${(order.previousSDBalance || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', textColor: [220, 38, 38] } },
                         { content: '', rowSpan: orderItemCount, styles: { valign: 'middle' } },
@@ -561,7 +461,7 @@ export default function DailyAssignmentManagement() {
     });
 
     addReportFooter(doc);
-    doc.save(`billing_${assignment.salesmanName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
+    doc.save(`billing_${assignment.deliveryManName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
   };
 
   const handlePrint = () => {
@@ -632,143 +532,59 @@ export default function DailyAssignmentManagement() {
   return (
     <>
       <Card className="shadow-lg">
-        <CardHeader><CardTitle className="text-2xl font-headline flex items-center"><Route className="mr-2 h-6 w-6 text-primary" /> Daily Assignments</CardTitle><CardDescription>Assign duties to order bookers and salesmen for daily routes.</CardDescription></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-2xl font-headline flex items-center"><Route className="mr-2 h-6 w-6 text-primary" /> Daily Delivery Man Duty</CardTitle>
+          <CardDescription>Assign duties to Delivery Men for daily routes.</CardDescription>
+        </CardHeader>
         <CardContent>
-          <Tabs defaultValue="booker">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="booker">Order Booker Duty</TabsTrigger>
-              <TabsTrigger value="salesman">Salesman Duty</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="booker" className="mt-4">
-              <div className="flex justify-between items-center mb-4">
-                 <Popover>
-                    <PopoverTrigger asChild>
-                      <Button id="date" variant={"outline"} className={cn("w-[240px] justify-start text-left font-normal", !bookerDutyDate && "text-muted-foreground")}>
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {bookerDutyDate ? format(bookerDutyDate, "PPP") : <span>Pick a date</span>}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="single" selected={bookerDutyDate} onSelect={setBookerDutyDate} />
-                    </PopoverContent>
-                  </Popover>
-                <Button onClick={openNewBookerDialog} className="bg-accent hover:bg-accent/90">
-                  <PlusCircle className="mr-2 h-5 w-5" /> Assign Order Booker
-                </Button>
-              </div>
-              {filteredBookerAssignments.length === 0 ? (
-                <p className="text-center text-muted-foreground py-4">No order booker assignments found for the selected date.</p>
-              ) : (
-                <Table>
-                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Order Booker</TableHead><TableHead>Area(s)</TableHead><TableHead>Store</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {filteredBookerAssignments.map((a) => (
-                      <TableRow key={a.id}>
-                        <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
-                        <TableCell>{a.orderBookerName}</TableCell>
-                        <TableCell>{(a.areaNames || []).join(', ')}</TableCell>
-                        <TableCell>{a.storeName || 'N/A'}</TableCell>
-                        <TableCell className="text-right space-x-2">
-                          <Button variant="outline" size="icon" onClick={() => handleBookerEdit(a)}><Edit3 className="h-4 w-4" /></Button>
-                          <Button variant="destructive" size="icon" onClick={() => handleBookerDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </TabsContent>
-
-            <TabsContent value="salesman" className="mt-4">
-              <div className="flex justify-between items-center mb-4">
+           <div className="flex justify-between items-center mb-4">
                 <Popover>
                     <PopoverTrigger asChild>
-                      <Button id="salesman-date" variant={"outline"} className={cn("w-[240px] justify-start text-left font-normal", !salesmanDutyDate && "text-muted-foreground")}>
+                      <Button id="delivery-man-date" variant={"outline"} className={cn("w-[240px] justify-start text-left font-normal", !deliveryManDutyDate && "text-muted-foreground")}>
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {salesmanDutyDate ? format(salesmanDutyDate, "PPP") : <span>Pick a date</span>}
+                        {deliveryManDutyDate ? format(deliveryManDutyDate, "PPP") : <span>Pick a date</span>}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="single" selected={salesmanDutyDate} onSelect={setSalesmanDutyDate} />
+                      <Calendar mode="single" selected={deliveryManDutyDate} onSelect={setDeliveryManDutyDate} />
                     </PopoverContent>
                   </Popover>
-                <Button onClick={openNewSalesmanDialog} className="bg-accent hover:bg-accent/90">
-                  <PlusCircle className="mr-2 h-5 w-5" /> Assign Salesman
+                <Button onClick={openNewDeliveryManDialog} className="bg-accent hover:bg-accent/90">
+                  <PlusCircle className="mr-2 h-5 w-5" /> Assign Delivery Man
                 </Button>
               </div>
-              {filteredSalesmanAssignments.length === 0 ? (
-                <p className="text-center text-muted-foreground py-4">No salesman assignments found for the selected date.</p>
+              {filteredDeliveryManAssignments.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">No Delivery Man assignments found for the selected date.</p>
               ) : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Salesman</TableHead><TableHead>Assigned Areas</TableHead><TableHead>Assigned To Order Bookers</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Delivery Man</TableHead><TableHead>Assigned Areas</TableHead><TableHead>Assigned To TSOs</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
-                    {filteredSalesmanAssignments.map((a) => (
+                    {filteredDeliveryManAssignments.map((a) => (
                       <TableRow key={a.id}>
                         <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
-                        <TableCell>{a.salesmanName}</TableCell>
+                        <TableCell>{a.deliveryManName}</TableCell>
                         <TableCell>{(a.assignedAreaNames || []).join(', ')}</TableCell>
-                        <TableCell>{(a.assignedOrderBookerNames || []).join(', ')}</TableCell>
+                        <TableCell>{(a.assignedTsoNames || []).join(', ')}</TableCell>
                          <TableCell className="text-right space-x-2">
                           <Button variant="outline" size="sm" onClick={() => handleViewReport(a)}><FileBarChart2 className="mr-2 h-4 w-4"/>Billing</Button>
-                          <Button variant="outline" size="icon" onClick={() => handleSalesmanEdit(a)}><Edit3 className="h-4 w-4" /></Button>
-                          <Button variant="destructive" size="icon" onClick={() => handleSalesmanDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
+                          <Button variant="outline" size="icon" onClick={() => handleDeliveryManEdit(a)}><Edit3 className="h-4 w-4" /></Button>
+                          <Button variant="destructive" size="icon" onClick={() => handleDeliveryManDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               )}
-            </TabsContent>
-          </Tabs>
         </CardContent>
       </Card>
-
-      {/* Order Booker Assignment Dialog */}
-      <Dialog open={isBookerDialogOpen} onOpenChange={setIsBookerDialogOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{editingBookerAssignment ? 'Edit' : 'Create'} Order Booker Assignment</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-4">
-            <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{bookerFormData.date ? format(bookerFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={bookerFormData.date} onSelect={(d) => setBookerFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
-            <div><Label>Order Booker</Label><Select value={bookerFormData.orderBookerId} onValueChange={(v) => setBookerFormData(p => ({...p, orderBookerId: v}))}><SelectTrigger><SelectValue placeholder="Select booker..."/></SelectTrigger><SelectContent>{orderBookers.map(b => <SelectItem key={b.uid} value={b.uid}>{b.displayName}</SelectItem>)}</SelectContent></Select></div>
-            <div>
-              <Label>Areas</Label>
-              <ScrollArea className="h-32 w-full rounded-md border p-2">
-                  <div className="grid grid-cols-1 gap-2">
-                      {areas.map(a => (
-                          <div key={a.id} className="flex items-center space-x-2">
-                            <Checkbox 
-                              id={`booker-area-${a.id}`} 
-                              checked={bookerFormData.areaIds.includes(a.id)}
-                              onCheckedChange={(checked) => handleBookerAreaCheckboxChange(a.id, !!checked)}
-                            />
-                            <Label htmlFor={`booker-area-${a.id}`} className="font-normal">{a.name}</Label>
-                          </div>
-                      ))}
-                  </div>
-              </ScrollArea>
-            </div>
-            <div>
-              <Label>Store</Label>
-              <Select value={bookerFormData.storeId} onValueChange={(v) => setBookerFormData(p => ({...p, storeId: v}))}>
-                  <SelectTrigger><SelectValue placeholder="Select store..."/></SelectTrigger>
-                  <SelectContent>
-                      {stores.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                  </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleBookerFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
       
-      {/* Salesman Assignment Dialog */}
-      <Dialog open={isSalesmanDialogOpen} onOpenChange={setIsSalesmanDialogOpen}>
+      {/* Delivery Man Assignment Dialog */}
+      <Dialog open={isDeliveryManDialogOpen} onOpenChange={setIsDeliveryManDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editingSalesmanAssignment ? 'Edit' : 'Create'} Salesman Assignment</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingDeliveryManAssignment ? 'Edit' : 'Create'} Delivery Man Assignment</DialogTitle></DialogHeader>
           <div className="space-y-4 py-4">
-            <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{salesmanFormData.date ? format(salesmanFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={salesmanFormData.date} onSelect={(d) => setSalesmanFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
-            <div><Label>Salesman</Label><Select value={salesmanFormData.salesmanId} onValueChange={(v) => setSalesmanFormData(p => ({...p, salesmanId: v}))}><SelectTrigger><SelectValue placeholder="Select salesman..."/></SelectTrigger><SelectContent>{salesmen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
+            <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{deliveryManFormData.date ? format(deliveryManFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={deliveryManFormData.date} onSelect={(d) => setDeliveryManFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
+            <div><Label>Delivery Man</Label><Select value={deliveryManFormData.deliveryManId} onValueChange={(v) => setDeliveryManFormData(p => ({...p, deliveryManId: v}))}><SelectTrigger><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger><SelectContent>{deliveryMen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
             <div>
                 <Label>Assign Areas</Label>
                 <ScrollArea className="h-32 w-full rounded-md border p-2">
@@ -777,7 +593,7 @@ export default function DailyAssignmentManagement() {
                           <div key={a.id} className="flex items-center space-x-2">
                             <Checkbox 
                               id={`area-${a.id}`} 
-                              checked={(salesmanFormData.assignedAreaIds || []).includes(a.id)}
+                              checked={(deliveryManFormData.assignedAreaIds || []).includes(a.id)}
                               onCheckedChange={(checked) => handleAreaCheckboxChange(a.id, !!checked)}
                             />
                             <Label htmlFor={`area-${a.id}`} className="font-normal">{a.name}</Label>
@@ -787,14 +603,14 @@ export default function DailyAssignmentManagement() {
                 </ScrollArea>
             </div>
             <div>
-                <Label>Assign to Order Bookers</Label>
+                <Label>Assign to TSOs</Label>
                  <ScrollArea className="h-32 w-full rounded-md border p-2">
                     <div className="grid grid-cols-1 gap-2">
                         {orderBookers.map(b => (
                             <div key={b.uid} className="flex items-center space-x-2">
                               <Checkbox 
                                 id={`booker-${b.uid}`} 
-                                checked={(salesmanFormData.assignedOrderBookerIds || []).includes(b.uid)}
+                                checked={(deliveryManFormData.assignedOrderBookerIds || []).includes(b.uid)}
                                 onCheckedChange={(checked) => handleBookerCheckboxChange(b.uid, !!checked)}
                               />
                               <Label htmlFor={`booker-${b.uid}`} className="font-normal">{b.displayName}</Label>
@@ -804,7 +620,7 @@ export default function DailyAssignmentManagement() {
                 </ScrollArea>
             </div>
           </div>
-          <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleSalesmanFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
+          <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleDeliveryManFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -812,10 +628,10 @@ export default function DailyAssignmentManagement() {
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
         <DialogContent className="max-w-6xl">
           <DialogHeader>
-            <DialogTitle className="font-headline">Salesman Daily Report</DialogTitle>
+            <DialogTitle className="font-headline">Delivery Man Daily Report</DialogTitle>
             <DialogDescription>
               {reportData.assignment && (
-                `Salesman: ${reportData.assignment.salesmanName} | Date: ${format(new Date(reportData.assignment.date), 'PPP')}`
+                `Delivery Man: ${reportData.assignment.deliveryManName} | Date: ${format(new Date(reportData.assignment.date), 'PPP')}`
               )}
             </DialogDescription>
           </DialogHeader>
@@ -829,14 +645,14 @@ export default function DailyAssignmentManagement() {
             ) : (
               <div className="p-4 bg-white text-black font-sans text-sm">
                 <header className="mb-6 text-center">
-                    <h1 className="text-2xl font-bold text-gray-800">Laraib Traders</h1>
+                    <h1 className="text-2xl font-bold text-gray-800">KM-Company</h1>
                     <p>Contact: 0341-3551934</p>
-                    <p className="text-lg font-semibold text-gray-700">Salesman Daily Report</p>
+                    <p className="text-lg font-semibold text-gray-700">Delivery Man Daily Report</p>
                 </header>
                  <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                     <div>
-                        <span className="font-semibold text-gray-700">Salesman:</span>
-                        <span className="ml-2">{reportData.assignment?.salesmanName}</span>
+                        <span className="font-semibold text-gray-700">Delivery Man:</span>
+                        <span className="ml-2">{reportData.assignment?.deliveryManName}</span>
                     </div>
                     <div className="text-right">
                         <span className="font-semibold text-gray-700">Date:</span>
@@ -844,7 +660,7 @@ export default function DailyAssignmentManagement() {
                     </div>
                     <div className="col-span-2">
                         <span className="font-semibold text-gray-700">Assigned Areas:</span>
-                        <span className="ml-2">{reportData.assignment?.assignedAreaNames.join(', ')}</span>
+                        <span className="ml-2">{(reportData.assignment?.assignedAreaNames || []).join(', ')}</span>
                     </div>
                 </div>
                 <h2 className="text-xl font-bold text-center mb-4 border-b-2 border-gray-300 pb-2 text-gray-800">
@@ -855,8 +671,8 @@ export default function DailyAssignmentManagement() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Order Booker</TableHead>
-                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">Shop</TableHead>
+                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">TSO</TableHead>
+                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">SD</TableHead>
                                 <TableHead colSpan={3} className="text-center border-y border-b-2 border-gray-400">Order Details</TableHead>
                                 <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Prev Balance</TableHead>
                                 <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Total Bill</TableHead>
@@ -892,10 +708,10 @@ export default function DailyAssignmentManagement() {
                                 <React.Fragment key={order.id}>
                                   {order.items.length === 0 && (
                                     <TableRow key={`${order.id}-empty`} className='text-xs'>
-                                      <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.orderBookerName}</TableCell>
-                                      <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.shopName}</TableCell>
+                                      <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.tsoName}</TableCell>
+                                      <TableCell style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{order.sdName}</TableCell>
                                       <TableCell colSpan={3} style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>No items in this order</TableCell>
-                                      <TableCell className="text-center" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.previousShopBalance || 0).toFixed(2)}</TableCell>
+                                      <TableCell className="text-center" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.previousSDBalance || 0).toFixed(2)}</TableCell>
                                       <TableCell className="text-center font-semibold" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
                                       <TableCell className="text-center text-red-600" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                       <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}></TableCell>
@@ -926,8 +742,8 @@ export default function DailyAssignmentManagement() {
                                         <TableRow key={`${order.id}-${item.productId}-${itemIndex}`} className="text-xs">
                                           {itemIndex === 0 && (
                                             <>
-                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.orderBookerName}</TableCell>
-                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.shopName}</TableCell>
+                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.tsoName}</TableCell>
+                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{order.sdName}</TableCell>
                                             </>
                                           )}
                                           <TableCell style={firstItemCellStyle}>{item.productName}</TableCell>
@@ -935,7 +751,7 @@ export default function DailyAssignmentManagement() {
                                           <TableCell className="text-center" style={firstItemCellStyle}>{item.pieceQuantity || 0}</TableCell>
                                           {itemIndex === 0 && (
                                             <>
-                                              <TableCell rowSpan={order.items.length} className="text-center" style={mergedCellStyle}>Rs. {(order.previousShopBalance || 0).toFixed(2)}</TableCell>
+                                              <TableCell rowSpan={order.items.length} className="text-center" style={mergedCellStyle}>Rs. {(order.previousSDBalance || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} className="text-center font-semibold" style={mergedCellStyle}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} className="text-center text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
