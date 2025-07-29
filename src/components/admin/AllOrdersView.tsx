@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -121,7 +120,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
  const handleDownloadPdf = () => {
     if (!selectedOrderBill) return;
     const order = selectedOrderBill;
-    const doc = new jsPDF();
+    const doc = new jsPDF({ compress: true });
     
     addReportHeader(doc, 'Invoice');
     

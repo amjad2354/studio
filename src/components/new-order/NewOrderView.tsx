@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -139,17 +138,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           if (!currentUser.assignedStoreIds || currentUser.assignedStoreIds.length === 0) {
              throw new Error("Your user account is not assigned to any store. Please contact an administrator.");
           }
-          if (!currentUser.assignedCompanyIds || currentUser.assignedCompanyIds.length === 0) {
-             throw new Error("Your user account is not assigned to any company. Please contact an administrator.");
-          }
-
-          const companiesQuery = query(collection(db, "companies"), where("__name__", "in", currentUser.assignedCompanyIds.length > 0 ? currentUser.assignedCompanyIds : ['dummy-id']));
 
           const [productsSnap, sdsSnap, areasSnap, companiesSnap] = await Promise.all([
               getDocs(query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))),
               getDocs(collection(db, "sds")),
               getDocs(collection(db, 'areas')),
-              getDocs(companiesQuery),
+              getDocs(collection(db, "companies")),
           ]);
           
           const fetchedAreas = areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area));
@@ -427,7 +421,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const handleDownloadPdf = () => {
     if (!finalizedOrderForBill) return;
     const order = finalizedOrderForBill;
-    const doc = new jsPDF();
+    const doc = new jsPDF({ compress: true });
     
     addReportHeader(doc, 'Invoice');
     

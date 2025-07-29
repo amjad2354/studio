@@ -294,7 +294,7 @@ export default function SDManagement() {
   const handleDownloadPdf = () => {
     if (!selectedOrderBill) return;
     const order = selectedOrderBill;
-    const doc = new jsPDF();
+    const doc = new jsPDF({ compress: true });
     
     addReportHeader(doc, 'Invoice');
     
