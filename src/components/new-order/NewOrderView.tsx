@@ -10,8 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package } from 'lucide-react';
-import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile } from '@/types';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package, Building2 } from 'lucide-react';
+import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where, runTransaction, doc, getDoc, writeBatch } from 'firebase/firestore';
@@ -59,6 +59,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [allAreas, setAllAreas] = useState<Area[]>([]);
+  const [allCompanies, setAllCompanies] = useState<Company[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -68,6 +69,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   
   const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
   const [productSearchTerm, setProductSearchTerm] = useState('');
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
   
   const [isSdSelectorOpen, setIsSdSelectorOpen] = useState(false);
   const [sdSearchTerm, setSdSearchTerm] = useState('');
@@ -98,12 +100,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     try {
       if (isAdminEdit && orderIdToEdit) {
         // Admin is editing, fetch all necessary data
-        const [productsSnap, sdsSnap, usersSnap, orderSnap, areasSnap] = await Promise.all([
+        const [productsSnap, sdsSnap, usersSnap, orderSnap, areasSnap, companiesSnap] = await Promise.all([
           getDocs(collection(db, "products")),
           getDocs(collection(db, "sds")),
           getDocs(collection(db, "users")),
           getDoc(doc(db, 'orders', orderIdToEdit)),
-          getDocs(collection(db, 'areas'))
+          getDocs(collection(db, 'areas')),
+          getDocs(collection(db, 'companies')),
         ]);
 
         const fetchedProducts = productsSnap.docs.map(d => ({id: d.id, ...d.data()} as Product)).sort((a,b)=>a.name.localeCompare(b.name));
@@ -111,6 +114,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         setAllSds(sdsSnap.docs.map(d => ({id: d.id, ...d.data()} as SubDistributor)));
         setAllUsers(usersSnap.docs.map(d => ({uid: d.id, ...d.data()} as UserProfile)));
         setAllAreas(areasSnap.docs.map(d => ({id: d.id, ...d.data()} as Area)));
+        setAllCompanies(companiesSnap.docs.map(c => ({id: c.id, ...c.data()} as Company)));
 
         if (orderSnap.exists()) {
           const orderData = orderSnap.data() as Order;
@@ -133,11 +137,15 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           if (!currentUser.assignedStoreIds || currentUser.assignedStoreIds.length === 0) {
              throw new Error("Your user account is not assigned to any store. Please contact an administrator.");
           }
+          if (!currentUser.assignedCompanyIds || currentUser.assignedCompanyIds.length === 0) {
+             throw new Error("Your user account is not assigned to any company. Please contact an administrator.");
+          }
 
-          const [productsSnap, sdsSnap, areasSnap] = await Promise.all([
+          const [productsSnap, sdsSnap, areasSnap, companiesSnap] = await Promise.all([
               getDocs(query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))),
               getDocs(collection(db, "sds")),
-              getDocs(collection(db, 'areas'))
+              getDocs(collection(db, 'areas')),
+              getDocs(query(collection(db, "companies"), where("id", "in", currentUser.assignedCompanyIds)))
           ]);
           
           const fetchedAreas = areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area));
@@ -148,6 +156,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           setAllProducts(fetchedProducts);
           setAllSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
           setAllUsers([currentUser as UserProfile]);
+          setAllCompanies(companiesSnap.docs.map(c => ({id: c.id, ...c.data()} as Company)));
 
           if (isEditMode && orderIdToEdit) {
             const orderDocRef = doc(db, 'orders', orderIdToEdit);
@@ -432,8 +441,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
   const filteredModalProducts = useMemo(() => 
     availableProducts.filter(p => 
-        p.name.toLowerCase().includes(productSearchTerm.toLowerCase())
-    ), [availableProducts, productSearchTerm]);
+        (p.name.toLowerCase().includes(productSearchTerm.toLowerCase()) || 
+         (p.sku || '').toLowerCase().includes(productSearchTerm.toLowerCase())) &&
+        (selectedCompanyId === 'all' || p.companyId === selectedCompanyId)
+    ), [availableProducts, productSearchTerm, selectedCompanyId]);
   
   const sdForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
 
@@ -590,12 +601,24 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     
     <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}>
       <DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader>
-        <div className="p-4 border-b border-t"><Input placeholder="Search products..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/></div>
+        <div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/>
+            <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
+                <SelectTrigger>
+                    <Building2 className="mr-2 h-4 w-4 text-muted-foreground"/>
+                    <SelectValue placeholder="Filter by company"/>
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">All Companies</SelectItem>
+                    {allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+            </Select>
+        </div>
         <ScrollArea className="h-[60vh]">
           <Table>
             <TableHeader><TableRow><TableHead>Product Name</TableHead><TableHead>Stock (Box/Piece)</TableHead><TableHead className="text-right">Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
             <TableBody>
-              {filteredModalProducts.map(p => {
+              {filteredModalProducts.length > 0 ? filteredModalProducts.map(p => {
                 const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
                 const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
                 const isOutOfStock = p.currentStock <= 0;
@@ -607,7 +630,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     <TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell>
                   </TableRow>
                 )
-              })}
+              }) : (
+                <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found matching your criteria.</TableCell></TableRow>
+              )}
             </TableBody>
           </Table>
         </ScrollArea>
@@ -650,3 +675,4 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
