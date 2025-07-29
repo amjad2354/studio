@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import NewOrderView from '../new-order/NewOrderView';
 import MySDsView from './MyShopsView';
 import MyOrdersView from './MyOrdersView';
-import MyAssignmentsView from './MyAssignmentsView';
 import TSOOverview from './TSOOverview';
 
 interface TSODashboardProps {
@@ -39,8 +38,6 @@ export default function TSODashboard({ activeView, setActiveView }: TSODashboard
       case 'my-orders':
         // Pass the handler to initiate editing
         return <MyOrdersView onEditOrder={handleEditOrder} />;
-      case 'my-assignments':
-        return <MyAssignmentsView />;
       case 'performance':
         return <TSOOverview setActiveView={setActiveView} />;
       default:
