@@ -14,11 +14,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFo
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import 'jspdf-autotable';
 import { useAuth } from '@/hooks/useAuth';
 import { isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface MyOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -77,40 +78,86 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   
   const handleDownloadPdf = () => {
     if (!selectedOrderBill) return;
-    const input = document.getElementById(`bill-${selectedOrderBill.id}`);
-    if (input) {
-      const elementsToHide = input.querySelectorAll('.no-print');
-      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+    const order = selectedOrderBill;
+    const doc = new jsPDF();
+    
+    addReportHeader(doc, 'Invoice');
+    
+    // Bill To section
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Bill To:', 14, 40);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.sdName || '', 14, 45);
+    
+    // Invoice details
+    doc.setFont('helvetica', 'bold');
+    doc.text('Invoice #:', 140, 40);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`, 160, 40);
 
-      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
-        const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const imgProps = pdf.getImageProperties(imgData);
-        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+    doc.setFont('helvetica', 'bold');
+    doc.text('Date:', 140, 45);
+    doc.setFont('helvetica', 'normal');
+    doc.text(new Date(order.date).toLocaleString(), 150, 45);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('TSO:', 140, 50);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.tsoName || '', 148, 50);
 
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+    // Table
+    (doc as any).autoTable({
+      startY: 60,
+      head: [['Item', 'Qty (Box/Piece)', 'Rate', 'Subtotal', 'Discount', 'Total']],
+      body: order.items.map(item => [
+        item.productName,
+        `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
+        `Rs. ${item.pricePerBox.toFixed(2)} / ${item.pricePerPiece.toFixed(2)}`,
+        `Rs. ${item.itemSubtotal.toFixed(2)}`,
+        `- Rs. ${item.itemDiscount.toFixed(2)}`,
+        `Rs. ${item.totalPrice.toFixed(2)}`
+      ]),
+      headStyles: getHeadStyles(),
+      theme: 'grid',
+      columnStyles: {
+        0: { cellWidth: 'auto' },
+        1: { halign: 'center' },
+        2: { halign: 'right' },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+        5: { halign: 'right' },
+      }
+    });
 
-        const pageCount = pdf.internal.getNumberOfPages();
-        const date = new Date();
-        const footerText1 = `Generated on: ${date.toLocaleString()}`;
-        const footerText2 = "This is a system-generated document.";
+    // Totals section
+    let finalY = (doc as any).lastAutoTable.finalY + 10;
+    const rightAlignX = doc.internal.pageSize.getWidth() - 14;
 
-        for (let i = 1; i <= pageCount; i++) {
-            pdf.setPage(i);
-            const pageSize = pdf.internal.pageSize;
-            const pgWidth = pageSize.getWidth();
-            const pgHeight = pageSize.getHeight();
-            pdf.setFontSize(8);
-            pdf.setTextColor(150);
-            pdf.text(footerText1, 14, pgHeight - 10);
-            pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
-        }
+    const totals = [
+      { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
+      { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
+      { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
+      { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
+      { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
+    ];
 
-        pdf.save(`Bill-${selectedOrderBill.orderId || selectedOrderBill.id}.pdf`);
-      });
-    }
+    doc.setFontSize(10);
+    totals.forEach(total => {
+        if (total.isBold) doc.setFont('helvetica', 'bold');
+        if (total.isRed) doc.setTextColor(220, 53, 69);
+        
+        doc.text(total.label, 140, finalY, { align: 'right' });
+        doc.text(total.value, rightAlignX, finalY, { align: 'right' });
+        
+        if (total.isBold) doc.setFont('helvetica', 'normal');
+        if (total.isRed) doc.setTextColor(0, 0, 0);
+        
+        finalY += 7;
+    });
+
+    addReportFooter(doc);
+    doc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {

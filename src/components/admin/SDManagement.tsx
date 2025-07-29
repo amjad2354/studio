@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
 import OrderBillView from '../shared/OrderBillView';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import 'jspdf-autotable';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName'> = { 
   name: "", 
@@ -291,22 +293,82 @@ export default function SDManagement() {
   
   const handleDownloadPdf = () => {
     if (!selectedOrderBill) return;
-    const input = document.getElementById(`bill-${selectedOrderBill.id}`);
-    if (input) {
-      const elementsToHide = input.querySelectorAll('.no-print');
-      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+    const order = selectedOrderBill;
+    const doc = new jsPDF();
+    
+    addReportHeader(doc, 'Invoice');
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Bill To:', 14, 40);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.sdName || '', 14, 45);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('Invoice #:', 140, 40);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`, 160, 40);
 
-      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
-        const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const imgProps = pdf.getImageProperties(imgData);
-        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-        pdf.save(`Bill-${selectedOrderBill.orderId || selectedOrderBill.id}.pdf`);
-      });
-    }
+    doc.setFont('helvetica', 'bold');
+    doc.text('Date:', 140, 45);
+    doc.setFont('helvetica', 'normal');
+    doc.text(new Date(order.date).toLocaleString(), 150, 45);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('TSO:', 140, 50);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.tsoName || '', 148, 50);
+
+    (doc as any).autoTable({
+      startY: 60,
+      head: [['Item', 'Qty (Box/Piece)', 'Rate', 'Subtotal', 'Discount', 'Total']],
+      body: order.items.map(item => [
+        item.productName,
+        `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
+        `Rs. ${item.pricePerBox.toFixed(2)} / ${item.pricePerPiece.toFixed(2)}`,
+        `Rs. ${item.itemSubtotal.toFixed(2)}`,
+        `- Rs. ${item.itemDiscount.toFixed(2)}`,
+        `Rs. ${item.totalPrice.toFixed(2)}`
+      ]),
+      headStyles: getHeadStyles(),
+      theme: 'grid',
+      columnStyles: {
+        0: { cellWidth: 'auto' },
+        1: { halign: 'center' },
+        2: { halign: 'right' },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+        5: { halign: 'right' },
+      }
+    });
+
+    let finalY = (doc as any).lastAutoTable.finalY + 10;
+    const rightAlignX = doc.internal.pageSize.getWidth() - 14;
+
+    const totals = [
+      { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
+      { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
+      { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
+      { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
+      { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
+    ];
+
+    doc.setFontSize(10);
+    totals.forEach(total => {
+        if (total.isBold) doc.setFont('helvetica', 'bold');
+        if (total.isRed) doc.setTextColor(220, 53, 69);
+        
+        doc.text(total.label, 140, finalY, { align: 'right' });
+        doc.text(total.value, rightAlignX, finalY, { align: 'right' });
+        
+        if (total.isBold) doc.setFont('helvetica', 'normal');
+        if (total.isRed) doc.setTextColor(0, 0, 0);
+        
+        finalY += 7;
+    });
+
+    addReportFooter(doc);
+    doc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   if (isLoading) {
