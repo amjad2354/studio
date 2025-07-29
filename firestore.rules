@@ -1,67 +1,64 @@
-
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper function to check for admin role
     function isAdmin() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
-    // Helper function to check for TSO (Territory Sales Officer) role
-    function isTSO() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
+    function isTso() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
     }
-
-    // Helper function to check if the user is authenticated
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    // Admins have full access to all data
+    
+    // Admins can do anything
     match /{document=**} {
       allow read, write: if isAdmin();
     }
 
-    // TSOs can read all necessary data for their work
-    match /{collectionName}/{docId} {
-       allow read: if isTSO() && (
-         collectionName == 'products' ||
-         collectionName == 'stores' ||
-         collectionName == 'sds' ||
-         collectionName == 'areas' ||
-         collectionName == 'companies'
-       );
-    }
-
-    // TSOs can read their own user document and their own assignments/orders
-    match /users/{userId} {
-      allow read: if isTSO() && request.auth.uid == userId;
-    }
-    match /deliveryManAssignments/{assignmentId} {
-       allow read: if isTSO();
-    }
-     match /orders/{orderId} {
-      allow read: if isTSO();
-    }
-
-    // TSOs can create new Sub Distributors (SDs) and Orders
-    match /sds/{sdId} {
-        allow create: if isTSO();
-        allow update: if isTSO() || isAdmin(); // Allow TSO to edit
-    }
-    match /orders/{orderId} {
-        allow create: if isTSO();
-        allow update: if isTSO() || isAdmin(); // Allow TSO to edit their orders
+    // Open for sign-up requests
+    match /pendingSignups/{signupId} {
+      allow create: if true;
+      allow read, delete: if isAdmin();
     }
     
-    // Public access for sign-up requests
-    match /pendingSignups/{signupId} {
-      allow create: if true; // Anyone can request to sign up
-      allow read, write, delete: if isAdmin(); // Only admins can manage requests
+    // User profile access
+    match /users/{userId} {
+      allow read: if request.auth.uid == userId || isAdmin();
+      allow write: if isAdmin(); // Only admins can change roles/assignments
     }
+    
+    // TSO read access to common data
+    match /products/{productId} {
+      allow read: if isTso();
+    }
+    match /areas/{areaId} {
+      allow read: if isTso();
+    }
+     match /companies/{companyId} {
+      allow read: if isTso();
+    }
+
+    // TSO read and write access to SDs (Sub Distributors)
+    match /sds/{sdId} {
+      allow read: if isTso();
+      allow create: if isTso() && request.resource.data.tsoId == request.auth.uid; // TSO can create SDs for themselves
+      allow update: if isTso(); // Allow updating for outstanding balance etc.
+    }
+    
+    // TSO write access for orders
+    match /orders/{orderId} {
+      allow read, create: if isTso() && request.resource.data.tsoId == request.auth.uid;
+      allow update: if isTso();
+    }
+    
+    // Delivery Man and other specific collections
+    match /deliveryMen/{dmId} {
+      allow read: if isTso(); // TSOs might need to see who is assigned
+    }
+    
+    match /deliveryManAssignments/{assignmentId} {
+      allow read: if isTso();
+    }
+
   }
 }
