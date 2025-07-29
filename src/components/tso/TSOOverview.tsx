@@ -63,16 +63,20 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
         const ordersQuery = query(collection(db, "orders"), where("tsoId", "==", currentUser.uid));
         const sdsCreatedQuery = query(collection(db, "sds"), where("tsoId", "==", currentUser.uid));
         
+        const productsQuery = (currentUser.assignedStoreIds && currentUser.assignedStoreIds.length > 0)
+            ? query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))
+            : null;
+
         const [ordersSnap, sdsCountSnap, productsSnap] = await Promise.all([
             getDocs(ordersQuery),
             getCountFromServer(sdsCreatedQuery),
-            getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId)))
+            productsQuery ? getDocs(productsQuery) : Promise.resolve(null)
         ]);
         
         const fetchedOrders = ordersSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Order));
         fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         setAllOrders(fetchedOrders);
-        setAllProducts(productsSnap.docs.map(p => ({id: p.id, ...p.data()} as Product)));
+        setAllProducts(productsSnap ? productsSnap.docs.map(p => ({id: p.id, ...p.data()} as Product)) : []);
 
         const todayStart = startOfDay(new Date());
         const todayEnd = endOfDay(new Date());
