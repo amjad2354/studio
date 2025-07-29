@@ -55,7 +55,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const { currentUser } = useAuth();
   const { toast } = useToast();
   
-  const [assignment, setAssignment] = useState<DailyAssignment | null>(null);
   const [allShops, setAllShops] = useState<Shop[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
@@ -129,56 +128,50 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           onOrderProcessed();
         }
 
-      } else { // Order Booker flow
-        const assignmentQuery = query(collection(db, "assignments"), where("orderBookerId", "==", currentUser.uid));
-        const assignmentsSnap = await getDocs(assignmentQuery);
-        const allAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
+      } else { // TSO (Order Booker) flow - No assignment needed
+          
+          if (!currentUser.assignedStoreId) {
+             throw new Error("Your user account is not assigned to a store. Please contact an administrator.");
+          }
 
-        const todaysAssignment = allAssignments.find(a => isWithinInterval(new Date(), { start: startOfDay(new Date(a.date)), end: endOfDay(new Date(a.date)) }));
+          const [productsSnap, shopsSnap, areasSnap] = await Promise.all([
+              getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId))),
+              getDocs(collection(db, "shops")), // Fetch all shops, TSO can work in any area
+              getDocs(collection(db, 'areas'))
+          ]);
+          
+          const fetchedAreas = areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area));
+          setAllAreas(fetchedAreas);
+          if (fetchedAreas.length > 0) {
+            setSelectedAreaId(fetchedAreas[0].id);
+          }
+          
+          const fetchedProducts = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+          fetchedProducts.sort((a,b) => a.name.localeCompare(b.name));
+          setAllProducts(fetchedProducts);
+          setAllShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+          setAllUsers([currentUser as UserProfile]);
 
-        if (!todaysAssignment) {
-            setAssignment(null);
-        } else {
-            setAssignment(todaysAssignment);
-            if (todaysAssignment.areaIds && todaysAssignment.areaIds.length > 0) {
-              setSelectedAreaId(todaysAssignment.areaIds[0]);
+          if (isEditMode && orderIdToEdit) {
+            const orderDocRef = doc(db, 'orders', orderIdToEdit);
+            const orderSnap = await getDoc(orderDocRef);
+            if (orderSnap.exists()) {
+              const orderData = orderSnap.data() as Order;
+              
+              const shopInOrder = allShops.find(s => s.id === orderData.shopId);
+              if(shopInOrder?.areaId) setSelectedAreaId(shopInOrder.areaId);
+
+              form.reset({
+                shopId: orderData.shopId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid,
+                items: orderData.items.map(item => ({
+                  productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity, pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
+                }))
+              });
+            } else {
+              toast({ title: "Error", description: "Order to edit not found.", variant: "destructive" });
+              onOrderProcessed();
             }
-            
-            const [productsSnap, shopsSnap, areasSnap] = await Promise.all([
-                getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId))),
-                getDocs(query(collection(db, "shops"), where("areaId", "in", todaysAssignment.areaIds))),
-                getDocs(query(collection(db, 'areas'), where('__name__', 'in', todaysAssignment.areaIds)))
-            ]);
-
-            const fetchedProducts = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-            fetchedProducts.sort((a,b) => a.name.localeCompare(b.name));
-            setAllProducts(fetchedProducts);
-            setAllShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
-            setAllUsers([currentUser as UserProfile]);
-            setAllAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
-
-
-            if (isEditMode && orderIdToEdit) {
-              const orderDocRef = doc(db, 'orders', orderIdToEdit);
-              const orderSnap = await getDoc(orderDocRef);
-              if (orderSnap.exists()) {
-                const orderData = orderSnap.data() as Order;
-                
-                const shopInOrder = allShops.find(s => s.id === orderData.shopId);
-                if(shopInOrder?.areaId) setSelectedAreaId(shopInOrder.areaId);
-
-                form.reset({
-                  shopId: orderData.shopId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid,
-                  items: orderData.items.map(item => ({
-                    productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity, pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
-                  }))
-                });
-              } else {
-                toast({ title: "Error", description: "Order to edit not found.", variant: "destructive" });
-                onOrderProcessed();
-              }
-            }
-        }
+          }
       }
     } catch (error: any) {
         toast({ title: "Data Loading Error", description: `Could not load data: ${error.message}`, variant: "destructive" });
@@ -262,13 +255,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   
   const handleCreateOrder = async (data: NewOrderFormValues) => {
     if (!currentUser) throw new Error("User not found.");
-    if (!isAdminEdit && !assignment) throw new Error("Assignment not found.");
     
     const selectedShop = allShops.find(s => s.id === data.shopId);
     if (!selectedShop) throw new Error("Selected shop not found.");
 
     const orderCreator = isAdminEdit ? (allUsers.find(u => u.uid === currentUser.uid) || currentUser) : currentUser;
-    const storeForOrder = isAdminEdit ? (allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId) : assignment?.storeId;
+    const storeForOrder = isAdminEdit ? (allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId) : currentUser.assignedStoreId;
     if (!storeForOrder) throw new Error("Could not determine store for this order.");
 
     const orderToCreate = await runTransaction(db, async (transaction) => {
@@ -308,7 +300,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         shopId: selectedShop.id,
         shopName: selectedShop.name,
         storeId: storeForOrder, 
-        date: assignment ? assignment.date : new Date().toISOString(),
+        date: new Date().toISOString(),
         items: summary.processedItems.map(i => ({
           productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
           pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
@@ -452,15 +444,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
   }
   
-  if (!isAdminEdit && !assignment) {
-    return (
-        <Card className="shadow-lg border-destructive"><CardHeader><CardTitle className="flex items-center"><AlertCircle className="mr-2 h-6 w-6 text-destructive" /> No Assignment Found</CardTitle><CardDescription>You do not have a duty assignment for today. Please contact your administrator.</CardDescription></CardHeader></Card>
-    );
-  }
-
   if (!isAdminEdit && allShops.length === 0) {
     return (
-        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Shops Found in Area</CardTitle><CardDescription>There are no shops yet added in your assigned area(s).<br/>Please go to "My Shops" to add one, or contact your administrator if shops should be available.</CardDescription></CardHeader></Card>
+        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Shops Found</CardTitle><CardDescription>There are no shops yet added in the system.<br/>Please go to "My SDs" to add one, or contact your administrator.</CardDescription></CardHeader></Card>
     );
   }
 
@@ -479,7 +465,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             {isEditMode ? 'Edit Order' : 'New Order'}
           </CardTitle>
           <CardDescription>
-            {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Your assignment for today is set. Select a shop to begin.')}
+            {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Select a shop to begin a new order.')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -491,26 +477,23 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     <Input value={allUsers.find(u => u.uid === watchedFormValues.orderBookerId)?.displayName || 'N/A'} disabled leftIcon={BookUser} />
                   </div>
                 </>
-            ) : assignment && (
+            ) : currentUser && (
                 <>
                 <div className="space-y-2">
-                  <Label>Assigned Store</Label>
-                  <Input value={assignment.storeName} disabled leftIcon={Landmark} />
+                  <Label>Your Assigned Store</Label>
+                  <Input value={currentUser.assignedStoreName || 'N/A'} disabled leftIcon={Landmark} />
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="areaId">Select Working Area</Label>
-                    <Select onValueChange={(v) => { setSelectedAreaId(v); setValue('shopId', ''); }} value={selectedAreaId} disabled={isEditMode}>
+                    <Label htmlFor="areaId">Filter Shops by Area</Label>
+                    <Select onValueChange={(v) => { setSelectedAreaId(v); setValue('shopId', ''); }} value={selectedAreaId}>
                       <SelectTrigger id="areaId">
                           <MapPin className="mr-2 h-4 w-4 text-muted-foreground"/>
                           <SelectValue placeholder="Choose an area..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {assignment.areaIds.map((id, index) => {
-                          const area = allAreas.find(a => a.id === id);
-                          return (
-                            <SelectItem key={id} value={id}>{area?.name || assignment.areaNames?.[index] || id}</SelectItem>
-                          )
-                        })}
+                        {allAreas.map((area) => (
+                            <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                 </div>
@@ -669,5 +652,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
-    
