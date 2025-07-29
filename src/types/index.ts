@@ -1,5 +1,15 @@
 
-export type UserRole = 'admin' | 'order booker';
+
+export type UserRole = 'admin' | 'tso';
+
+export interface Company {
+  id: string;
+  name: string;
+  type: string;
+  spokesPerson: string;
+  contactNumber: string;
+  email: string;
+}
 
 export interface UserProfile {
   uid: string;
@@ -27,7 +37,9 @@ export interface Product {
   unitOfMeasure?: string;
   piecesPerBox: number;
   assignedStoreId: string; 
-  assignedStoreName?: string; 
+  assignedStoreName?: string;
+  companyId: string;
+  companyName: string;
 }
 
 export interface Store {
@@ -36,16 +48,16 @@ export interface Store {
   location: string;
 }
 
-export interface Shop {
+export interface SubDistributor {
   id: string;
   name: string;
   location: string;
-  orderBookerId: string;
-  orderBookerName?: string;
+  tsoId: string;
+  tsoName?: string;
   outstandingAmount: number;
   contactPerson?: string;
   contactPhone?: string;
-  shopType?: string;
+  sdType?: string;
   areaId?: string;
   areaName?: string;
 }
@@ -58,21 +70,21 @@ export interface Area {
 export interface DailyAssignment {
   id: string;
   date: string; // ISO string
-  orderBookerId: string; 
-  orderBookerName?: string; 
+  tsoId: string; 
+  tsoName?: string; 
   areaIds: string[];
   areaNames?: string[]; 
   storeId: string;
   storeName?: string;
 }
 
-export interface SalesmanAssignment {
+export interface DeliveryManAssignment {
   id: string;
   date: string; // ISO string
-  salesmanId: string;
-  salesmanName: string;
-  assignedOrderBookerIds: string[];
-  assignedOrderBookerNames: string[];
+  deliveryManId: string;
+  deliveryManName: string;
+  assignedTsoIds: string[];
+  assignedTsoNames: string[];
   assignedAreaIds: string[];
   assignedAreaNames: string[];
 }
@@ -89,7 +101,7 @@ export interface OrderItem {
   // new fields for detailed discount info
   itemSubtotal: number; 
   itemDiscount: number;
-  discountType: 'none' | 'fixed' | 'per_box' | 'per_piece';
+  discountType: 'none' | 'fixed' | 'per_box';
   discountValue: number;
 
   // Legacy fields
@@ -107,10 +119,10 @@ export interface ReturnedItem {
 export interface Order {
   id: string; 
   orderId?: string; 
-  orderBookerId: string; 
-  orderBookerName?: string; 
-  shopId: string;
-  shopName?: string;
+  tsoId: string; 
+  tsoName?: string; 
+  sdId: string;
+  sdName?: string;
   storeId?: string; 
   date: string; // ISO String
   items: OrderItem[];
@@ -121,7 +133,7 @@ export interface Order {
   totalAmount: number;
   amountPaid: number;
   outstandingAmountForThisOrder: number;
-  previousShopBalance?: number;
+  previousSDBalance?: number;
 }
 
 export interface PendingSignup {
@@ -133,7 +145,7 @@ export interface PendingSignup {
   status: 'pending' | 'approved' | 'rejected';
 }
 
-export interface Salesman {
+export interface DeliveryMan {
   id: string;
   name: string;
   contactPhone: string;
@@ -143,8 +155,8 @@ export interface Salesman {
 
 export interface Payment {
   id: string;
-  shopId: string;
-  shopName: string;
+  sdId: string;
+  sdName: string;
   amount: number;
   paymentMethod: 'Online' | 'Cash' | 'Cheque';
   date: string; // ISO String
@@ -178,3 +190,6 @@ export interface SalesReportItem {
   totalQuantitySold: number;
   totalRevenue: number;
 }
+
+// Legacy Shop type, will be fully replaced by SubDistributor
+export interface Shop extends SubDistributor {}

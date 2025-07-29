@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, HelpCircle } from 'lucide-react'; 
+import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, HelpCircle, Building2 } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 
@@ -16,10 +16,11 @@ interface DashboardShellProps {
 
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'companies', label: 'Companies', icon: Building2 },
   { id: 'products', label: 'Products', icon: Package },
-  { id: 'salesmen', label: 'Salesmen', icon: UserSquare },
-  { id: 'bookers', label: 'Order Bookers', icon: BookUser },
-  { id: 'shops', label: 'Shops', icon: ShoppingBag },
+  { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare },
+  { id: 'tsos', label: 'TSOs', icon: BookUser },
+  { id: 'sds', label: 'Sub Distributors', icon: ShoppingBag },
   { id: 'stores', label: 'Stores', icon: Landmark },
   { id: 'areas', label: 'Areas', icon: MapPin },
   { id: 'assignments', label: 'Daily Assignments', icon: Route },
@@ -30,12 +31,11 @@ const adminNavItems = [
   { id: 'performance', label: 'Performance', icon: TrendingUp },
 ];
 
-const orderBookerNavItems = [
+const tsoNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'new-order', label: 'New Order', icon: PlusCircle },
-  { id: 'my-shops', label: 'My Shops', icon: ShoppingBag },
+  { id: 'my-sds', label: 'My SDs', icon: ShoppingBag },
   { id: 'my-orders', label: 'My Orders', icon: FileText },
-  { id: 'my-assignments', label: 'My Assignments', icon: BookUser },
   { id: 'performance', label: 'Performance', icon: TrendingUp },
 ];
 
@@ -43,7 +43,7 @@ const orderBookerNavItems = [
 export default function DashboardShell({ children, activeView, setActiveView }: DashboardShellProps) {
   const { currentUser } = useAuth();
 
-  const navItems = currentUser?.role === 'admin' ? adminNavItems : orderBookerNavItems;
+  const navItems = currentUser?.role === 'admin' ? adminNavItems : tsoNavItems;
 
   return (
     <SidebarProvider defaultOpen={true}>

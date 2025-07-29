@@ -26,7 +26,7 @@ const loginSchema = z.object({
 const signupSchema = z.object({
   displayName: z.string().min(2, { message: "Display name must be at least 2 characters" }),
   email: z.string().email({ message: "Invalid email address" }),
-  role: z.enum(['admin', 'order booker'], { required_error: "Role is required" }),
+  role: z.enum(['admin', 'tso'], { required_error: "Role is required" }),
 });
 
 const resetPasswordSchema = z.object({
@@ -50,7 +50,7 @@ export default function LoginPage() {
 
   const signupForm = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
-    defaultValues: { displayName: "", email: "", role: "order booker" },
+    defaultValues: { displayName: "", email: "", role: "tso" },
   });
 
   const resetPasswordForm = useForm<ResetPasswordFormValues>({
@@ -147,14 +147,14 @@ export default function LoginPage() {
                 <div className="space-y-2">
                   <Label htmlFor="signup-role">Desired Role</Label>
                   <Select
-                    defaultValue="order booker"
-                    onValueChange={(value) => signupForm.setValue("role", value as 'admin' | 'order booker')}
+                    defaultValue="tso"
+                    onValueChange={(value) => signupForm.setValue("role", value as 'admin' | 'tso')}
                   >
                     <SelectTrigger id="signup-role">
                       <SelectValue placeholder="Select a role" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="order booker">Order Booker</SelectItem>
+                      <SelectItem value="tso">TSO (Territory Sales Officer)</SelectItem>
                       <SelectItem value="admin">Admin</SelectItem>
                     </SelectContent>
                   </Select>

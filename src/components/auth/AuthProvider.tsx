@@ -145,11 +145,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             photoURL: user.photoURL || null,
         };
         
-        if (role === 'order booker' || role === 'admin') {
+        if (role === 'tso' || role === 'admin') {
             profileDataForFirestore.assignedStoreId = assignedStoreId || null;
             profileDataForFirestore.assignedStoreName = assignedStoreName || '';
         }
-        if (role === 'order booker') {
+        if (role === 'tso') {
             profileDataForFirestore.assignedAreaIds = [];
             profileDataForFirestore.assignedAreaNames = [];
         }
@@ -189,10 +189,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             displayName: displayName,
             role: role,
             photoURL: user.photoURL || null,
-            assignedStoreId: (role === 'order booker' || role === 'admin') ? (assignedStoreId || null) : null,
-            assignedStoreName: (role === 'order booker' || role === 'admin') ? (assignedStoreName || '') : '',
-            assignedAreaIds: role === 'order booker' ? (assignedAreaIds || []) : [],
-            assignedAreaNames: role === 'order booker' ? (assignedAreaNames || []) : [],
+            assignedStoreId: (role === 'tso' || role === 'admin') ? (assignedStoreId || null) : null,
+            assignedStoreName: (role === 'tso' || role === 'admin') ? (assignedStoreName || '') : '',
+            assignedAreaIds: role === 'tso' ? (assignedAreaIds || []) : [],
+            assignedAreaNames: role === 'tso' ? (assignedAreaNames || []) : [],
         };
         
         await setDoc(doc(db, "users", user.uid), profileDataForFirestore);

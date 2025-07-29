@@ -2,18 +2,19 @@
 "use client";
 import React from 'react';
 import ProductManagement from './ProductManagement';
-import ShopManagement from './ShopManagement';
+import SDManagement from './SDManagement';
 import StoreManagement from './StoreManagement';
 import AreaManagement from './AreaManagement';
 import DailyAssignmentManagement from './DailyAssignmentManagement';
 import AllOrdersView from './AllOrdersView';
 import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
-import SalesmanManagement from './SalesmanManagement';
-import OrderBookerManagement from './OrderBookerManagement';
+import DeliveryManManagement from './DeliveryManManagement';
+import TSOManagement from './TSOManagement';
 import ReturnManagement from './ReturnManagement';
 import PaymentManagement from './PaymentManagement';
 import PerformanceManagement from './PerformanceManagement';
+import CompanyManagement from './CompanyManagement';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -27,14 +28,16 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
     switch (activeView) {
       case 'dashboard':
         return <AdminOverview setActiveView={setActiveView} />;
+      case 'companies':
+        return <CompanyManagement />;
       case 'products':
         return <ProductManagement />;
-      case 'salesmen':
-        return <SalesmanManagement />;
-      case 'bookers':
-        return <OrderBookerManagement />;
-      case 'shops':
-        return <ShopManagement />;
+      case 'delivery-men':
+        return <DeliveryManManagement />;
+      case 'tsos':
+        return <TSOManagement />;
+      case 'sds':
+        return <SDManagement />;
       case 'stores':
         return <StoreManagement />;
       case 'areas':

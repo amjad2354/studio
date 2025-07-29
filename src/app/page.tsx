@@ -4,10 +4,10 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import LoginPage from '@/components/auth/LoginPage';
 import AdminDashboard from '@/components/admin/AdminDashboard';
-import OrderBookerDashboard from '@/components/order-booker/OrderBookerDashboard';
+import TSODashboard from '@/components/tso/TSODashboard';
 import DashboardShell from '@/components/layout/DashboardShell';
 import { Loader2 } from 'lucide-react';
-import NewOrderView from '@/components/order-booker/NewOrderView';
+import NewOrderView from '@/components/new-order/NewOrderView';
 
 export default function HomePage() {
   const { currentUser, loading } = useAuth();
@@ -59,7 +59,7 @@ export default function HomePage() {
     <DashboardShell activeView={activeView} setActiveView={setActiveView}>
       {currentUser.role === 'admin' && <AdminDashboard activeView={activeView} setActiveView={setActiveView} onEditOrder={handleAdminEditOrder} />}
       
-      {currentUser.role === 'order booker' && <OrderBookerDashboard activeView={activeView} setActiveView={setActiveView} />}
+      {currentUser.role === 'tso' && <TSODashboard activeView={activeView} setActiveView={setActiveView} />}
 
       {currentUser.role === null && (
          <div className="flex flex-col items-center justify-center h-full p-8 text-center">

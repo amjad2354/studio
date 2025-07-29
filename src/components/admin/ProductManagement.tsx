@@ -12,8 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search } from 'lucide-react';
-import type { Product, Store } from '@/types';
+import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2 } from 'lucide-react';
+import type { Product, Store, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -30,6 +30,7 @@ const productSchema = z.object({
   unitOfMeasure: z.string().min(1, "Unit of Measure is required").optional(),
   piecesPerBox: z.coerce.number().int().positive("Pieces per box must be a positive number"),
   assignedStoreId: z.string().min(1, "An assigned store is required"),
+  companyId: z.string().min(1, "A company must be selected"),
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
@@ -37,6 +38,7 @@ type ProductFormValues = z.infer<typeof productSchema>;
 export default function ProductManagement() {
   const [products, setProducts] = useState<Product[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -58,6 +60,7 @@ export default function ProductManagement() {
       unitOfMeasure: "",
       piecesPerBox: 1,
       assignedStoreId: "",
+      companyId: "",
     },
   });
 
@@ -79,19 +82,24 @@ export default function ProductManagement() {
       if (!currentUser) return;
       setIsLoading(true);
       try {
-        const productsCollection = collection(db, "products");
-        const productSnapshot = await getDocs(productsCollection);
+        const [productSnapshot, storeSnapshot, companySnapshot] = await Promise.all([
+            getDocs(collection(db, "products")),
+            getDocs(collection(db, "stores")),
+            getDocs(collection(db, "companies"))
+        ]);
+
         const productList = productSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
         setProducts(productList);
 
-        const storesCollection = collection(db, "stores");
-        const storeSnapshot = await getDocs(storesCollection);
         const storeList = storeSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Store));
         setStores(storeList);
+        
+        const companyList = companySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
+        setCompanies(companyList);
 
       } catch (error) {
         console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch products or stores.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch products, stores, or companies.", variant: "destructive" });
       }
       setIsLoading(false);
     };
@@ -111,6 +119,12 @@ export default function ProductManagement() {
         setIsSubmitting(false);
         return;
     }
+    const selectedCompany = companies.find(c => c.id === data.companyId);
+    if (!selectedCompany) {
+        toast({ title: "Error", description: "Selected company not found.", variant: "destructive"});
+        setIsSubmitting(false);
+        return;
+    }
 
     try {
       const productData: Omit<Product, 'id'> = {
@@ -125,6 +139,8 @@ export default function ProductManagement() {
         piecesPerBox: data.piecesPerBox,
         assignedStoreId: data.assignedStoreId,
         assignedStoreName: selectedStore.name,
+        companyId: data.companyId,
+        companyName: selectedCompany.name,
       };
 
       if (editingProduct) {
@@ -167,6 +183,7 @@ export default function ProductManagement() {
       unitOfMeasure: product.unitOfMeasure || "",
       piecesPerBox: product.piecesPerBox || 1,
       assignedStoreId: product.assignedStoreId,
+      companyId: product.companyId,
     });
     setIsDialogOpen(true);
   };
@@ -198,7 +215,8 @@ export default function ProductManagement() {
       sku: "",
       unitOfMeasure: "",
       piecesPerBox: 1,
-      assignedStoreId: stores.length > 0 ? stores[0].id : ""
+      assignedStoreId: stores.length > 0 ? stores[0].id : "",
+      companyId: companies.length > 0 ? companies[0].id : ""
     });
     setIsDialogOpen(true);
   };
@@ -243,6 +261,25 @@ export default function ProductManagement() {
                 </div>
               </div>
 
+               <div>
+                <Label htmlFor="companyId">Company</Label>
+                <Select
+                  value={form.watch("companyId")}
+                  onValueChange={(value) => form.setValue("companyId", value, { shouldValidate: true })}
+                >
+                  <SelectTrigger id="companyId">
+                     <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <SelectValue placeholder="Select a company" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {companies.map(company => (
+                      <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
+              </div>
+
               <div>
                 <Label htmlFor="assignedStoreId">Assign to Store</Label>
                 <Select
@@ -250,6 +287,7 @@ export default function ProductManagement() {
                   onValueChange={(value) => form.setValue("assignedStoreId", value, { shouldValidate: true })}
                 >
                   <SelectTrigger id="assignedStoreId">
+                    <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
                     <SelectValue placeholder="Select a store" />
                   </SelectTrigger>
                   <SelectContent>
@@ -331,9 +369,9 @@ export default function ProductManagement() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>S.No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
+                <TableHead>Company</TableHead>
                 <TableHead>Assigned Store</TableHead>
                 <TableHead>Pieces/Box</TableHead>
                 <TableHead className="text-right">Piece Price</TableHead>
@@ -343,11 +381,11 @@ export default function ProductManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredProducts.map((product, index) => (
+              {filteredProducts.map((product) => (
                 <TableRow key={product.id}>
-                  <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{product.name}</TableCell>
                   <TableCell>{product.sku || '-'}</TableCell>
+                  <TableCell>{product.companyName || '-'}</TableCell>
                   <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
                   <TableCell>{product.piecesPerBox || '-'}</TableCell>
                   <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
