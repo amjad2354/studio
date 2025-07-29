@@ -43,7 +43,6 @@ export default function MySDsView() {
     };
     setIsLoading(true);
     try {
-      // TSOs should see all SDs, not just their own.
       const sdsSnapshot = await getDocs(collection(db, "sds"));
       const fetchedSds = sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor));
       fetchedSds.sort((a,b) => a.name.localeCompare(b.name));
@@ -54,7 +53,7 @@ export default function MySDsView() {
 
     } catch (error) {
       console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "Could not fetch your SDs.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch Sub Distributors.", variant: "destructive" });
     }
     setIsLoading(false);
   }, [currentUser, toast]);
@@ -148,8 +147,8 @@ export default function MySDsView() {
     <Card className="shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> My Sub Distributors</CardTitle>
-          <CardDescription>Add, view, and manage the Sub Distributors (SDs) you work with.</CardDescription>
+          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> All Sub Distributors</CardTitle>
+          <CardDescription>View, add, or manage all Sub Distributors (SDs) in the system.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -197,7 +196,7 @@ export default function MySDsView() {
         {filteredSds.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>You haven't added any SDs yet, or no SDs match your search.</p>
+            <p>No SDs found. Add one to get started.</p>
           </div>
         ) : (
         <div className="overflow-x-auto">

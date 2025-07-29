@@ -1,63 +1,67 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // --- Helper Functions ---
+    // Helper function to check for admin role
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Helper function to check for TSO (Territory Sales Officer) role
+    function isTSO() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
+    }
+
+    // Helper function to check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    function isUser(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-    
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function isAdmin() {
-      return isAuthenticated() && getUserData().role == 'admin';
-    }
-
-    function isTSO() {
-      return isAuthenticated() && getUserData().role == 'tso';
-    }
-
-    // --- Rules by Collection ---
-
-    // PENDING SIGNUPS: Anyone can create a request, but only admins can read or delete them.
-    match /pendingSignups/{signupId} {
-      allow create: if true;
-      allow read, delete: if isAdmin();
-      allow update: if false; // Requests should be approved/rejected (deleted), not modified.
-    }
-
-    // USERS: Users can read their own profile. Admins can read/write any user profile.
-    match /users/{userId} {
-      allow get: if isUser(userId);
-      allow list, write, delete: if isAdmin();
-    }
-    
-    // SDs: TSOs can create. Admins have full access.
-    match /sds/{sdId} {
-      allow read: if isAuthenticated();
-      allow create: if isTSO();
-      allow update, delete: if isAdmin();
-    }
-    
-    // ORDERS: TSOs can create. Admins have full access.
-    match /orders/{orderId} {
-       allow read: if isAuthenticated();
-       allow create: if isTSO();
-       allow update, delete: if isAdmin();
-    }
-
-    // GENERAL DATA (Products, Stores, Areas, Assignments, etc.)
-    // Authenticated users can read. Only Admins can modify.
+    // Admins have full access to all data
     match /{document=**} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow read, write: if isAdmin();
+    }
+
+    // TSOs can read all necessary data for their work
+    match /{collectionName}/{docId} {
+       allow read: if isTSO() && (
+         collectionName == 'products' ||
+         collectionName == 'stores' ||
+         collectionName == 'sds' ||
+         collectionName == 'areas' ||
+         collectionName == 'companies'
+       );
+    }
+
+    // TSOs can read their own user document and their own assignments/orders
+    match /users/{userId} {
+      allow read: if isTSO() && request.auth.uid == userId;
+    }
+    match /deliveryManAssignments/{assignmentId} {
+       allow read: if isTSO();
+    }
+     match /orders/{orderId} {
+      allow read: if isTSO();
+    }
+
+    // TSOs can create new Sub Distributors (SDs) and Orders
+    match /sds/{sdId} {
+        allow create: if isTSO();
+        allow update: if isTSO() || isAdmin(); // Allow TSO to edit
+    }
+    match /orders/{orderId} {
+        allow create: if isTSO();
+        allow update: if isTSO() || isAdmin(); // Allow TSO to edit their orders
+    }
+    
+    // Public access for sign-up requests
+    match /pendingSignups/{signupId} {
+      allow create: if true; // Anyone can request to sign up
+      allow read, write, delete: if isAdmin(); // Only admins can manage requests
     }
   }
 }
