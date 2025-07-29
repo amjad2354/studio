@@ -71,7 +71,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   
   const [isSdSelectorOpen, setIsSdSelectorOpen] = useState(false);
   const [sdSearchTerm, setSdSearchTerm] = useState('');
-  const [selectedAreaId, setSelectedAreaId] = useState<string>('');
+  const [selectedAreaId, setSelectedAreaId] = useState<string>('all');
 
   const isEditMode = !!orderIdToEdit;
 
@@ -128,23 +128,20 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           onOrderProcessed();
         }
 
-      } else { // TSO (Order Booker) flow - No assignment needed
+      } else { // TSO (Order Booker) flow
           
-          if (!currentUser.assignedStoreId) {
-             throw new Error("Your user account is not assigned to a store. Please contact an administrator.");
+          if (!currentUser.assignedStoreIds || currentUser.assignedStoreIds.length === 0) {
+             throw new Error("Your user account is not assigned to any store. Please contact an administrator.");
           }
 
           const [productsSnap, sdsSnap, areasSnap] = await Promise.all([
-              getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId))),
-              getDocs(collection(db, "sds")), // Fetch all SDs for any TSO
+              getDocs(query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))),
+              getDocs(collection(db, "sds")),
               getDocs(collection(db, 'areas'))
           ]);
           
           const fetchedAreas = areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area));
           setAllAreas(fetchedAreas);
-          if (fetchedAreas.length > 0) {
-            setSelectedAreaId(fetchedAreas[0].id);
-          }
           
           const fetchedProducts = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
           fetchedProducts.sort((a,b) => a.name.localeCompare(b.name));
@@ -187,11 +184,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const availableProducts = allProducts;
   
   const availableSdsForArea = useMemo(() => {
-    if (isAdminEdit) {
-      return allSds; // Admins can see all SDs
+    if (selectedAreaId === 'all') {
+      return allSds;
     }
     return allSds.filter(sd => sd.areaId === selectedAreaId);
-  }, [allSds, selectedAreaId, isAdminEdit]);
+  }, [allSds, selectedAreaId]);
   
   const filteredModalSds = useMemo(() => {
      return availableSdsForArea.filter(s =>
@@ -260,7 +257,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     if (!selectedSd) throw new Error("Selected Sub Distributor not found.");
 
     const orderCreator = isAdminEdit ? (allUsers.find(u => u.uid === currentUser.uid) || currentUser) : currentUser;
-    const storeForOrder = isAdminEdit ? (allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId) : currentUser.assignedStoreId;
+    const storeForOrder = isAdminEdit ? (allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId) : (currentUser.assignedStoreIds?.[0] || '');
     if (!storeForOrder) throw new Error("Could not determine store for this order.");
 
     const orderToCreate = await runTransaction(db, async (transaction) => {
@@ -480,8 +477,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             ) : currentUser && (
                 <>
                 <div className="space-y-2">
-                  <Label>Your Assigned Store</Label>
-                  <Input value={currentUser.assignedStoreName || 'N/A'} disabled leftIcon={Landmark} />
+                  <Label>Your Assigned Store(s)</Label>
+                  <Input value={currentUser.assignedStoreNames?.join(', ') || 'N/A'} disabled leftIcon={Landmark} />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="areaId">Filter SDs by Area</Label>
@@ -491,6 +488,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                           <SelectValue placeholder="Choose an area..." />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="all">All Areas</SelectItem>
                         {allAreas.map((area) => (
                             <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>
                         ))}
@@ -507,7 +505,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 variant="outline" 
                 className="w-full justify-start text-left font-normal"
                 onClick={() => { setSdSearchTerm(''); setIsSdSelectorOpen(true); }}
-                disabled={(!isAdminEdit && !selectedAreaId) || isEditMode}
+                disabled={isEditMode}
             >
                 <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
                 {sdForOrder ? sdForOrder.name : "Click to Select a Sub Distributor"}
@@ -652,5 +650,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
-    

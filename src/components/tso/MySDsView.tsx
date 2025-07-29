@@ -43,8 +43,8 @@ export default function MySDsView() {
     };
     setIsLoading(true);
     try {
-      const sdsQuery = query(collection(db, "sds"), where("tsoId", "==", currentUser.uid));
-      const sdsSnapshot = await getDocs(sdsQuery);
+      // TSOs should see all SDs, not just their own.
+      const sdsSnapshot = await getDocs(collection(db, "sds"));
       const fetchedSds = sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor));
       fetchedSds.sort((a,b) => a.name.localeCompare(b.name));
       setSds(fetchedSds);
@@ -141,7 +141,7 @@ export default function MySDsView() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your SDs...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading Sub Distributors...</p></div>;
   }
 
   return (
@@ -149,7 +149,7 @@ export default function MySDsView() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> My Sub Distributors</CardTitle>
-          <CardDescription>Add, view, and manage the Sub Distributors (SDs) assigned to you.</CardDescription>
+          <CardDescription>Add, view, and manage the Sub Distributors (SDs) you work with.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -187,7 +187,7 @@ export default function MySDsView() {
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                  placeholder="Search your SDs..."
+                  placeholder="Search SDs..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 w-full md:w-1/3"
@@ -207,6 +207,7 @@ export default function MySDsView() {
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
                 <TableHead>Contact</TableHead>
+                <TableHead>Added By</TableHead>
                 <TableHead className="text-right">Outstanding</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -217,6 +218,7 @@ export default function MySDsView() {
                   <TableCell className="font-medium">{sd.name}</TableCell>
                   <TableCell>{sd.areaName}</TableCell>
                   <TableCell>{sd.contactPerson} ({sd.contactPhone})</TableCell>
+                  <TableCell>{sd.tsoName}</TableCell>
                   <TableCell className="text-right">Rs. {sd.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(sd)} disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
