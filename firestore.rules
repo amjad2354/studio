@@ -8,65 +8,56 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     function isAdmin() {
-      return isAuthenticated() && getUserRole() == 'admin';
+      return isAuthenticated() && getUserData().role == 'admin';
     }
 
-    function isTso() {
-      return isAuthenticated() && getUserRole() == 'tso';
+    function isTSO() {
+      return isAuthenticated() && getUserData().role == 'tso';
     }
-    
-    // --- Collection Rules ---
 
-    // PENDING SIGNUPS: Anyone can request to sign up. Only admins can manage requests.
+    // --- Rules by Collection ---
+
+    // PENDING SIGNUPS: Anyone can create a request, but only admins can read or delete them.
     match /pendingSignups/{signupId} {
       allow create: if true;
       allow read, delete: if isAdmin();
-      allow update: if false; // Requests cannot be modified.
+      allow update: if false; // Requests should be approved/rejected (deleted), not modified.
     }
 
-    // USERS: Users can read their own profile. Admins can manage all profiles.
+    // USERS: Users can read their own profile. Admins can read/write any user profile.
     match /users/{userId} {
-      allow get: if isAuthenticated() && request.auth.uid == userId;
-      allow list, write: if isAdmin();
-    }
-
-    // PRODUCTS, STORES, AREAS, COMPANIES, DELIVERYMEN, SALESMEN: Admins have full control. TSOs can read.
-    match /(products|stores|areas|companies|deliveryMen|salesmen)/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow get: if isUser(userId);
+      allow list, write, delete: if isAdmin();
     }
     
-    // SUB-DISTRIBUTORS (SDs): Admins have full control. TSOs can read all, create new ones, and update only their own.
+    // SDs: TSOs can create. Admins have full access.
     match /sds/{sdId} {
       allow read: if isAuthenticated();
-      allow create: if isTso() && request.resource.data.tsoId == request.auth.uid;
-      allow update: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-      allow delete: if isAdmin();
+      allow create: if isTSO();
+      allow update, delete: if isAdmin();
     }
-
-    // ORDERS: Admins have full control. TSOs can read all orders and create new ones under their own name.
+    
+    // ORDERS: TSOs can create. Admins have full access.
     match /orders/{orderId} {
+       allow read: if isAuthenticated();
+       allow create: if isTSO();
+       allow update, delete: if isAdmin();
+    }
+
+    // GENERAL DATA (Products, Stores, Areas, Assignments, etc.)
+    // Authenticated users can read. Only Admins can modify.
+    match /{document=**} {
       allow read: if isAuthenticated();
-      allow create: if (isTso() && request.resource.data.tsoId == request.auth.uid) || isAdmin();
-      // Allow admins to update any order. TSOs can update their own.
-      allow update: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-      allow delete: if isAdmin();
-    }
-
-    // ASSIGNMENTS: Admins have full control. TSOs can only read assignments linked to them.
-    match /(assignments|salesmanAssignments)/{assignmentId} {
-        allow read: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-        allow write: if isAdmin();
-    }
-
-    // FINANCIALS (PAYMENTS, VOUCHERS): Only Admins can read or write.
-    match /(manualPayments|vouchers)/{paymentId} {
-        allow read, write: if isAdmin();
+      allow write: if isAdmin();
     }
   }
 }
