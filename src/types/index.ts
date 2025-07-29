@@ -18,8 +18,10 @@ export interface UserProfile {
   photoURL?: string | null;
   role: UserRole | null;
   password?: string; 
-  assignedStoreId?: string | null; 
-  assignedStoreName?: string;
+  assignedStoreIds?: string[]; 
+  assignedStoreNames?: string[];
+  assignedCompanyIds?: string[];
+  assignedCompanyNames?: string[];
   assignedAreaIds?: string[];
   assignedAreaNames?: string[];
 }

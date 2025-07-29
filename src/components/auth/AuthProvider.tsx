@@ -14,8 +14,10 @@ export interface CreateUserOptions {
   password: string;
   displayName: string;
   role: UserRole;
-  assignedStoreId?: string | null;
-  assignedStoreName?: string;
+  assignedStoreIds?: string[];
+  assignedStoreNames?: string[];
+  assignedCompanyIds?: string[];
+  assignedCompanyNames?: string[];
   assignedAreaIds?: string[];
   assignedAreaNames?: string[];
 }
@@ -24,7 +26,17 @@ export interface AuthContextType {
   currentUser: UserProfile | null;
   loading: boolean;
   signIn: (email: string, pass: string) => Promise<void>;
-  approveUser: (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string) => Promise<boolean>;
+  approveUser: (
+    email: string, 
+    pass: string, 
+    displayName: string, 
+    role: UserRole, 
+    pendingSignupId: string, 
+    assignedStoreIds?: string[], 
+    assignedStoreNames?: string[],
+    assignedCompanyIds?: string[],
+    assignedCompanyNames?: string[]
+  ) => Promise<boolean>;
   createUser: (options: CreateUserOptions) => Promise<boolean>;
   signOut: () => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
@@ -55,8 +67,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               displayName: firestoreData.displayName || user.displayName,
               photoURL: firestoreData.photoURL || user.photoURL || null,
               role: firestoreData.role || null,
-              assignedStoreId: firestoreData.assignedStoreId || null,
-              assignedStoreName: firestoreData.assignedStoreName || '',
+              assignedStoreIds: firestoreData.assignedStoreIds || [],
+              assignedStoreNames: firestoreData.assignedStoreNames || [],
+              assignedCompanyIds: firestoreData.assignedCompanyIds || [],
+              assignedCompanyNames: firestoreData.assignedCompanyNames || [],
               assignedAreaIds: firestoreData.assignedAreaIds || [],
               assignedAreaNames: firestoreData.assignedAreaNames || [],
             };
@@ -67,11 +81,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               email: user.email,
               displayName: user.displayName,
               photoURL: user.photoURL,
-              role: null, 
-              assignedStoreId: null,
-              assignedStoreName: '',
-              assignedAreaIds: [],
-              assignedAreaNames: [],
+              role: null,
             });
           }
         } catch (error) {
@@ -82,10 +92,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               displayName: user.displayName,
               photoURL: user.photoURL,
               role: null,
-              assignedStoreId: null,
-              assignedStoreName: '',
-              assignedAreaIds: [],
-              assignedAreaNames: [],
             });
         }
       } else {
@@ -129,7 +135,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const approveUser = async (email: string, pass: string, displayName: string, role: UserRole, pendingSignupId: string, assignedStoreId?: string | null, assignedStoreName?: string): Promise<boolean> => {
+  const approveUser = async (
+    email: string, 
+    pass: string, 
+    displayName: string, 
+    role: UserRole, 
+    pendingSignupId: string, 
+    assignedStoreIds: string[] = [], 
+    assignedStoreNames: string[] = [],
+    assignedCompanyIds: string[] = [],
+    assignedCompanyNames: string[] = []
+  ): Promise<boolean> => {
     const tempAppName = `user-creation-${Date.now()}`;
     const tempApp = initializeApp(firebaseConfig, tempAppName);
     const tempAuth = getAuth(tempApp);
@@ -143,15 +159,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             displayName: displayName,
             role: role,
             photoURL: user.photoURL || null,
+            assignedStoreIds: [],
+            assignedStoreNames: [],
+            assignedCompanyIds: [],
+            assignedCompanyNames: [],
+            assignedAreaIds: [],
+            assignedAreaNames: [],
         };
         
         if (role === 'tso' || role === 'admin') {
-            profileDataForFirestore.assignedStoreId = assignedStoreId || null;
-            profileDataForFirestore.assignedStoreName = assignedStoreName || '';
+            profileDataForFirestore.assignedStoreIds = assignedStoreIds;
+            profileDataForFirestore.assignedStoreNames = assignedStoreNames;
         }
         if (role === 'tso') {
-            profileDataForFirestore.assignedAreaIds = [];
-            profileDataForFirestore.assignedAreaNames = [];
+             profileDataForFirestore.assignedCompanyIds = assignedCompanyIds;
+             profileDataForFirestore.assignedCompanyNames = assignedCompanyNames;
         }
         
         await setDoc(doc(db, "users", user.uid), profileDataForFirestore);
@@ -175,7 +197,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const createUser = async (options: CreateUserOptions): Promise<boolean> => {
-    const { email, password, displayName, role, assignedStoreId, assignedStoreName, assignedAreaIds, assignedAreaNames } = options;
+    const { email, password, displayName, role, assignedStoreIds, assignedStoreNames, assignedCompanyIds, assignedCompanyNames, assignedAreaIds, assignedAreaNames } = options;
     const tempAppName = `admin-user-creation-${Date.now()}`;
     const tempApp = initializeApp(firebaseConfig, tempAppName);
     const tempAuth = getAuth(tempApp);
@@ -189,8 +211,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             displayName: displayName,
             role: role,
             photoURL: user.photoURL || null,
-            assignedStoreId: (role === 'tso' || role === 'admin') ? (assignedStoreId || null) : null,
-            assignedStoreName: (role === 'tso' || role === 'admin') ? (assignedStoreName || '') : '',
+            assignedStoreIds: (role === 'tso' || role === 'admin') ? (assignedStoreIds || []) : [],
+            assignedStoreNames: (role === 'tso' || role === 'admin') ? (assignedStoreNames || []) : [],
+            assignedCompanyIds: (role === 'tso') ? (assignedCompanyIds || []) : [],
+            assignedCompanyNames: (role === 'tso') ? (assignedCompanyNames || []) : [],
             assignedAreaIds: role === 'tso' ? (assignedAreaIds || []) : [],
             assignedAreaNames: role === 'tso' ? (assignedAreaNames || []) : [],
         };
