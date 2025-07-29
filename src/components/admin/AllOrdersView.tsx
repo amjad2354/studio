@@ -32,7 +32,7 @@ interface AllOrdersViewProps {
 
 export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [tso, setTso] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -44,7 +44,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
+  const [selectedTso, setSelectedTso] = useState('all');
   const [selectedPaymentType, setSelectedPaymentType] = useState('all');
   const [selectedStore, setSelectedStore] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
@@ -59,9 +59,9 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         setOrders(fetchedOrders);
 
-        const orderBookersQuery = query(collection(db, "users"), where("role", "==", "order booker"));
-        const orderBookersSnapshot = await getDocs(orderBookersQuery);
-        setOrderBookers(orderBookersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        const tsoQuery = query(collection(db, "users"), where("role", "==", "tso"));
+        const tsoSnapshot = await getDocs(tsoQuery);
+        setTso(tsoSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
         
         const storesSnapshot = await getDocs(collection(db, "stores"));
         setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
@@ -79,10 +79,10 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     const orderDate = new Date(order.date);
     
     const matchesSearch = searchTerm === '' || 
-                          (order.shopName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (order.sdName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (order.orderId || '').toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesOrderBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
+    const matchesTso = selectedTso === 'all' || order.tsoId === selectedTso;
     
     const matchesPaymentType = selectedPaymentType === 'all' || order.paymentType === selectedPaymentType;
     
@@ -90,7 +90,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
     const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(orderDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
 
-    return matchesSearch && matchesOrderBooker && matchesPaymentType && matchesStore && matchesDate;
+    return matchesSearch && matchesTso && matchesPaymentType && matchesStore && matchesDate;
   });
 
 
@@ -178,7 +178,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
         <CardDescription>View and filter records of all orders made across the system.</CardDescription>
          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
           <Input 
-            placeholder="Search by shop or Order ID..."
+            placeholder="Search by SD or Order ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -194,14 +194,14 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 ))}
             </SelectContent>
           </Select>
-          <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
+          <Select value={selectedTso} onValueChange={setSelectedTso}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by order booker" />
+                <SelectValue placeholder="Filter by TSO" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All Order Bookers</SelectItem>
-                {orderBookers.map(d => (
+                <SelectItem value="all">All TSOs</SelectItem>
+                {tso.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
                 ))}
             </SelectContent>
@@ -236,8 +236,8 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 <TableHead>S.No.</TableHead>
                 <TableHead>Order ID</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead>Order Booker</TableHead>
-                <TableHead>Shop</TableHead>
+                <TableHead>TSO</TableHead>
+                <TableHead>SD</TableHead>
                 <TableHead className="text-right">Total Amount</TableHead>
                 <TableHead className="text-center">Payment Type</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -249,8 +249,8 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                   <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
                   <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
-                  <TableCell className="font-medium">{order.orderBookerName || order.orderBookerId}</TableCell>
-                  <TableCell>{order.shopName || order.shopId}</TableCell>
+                  <TableCell className="font-medium">{order.tsoName || order.tsoId}</TableCell>
+                  <TableCell>{order.sdName || order.sdId}</TableCell>
                   <TableCell className="text-right">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-center">
                     <Badge variant={getPaymentBadgeVariant(order.paymentType)} className="capitalize">
@@ -303,7 +303,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
               This action will permanently delete the order {orderToDelete?.orderId}. 
-              This is irreversible and will NOT automatically update product stock or shop balances.
+              This is irreversible and will NOT automatically update product stock or SD balances.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

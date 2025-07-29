@@ -29,12 +29,12 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div>
           <h3 className="font-semibold text-gray-800">Bill To:</h3>
-          <p className="font-medium">{order.shopName}</p>
+          <p className="font-medium">{order.sdName}</p>
         </div>
         <div className="text-right">
           <p><strong className="text-gray-800">Invoice #:</strong> {order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`}/{new Date(order.date).getFullYear()}</p>
           <p><strong className="text-gray-800">Date:</strong> {new Date(order.date).toLocaleString()}</p>
-          <p><strong className="text-gray-800">Order Booker:</strong> {order.orderBookerName}</p>
+          <p><strong className="text-gray-800">TSO:</strong> {order.tsoName}</p>
         </div>
       </div>
       

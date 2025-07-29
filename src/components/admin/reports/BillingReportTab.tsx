@@ -24,12 +24,12 @@ interface BillingReportTabProps {
 
 export default function BillingReportTab({ storeId, dateRange }: BillingReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [tsos, setTsos] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
 
-  const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
+  const [selectedTso, setSelectedTso] = useState('all');
 
   useEffect(() => {
     if (!currentUser || !storeId) return;
@@ -43,11 +43,11 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
         );
         const [ordersSnapshot, usersSnapshot] = await Promise.all([
           getDocs(ordersQuery),
-          getDocs(query(collection(db, "users"), where("role", "==", "order booker")))
+          getDocs(query(collection(db, "users"), where("role", "==", "tso")))
         ]);
 
         setOrders(ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-        setOrderBookers(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        setTsos(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
       } catch (error) {
         toast({ title: "Error", description: "Could not fetch report data for this store.", variant: "destructive" });
       }
@@ -59,13 +59,13 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
       const orderDate = new Date(order.date);
-      const matchesBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
+      const matchesBooker = selectedTso === 'all' || order.tsoId === selectedTso;
       
       const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(orderDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
       
       return matchesBooker && matchesDate;
     });
-  }, [orders, selectedOrderBooker, dateRange]);
+  }, [orders, selectedTso, dateRange]);
 
   const summary = useMemo(() => {
     return filteredOrders.reduce((acc, order) => {
@@ -83,13 +83,13 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
     addReportHeader(doc, `Billing Log Report - ${dateTitle}`);
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Order ID', 'Date', 'Order Booker', 'Shop', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
+        head: [['S.No.', 'Order ID', 'Date', 'TSO', 'SD', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
         body: filteredOrders.map((order, i) => [
             i + 1,
             order.orderId,
             new Date(order.date).toLocaleDateString(),
-            order.orderBookerName,
-            order.shopName,
+            order.tsoName,
+            order.sdName,
             order.subtotal.toFixed(2),
             order.totalAmount.toFixed(2),
             order.amountPaid.toFixed(2),
@@ -133,11 +133,11 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
           <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={filteredOrders.length === 0}><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 no-print">
-          <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
-            <SelectTrigger><User className="mr-2 h-4 w-4 text-muted-foreground" /><SelectValue placeholder="Filter by order booker" /></SelectTrigger>
+          <Select value={selectedTso} onValueChange={setSelectedTso}>
+            <SelectTrigger><User className="mr-2 h-4 w-4 text-muted-foreground" /><SelectValue placeholder="Filter by TSO" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Order Bookers</SelectItem>
-              {orderBookers.map(d => <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>)}
+              <SelectItem value="all">All TSOs</SelectItem>
+              {tsos.map(d => <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -149,8 +149,8 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
               <TableRow>
                 <TableHead>Order ID</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead>Order Booker</TableHead>
-                <TableHead>Shop</TableHead>
+                <TableHead>TSO</TableHead>
+                <TableHead>SD</TableHead>
                 <TableHead className="text-right">Subtotal</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead className="text-right">Paid</TableHead>
@@ -165,8 +165,8 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
                   <TableRow key={order.id}>
                     <TableCell className="font-mono text-xs">{order.orderId}</TableCell>
                     <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
-                    <TableCell>{order.orderBookerName}</TableCell>
-                    <TableCell>{order.shopName}</TableCell>
+                    <TableCell>{order.tsoName}</TableCell>
+                    <TableCell>{order.sdName}</TableCell>
                     <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
                     <TableCell className="text-right font-medium">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                     <TableCell className="text-right text-blue-600">Rs. {order.amountPaid.toFixed(2)}</TableCell>
@@ -190,3 +190,5 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
     </Card>
   );
 }
+
+    

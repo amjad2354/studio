@@ -54,7 +54,7 @@ export default function MySDsView() {
 
     } catch (error) {
       console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "Could not fetch your Sub Distributors.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch your SDs.", variant: "destructive" });
     }
     setIsLoading(false);
   }, [currentUser, toast]);
@@ -98,7 +98,7 @@ export default function MySDsView() {
         };
         const sdDocRef = doc(db, "sds", editingSd.id);
         await updateDoc(sdDocRef, sdUpdateData as any);
-        toast({ title: "Success", description: "Sub Distributor updated successfully." });
+        toast({ title: "Success", description: "SD updated successfully." });
       } else {
         const newSdData: Omit<SubDistributor, 'id'> = {
           ...formData,
@@ -108,14 +108,14 @@ export default function MySDsView() {
           areaName: selectedArea?.name || "",
         };
         await addDoc(collection(db, "sds"), newSdData);
-        toast({ title: "Success", description: "Sub Distributor added successfully." });
+        toast({ title: "Success", description: "SD added successfully." });
       }
       setFormData(initialFormData);
       setEditingSd(null);
       setIsDialogOpen(false);
       fetchMySds(); // Refresh list
     } catch (error: any) {
-      console.error("Error saving Sub Distributor:", error);
+      console.error("Error saving SD:", error);
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
     setIsSubmitting(false);
@@ -141,7 +141,7 @@ export default function MySDsView() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your Sub Distributors...</p></div>;
+    return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading your SDs...</p></div>;
   }
 
   return (
@@ -149,7 +149,7 @@ export default function MySDsView() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> My Sub Distributors</CardTitle>
-          <CardDescription>Add, view, and manage the Sub Distributors assigned to you.</CardDescription>
+          <CardDescription>Add, view, and manage the Sub Distributors (SDs) assigned to you.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -187,7 +187,7 @@ export default function MySDsView() {
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                  placeholder="Search your Sub Distributors..."
+                  placeholder="Search your SDs..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 w-full md:w-1/3"
@@ -197,7 +197,7 @@ export default function MySDsView() {
         {filteredSds.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>You haven't added any Sub Distributors yet, or no SDs match your search.</p>
+            <p>You haven't added any SDs yet, or no SDs match your search.</p>
           </div>
         ) : (
         <div className="overflow-x-auto">

@@ -148,7 +148,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                   <TableRow>
                     <TableHead>Order ID</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>Shop</TableHead>
+                    <TableHead>SD</TableHead>
                     <TableHead className="text-right">Total Amount</TableHead>
                     <TableHead className="text-center">Payment Type</TableHead>
                     <TableHead className="text-right">Actions</TableHead>

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ShoppingBag, Loader2, Download, User, MapPin } from 'lucide-react';
-import type { Order, UserProfile, Area, Shop } from '@/types';
+import type { Order, UserProfile, Area, SubDistributor } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -25,16 +25,16 @@ interface OrderReportTabProps {
 
 export default function OrderReportTab({ storeId, dateRange }: OrderReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [tsos, setTsos] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
-  const [shops, setShops] = useState<Shop[]>([]);
+  const [sds, setSds] = useState<SubDistributor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
+  const [selectedTso, setSelectedTso] = useState('all');
   const [selectedArea, setSelectedArea] = useState('all');
 
   useEffect(() => {
@@ -48,18 +48,18 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
           where("storeId", "==", storeId)
         );
         
-        const [ordersSnapshot, usersSnapshot, areasSnapshot, shopsSnapshot] = await Promise.all([
+        const [ordersSnapshot, usersSnapshot, areasSnapshot, sdsSnapshot] = await Promise.all([
             getDocs(ordersQuery),
-            getDocs(query(collection(db, "users"), where("role", "==", "order booker"))),
+            getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
             getDocs(collection(db, "areas")),
-            getDocs(collection(db, "shops"))
+            getDocs(collection(db, "sds"))
         ]);
 
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
         setOrders(fetchedOrders.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-        setOrderBookers(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+        setTsos(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
         setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
-        setShops(shopsSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Shop)));
+        setSds(sdsSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as SubDistributor)));
 
       } catch (error) {
         console.error("Error fetching orders for report:", error);
@@ -73,29 +73,29 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
       const orderDate = new Date(order.date);
-      const matchesSearch = (order.shopName || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesOrderBooker = selectedOrderBooker === 'all' || order.orderBookerId === selectedOrderBooker;
+      const matchesSearch = (order.sdName || '').toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesTso = selectedTso === 'all' || order.tsoId === selectedTso;
       
-      const shopAreaId = shops.find(s => s.id === order.shopId)?.areaId;
-      const matchesArea = selectedArea === 'all' || shopAreaId === selectedArea;
+      const sdAreaId = sds.find(s => s.id === order.sdId)?.areaId;
+      const matchesArea = selectedArea === 'all' || sdAreaId === selectedArea;
 
       const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(orderDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
 
-      return matchesSearch && matchesOrderBooker && matchesArea && matchesDate;
+      return matchesSearch && matchesTso && matchesArea && matchesDate;
     });
-  }, [orders, searchTerm, selectedOrderBooker, selectedArea, dateRange, shops]);
+  }, [orders, searchTerm, selectedTso, selectedArea, dateRange, sds]);
 
   const totalOrders = filteredOrders.length;
   const totalOrderValue = filteredOrders.reduce((sum, d) => sum + d.totalAmount, 0);
 
-  const ordersByOrderBooker = useMemo(() => {
+  const ordersByTso = useMemo(() => {
     return filteredOrders.reduce((acc, order) => {
-      const orderBookerName = order.orderBookerName || order.orderBookerId || 'Unknown Order Booker';
-      if (!acc[orderBookerName]) {
-          acc[orderBookerName] = { count: 0, totalValue: 0 };
+      const tsoName = order.tsoName || order.tsoId || 'Unknown TSO';
+      if (!acc[tsoName]) {
+          acc[tsoName] = { count: 0, totalValue: 0 };
       }
-      acc[orderBookerName].count++;
-      acc[orderBookerName].totalValue += order.totalAmount;
+      acc[tsoName].count++;
+      acc[tsoName].totalValue += order.totalAmount;
       return acc;
     }, {} as Record<string, { count: number, totalValue: number }>);
   }, [filteredOrders]);
@@ -106,7 +106,7 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
     addReportHeader(doc, `Order Summary Report - ${dateTitle}`);
     
     const summaryText = [
-        `Booker: ${selectedOrderBooker === 'all' ? 'All Bookers' : orderBookers.find(b => b.uid === selectedOrderBooker)?.displayName || 'N/A'}`,
+        `TSO: ${selectedTso === 'all' ? 'All TSOs' : tsos.find(b => b.uid === selectedTso)?.displayName || 'N/A'}`,
         `Area: ${selectedArea === 'all' ? 'All Areas' : areas.find(a => a.id === selectedArea)?.name || 'N/A'}`,
         `Total Orders (Filtered): ${totalOrders}`,
         `Total Value (Filtered): Rs. ${totalOrderValue.toFixed(2)}`
@@ -115,8 +115,8 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
     doc.text(summaryText, 14, 40);
     
     (doc as any).autoTable({
-        head: [['S.No.', 'Order Booker Name', 'Number of Orders', 'Total Value Ordered (Rs.)']],
-        body: Object.entries(ordersByOrderBooker).map(([name, data], i) => [
+        head: [['S.No.', 'TSO Name', 'Number of Orders', 'Total Value Ordered (Rs.)']],
+        body: Object.entries(ordersByTso).map(([name, data], i) => [
             i + 1,
             name,
             data.count,
@@ -149,24 +149,24 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
             </CardTitle>
             <CardDescription>Overview of ordering activities.</CardDescription>
           </div>
-          <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline" disabled={Object.keys(ordersByOrderBooker).length === 0}>
+          <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline" disabled={Object.keys(ordersByTso).length === 0}>
             <Download className="mr-2 h-4 w-4" /> Download PDF
           </Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 no-print">
           <Input 
-            placeholder="Search by shop name..."
+            placeholder="Search by SD name..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
+          <Select value={selectedTso} onValueChange={setSelectedTso}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by order booker" />
+                <SelectValue placeholder="Filter by TSO" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All Order Bookers</SelectItem>
-                {orderBookers.map(d => (
+                <SelectItem value="all">All TSOs</SelectItem>
+                {tsos.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
                 ))}
             </SelectContent>
@@ -206,21 +206,21 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
         </div>
 
         <div>
-            <h3 className="text-lg font-semibold mb-2">Orders by Order Booker</h3>
-            {Object.keys(ordersByOrderBooker).length === 0 ? (
+            <h3 className="text-lg font-semibold mb-2">Orders by TSO</h3>
+            {Object.keys(ordersByTso).length === 0 ? (
                 <p className="text-muted-foreground text-center py-4">No order data found for the selected filters.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>
                     <TableHeader>
                     <TableRow>
-                        <TableHead>Order Booker Name</TableHead>
+                        <TableHead>TSO Name</TableHead>
                         <TableHead className="text-right">Number of Orders</TableHead>
                         <TableHead className="text-right">Total Value Ordered (Rs.)</TableHead>
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {Object.entries(ordersByOrderBooker).map(([name, data]) => (
+                    {Object.entries(ordersByTso).map(([name, data]) => (
                         <TableRow key={name}>
                         <TableCell className="font-medium">{name}</TableCell>
                         <TableCell className="text-right">{data.count}</TableCell>

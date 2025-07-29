@@ -1,4 +1,5 @@
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -64,17 +65,6 @@ export interface SubDistributor {
 export interface Area {
   id: string;
   name: string;
-}
-
-export interface DailyAssignment {
-  id: string;
-  date: string; // ISO string
-  tsoId: string; 
-  tsoName?: string; 
-  areaIds: string[];
-  areaNames?: string[]; 
-  storeId: string;
-  storeName?: string;
 }
 
 export interface DeliveryManAssignment {
@@ -189,8 +179,3 @@ export interface SalesReportItem {
   totalQuantitySold: number;
   totalRevenue: number;
 }
-
-// Legacy Shop type, will be fully replaced by SubDistributor
-export interface Shop extends SubDistributor {}
-
-    

@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { collection, getDocs, query, where, runTransaction, doc } from 'firebase/firestore';
 import { endOfDay, startOfDay, isWithinInterval } from 'date-fns';
 import { db } from '@/lib/firebase';
-import type { Salesman, SalesmanAssignment, Order, ReturnedItem, Product, Shop } from '@/types';
+import type { DeliveryMan, DeliveryManAssignment, Order, ReturnedItem, Product, SubDistributor } from '@/types';
 import { Loader2, UserSquare, ArrowLeftRight, ShoppingBag, GitCommitVertical } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -22,16 +22,16 @@ type ReturnData = Record<string, Record<string, number>>; // { [orderId]: { [pro
 export default function ReturnManagement() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const [salesmen, setSalesmen] = useState<Salesman[]>([]);
-  const [selectedSalesmanId, setSelectedSalesmanId] = useState<string>('');
-  const [assignments, setAssignments] = useState<SalesmanAssignment[]>([]);
+  const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
+  const [selectedDeliveryManId, setSelectedDeliveryManId] = useState<string>('');
+  const [assignments, setAssignments] = useState<DeliveryManAssignment[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Dialog state
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
-  const [selectedAssignment, setSelectedAssignment] = useState<SalesmanAssignment | null>(null);
+  const [selectedAssignment, setSelectedAssignment] = useState<DeliveryManAssignment | null>(null);
   const [ordersForAssignment, setOrdersForAssignment] = useState<Order[]>([]);
   const [returns, setReturns] = useState<ReturnData>({});
 
@@ -39,11 +39,11 @@ export default function ReturnManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [salesmenSnap, productsSnap] = await Promise.all([
-        getDocs(collection(db, 'salesmen')),
+      const [deliveryMenSnap, productsSnap] = await Promise.all([
+        getDocs(collection(db, 'deliveryMen')),
         getDocs(collection(db, 'products')),
       ]);
-      setSalesmen(salesmenSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Salesman)));
+      setDeliveryMen(deliveryMenSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryMan)));
       setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
@@ -56,7 +56,7 @@ export default function ReturnManagement() {
   }, [fetchInitialData]);
 
   useEffect(() => {
-    if (!selectedSalesmanId || !currentUser) {
+    if (!selectedDeliveryManId || !currentUser) {
       setAssignments([]);
       return;
     }
@@ -64,25 +64,25 @@ export default function ReturnManagement() {
       setIsLoading(true);
       try {
         const q = query(
-          collection(db, 'salesmanAssignments'),
-          where('salesmanId', '==', selectedSalesmanId)
+          collection(db, 'deliveryManAssignments'),
+          where('deliveryManId', '==', selectedDeliveryManId)
         );
         const assignmentsSnap = await getDocs(q);
-        const fetchedAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SalesmanAssignment));
+        const fetchedAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryManAssignment));
         
         fetchedAssignments.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         
         setAssignments(fetchedAssignments);
       } catch (error) {
         console.error("Error fetching assignments:", error);
-        toast({ title: 'Error', description: 'Could not fetch salesman assignments.', variant: 'destructive' });
+        toast({ title: 'Error', description: 'Could not fetch delivery man assignments.', variant: 'destructive' });
       }
       setIsLoading(false);
     };
     fetchAssignments();
-  }, [selectedSalesmanId, toast, currentUser]);
+  }, [selectedDeliveryManId, toast, currentUser]);
 
-  const handleOpenReturnDialog = async (assignment: SalesmanAssignment) => {
+  const handleOpenReturnDialog = async (assignment: DeliveryManAssignment) => {
     setSelectedAssignment(assignment);
     setIsLoading(true);
     setIsReturnDialogOpen(true);
@@ -94,7 +94,7 @@ export default function ReturnManagement() {
 
       const ordersQuery = query(
         collection(db, 'orders'),
-        where('orderBookerId', 'in', assignment.assignedOrderBookerIds)
+        where('tsoId', 'in', assignment.assignedTsoIds)
       );
       const ordersSnap = await getDocs(ordersQuery);
       
@@ -145,7 +145,7 @@ export default function ReturnManagement() {
       await runTransaction(db, async (transaction) => {
         const docsToRead = {
           products: new Map<string, any>(),
-          shops: new Map<string, any>(),
+          sds: new Map<string, any>(),
           orders: new Map<string, any>(),
         };
 
@@ -153,7 +153,7 @@ export default function ReturnManagement() {
           const orderReturns = returns[order.id] || {};
           if (Object.keys(orderReturns).some(productId => orderReturns[productId] > 0)) {
             docsToRead.orders.set(order.id, doc(db, 'orders', order.id));
-            docsToRead.shops.set(order.shopId, doc(db, 'shops', order.shopId));
+            docsToRead.sds.set(order.sdId, doc(db, 'sds', order.sdId));
             for (const productId of Object.keys(orderReturns)) {
               if (orderReturns[productId] > 0) {
                 docsToRead.products.set(productId, doc(db, 'products', productId));
@@ -163,15 +163,15 @@ export default function ReturnManagement() {
         }
 
         const productRefs = Array.from(docsToRead.products.values());
-        const shopRefs = Array.from(docsToRead.shops.values());
+        const sdRefs = Array.from(docsToRead.sds.values());
         const orderRefs = Array.from(docsToRead.orders.values());
 
         const readProductSnaps = productRefs.length > 0 ? await Promise.all(productRefs.map(ref => transaction.get(ref))) : [];
-        const readShopSnaps = shopRefs.length > 0 ? await Promise.all(shopRefs.map(ref => transaction.get(ref))) : [];
+        const readSdSnaps = sdRefs.length > 0 ? await Promise.all(sdRefs.map(ref => transaction.get(ref))) : [];
         const readOrderSnaps = orderRefs.length > 0 ? await Promise.all(orderRefs.map(ref => transaction.get(ref))) : [];
         
         const readProducts = new Map(Array.from(docsToRead.products.keys()).map((id, i) => [id, readProductSnaps[i]]));
-        const readShops = new Map(Array.from(docsToRead.shops.keys()).map((id, i) => [id, readShopSnaps[i]]));
+        const readSds = new Map(Array.from(docsToRead.sds.keys()).map((id, i) => [id, readSdSnaps[i]]));
         const readOrders = new Map(Array.from(docsToRead.orders.keys()).map((id, i) => [id, readOrderSnaps[i]]));
 
         for (const order of ordersForAssignment) {
@@ -182,11 +182,11 @@ export default function ReturnManagement() {
           const originalOrderSnap = readOrders.get(order.id);
           const originalOrderData = originalOrderSnap.data() as Order;
 
-          const shopRef = docsToRead.shops.get(order.shopId);
-          const shopDoc = readShops.get(order.shopId);
+          const sdRef = docsToRead.sds.get(order.sdId);
+          const sdDoc = readSds.get(order.sdId);
 
-          if (!shopDoc || !shopDoc.exists()) throw new Error(`Shop ${order.shopId} not found.`);
-          const shopData = shopDoc.data() as Shop;
+          if (!sdDoc || !sdDoc.exists()) throw new Error(`SD ${order.sdId} not found.`);
+          const sdData = sdDoc.data() as SubDistributor;
           
           let totalReturnValueForOrder = 0;
           const newReturnedItemsForOrder: ReturnedItem[] = [...(originalOrderData.returnedItems || [])];
@@ -226,8 +226,8 @@ export default function ReturnManagement() {
           }
 
           if (totalReturnValueForOrder > 0) {
-            const newOutstandingAmount = (shopData.outstandingAmount || 0) - totalReturnValueForOrder;
-            transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
+            const newOutstandingAmount = (sdData.outstandingAmount || 0) - totalReturnValueForOrder;
+            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
             transaction.update(orderRef, { returnedItems: newReturnedItemsForOrder });
           }
         }
@@ -262,34 +262,34 @@ export default function ReturnManagement() {
         <CardTitle className="text-2xl font-headline flex items-center">
           <ArrowLeftRight className="mr-2 h-6 w-6 text-primary" /> Return Management
         </CardTitle>
-        <CardDescription>Process returns from salesmen after their daily deliveries.</CardDescription>
+        <CardDescription>Process returns from delivery men after their daily deliveries.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="max-w-sm">
-          <Label>Select Salesman</Label>
-          <Select onValueChange={setSelectedSalesmanId} value={selectedSalesmanId}>
+          <Label>Select Delivery Man</Label>
+          <Select onValueChange={setSelectedDeliveryManId} value={selectedDeliveryManId}>
             <SelectTrigger>
               <UserSquare className="mr-2 h-4 w-4 text-muted-foreground" />
-              <SelectValue placeholder="Choose a salesman..." />
+              <SelectValue placeholder="Choose a delivery man..." />
             </SelectTrigger>
             <SelectContent>
-              {salesmen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+              {deliveryMen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
 
-        {isLoading && selectedSalesmanId ? (
+        {isLoading && selectedDeliveryManId ? (
           <div className="flex justify-center items-center h-40">
             <Loader2 className="animate-spin h-8 w-8 text-primary" />
           </div>
-        ) : selectedSalesmanId && assignments.length === 0 ? (
-          <p className="text-center text-muted-foreground py-4">No assignments found for this salesman.</p>
+        ) : selectedDeliveryManId && assignments.length === 0 ? (
+          <p className="text-center text-muted-foreground py-4">No assignments found for this delivery man.</p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Assignment Date</TableHead>
-                <TableHead>Assigned Order Bookers</TableHead>
+                <TableHead>Assigned TSOs</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -297,7 +297,7 @@ export default function ReturnManagement() {
               {assignments.map(a => (
                 <TableRow key={a.id}>
                   <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
-                  <TableCell>{(a.assignedOrderBookerNames || []).join(', ')}</TableCell>
+                  <TableCell>{(a.assignedTsoNames || []).join(', ')}</TableCell>
                   <TableCell className="text-right">
                     <Button onClick={() => handleOpenReturnDialog(a)}>Process Returns</Button>
                   </TableCell>
@@ -311,7 +311,7 @@ export default function ReturnManagement() {
       <Dialog open={isReturnDialogOpen} onOpenChange={setIsReturnDialogOpen}>
         <DialogContent className="max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Process Returns for {selectedAssignment?.salesmanName}</DialogTitle>
+            <DialogTitle>Process Returns for {selectedAssignment?.deliveryManName}</DialogTitle>
             <DialogDescription>
               Assignment Date: {selectedAssignment ? new Date(selectedAssignment.date).toLocaleDateString() : ''}
             </DialogDescription>
@@ -330,7 +330,7 @@ export default function ReturnManagement() {
                     <AccordionTrigger>
                         <div className='flex items-center gap-2'>
                            <ShoppingBag className='h-4 w-4' />
-                           <span>{order.shopName} - Order: {order.orderId}</span>
+                           <span>{order.sdName} - Order: {order.orderId}</span>
                         </div>
                     </AccordionTrigger>
                     <AccordionContent>

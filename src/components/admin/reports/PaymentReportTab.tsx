@@ -24,7 +24,7 @@ interface PaymentReportTabProps {
 
 interface PaymentSummary {
   totalPaidFromOrders: number;
-  paymentsByShop: Record<string, { paidFromOrders: number }>;
+  paymentsBySd: Record<string, { paidFromOrders: number }>;
 }
 
 export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTabProps) {
@@ -50,19 +50,19 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
         });
 
         let totalPaid = 0;
-        const paymentsByShop: Record<string, { paidFromOrders: number }> = {};
+        const paymentsBySd: Record<string, { paidFromOrders: number }> = {};
 
         filteredOrders.forEach(order => {
           totalPaid += order.amountPaid || 0;
-          const shopName = order.shopName || order.shopId || 'Unknown Shop';
+          const sdName = order.sdName || order.sdId || 'Unknown SD';
             
-          if (!paymentsByShop[shopName]) {
-              paymentsByShop[shopName] = { paidFromOrders: 0 };
+          if (!paymentsBySd[sdName]) {
+              paymentsBySd[sdName] = { paidFromOrders: 0 };
           }
-          paymentsByShop[shopName].paidFromOrders += order.amountPaid || 0;
+          paymentsBySd[sdName].paidFromOrders += order.amountPaid || 0;
         });
         
-        setSummary({ totalPaidFromOrders: totalPaid, paymentsByShop });
+        setSummary({ totalPaidFromOrders: totalPaid, paymentsBySd });
 
       } catch (error) {
         console.error("Error fetching payment data:", error);
@@ -73,10 +73,10 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
     fetchDataAndCalculateSummary();
   }, [toast, currentUser, storeId, dateRange]);
   
-  const filteredPaymentsByShop = useMemo(() => {
+  const filteredPaymentsBySd = useMemo(() => {
     if (!summary) return [];
-    return Object.entries(summary.paymentsByShop)
-      .filter(([shopName, data]) => shopName.toLowerCase().includes(searchTerm.toLowerCase()) && data.paidFromOrders > 0)
+    return Object.entries(summary.paymentsBySd)
+      .filter(([sdName, data]) => sdName.toLowerCase().includes(searchTerm.toLowerCase()) && data.paidFromOrders > 0)
       .sort(([, dataA], [, dataB]) => dataB.paidFromOrders - dataA.paidFromOrders);
   }, [summary, searchTerm]);
   
@@ -93,10 +93,10 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
     doc.text(summaryText, 14, 40);
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Shop Name', 'Total Paid (from orders)']],
-        body: filteredPaymentsByShop.map(([shopName, data], i) => [
+        head: [['S.No.', 'SD Name', 'Total Paid (from orders)']],
+        body: filteredPaymentsBySd.map(([sdName, data], i) => [
             i + 1,
-            shopName,
+            sdName,
             `Rs. ${data.paidFromOrders.toFixed(2)}`,
         ]),
         startY: 50,
@@ -126,13 +126,13 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
                 </CardTitle>
                 <CardDescription>Overview of payments collected at the time of order creation.</CardDescription>
             </div>
-             <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline" disabled={filteredPaymentsByShop.length === 0}>
+             <Button id="download-pdf-button" onClick={handleDownloadPdf} size="sm" variant="outline" disabled={filteredPaymentsBySd.length === 0}>
                 <Download className="mr-2 h-4 w-4" /> Download PDF
             </Button>
         </div>
          <div className="pt-4 no-print">
              <Input 
-                placeholder="Search by shop name..."
+                placeholder="Search by SD name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="max-w-sm"
@@ -153,22 +153,22 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
         </div>
 
         <div>
-            <h3 className="text-lg font-semibold mb-2">Payments by Shop</h3>
-             {filteredPaymentsByShop.length === 0 ? (
+            <h3 className="text-lg font-semibold mb-2">Payments by SD</h3>
+             {filteredPaymentsBySd.length === 0 ? (
                 <p className="text-muted-foreground text-center py-4">No payments from orders found for this period.</p>
             ) : (
             <div className="overflow-x-auto">
                 <Table>
                     <TableHeader>
                     <TableRow>
-                        <TableHead>Shop Name</TableHead>
+                        <TableHead>SD Name</TableHead>
                         <TableHead className="text-right">Total Paid (from orders)</TableHead>
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {filteredPaymentsByShop.map(([shopName, data]) => (
-                        <TableRow key={shopName}>
-                        <TableCell className="font-medium">{shopName}</TableCell>
+                    {filteredPaymentsBySd.map(([sdName, data]) => (
+                        <TableRow key={sdName}>
+                        <TableCell className="font-medium">{sdName}</TableCell>
                         <TableCell className="text-right font-semibold text-green-600">Rs. {data.paidFromOrders.toFixed(2)}</TableCell>
                         </TableRow>
                     ))}
