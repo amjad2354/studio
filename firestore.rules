@@ -1,79 +1,60 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions
-    function isSignedIn() {
+    
+    // --- Helper Functions ---
+    function isAuthenticated() {
       return request.auth != null;
     }
 
-    function isRole(role) {
-      // Gracefully handle cases where the user document might not exist yet
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
-      return isSignedIn() && userDoc.data.role == role;
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
 
     function isAdmin() {
-      return isRole('admin');
-    }
-    
-    function isOrderBooker() {
-      return isRole('order booker');
+      return isAuthenticated() && getUserRole() == 'admin';
     }
 
-    // Collections that can be read by any signed-in user, but only written by admins.
-    match /stores/{storeId}      { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /areas/{areaId}        { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /salesmen/{salesmanId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /assignments/{docId}   { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /salesmanAssignments/{docId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
-
-    // Manual Payments and Vouchers can only be managed by Admins
-    match /manualPayments/{paymentId} { allow read, write: if isAdmin(); }
-    match /vouchers/{voucherId} { allow read, write: if isAdmin(); }
-
-    // Users can create their own profile, and update it. Admins can update any profile.
-    match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if request.auth.uid == userId;
-      allow update: if request.auth.uid == userId || isAdmin();
+    function isTso() {
+      return isAuthenticated() && getUserRole() == 'tso';
     }
-    
-    // Anyone can request to sign up. Only admins can manage the requests.
+
+    // --- Collection Rules ---
+
+    // PENDING SIGNUPS: Anyone can create a request. Only admins can manage them.
     match /pendingSignups/{signupId} {
-      allow create: if !isSignedIn();
+      allow create: if true;
       allow read, delete: if isAdmin();
+      allow update: if false;
     }
 
-    // Products can be read by anyone signed in. Only Admins can create/delete them.
-    // Order Bookers can update stock as part of a transaction.
-    match /products/{productId} {
-      allow read: if isSignedIn();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isOrderBooker() && request.resource.data.keys().hasOnly(['currentStock']));
+    // USERS: Users can read their own profile. Admins have full access.
+    match /users/{userId} {
+      allow get: if isAuthenticated() && request.auth.uid == userId;
+      allow list, write, update, delete: if isAdmin();
     }
 
-    // Shops can be read by anyone signed in.
-    // They can be created by Order Bookers or Admins.
-    // They can be updated by Order Bookers or Admins.
-    // Deletes are admin-only.
-    match /shops/{shopId} {
-      allow read: if isSignedIn();
-      allow create: if isOrderBooker() || isAdmin();
-      allow update: if isOrderBooker() || isAdmin();
-      allow delete: if isAdmin();
+    // ORDERS: TSOs can create orders. Admins have full access. All authenticated users can read.
+    match /orders/{orderId} {
+      allow read: if isAuthenticated();
+      allow create: if isTso() || isAdmin();
+      allow update, delete: if isAdmin();
     }
     
-    // Orders can be read by anyone signed in.
-    // Order Bookers can create orders for themselves.
-    // Returns can be added by Order Bookers.
-    // Full control for Admins.
-    match /orders/{orderId} {
-      allow read: if isSignedIn();
-      allow create: if (isOrderBooker() || isAdmin()) && request.resource.data.orderBookerId == request.auth.uid;
-      allow update: if isAdmin() || (isOrderBooker() && request.resource.data.keys().hasOnly(['returnedItems']));
-      allow delete: if isAdmin();
+    // SHOPS (SUB-DISTRIBUTORS): TSOs can create shops. Admins have full access.
+    match /shops/{shopId} {
+       allow read: if isAuthenticated();
+       allow create: if isTso() || isAdmin();
+       allow update, delete: if isAdmin();
+    }
+    
+    // Default rules for most other data collections (products, stores, areas, etc.)
+    // Authenticated users can read them, but only admins can modify them.
+    match /{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
   }
 }
