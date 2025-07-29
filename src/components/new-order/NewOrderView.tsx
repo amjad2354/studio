@@ -141,11 +141,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
              throw new Error("Your user account is not assigned to any company. Please contact an administrator.");
           }
 
+          const companiesQuery = query(collection(db, "companies"), where("__name__", "in", currentUser.assignedCompanyIds.length > 0 ? currentUser.assignedCompanyIds : ['dummy-id']));
+
           const [productsSnap, sdsSnap, areasSnap, companiesSnap] = await Promise.all([
               getDocs(query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))),
               getDocs(collection(db, "sds")),
               getDocs(collection(db, 'areas')),
-              getDocs(query(collection(db, "companies"), where("id", "in", currentUser.assignedCompanyIds)))
+              getDocs(companiesQuery),
           ]);
           
           const fetchedAreas = areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area));
@@ -675,4 +677,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
