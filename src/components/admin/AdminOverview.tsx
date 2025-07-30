@@ -29,7 +29,7 @@ interface AdminOverviewProps {
 }
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => (
-    <Card className="shadow-sm hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
+    <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
       <CardContent className="flex items-center gap-4 p-6">
         <ColoredIcon icon={icon} color={color} />
         <div>
