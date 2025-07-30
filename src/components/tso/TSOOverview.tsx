@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -28,19 +29,17 @@ interface PerformanceData {
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => (
     <Card className="shadow-sm hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex justify-between items-end">
-        <div>
-          {value !== undefined ? (
-            <div className="text-3xl font-bold">{value}</div>
-          ) : (
-            <div className="h-9" />
-          )}
-          {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
-        </div>
+      <CardContent className="flex items-center gap-4 p-6">
         <ColoredIcon icon={icon} color={color} />
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          {value !== undefined ? (
+            <p className="text-2xl font-bold">{value}</p>
+          ) : (
+            <div className="h-7" />
+          )}
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        </div>
       </CardContent>
     </Card>
 );
