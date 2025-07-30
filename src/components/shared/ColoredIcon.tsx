@@ -23,8 +23,8 @@ const iconContainerVariants = cva(
         purple: 'bg-purple-100 text-purple-600',
       },
       size: {
-        default: 'w-10 h-10',
-        lg: 'w-12 h-12',
+        default: 'w-8 h-8',
+        lg: 'w-10 h-10',
       },
     },
     defaultVariants: {
@@ -39,8 +39,8 @@ const iconVariants = cva(
     {
         variants: {
             size: {
-                default: 'w-5 h-5',
-                lg: 'w-6 h-6'
+                default: 'w-4 h-4',
+                lg: 'w-5 h-5'
             }
         },
         defaultVariants: {
