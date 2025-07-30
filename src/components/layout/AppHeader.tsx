@@ -33,10 +33,10 @@ const DateTimeDisplay = () => {
 
     return (
         <div className="flex items-center gap-2">
-            <div className="bg-card px-3 py-1.5 rounded-lg shadow-inner text-sm font-semibold text-primary">
+            <div className="bg-card px-3 py-1.5 rounded-lg shadow-neumorphic-out text-sm font-semibold text-primary">
                 {format(dateTime, 'eeee, dd LLLL, yyyy')}
             </div>
-            <div className="bg-card px-3 py-1.5 rounded-lg shadow-inner text-sm font-semibold text-destructive">
+            <div className="bg-card px-3 py-1.5 rounded-lg shadow-neumorphic-out text-sm font-semibold text-destructive">
                 {format(dateTime, 'hh:mm:ss a')}
             </div>
         </div>
