@@ -47,9 +47,9 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
 
   return (
     <SidebarProvider defaultOpen={true}>
-      <Sidebar variant="inset" collapsible="icon">
+      <Sidebar variant="sidebar" collapsible="icon">
         <SidebarHeader className="p-4 flex items-center justify-center">
-            <div className="bg-background w-10 h-10 rounded-full"/>
+            <div className="bg-primary/20 w-12 h-12 rounded-lg shadow-neumorphic-out"/>
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu className="px-2">
@@ -59,9 +59,9 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
                   onClick={() => setActiveView(item.id)}
                   isActive={activeView === item.id}
                   tooltip={{ children: item.label, side: 'right' }}
-                  className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground data-[active=true]:shadow-lg data-[active=true]:shadow-accent/30 hover:bg-muted font-semibold group-data-[collapsible=icon]:justify-center"
+                  className="font-semibold group-data-[collapsible=icon]:justify-center"
                 >
-                  <ColoredIcon icon={item.icon} color={item.color as any} size="default" className="w-8 h-8 group-data-[collapsible=icon]:w-7 group-data-[collapsible=icon]:h-7" />
+                  <ColoredIcon icon={item.icon} color={item.color as any} size="default" className="w-6 h-6 group-data-[collapsible=icon]:w-7 group-data-[collapsible=icon]:h-7" />
                   <span className="tracking-wide">{item.label}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
