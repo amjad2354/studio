@@ -49,9 +49,9 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
     <SidebarProvider defaultOpen={true}>
       <Sidebar variant="sidebar" collapsible="icon">
         <SidebarHeader className="p-4 flex justify-center">
-            <div className="text-center">
-                <span className="font-bold text-xl text-foreground group-data-[collapsible=icon]:hidden">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ</span>
-            </div>
+          <div className="text-center p-2 rounded-lg shadow-neumorphic-out w-full">
+            <span className="font-bold text-xl text-foreground group-data-[collapsible=icon]:hidden">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ</span>
+          </div>
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu className="px-2">
