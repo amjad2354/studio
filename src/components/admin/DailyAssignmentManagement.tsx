@@ -549,7 +549,7 @@ export default function DailyAssignmentManagement() {
                       <Calendar mode="single" selected={deliveryManDutyDate} onSelect={setDeliveryManDutyDate} />
                     </PopoverContent>
                   </Popover>
-                <Button onClick={openNewDeliveryManDialog} className="bg-accent hover:bg-accent/90">
+                <Button onClick={openNewDeliveryManDialog}>
                   <PlusCircle className="mr-2 h-5 w-5" /> Assign Delivery Man
                 </Button>
               </div>

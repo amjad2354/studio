@@ -156,7 +156,7 @@ export default function PendingApprovals({ pendingSignups, onAction }: PendingAp
               <p className="text-xs text-muted-foreground mt-1">Requested on: {new Date(signup.requestedAt).toLocaleString()}</p>
             </div>
             <div className="flex gap-2 shrink-0">
-              <Button size="sm" onClick={() => handleReview(signup)} disabled={isProcessing} className="bg-accent hover:bg-accent/90">
+              <Button size="sm" onClick={() => handleReview(signup)} disabled={isProcessing}>
                 <CheckCircle className="mr-1 h-4 w-4" /> Approve
               </Button>
               <Button size="sm" variant="destructive" onClick={() => handleReject(signup)} disabled={isProcessing}>
@@ -240,7 +240,6 @@ export default function PendingApprovals({ pendingSignups, onAction }: PendingAp
                 (selectedSignup.role === 'tso' && approvalFormData.assignedCompanyIds.length === 0) ||
                 !approvalFormData.temporaryPassword
               } 
-              className="bg-accent hover:bg-accent/90"
             >
               {isProcessing ? <Loader2 className="animate-spin mr-2" /> : <CheckCircle className="mr-2 h-5 w-5" />}
               {isProcessing ? 'Processing...' : 'Approve User'}

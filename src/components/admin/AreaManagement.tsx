@@ -127,7 +127,7 @@ export default function AreaManagement() {
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button onClick={openAddDialog} className="bg-accent hover:bg-accent/90">
+            <Button onClick={openAddDialog}>
               <PlusCircle className="mr-2 h-5 w-5" /> Add New Area
             </Button>
           </DialogTrigger>
@@ -145,7 +145,7 @@ export default function AreaManagement() {
               <DialogClose asChild>
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
-              <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
+              <Button onClick={handleSubmit} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : (editingArea ? 'Save Changes' : 'Add Area')}
               </Button>
             </DialogFooter>

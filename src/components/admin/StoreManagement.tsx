@@ -122,7 +122,7 @@ export default function StoreManagement() {
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button onClick={openAddDialog} className="bg-accent hover:bg-accent/90">
+            <Button onClick={openAddDialog}>
               <PlusCircle className="mr-2 h-5 w-5" /> Add New Store
             </Button>
           </DialogTrigger>
@@ -144,7 +144,7 @@ export default function StoreManagement() {
               <DialogClose asChild>
                 <Button type="button" variant="outline">Cancel</Button>
               </DialogClose>
-              <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
+              <Button onClick={handleSubmit} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : (editingStore ? 'Save Changes' : 'Add Store')}
               </Button>
             </DialogFooter>

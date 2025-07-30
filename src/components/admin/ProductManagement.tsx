@@ -234,7 +234,7 @@ export default function ProductManagement() {
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button onClick={openAddDialog} className="bg-accent hover:bg-accent/90">
+            <Button onClick={openAddDialog}>
               <PlusCircle className="mr-2 h-5 w-5" /> Add New Product
             </Button>
           </DialogTrigger>
@@ -339,7 +339,7 @@ export default function ProductManagement() {
                 <DialogClose asChild>
                   <Button type="button" variant="outline">Cancel</Button>
                 </DialogClose>
-                <Button type="submit" disabled={isSubmitting || form.formState.isSubmitting} className="bg-primary hover:bg-primary/90">
+                <Button type="submit" disabled={isSubmitting || form.formState.isSubmitting}>
                   {isSubmitting || form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : (editingProduct ? 'Save Changes' : 'Add Product')}
                 </Button>
               </DialogFooter>

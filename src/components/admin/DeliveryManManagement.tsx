@@ -137,7 +137,7 @@ export default function DeliveryManManagement() {
           <CardTitle className="text-2xl font-headline flex items-center"><UserSquare className="mr-2 h-6 w-6 text-primary" /> Delivery Men Management</CardTitle>
           <CardDescription>Manage field staff for deliveries and payment collections.</CardDescription>
         </div>
-        <Button onClick={handleAddNew} className="bg-accent hover:bg-accent/90">
+        <Button onClick={handleAddNew}>
             <PlusCircle className="mr-2 h-5 w-5" /> Add New Delivery Man
         </Button>
       </CardHeader>
@@ -167,7 +167,7 @@ export default function DeliveryManManagement() {
             </div>
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-              <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">
+              <Button onClick={handleSubmit} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : (editingDeliveryMan ? 'Save Changes' : 'Create Delivery Man')}
               </Button>
             </DialogFooter>
