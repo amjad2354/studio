@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from '@/components/auth/AuthProvider';
 
 export const metadata: Metadata = {
-  title: 'KM-Company',
+  title: 'KM Company Private Limited (Registered)',
   description: 'Manage your stock and sales effortlessly with KM-Company.',
 };
 

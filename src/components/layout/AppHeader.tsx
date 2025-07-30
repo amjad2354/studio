@@ -63,7 +63,7 @@ export default function AppHeader() {
         )}
         <div className="flex items-center gap-3">
           {!isMobile && <DatabaseIcon />}
-          <h1 className="text-2xl font-bold text-foreground">KM Company</h1>
+          <h1 className="text-xl font-bold text-foreground">KM Company Private Limited (Registered)</h1>
         </div>
       </div>
       <div className="flex items-center gap-4">
