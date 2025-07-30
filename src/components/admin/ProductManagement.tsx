@@ -392,7 +392,7 @@ export default function ProductManagement() {
                   <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">{Math.floor(product.currentStock / (product.piecesPerBox || 1))}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
+                    <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>
                     <Button variant="destructive" size="icon" onClick={() => handleDelete(product.id)} aria-label="Delete product" disabled={isSubmitting}>

@@ -185,7 +185,7 @@ export default function AreaManagement() {
                   <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{area.name}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(area)} aria-label="Edit area" disabled={isSubmitting}>
+                    <Button size="icon" onClick={() => handleEdit(area)} aria-label="Edit area" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>
                     <Button variant="destructive" size="icon" onClick={() => handleDelete(area.id)} aria-label="Delete area" disabled={isSubmitting}>

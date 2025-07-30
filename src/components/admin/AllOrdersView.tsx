@@ -300,7 +300,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                     <Button variant="outline" size="sm" onClick={() => handleViewBill(order)}>
                       <Printer className="mr-2 h-4 w-4" /> View Bill
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => onEditOrder(order.id)}>
+                    <Button size="sm" onClick={() => onEditOrder(order.id)}>
                       <Edit className="h-4 w-4 mr-2" /> Edit
                     </Button>
                     <Button variant="destructive" size="icon" onClick={() => handleOpenDeleteDialog(order)}>

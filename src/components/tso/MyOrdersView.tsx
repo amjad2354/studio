@@ -213,7 +213,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                         <Button variant="outline" size="sm" onClick={() => handleViewBill(order)}>
                           <Printer className="mr-2 h-4 w-4" /> View Bill
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => onEditOrder(order.id)}>
+                        <Button size="sm" onClick={() => onEditOrder(order.id)}>
                           <Edit className="mr-2 h-4 w-4" /> Edit
                         </Button>
                       </TableCell>

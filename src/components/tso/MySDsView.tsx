@@ -152,7 +152,7 @@ export default function MySDsView() {
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button onClick={openAddDialog} className="bg-accent hover:bg-accent/90">
+            <Button onClick={openAddDialog}>
               <PlusCircle className="mr-2 h-5 w-5" /> Add New SD
             </Button>
           </DialogTrigger>
@@ -220,7 +220,7 @@ export default function MySDsView() {
                   <TableCell>{sd.tsoName}</TableCell>
                   <TableCell className="text-right">Rs. {sd.outstandingAmount.toFixed(2)}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(sd)} disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
+                    <Button size="icon" onClick={() => handleEdit(sd)} disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
                   </TableCell>
                 </TableRow>
               ))}

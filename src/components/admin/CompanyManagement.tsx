@@ -196,7 +196,7 @@ export default function CompanyManagement() {
                   <TableCell>{company.contactNumber}</TableCell>
                   <TableCell>{company.email}</TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(company)} aria-label="Edit company" disabled={isSubmitting}>
+                    <Button size="icon" onClick={() => handleEdit(company)} aria-label="Edit company" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>
                     <Button variant="destructive" size="icon" onClick={() => handleDelete(company.id)} aria-label="Delete company" disabled={isSubmitting}>

@@ -191,7 +191,7 @@ export default function TSOManagement() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right space-x-2">
-                      <Button variant="outline" size="icon" onClick={() => handleEditClick(tso)} disabled={isSubmitting}>
+                      <Button size="icon" onClick={() => handleEditClick(tso)} disabled={isSubmitting}>
                         <Edit3 className="h-4 w-4" />
                       </Button>
                       <Button variant="destructive" size="icon" onClick={() => handleDeleteClick(tso)} disabled={isSubmitting}>
