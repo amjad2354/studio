@@ -15,14 +15,6 @@ interface DashboardShellProps {
   setActiveView: (view: string) => void;
 }
 
-const DatabaseIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--primary))" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
-        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
-        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
-    </svg>
-);
-
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
   { id: 'companies', label: 'Companies', icon: Building2, color: 'blue' },
@@ -56,10 +48,9 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
   return (
     <SidebarProvider defaultOpen={true}>
       <Sidebar variant="sidebar" collapsible="icon">
-        <SidebarHeader className="p-4 flex items-center justify-center">
-            <div className="flex items-center gap-2">
-                <DatabaseIcon />
-                <span className="font-bold text-lg text-foreground group-data-[collapsible=icon]:hidden">KM Company</span>
+        <SidebarHeader className="p-4 flex justify-center">
+            <div className="text-center">
+                <span className="font-bold text-xl text-foreground group-data-[collapsible=icon]:hidden">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ</span>
             </div>
         </SidebarHeader>
         <SidebarContent>
