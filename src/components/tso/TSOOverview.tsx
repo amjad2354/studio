@@ -1,8 +1,7 @@
-
 "use client";
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ShoppingCart, Package, Loader2, FileText, PlusCircle, TrendingUp, Inbox } from 'lucide-react';
+import { ShoppingCart, Package, Loader2, FileText, PlusCircle, TrendingUp, Inbox, Activity } from 'lucide-react';
 import { collection, query, where, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -12,6 +11,7 @@ import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ColoredIcon } from '../shared/ColoredIcon';
 
 interface PerformanceData {
     bookerId: string;
@@ -26,22 +26,23 @@ interface PerformanceData {
 }
 
 
-const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
-  <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
-    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <CardTitle className="text-sm font-medium">{title}</CardTitle>
-      <Icon className="h-5 w-5 text-muted-foreground" />
-    </CardHeader>
-    <CardContent className="flex-grow">
-      <div className="text-2xl font-bold">{value}</div>
-      {description && <p className="text-xs text-muted-foreground">{description}</p>}
-    </CardContent>
-    {cta && (
-        <CardContent className="pt-0">
-            <p className="text-sm font-semibold text-primary">{cta} &rarr;</p>
-        </CardContent>
-    )}
-  </Card>
+const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => (
+    <Card className="shadow-sm hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
+      <CardHeader>
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex justify-between items-end">
+        <div>
+          {value !== undefined ? (
+            <div className="text-3xl font-bold">{value}</div>
+          ) : (
+            <div className="h-9" />
+          )}
+          {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
+        </div>
+        <ColoredIcon icon={icon} color={color} />
+      </CardContent>
+    </Card>
 );
 
 export default function TSOOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
@@ -164,17 +165,18 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
 
   return (
     <div className="space-y-6">
-        <Card className="shadow-xl bg-gradient-to-r from-primary/10 to-background">
-            <CardHeader>
-                <CardTitle className="text-3xl font-headline">Welcome, {currentUser?.displayName}!</CardTitle>
-                <CardDescription>Here's a quick look at your activity for today, {format(new Date(), 'PPP')}.</CardDescription>
-            </CardHeader>
-        </Card>
+        <div className="flex items-center gap-3">
+            <ColoredIcon icon={Activity} color="purple" size="lg" />
+            <div>
+                <h1 className="text-2xl font-bold">Welcome, {currentUser?.displayName}!</h1>
+                <p className="text-muted-foreground">Here's a quick look at your activity for today, {format(new Date(), 'PPP')}.</p>
+            </div>
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <StatCard title="Create an Order" value={<PlusCircle className="h-8 w-8 text-accent"/>} icon={PlusCircle} description="Start a new order for an SD." onClick={() => setActiveView('new-order')} cta="Create Order"/>
-            <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} description="Total orders you've created today." onClick={() => setActiveView('my-orders')} cta="View My Orders"/>
-            <StatCard title="My Sub Distributors" value={stats.sdsCreated} icon={Package} description="Total SDs you have added." onClick={() => setActiveView('my-sds')} cta="View My SDs"/>
+            <StatCard title="Create New Order" value="" icon={PlusCircle} description="Start a new order for a SD" color="green" onClick={() => setActiveView('new-order')} />
+            <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} color="blue" description="Total orders you've created today" onClick={() => setActiveView('my-orders')} />
+            <StatCard title="My Sub-Distributors" value={stats.sdsCreated} icon={Package} color="orange" description="Total SDs you have added" onClick={() => setActiveView('my-sds')} />
         </div>
         
          <Card>
@@ -276,7 +278,7 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                 {allOrders.length > 0 ? (
                     <ul className="space-y-2">
                         {allOrders.slice(0, 5).map(order => (
-                            <li key={order.id} className="flex justify-between items-center p-2 rounded-md hover:bg-muted">
+                            <li key={order.id} className="flex justify-between items-center p-3 rounded-lg hover:bg-muted">
                                 <div>
                                     <p className="font-semibold">{order.sdName}</p>
                                     <p className="text-sm text-muted-foreground">Order ID: {order.orderId}</p>

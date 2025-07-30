@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -9,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { PendingSignup, Store } from '@/types';
 import PendingApprovals from './PendingApprovals';
 import { useAuth } from '@/hooks/useAuth';
+import { ColoredIcon } from '@/components/shared/ColoredIcon';
 
 interface OverviewStats {
   companies: number;
@@ -27,21 +27,23 @@ interface AdminOverviewProps {
   setActiveView: (view: string) => void;
 }
 
-const StatCard = ({ title, value, icon: Icon, description, onClick }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; }) => (
-  <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer" onClick={onClick}>
-    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <CardTitle className="text-sm font-medium">{title}</CardTitle>
-      <Icon className="h-5 w-5 text-muted-foreground" />
-    </CardHeader>
-    <CardContent>
-      {value !== undefined ? (
-        <div className="text-2xl font-bold">{value}</div>
-      ) : (
-         <div className="h-7" />
-      )}
-      {description && <p className="text-xs text-muted-foreground">{description}</p>}
-    </CardContent>
-  </Card>
+const StatCard = ({ title, value, icon, description, onClick, color, iconEl }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string, iconEl?: React.ReactNode }) => (
+    <Card className="shadow-sm hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
+      <CardHeader>
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex justify-between items-end">
+        <div>
+          {value !== undefined ? (
+            <div className="text-3xl font-bold">{value}</div>
+          ) : (
+            <div className="h-9" />
+          )}
+          {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
+        </div>
+        <ColoredIcon icon={icon} color={color} />
+      </CardContent>
+    </Card>
 );
 
 export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
@@ -145,14 +147,16 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
 
 
   return (
-    <Card className="shadow-xl">
-      <CardHeader>
-        <CardTitle className="text-3xl font-headline flex items-center">
-          <Activity className="mr-3 h-8 w-8 text-primary" /> Admin Dashboard Overview
-        </CardTitle>
-        <CardDescription>A quick glance at your KM-Company operations.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <ColoredIcon icon={Activity} color="purple" size="lg" />
+        <div>
+          <h1 className="text-2xl font-bold">Admin Dashboard Overview</h1>
+          <p className="text-muted-foreground">A quick glance at your KM Company operations.</p>
+        </div>
+      </div>
+
+      <div className="space-y-6">
         {isLoading ? (
           <div className="flex items-center justify-center p-10">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -169,23 +173,22 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
             )}
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <StatCard title="Total Companies" value={stats.companies} icon={Building2} description="Number of partner companies" onClick={() => setActiveView('companies')} />
-              <StatCard title="Total Products" value={stats.products} icon={Package} description="Number of unique products" onClick={() => setActiveView('products')} />
-              <StatCard title="Total Delivery Men" value={stats.deliveryMen} icon={UserSquare} description="Field staff for deliveries" onClick={() => setActiveView('delivery-men')} />
-              <StatCard title="Total TSOs" value={stats.tsos} icon={UserCheck} description="Staff who take orders" onClick={() => setActiveView('tsos')} />
-              <StatCard title="Managed SDs" value={stats.sds} icon={ShoppingCart} description="Sub Distributors receiving orders" onClick={() => setActiveView('sds')} />
-              <StatCard title="Available Stores" value={stats.stores} icon={Landmark} description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
-              <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} description="Configured delivery zones" onClick={() => setActiveView('areas')} />
-              <StatCard title="Daily Assignments" value={stats.pendingAssignments} icon={Route} description="Daily route assignments" onClick={() => setActiveView('assignments')} />
-              <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} description="Orders created today" onClick={() => setActiveView('orders')} />
-              <StatCard title="Payment Management" icon={CreditCard} description="Manage SD receivables and expenses" onClick={() => setActiveView('payments')} />
-              <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(2)}`} icon={FileText} description="Sales this month" onClick={() => setActiveView('reports')} />
-              <StatCard title="Returns Management" icon={ArrowLeftRight} description="Process product returns from the field" onClick={() => setActiveView('returns')} />
-              <StatCard title="Performance Reports" icon={TrendingUp} description="Analyze team performance and metrics" onClick={() => setActiveView('performance')} />
+              <StatCard title="Total Products" value={stats.products} icon={Package} color="blue" description="Number of unique products" onClick={() => setActiveView('products')} />
+              <StatCard title="Total Delivery Men" value={stats.deliveryMen} icon={UserSquare} color="teal" description="Field staff for deliveries" onClick={() => setActiveView('delivery-men')} />
+              <StatCard title="Total Order Bookers" value={stats.tsos} icon={UserCheck} color="green" description="Staff who take orders" onClick={() => setActiveView('tsos')} />
+              <StatCard title="Managed SDs" value={stats.sds} icon={ShoppingCart} color="orange" description="Sub-Distributors receiving orders" onClick={() => setActiveView('sds')} />
+              <StatCard title="Available Stores" value={stats.stores} icon={Landmark} color="indigo" description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
+              <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} color="red" description="Configured delivery zones" onClick={() => setActiveView('areas')} />
+              <StatCard title="Daily Assignments" value={stats.pendingAssignments} icon={Route} color="cyan" description="Daily route assignments" onClick={() => setActiveView('assignments')} />
+              <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="pink" description="Orders created today" onClick={() => setActiveView('orders')} />
+              <StatCard title="Payment Management" value="" icon={CreditCard} color="yellow" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
+              <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="lime" description="Sales this month" onClick={() => setActiveView('reports')} />
+              <StatCard title="Returns Management" value="" icon={ArrowLeftRight} color="blue-gray" description="Process product returns" onClick={() => setActiveView('returns')} />
+              <StatCard title="Performance Reports" value="" icon={TrendingUp} color="purple" description="Analyze team metrics" onClick={() => setActiveView('performance')} />
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

@@ -1,6 +1,5 @@
-
 "use client";
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
@@ -14,14 +13,35 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSidebar } from '@/components/ui/sidebar';
+import { format } from 'date-fns';
 
 const DatabaseIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary">
+    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--primary))" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
         <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
         <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
     </svg>
 );
+
+const DateTimeDisplay = () => {
+    const [dateTime, setDateTime] = useState(new Date());
+
+    useEffect(() => {
+        const timer = setInterval(() => setDateTime(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    return (
+        <div className="flex items-center gap-2">
+            <div className="bg-card px-3 py-1.5 rounded-lg shadow-inner text-sm font-semibold text-primary">
+                {format(dateTime, 'eeee, dd LLLL, yyyy')}
+            </div>
+            <div className="bg-card px-3 py-1.5 rounded-lg shadow-inner text-sm font-semibold text-destructive">
+                {format(dateTime, 'hh:mm:ss a')}
+            </div>
+        </div>
+    );
+};
 
 
 export default function AppHeader() {
@@ -34,28 +54,27 @@ export default function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-card px-4 sm:px-6 shadow-sm">
+    <header className="sticky top-0 z-30 flex h-20 items-center justify-between px-4 sm:px-6">
       <div className="flex items-center gap-4">
         {isMobile && (
           <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Toggle sidebar">
             <SidebarOpen />
           </Button>
         )}
-        <div className="flex items-center gap-2">
-          <DatabaseIcon />
-          <h1 className="text-xl font-semibold font-headline text-foreground">KM-Company</h1>
+        <div className="flex items-center gap-3">
+          {!isMobile && <DatabaseIcon />}
+          <h1 className="text-2xl font-bold text-foreground">KM Company</h1>
         </div>
       </div>
-      {currentUser && (
-        <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4">
+        {!isMobile && <DateTimeDisplay />}
+        {currentUser && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                <Avatar className="h-9 w-9">
+                <Avatar className="h-10 w-10 cursor-pointer border-2 border-card shadow-sm">
                   <AvatarImage src={currentUser.photoURL || ''} alt={currentUser.displayName || 'User'} />
-                  <AvatarFallback>{getInitials(currentUser.displayName)}</AvatarFallback>
+                  <AvatarFallback className="font-bold">{getInitials(currentUser.displayName)}</AvatarFallback>
                 </Avatar>
-              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56" align="end" forceMount>
               <DropdownMenuLabel className="font-normal">
@@ -76,8 +95,8 @@ export default function AppHeader() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      )}
+        )}
+      </div>
     </header>
   );
 }
