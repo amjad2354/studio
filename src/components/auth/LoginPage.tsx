@@ -11,11 +11,12 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
-import { GlassWater, LogIn, UserPlus, KeyRound, Loader2 } from 'lucide-react';
+import { LogIn, UserPlus, KeyRound, Loader2, ArrowRight } from 'lucide-react';
 import type { UserRole } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { cn } from '@/lib/utils';
 
 
 const loginSchema = z.object({
@@ -36,6 +37,15 @@ const resetPasswordSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 type SignupFormValues = z.infer<typeof signupSchema>;
 type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+
+const DatabaseIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary">
+        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+    </svg>
+);
+
 
 export default function LoginPage() {
   const { signIn, sendPasswordResetEmail } = useAuth();
@@ -69,20 +79,16 @@ export default function LoginPage() {
   const onSignupSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
     try {
-      // REMOVED: Insecure pre-flight checks for existing users.
-      // The admin approval flow handles this validation securely.
-        
       await addDoc(collection(db, "pendingSignups"), {
           displayName: data.displayName,
           email: data.email,
           role: data.role,
-          // We DO NOT save the password. The admin will set a temporary one.
           requestedAt: new Date().toISOString(),
           status: 'pending'
       });
       
       toast({ title: "Request Sent", description: "Your sign-up request has been sent for admin approval. You will be notified once it is reviewed." });
-      setActiveTab("login"); // Switch back to login
+      setActiveTab("login");
       signupForm.reset();
 
     } catch (error: any) {
@@ -99,58 +105,58 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-primary/10 p-4">
-      <Card className="w-full max-w-md shadow-2xl">
-        <CardHeader className="text-center">
-          <div className="mx-auto bg-primary text-primary-foreground rounded-full p-3 w-fit mb-4">
-            <GlassWater size={32} />
+    <div className="flex items-center justify-center min-h-screen bg-background p-4">
+      <Card className="w-full max-w-md shadow-2xl rounded-2xl">
+        <CardHeader className="text-center pt-8">
+          <div className="mx-auto bg-primary/10 rounded-full p-3 w-fit mb-4">
+            <DatabaseIcon />
           </div>
-          <CardTitle className="text-3xl font-headline">KM-Company</CardTitle>
-          <CardDescription>Manage your stock and orders effortlessly.</CardDescription>
+          <CardTitle className="text-3xl font-bold text-foreground">KM Company</CardTitle>
+          <CardDescription className="text-muted-foreground pt-1">Manage your stock and orders effortlessly.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-6 sm:px-8 pb-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-6">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 mb-6 bg-muted rounded-xl p-1">
+              <TabsTrigger value="login" className="rounded-lg text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-md">Login</TabsTrigger>
+              <TabsTrigger value="signup" className="rounded-lg text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-md">Sign Up</TabsTrigger>
             </TabsList>
             <TabsContent value="login">
-              <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-6">
+              <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="login-email">Email</Label>
-                  <Input id="login-email" type="email" placeholder="m@example.com" {...loginForm.register("email")} />
+                  <Label htmlFor="login-email" className="text-muted-foreground">Email</Label>
+                  <Input id="login-email" type="email" placeholder="m@example.com" {...loginForm.register("email")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2" />
                   {loginForm.formState.errors.email && <p className="text-sm text-destructive">{loginForm.formState.errors.email.message}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="login-password">Password</Label>
-                  <Input id="login-password" type="password" {...loginForm.register("password")} />
+                  <Input id="login-password" type="password" {...loginForm.register("password")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2" />
                   {loginForm.formState.errors.password && <p className="text-sm text-destructive">{loginForm.formState.errors.password.message}</p>}
                 </div>
-                <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2" />}
+                <Button type="submit" size="lg" className="w-full mt-6 shadow-lg shadow-primary/30" disabled={isLoading}>
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2" />}
                   {isLoading ? 'Logging in...' : 'Login'}
                 </Button>
               </form>
             </TabsContent>
             <TabsContent value="signup">
-              <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-6">
-                <div className="space-y-2">
+              <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-4">
+                 <div className="space-y-2">
                   <Label htmlFor="signup-displayName">Display Name</Label>
-                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName")} />
+                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2"/>
                   {signupForm.formState.errors.displayName && <p className="text-sm text-destructive">{signupForm.formState.errors.displayName.message}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-email">Email</Label>
-                  <Input id="signup-email" type="email" placeholder="m@example.com" {...signupForm.register("email")} />
+                  <Input id="signup-email" type="email" placeholder="m@example.com" {...signupForm.register("email")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2"/>
                   {signupForm.formState.errors.email && <p className="text-sm text-destructive">{signupForm.formState.errors.email.message}</p>}
                 </div>
-                <div className="space-y-2">
+                 <div className="space-y-2">
                   <Label htmlFor="signup-role">Desired Role</Label>
                   <Select
                     defaultValue="tso"
                     onValueChange={(value) => signupForm.setValue("role", value as 'admin' | 'tso')}
                   >
-                    <SelectTrigger id="signup-role">
+                    <SelectTrigger id="signup-role" className="bg-muted border-0 focus:ring-2 focus:ring-offset-0">
                       <SelectValue placeholder="Select a role" />
                     </SelectTrigger>
                     <SelectContent>
@@ -160,7 +166,7 @@ export default function LoginPage() {
                   </Select>
                   {signupForm.formState.errors.role && <p className="text-sm text-destructive">{signupForm.formState.errors.role.message}</p>}
                 </div>
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <Button type="submit" size="lg" className="w-full mt-6 shadow-lg shadow-primary/30" disabled={isLoading}>
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2" />}
                   {isLoading ? 'Sending Request...' : 'Request Sign Up'}
                 </Button>
@@ -168,24 +174,24 @@ export default function LoginPage() {
             </TabsContent>
           </Tabs>
         </CardContent>
-        <CardFooter className="flex flex-col items-center space-y-4">
-          <Button variant="link" onClick={() => setActiveTab("resetPassword")} className={activeTab === "resetPassword" ? "hidden" : ""}>
+        <CardFooter className="flex flex-col items-center space-y-2 pb-8">
+           <Button variant="link" onClick={() => setActiveTab("resetPassword")} className={cn("text-primary/80 font-semibold", activeTab === "resetPassword" ? "hidden" : "")}>
             Forgot Password?
           </Button>
           {activeTab === "resetPassword" && (
-             <div className="w-full p-4 border-t">
-              <h3 className="text-lg font-semibold mb-2 text-center">Reset Password</h3>
+             <div className="w-full px-6 sm:px-8">
+              <h3 className="text-lg font-semibold mb-2 text-center text-foreground">Reset Password</h3>
               <form onSubmit={resetPasswordForm.handleSubmit(onResetPasswordSubmit)} className="space-y-4">
                 <div className="space-y-1">
                   <Label htmlFor="reset-email">Email</Label>
-                  <Input id="reset-email" type="email" placeholder="Enter your email" {...resetPasswordForm.register("email")} />
+                  <Input id="reset-email" type="email" placeholder="Enter your email" {...resetPasswordForm.register("email")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2" />
                   {resetPasswordForm.formState.errors.email && <p className="text-sm text-destructive">{resetPasswordForm.formState.errors.email.message}</p>}
                 </div>
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <Button type="submit" size="lg" className="w-full shadow-lg shadow-primary/30" disabled={isLoading}>
                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2" />}
                  {isLoading ? 'Sending...' : 'Send Reset Link'}
                 </Button>
-                <Button variant="link" onClick={() => setActiveTab("login")} className="w-full">
+                <Button variant="link" onClick={() => setActiveTab("login")} className="w-full text-primary/80 font-semibold">
                   Back to Login
                 </Button>
               </form>

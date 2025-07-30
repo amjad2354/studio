@@ -4,7 +4,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
-import { LogOut, GlassWater, UserCircle, SidebarOpen } from 'lucide-react';
+import { LogOut, UserCircle, SidebarOpen } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSidebar } from '@/components/ui/sidebar';
+
+const DatabaseIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary">
+        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+    </svg>
+);
 
 
 export default function AppHeader() {
@@ -34,8 +42,8 @@ export default function AppHeader() {
           </Button>
         )}
         <div className="flex items-center gap-2">
-          <GlassWater className="h-7 w-7 text-primary" />
-          <h1 className="text-xl font-semibold font-headline text-primary">KM-Company</h1>
+          <DatabaseIcon />
+          <h1 className="text-xl font-semibold font-headline text-foreground">KM-Company</h1>
         </div>
       </div>
       {currentUser && (
