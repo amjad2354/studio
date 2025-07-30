@@ -7,6 +7,7 @@ import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, S
 import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+import { ColoredIcon } from '../shared/ColoredIcon';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -15,28 +16,28 @@ interface DashboardShellProps {
 }
 
 const adminNavItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'companies', label: 'Companies', icon: Building2 },
-  { id: 'products', label: 'Products', icon: Package },
-  { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare },
-  { id: 'tsos', label: 'Order Bookers', icon: UserCheck },
-  { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart },
-  { id: 'stores', label: 'Stores', icon: Landmark },
-  { id: 'areas', label: 'Areas', icon: MapPin },
-  { id: 'assignments', label: 'Daily Assignments', icon: Route },
-  { id: 'orders', label: 'All Orders', icon: ShoppingBag },
-  { id: 'payments', label: 'Payments', icon: CreditCard },
-  { id: 'reports', label: 'Reports', icon: FileText },
-  { id: 'returns', label: 'Returns', icon: ArrowLeftRight },
-  { id: 'performance', label: 'Performance', icon: TrendingUp },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
+  { id: 'companies', label: 'Companies', icon: Building2, color: 'blue' },
+  { id: 'products', label: 'Products', icon: Package, color: 'green' },
+  { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare, color: 'teal' },
+  { id: 'tsos', label: 'Order Bookers', icon: UserCheck, color: 'orange' },
+  { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'indigo' },
+  { id: 'stores', label: 'Stores', icon: Landmark, color: 'red' },
+  { id: 'areas', label: 'Areas', icon: MapPin, color: 'cyan' },
+  { id: 'assignments', label: 'Daily Assignments', icon: Route, color: 'pink' },
+  { id: 'orders', label: 'All Orders', icon: ShoppingBag, color: 'yellow' },
+  { id: 'payments', label: 'Payments', icon: CreditCard, color: 'lime' },
+  { id: 'reports', label: 'Reports', icon: FileText, color: 'blue-gray' },
+  { id: 'returns', label: 'Returns', icon: ArrowLeftRight, color: 'purple' },
+  { id: 'performance', label: 'Performance', icon: TrendingUp, color: 'green' },
 ];
 
 const tsoNavItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'new-order', label: 'New Order', icon: PlusCircle },
-  { id: 'my-sds', label: 'Sub-Distributors', icon: ShoppingCart },
-  { id: 'my-orders', label: 'My Orders', icon: FileText },
-  { id: 'performance', label: 'Performance', icon: TrendingUp },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
+  { id: 'new-order', label: 'New Order', icon: PlusCircle, color: 'green' },
+  { id: 'my-sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'orange' },
+  { id: 'my-orders', label: 'My Orders', icon: FileText, color: 'blue' },
+  { id: 'performance', label: 'Performance', icon: TrendingUp, color: 'indigo' },
 ];
 
 
@@ -58,9 +59,9 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
                   onClick={() => setActiveView(item.id)}
                   isActive={activeView === item.id}
                   tooltip={{ children: item.label, side: 'right' }}
-                  className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground data-[active=true]:shadow-lg data-[active=true]:shadow-accent/30 hover:bg-muted font-semibold"
+                  className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground data-[active=true]:shadow-lg data-[active=true]:shadow-accent/30 hover:bg-muted font-semibold group-data-[collapsible=icon]:justify-center"
                 >
-                  <item.icon className="h-5 w-5" />
+                  <ColoredIcon icon={item.icon} color={item.color as any} size="default" className="w-8 h-8 group-data-[collapsible=icon]:w-7 group-data-[collapsible=icon]:h-7" />
                   <span className="tracking-wide">{item.label}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
