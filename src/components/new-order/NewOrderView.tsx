@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package, Building2 } from 'lucide-react';
-import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile, Company } from '@/types';
+import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile, Company, TaxStatus } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where, runTransaction, doc, getDoc, writeBatch } from 'firebase/firestore';
@@ -23,6 +23,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 
 const orderItemSchema = z.object({
@@ -42,6 +43,7 @@ const newOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
   paymentType: z.string().min(1, "Payment type is required"),
   amountPaid: z.coerce.number().min(0).default(0),
+  taxStatus: z.enum(['filer', 'non-filer', 'exempted']).default('exempted'),
 });
 
 type NewOrderFormValues = z.infer<typeof newOrderSchema>;
@@ -85,6 +87,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       items: [], 
       paymentType: 'credit', 
       amountPaid: 0,
+      taxStatus: 'exempted',
     },
   });
   const { control, watch, setValue, getValues, handleSubmit, formState: { errors } } = form;
@@ -123,6 +126,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             sdId: orderData.sdId,
             paymentType: orderData.paymentType,
             amountPaid: orderData.amountPaid,
+            taxStatus: orderData.taxStatus || 'exempted',
             items: orderData.items.map(item => ({
               productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity,
               pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
@@ -143,7 +147,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               getDocs(query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))),
               getDocs(collection(db, "sds")),
               getDocs(collection(db, 'areas')),
-              getDocs(collection(db, "companies")),
+              getDocs(query(collection(db, "companies"), where("id", "in", currentUser.assignedCompanyIds && currentUser.assignedCompanyIds.length > 0 ? currentUser.assignedCompanyIds : ['dummy-id']))),
           ]);
           
           const fetchedAreas = areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area));
@@ -166,7 +170,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               if(sdInOrder?.areaId) setSelectedAreaId(sdInOrder.areaId);
 
               form.reset({
-                sdId: orderData.sdId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid,
+                sdId: orderData.sdId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid, taxStatus: orderData.taxStatus || 'exempted',
                 items: orderData.items.map(item => ({
                   productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity, pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
                 }))
@@ -205,15 +209,18 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
 
   const summary = useMemo(() => {
-    const { items, amountPaid } = watchedFormValues;
+    const { items, amountPaid, taxStatus } = watchedFormValues;
   
     let subtotal = 0;
     let totalDiscount = 0;
+    let totalTax = 0;
+    
+    const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
 
     const processedItems = (items || []).map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
         if (!product) {
-            return { ...item, itemSubtotal: 0, itemDiscount: 0, itemTotal: 0, pricePerBox: 0, pricePerPiece: 0 };
+            return { ...item, itemSubtotal: 0, itemDiscount: 0, taxAmount: 0, itemTotal: 0, pricePerBox: 0, pricePerPiece: 0 };
         }
         
         const itemSubtotal = (item.boxQuantity * product.pricePerBox) + (item.pieceQuantity * product.pricePerPiece);
@@ -229,18 +236,22 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
         if (itemDiscount > itemSubtotal) itemDiscount = itemSubtotal;
         
-        const itemTotal = itemSubtotal - itemDiscount;
+        const priceAfterDiscount = itemSubtotal - itemDiscount;
+        const taxAmount = priceAfterDiscount * taxRate;
+        
+        const itemTotal = priceAfterDiscount + taxAmount;
         subtotal += itemSubtotal;
         totalDiscount += itemDiscount;
+        totalTax += taxAmount;
 
-        return { ...item, itemSubtotal, itemDiscount, itemTotal, pricePerBox: product.pricePerBox, pricePerPiece: product.pricePerPiece };
+        return { ...item, itemSubtotal, itemDiscount, taxAmount, itemTotal, pricePerBox: product.pricePerBox, pricePerPiece: product.pricePerPiece };
     });
 
-    const totalAmount = subtotal - totalDiscount;
+    const totalAmount = subtotal - totalDiscount + totalTax;
     const amountPaidNum = Number(amountPaid) || 0;
     const outstandingAmountForThisOrder = totalAmount - amountPaidNum;
 
-    return { processedItems, subtotal, discountAmount: totalDiscount, totalAmount, outstandingAmountForThisOrder };
+    return { processedItems, subtotal, discountAmount: totalDiscount, totalTaxAmount: totalTax, totalAmount, outstandingAmountForThisOrder };
   }, [watchedFormValues, availableProducts]);
 
   useEffect(() => {
@@ -308,14 +319,16 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         items: summary.processedItems.map(i => ({
           productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
           pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
-          totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount,
+          totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount, taxAmount: i.taxAmount,
           discountType: i.discountType, discountValue: i.discountValue,
           quantity: (i.boxQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerBox || 1)) + i.pieceQuantity,
           pricingUnit: 'piece',
         } as OrderItemType)),
         paymentType: data.paymentType,
+        taxStatus: data.taxStatus as TaxStatus,
         subtotal: summary.subtotal,
         discountAmount: summary.discountAmount,
+        totalTaxAmount: summary.totalTaxAmount,
         totalAmount: summary.totalAmount,
         amountPaid: Number(data.amountPaid) || 0,
         outstandingAmountForThisOrder: finalOutstanding,
@@ -385,14 +398,16 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         items: summary.processedItems.map(i => ({
             productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
             pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
-            totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount,
+            totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount, taxAmount: i.taxAmount,
             discountType: i.discountType, discountValue: i.discountValue,
             quantity: (i.boxQuantity * (allProducts.find(p=>p.id===i.productId)?.piecesPerBox||1)) + i.pieceQuantity,
             pricingUnit: 'piece',
         } as OrderItemType)),
         paymentType: data.paymentType,
+        taxStatus: data.taxStatus as TaxStatus,
         subtotal: summary.subtotal,
         discountAmount: summary.discountAmount,
+        totalTaxAmount: summary.totalTaxAmount,
         totalAmount: summary.totalAmount,
         amountPaid: Number(data.amountPaid) || 0,
         outstandingAmountForThisOrder: newOutstandingForThisOrder,
@@ -425,14 +440,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     
     addReportHeader(doc, 'Invoice');
     
-    // Bill To section
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.text('Bill To:', 14, 40);
     doc.setFont('helvetica', 'normal');
     doc.text(order.sdName || '', 14, 45);
     
-    // Invoice details
     doc.setFont('helvetica', 'bold');
     doc.text('Invoice #:', 140, 40);
     doc.setFont('helvetica', 'normal');
@@ -448,37 +461,34 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     doc.setFont('helvetica', 'normal');
     doc.text(order.tsoName || '', 148, 50);
 
-    // Table
+    doc.setFont('helvetica', 'bold');
+    doc.text('Tax Status:', 140, 55);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.taxStatus.charAt(0).toUpperCase() + order.taxStatus.slice(1), 160, 55);
+
     (doc as any).autoTable({
-      startY: 60,
-      head: [['Item', 'Qty (Box/Piece)', 'Rate', 'Subtotal', 'Discount', 'Total']],
+      startY: 65,
+      head: [['Item', 'Qty (Box/Pc)', 'Subtotal', 'Discount', 'Tax', 'Total']],
       body: order.items.map(item => [
         item.productName,
         `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
-        `Rs. ${item.pricePerBox.toFixed(2)} / ${item.pricePerPiece.toFixed(2)}`,
         `Rs. ${item.itemSubtotal.toFixed(2)}`,
         `- Rs. ${item.itemDiscount.toFixed(2)}`,
-        `Rs. ${item.totalPrice.toFixed(2)}`
+        `+ Rs. ${item.taxAmount.toFixed(2)}`,
+        `Rs. ${(item.totalPrice + item.taxAmount).toFixed(2)}`
       ]),
       headStyles: getHeadStyles(),
       theme: 'grid',
-      columnStyles: {
-        0: { cellWidth: 'auto' },
-        1: { halign: 'center' },
-        2: { halign: 'right' },
-        3: { halign: 'right' },
-        4: { halign: 'right' },
-        5: { halign: 'right' },
-      }
+      columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } }
     });
 
-    // Totals section
     let finalY = (doc as any).lastAutoTable.finalY + 10;
     const rightAlignX = doc.internal.pageSize.getWidth() - 14;
 
     const totals = [
       { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
       { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
+      { label: 'Total Tax', value: `+ Rs. ${(order.totalTaxAmount || 0).toFixed(2)}` },
       { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
       { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
       { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
@@ -531,13 +541,35 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     <form onSubmit={handleSubmit(onSubmit)}>
       <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle className="text-2xl font-headline flex items-center">
-            {isEditMode ? <Edit className="mr-2 h-6 w-6 text-primary" /> : <PlusCircle className="mr-2 h-6 w-6 text-primary" />}
-            {isEditMode ? 'Edit Order' : 'New Order'}
-          </CardTitle>
-          <CardDescription>
-            {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${sdForOrder?.name || ''}` : 'Select a Sub Distributor to begin a new order.')}
-          </CardDescription>
+          <div className="flex justify-between items-start">
+            <div>
+              <CardTitle className="text-2xl font-headline flex items-center">
+                {isEditMode ? <Edit className="mr-2 h-6 w-6 text-primary" /> : <PlusCircle className="mr-2 h-6 w-6 text-primary" />}
+                {isEditMode ? 'Edit Order' : 'New Order'}
+              </CardTitle>
+              <CardDescription>
+                {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${sdForOrder?.name || ''}` : 'Select a Sub Distributor to begin a new order.')}
+              </CardDescription>
+            </div>
+            <div className="space-y-2">
+              <Label>Tax Status</Label>
+              <Controller
+                name="taxStatus"
+                control={control}
+                render={({ field }) => (
+                  <RadioGroup
+                    onValueChange={field.onChange}
+                    value={field.value}
+                    className="flex space-x-4"
+                  >
+                    <div className="flex items-center space-x-2"><RadioGroupItem value="filer" id="filer" /><Label htmlFor="filer">Filer (0.5%)</Label></div>
+                    <div className="flex items-center space-x-2"><RadioGroupItem value="non-filer" id="non-filer" /><Label htmlFor="non-filer">Non-Filer (2.5%)</Label></div>
+                    <div className="flex items-center space-x-2"><RadioGroupItem value="exempted" id="exempted" /><Label htmlFor="exempted">Exempted</Label></div>
+                  </RadioGroup>
+                )}
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -591,7 +623,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               <CardHeader>
                 <CardTitle className="text-lg flex items-center justify-between">
                     Order Items
-                    <Button type="button" size="sm" onClick={() => { setProductSearchTerm(''); setIsProductSelectorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button>
+                    <Button type="button" size="sm" onClick={() => { setProductSearchTerm(''); setSelectedCompanyId('all'); setIsProductSelectorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4"/>Add Product</Button>
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -603,7 +635,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <TableHead className="w-36 text-center">Piece Qty</TableHead>
                         <TableHead className="w-[15%]">Discount</TableHead>
                         <TableHead className="w-36 text-center">Value</TableHead>
-                        <TableHead className="text-right">Item Total</TableHead>
+                        <TableHead className="text-right">Item Total (+Tax)</TableHead>
                         <TableHead>Action</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
@@ -641,7 +673,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8 mt-6">
                      <div></div>
                      <div className="w-full space-y-4 rounded-lg bg-muted p-4">
-                        <div className="space-y-2"><div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div><div className="flex justify-between items-center"><span className="text-muted-foreground">Total Discount</span><span className='text-destructive'>- Rs. {summary.discountAmount.toFixed(2)}</span></div><div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div></div>
+                        <div className="space-y-2"><div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div><div className="flex justify-between items-center"><span className="text-muted-foreground">Total Discount</span><span className='text-destructive'>- Rs. {summary.discountAmount.toFixed(2)}</span></div><div className="flex justify-between items-center"><span className="text-muted-foreground">Total Tax</span><span className='text-blue-500'>+ Rs. {summary.totalTaxAmount.toFixed(2)}</span></div><div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Grand Total</span><span>Rs. {summary.totalAmount.toFixed(2)}</span></div></div>
                         <div className="space-y-2 border-t pt-4">
                             <Label>Payment</Label>
                             <div className="grid grid-cols-2 gap-2">
