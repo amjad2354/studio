@@ -107,11 +107,11 @@ export default function LoginPage() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-background p-4">
       <Card className="w-full max-w-md shadow-2xl rounded-2xl">
-        <CardHeader className="text-center pt-8">
-          <div className="mx-auto bg-primary/10 rounded-full p-3 w-fit mb-4">
+        <CardHeader className="text-center items-center pt-8">
+           <div className="p-4 rounded-lg shadow-neumorphic-out w-fit mb-4 flex items-center gap-3">
             <DatabaseIcon />
+            <CardTitle className="text-3xl font-bold text-foreground">KM Company</CardTitle>
           </div>
-          <CardTitle className="text-3xl font-bold text-foreground">KM Company</CardTitle>
           <CardDescription className="text-muted-foreground pt-1">Manage your stock and orders effortlessly.</CardDescription>
         </CardHeader>
         <CardContent className="px-6 sm:px-8 pb-6">
