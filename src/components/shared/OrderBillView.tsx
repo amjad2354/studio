@@ -59,7 +59,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
                 <TableCell className="text-right">Rs. {item.itemSubtotal.toFixed(2)}</TableCell>
                 <TableCell className="text-right text-red-500">- Rs. {item.itemDiscount.toFixed(2)}</TableCell>
                 <TableCell className="text-right text-blue-500">+ Rs. {(item.taxAmount || 0).toFixed(2)}</TableCell>
-                <TableCell className="text-right font-semibold">Rs. {(item.totalPrice + (item.taxAmount || 0)).toFixed(2)}</TableCell>
+                <TableCell className="text-right font-semibold">Rs. {(item.totalPrice).toFixed(2)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

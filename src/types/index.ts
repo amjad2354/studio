@@ -87,7 +87,7 @@ export interface OrderItem {
   pieceQuantity: number;
   pricePerBox: number;
   pricePerPiece: number;
-  totalPrice: number; // This is the final price for the item after discount but before tax
+  totalPrice: number; // This is the final price for the item after discount and including tax
   taxAmount: number; // Tax for this item
   
   // new fields for detailed discount info

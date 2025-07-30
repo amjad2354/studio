@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -116,8 +117,8 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
         `Rs. ${item.itemSubtotal.toFixed(2)}`,
         `- Rs. ${item.itemDiscount.toFixed(2)}`,
-        `+ Rs. ${item.taxAmount.toFixed(2)}`,
-        `Rs. ${(item.totalPrice + item.taxAmount).toFixed(2)}`
+        `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
+        `Rs. ${(item.totalPrice || 0).toFixed(2)}`
       ]),
       headStyles: getHeadStyles(),
       theme: 'grid',

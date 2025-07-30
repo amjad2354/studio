@@ -142,12 +142,14 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           if (!currentUser.assignedStoreIds || currentUser.assignedStoreIds.length === 0) {
              throw new Error("Your user account is not assigned to any store. Please contact an administrator.");
           }
+          
+          const assignedCompanyIds = currentUser.assignedCompanyIds?.length ? currentUser.assignedCompanyIds : ['dummy-id-to-prevent-error'];
 
           const [productsSnap, sdsSnap, areasSnap, companiesSnap] = await Promise.all([
               getDocs(query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))),
               getDocs(collection(db, "sds")),
               getDocs(collection(db, 'areas')),
-              getDocs(query(collection(db, "companies"), where("id", "in", currentUser.assignedCompanyIds && currentUser.assignedCompanyIds.length > 0 ? currentUser.assignedCompanyIds : ['dummy-id']))),
+              getDocs(collection(db, "companies")),
           ]);
           
           const fetchedAreas = areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area));
@@ -474,8 +476,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
         `Rs. ${item.itemSubtotal.toFixed(2)}`,
         `- Rs. ${item.itemDiscount.toFixed(2)}`,
-        `+ Rs. ${item.taxAmount.toFixed(2)}`,
-        `Rs. ${(item.totalPrice + item.taxAmount).toFixed(2)}`
+        `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
+        `Rs. ${(item.totalPrice || 0).toFixed(2)}`
       ]),
       headStyles: getHeadStyles(),
       theme: 'grid',
@@ -577,7 +579,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 <>
                   <div className="space-y-2">
                     <Label>Order Booker</Label>
-                    <Input value={allUsers.find(u => u.uid === watchedFormValues.tsoId)?.displayName || 'N/A'} disabled leftIcon={BookUser} />
+                    <Input value={allUsers.find(u => u.uid === currentUser.uid)?.displayName || 'N/A'} disabled leftIcon={BookUser} />
                   </div>
                 </>
             ) : currentUser && (
