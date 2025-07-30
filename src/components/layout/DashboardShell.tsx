@@ -20,7 +20,7 @@ const adminNavItems = [
   { id: 'companies', label: 'Companies', icon: Building2, color: 'blue' },
   { id: 'products', label: 'Products', icon: Package, color: 'green' },
   { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare, color: 'teal' },
-  { id: 'tsos', label: 'Order Bookers', icon: UserCheck, color: 'orange' },
+  { id: 'tsos', label: 'TSOs', icon: UserCheck, color: 'orange' },
   { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'indigo' },
   { id: 'stores', label: 'Stores', icon: Landmark, color: 'red' },
   { id: 'areas', label: 'Areas', icon: MapPin, color: 'cyan' },
