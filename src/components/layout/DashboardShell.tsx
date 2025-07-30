@@ -1,9 +1,10 @@
+
 "use client";
 import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, Users, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2 } from 'lucide-react'; 
+import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 
@@ -15,10 +16,11 @@ interface DashboardShellProps {
 
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'companies', label: 'Companies', icon: Building2 },
   { id: 'products', label: 'Products', icon: Package },
   { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare },
-  { id: 'tsos', label: 'Order Bookers', icon: BookUser },
-  { id: 'sds', label: 'Sub-Distributors', icon: ShoppingBag },
+  { id: 'tsos', label: 'Order Bookers', icon: UserCheck },
+  { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart },
   { id: 'stores', label: 'Stores', icon: Landmark },
   { id: 'areas', label: 'Areas', icon: MapPin },
   { id: 'assignments', label: 'Daily Assignments', icon: Route },
@@ -32,7 +34,7 @@ const adminNavItems = [
 const tsoNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'new-order', label: 'New Order', icon: PlusCircle },
-  { id: 'my-sds', label: 'My SDs', icon: ShoppingBag },
+  { id: 'my-sds', label: 'Sub-Distributors', icon: ShoppingCart },
   { id: 'my-orders', label: 'My Orders', icon: FileText },
   { id: 'performance', label: 'Performance', icon: TrendingUp },
 ];

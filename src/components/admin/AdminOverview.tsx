@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -167,12 +168,12 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
             {pendingSignups.length > 0 && (
               <PendingApprovals 
                 pendingSignups={pendingSignups}
-                stores={availableStores}
                 onAction={fetchStats}
               />
             )}
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <StatCard title="Total Companies" value={stats.companies} icon={Building2} color="purple" description="Partner companies" onClick={() => setActiveView('companies')} />
               <StatCard title="Total Products" value={stats.products} icon={Package} color="blue" description="Number of unique products" onClick={() => setActiveView('products')} />
               <StatCard title="Total Delivery Men" value={stats.deliveryMen} icon={UserSquare} color="teal" description="Field staff for deliveries" onClick={() => setActiveView('delivery-men')} />
               <StatCard title="Total Order Bookers" value={stats.tsos} icon={UserCheck} color="green" description="Staff who take orders" onClick={() => setActiveView('tsos')} />
