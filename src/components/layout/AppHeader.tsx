@@ -15,13 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSidebar } from '@/components/ui/sidebar';
 import { format } from 'date-fns';
-
-const DatabaseIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" fill="hsl(var(--accent))" stroke="hsl(var(--accent))"></path>
-        <ellipse cx="12" cy="5" rx="9" ry="3" fill="hsl(var(--primary))" stroke="hsl(var(--primary))"></ellipse>
-    </svg>
-);
+import { AppLogo } from '../shared/AppLogo';
 
 const DateTimeDisplay = () => {
     const [dateTime, setDateTime] = useState(new Date());
@@ -62,7 +56,7 @@ export default function AppHeader() {
           </Button>
         )}
         <div className="flex items-center gap-3">
-          {!isMobile && <DatabaseIcon />}
+          {!isMobile && <AppLogo />}
           <h1 className="text-xl font-bold text-foreground">KM Company Private Limited (Registered)</h1>
         </div>
       </div>

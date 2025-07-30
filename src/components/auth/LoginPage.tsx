@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { cn } from '@/lib/utils';
+import { AppLogo } from '../shared/AppLogo';
 
 
 const loginSchema = z.object({
@@ -37,13 +38,6 @@ const resetPasswordSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 type SignupFormValues = z.infer<typeof signupSchema>;
 type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
-
-const DatabaseIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" fill="hsl(var(--accent))" stroke="hsl(var(--accent))"></path>
-        <ellipse cx="12" cy="5" rx="9" ry="3" fill="hsl(var(--primary))" stroke="hsl(var(--primary))"></ellipse>
-    </svg>
-);
 
 
 export default function LoginPage() {
@@ -108,7 +102,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-2xl rounded-2xl">
         <CardHeader className="text-center items-center pt-8">
            <div className="p-4 rounded-lg shadow-neumorphic-out w-fit mb-4 flex items-center gap-3">
-            <DatabaseIcon />
+            <AppLogo />
             <CardTitle className="text-xl font-bold text-foreground">KM Company Private Limited (Registered)</CardTitle>
           </div>
           <CardDescription className="text-muted-foreground pt-1">Manage your stock and orders effortlessly.</CardDescription>
