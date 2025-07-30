@@ -9,7 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-background text-foreground shadow-neumorphic-out active:shadow-neumorphic-in active:scale-[0.98] hover:brightness-95",
+        default:
+          "bg-background text-foreground shadow-neumorphic-out active:shadow-neumorphic-in active:scale-[0.98] hover:brightness-95",
         destructive:
           "bg-destructive/90 text-destructive-foreground shadow-neumorphic-out-destructive active:shadow-neumorphic-in-destructive active:scale-[0.98] hover:bg-destructive",
         outline:
