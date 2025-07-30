@@ -45,10 +45,10 @@ body {
 
     --sidebar-background: 240 10% 97%;
     --sidebar-foreground: 240 10% 35%;
-    --sidebar-primary: 0 0% 100%; /* White */
-    --sidebar-primary-foreground: 140 70% 55%; /* Light Green */
-    --sidebar-accent: 345 85% 65%;
-    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-primary: 206 46% 88%; /* Light Blue (#cfe2f3) for selected */
+    --sidebar-primary-foreground: 240 10% 25%; /* Dark Grey text for selected */
+    --sidebar-accent: 140 70% 55%; /* Light Green for hover */
+    --sidebar-accent-foreground: 0 0% 100%; /* White text for hover */
     --sidebar-border: 240 10% 92%;
     --sidebar-ring: 140 70% 60%;
   }
@@ -90,10 +90,10 @@ body {
 
     --sidebar-background: 240 10% 12%;
     --sidebar-foreground: 240 5% 90%;
-    --sidebar-primary: 240 10% 15%; /* Darker background for active item in dark mode */
-    --sidebar-primary-foreground: 140 65% 60%; /* Light Green */
-    --sidebar-accent: 345 80% 70%;
-    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-primary: 206 30% 25%; /* Darker Blue for selected in dark mode */
+    --sidebar-primary-foreground: 206 46% 88%; /* Light Blue text for selected */
+    --sidebar-accent: 140 65% 60%; /* Light Green for hover */
+    --sidebar-accent-foreground: 240 10% 10%; /* Dark text for hover */
     --sidebar-border: 240 5% 25%;
     --sidebar-ring: 140 65% 60%;
   }
