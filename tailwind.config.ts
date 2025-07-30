@@ -71,6 +71,12 @@ export default {
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },
+      boxShadow: {
+        'neumorphic-out': '4px 4px 8px hsl(var(--border)), -4px -4px 8px hsl(var(--card))',
+        'neumorphic-in': 'inset 4px 4px 8px hsl(var(--border)), inset -4px -4px 8px hsl(var(--card))',
+        'neumorphic-out-destructive': '4px 4px 8px #fca5a5, -4px -4px 8px #fecaca', // Adjusted for destructive
+        'neumorphic-in-destructive': 'inset 4px 4px 8px #fca5a5, inset -4px -4px 8px #fecaca',
+      },
       keyframes: {
         'accordion-down': {
           from: {
