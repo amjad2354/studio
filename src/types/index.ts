@@ -87,7 +87,8 @@ export interface OrderItem {
   pieceQuantity: number;
   pricePerBox: number;
   pricePerPiece: number;
-  totalPrice: number; // This is the final price for the item after discount
+  totalPrice: number; // This is the final price for the item after discount but before tax
+  taxAmount: number; // Tax for this item
   
   // new fields for detailed discount info
   itemSubtotal: number; 
@@ -107,6 +108,8 @@ export interface ReturnedItem {
   unitPrice: number;
 }
 
+export type TaxStatus = 'filer' | 'non-filer' | 'exempted';
+
 export interface Order {
   id: string; 
   orderId?: string; 
@@ -119,9 +122,11 @@ export interface Order {
   items: OrderItem[];
   returnedItems?: ReturnedItem[];
   paymentType: string;
+  taxStatus: TaxStatus;
   subtotal: number;
   discountAmount: number;
-  totalAmount: number;
+  totalTaxAmount: number;
+  totalAmount: number; // Grand total including tax
   amountPaid: number;
   outstandingAmountForThisOrder: number;
   previousSDBalance?: number;

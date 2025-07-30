@@ -35,6 +35,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
           <p><strong className="text-gray-800">Invoice #:</strong> {order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`}/{new Date(order.date).getFullYear()}</p>
           <p><strong className="text-gray-800">Date:</strong> {new Date(order.date).toLocaleString()}</p>
           <p><strong className="text-gray-800">TSO:</strong> {order.tsoName}</p>
+          <p><strong className="text-gray-800">Tax Status:</strong> <span className="capitalize">{order.taxStatus}</span></p>
         </div>
       </div>
       
@@ -44,9 +45,9 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
             <TableRow className="bg-gray-100">
               <TableHead className="text-gray-800">Item</TableHead>
               <TableHead className="text-center text-gray-800">Qty (Box/Piece)</TableHead>
-              <TableHead className="text-right text-gray-800">Rate</TableHead>
               <TableHead className="text-right text-gray-800">Subtotal</TableHead>
               <TableHead className="text-right text-gray-800">Discount</TableHead>
+              <TableHead className="text-right text-gray-800">Tax</TableHead>
               <TableHead className="text-right text-gray-800">Total</TableHead>
             </TableRow>
           </TableHeader>
@@ -55,12 +56,10 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
               <TableRow key={`${item.productId}-${index}`} className="border-b-gray-200">
                 <TableCell className="font-medium">{item.productName}</TableCell>
                 <TableCell className="text-center">{item.boxQuantity || 0} / {item.pieceQuantity || 0}</TableCell>
-                <TableCell className="text-right">
-                  {item.pricePerBox.toFixed(2)} / {item.pricePerPiece.toFixed(2)}
-                </TableCell>
                 <TableCell className="text-right">Rs. {item.itemSubtotal.toFixed(2)}</TableCell>
                 <TableCell className="text-right text-red-500">- Rs. {item.itemDiscount.toFixed(2)}</TableCell>
-                <TableCell className="text-right font-semibold">Rs. {item.totalPrice.toFixed(2)}</TableCell>
+                <TableCell className="text-right text-blue-500">+ Rs. {(item.taxAmount || 0).toFixed(2)}</TableCell>
+                <TableCell className="text-right font-semibold">Rs. {(item.totalPrice + (item.taxAmount || 0)).toFixed(2)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -75,6 +74,10 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
                 <TableCell className="text-right text-red-600">- Rs. {(order.discountAmount || 0).toFixed(2)}</TableCell>
               </TableRow>
             )}
+             <TableRow>
+              <TableCell colSpan={5} className="text-right font-semibold text-gray-700">Total Tax</TableCell>
+              <TableCell className="text-right text-blue-600">+ Rs. {(order.totalTaxAmount || 0).toFixed(2)}</TableCell>
+            </TableRow>
             <TableRow className="font-bold text-base bg-gray-100">
               <TableCell colSpan={5} className="text-right text-gray-800">Grand Total</TableCell>
               <TableCell className="text-right">Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>

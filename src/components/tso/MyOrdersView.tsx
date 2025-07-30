@@ -82,14 +82,12 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     
     addReportHeader(doc, 'Invoice');
     
-    // Bill To section
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.text('Bill To:', 14, 40);
     doc.setFont('helvetica', 'normal');
     doc.text(order.sdName || '', 14, 45);
     
-    // Invoice details
     doc.setFont('helvetica', 'bold');
     doc.text('Invoice #:', 140, 40);
     doc.setFont('helvetica', 'normal');
@@ -105,37 +103,34 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     doc.setFont('helvetica', 'normal');
     doc.text(order.tsoName || '', 148, 50);
 
-    // Table
+    doc.setFont('helvetica', 'bold');
+    doc.text('Tax Status:', 140, 55);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.taxStatus.charAt(0).toUpperCase() + order.taxStatus.slice(1), 160, 55);
+
     (doc as any).autoTable({
-      startY: 60,
-      head: [['Item', 'Qty (Box/Piece)', 'Rate', 'Subtotal', 'Discount', 'Total']],
+      startY: 65,
+      head: [['Item', 'Qty (Box/Pc)', 'Subtotal', 'Discount', 'Tax', 'Total']],
       body: order.items.map(item => [
         item.productName,
         `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
-        `Rs. ${item.pricePerBox.toFixed(2)} / ${item.pricePerPiece.toFixed(2)}`,
         `Rs. ${item.itemSubtotal.toFixed(2)}`,
         `- Rs. ${item.itemDiscount.toFixed(2)}`,
-        `Rs. ${item.totalPrice.toFixed(2)}`
+        `+ Rs. ${item.taxAmount.toFixed(2)}`,
+        `Rs. ${(item.totalPrice + item.taxAmount).toFixed(2)}`
       ]),
       headStyles: getHeadStyles(),
       theme: 'grid',
-      columnStyles: {
-        0: { cellWidth: 'auto' },
-        1: { halign: 'center' },
-        2: { halign: 'right' },
-        3: { halign: 'right' },
-        4: { halign: 'right' },
-        5: { halign: 'right' },
-      }
+      columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } }
     });
 
-    // Totals section
     let finalY = (doc as any).lastAutoTable.finalY + 10;
     const rightAlignX = doc.internal.pageSize.getWidth() - 14;
 
     const totals = [
       { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
       { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
+      { label: 'Total Tax', value: `+ Rs. ${(order.totalTaxAmount || 0).toFixed(2)}` },
       { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
       { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
       { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
