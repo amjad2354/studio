@@ -4,7 +4,7 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { VariantProps, cva } from "class-variance-authority"
-import { PanelLeft, GlassWater } from "lucide-react"
+import { PanelLeft } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
@@ -19,6 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { AppLogo } from "../shared/AppLogo"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -211,7 +212,7 @@ const Sidebar = React.forwardRef<
               <SheetTitle>
                 <span className="sr-only">Main Navigation Menu</span>
                 <div className="flex items-center gap-2 text-lg font-semibold text-sidebar-primary">
-                    <GlassWater className="h-6 w-6" /> KM-Company Menu
+                    <AppLogo className="h-7 w-7" /> KM-Company Menu
                 </div>
               </SheetTitle>
             </SheetHeader>
