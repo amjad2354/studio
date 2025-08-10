@@ -5,13 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ShoppingBag, FileSearch, Printer, BadgeDollarSign, CreditCard, Loader2, Download, User, Filter, Landmark, Edit, Trash2 } from 'lucide-react';
-import type { Order, UserProfile, Store } from '@/types';
+import type { Order, UserProfile, Store, Product, SubDistributor } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/shared/OrderBillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { collection, getDocs, orderBy, query, where, deleteDoc, doc } from 'firebase/firestore';
+import { collection, getDocs, orderBy, query, where, deleteDoc, doc, runTransaction, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -47,31 +47,32 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [selectedStore, setSelectedStore] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   
-  useEffect(() => {
-    const fetchOrders = async () => {
-      if (!currentUser) return;
-      setIsLoading(true);
-      try {
-        const ordersQuery = query(collection(db, "orders"), orderBy("date", "desc"));
-        const ordersSnapshot = await getDocs(ordersQuery);
-        const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
-        setOrders(fetchedOrders);
+  const fetchOrders = useCallback(async () => {
+    if (!currentUser) return;
+    setIsLoading(true);
+    try {
+      const ordersQuery = query(collection(db, "orders"), orderBy("date", "desc"));
+      const ordersSnapshot = await getDocs(ordersQuery);
+      const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+      setOrders(fetchedOrders);
 
-        const tsoQuery = query(collection(db, "users"), where("role", "==", "tso"));
-        const tsoSnapshot = await getDocs(tsoQuery);
-        setTso(tsoSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
-        
-        const storesSnapshot = await getDocs(collection(db, "stores"));
-        setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
+      const tsoQuery = query(collection(db, "users"), where("role", "==", "tso"));
+      const tsoSnapshot = await getDocs(tsoQuery);
+      setTso(tsoSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+      
+      const storesSnapshot = await getDocs(collection(db, "stores"));
+      setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
 
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch orders or other data.", variant: "destructive" });
-      }
-      setIsLoading(false);
-    };
-    fetchOrders();
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast({ title: "Error", description: "Could not fetch orders or other data.", variant: "destructive" });
+    }
+    setIsLoading(false);
   }, [toast, currentUser]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
   
   const filteredOrders = orders.filter(order => {
     const orderDate = new Date(order.date);
@@ -104,15 +105,53 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   
   const handleDeleteOrder = async () => {
     if (!orderToDelete) return;
+
     try {
-      await deleteDoc(doc(db, "orders", orderToDelete.id));
-      toast({ title: "Success", description: `Order ${orderToDelete.orderId || orderToDelete.id} deleted.` });
-      setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
-    } catch (error) {
-      toast({ title: "Error", description: "Could not delete order.", variant: "destructive" });
+        await runTransaction(db, async (transaction) => {
+            const orderRef = doc(db, "orders", orderToDelete.id);
+            const orderDoc = await transaction.get(orderRef);
+
+            if (!orderDoc.exists()) {
+                throw new Error("Order does not exist anymore.");
+            }
+            const orderData = orderDoc.data() as Order;
+
+            // 1. Adjust SD's outstanding balance
+            const sdRef = doc(db, "sds", orderData.sdId);
+            const sdDoc = await transaction.get(sdRef);
+            if (!sdDoc.exists()) {
+                throw new Error("Sub Distributor not found for this order.");
+            }
+            const sdData = sdDoc.data() as SubDistributor;
+            const newOutstandingAmount = sdData.outstandingAmount - orderData.outstandingAmountForThisOrder;
+            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
+
+            // 2. Restore product stock
+            for (const item of orderData.items) {
+                const productRef = doc(db, "products", item.productId);
+                const productDoc = await transaction.get(productRef);
+                if (productDoc.exists()) {
+                    const productData = productDoc.data() as Product;
+                    const quantityToRestore = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+                    const newStock = productData.currentStock + quantityToRestore;
+                    transaction.update(productRef, { currentStock: newStock });
+                }
+            }
+            
+            // 3. Delete the order document
+            transaction.delete(orderRef);
+        });
+
+        toast({ title: "Success", description: `Order ${orderToDelete.orderId || orderToDelete.id} deleted. Inventory and SD balance have been updated.` });
+        setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
+        fetchOrders(); // Re-fetch all orders to ensure consistency
+
+    } catch (error: any) {
+        console.error("Error deleting order:", error);
+        toast({ title: "Error", description: `Could not delete order: ${error.message}`, variant: "destructive" });
     } finally {
-      setIsDeleteDialogOpen(false);
-      setOrderToDelete(null);
+        setIsDeleteDialogOpen(false);
+        setOrderToDelete(null);
     }
   };
   
@@ -340,8 +379,8 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will permanently delete the order {orderToDelete?.orderId}. 
-              This is irreversible and will NOT automatically update product stock or SD balances.
+              This action will permanently delete the order {orderToDelete?.orderId}.
+              This is irreversible and will automatically update product stock and SD balances.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
