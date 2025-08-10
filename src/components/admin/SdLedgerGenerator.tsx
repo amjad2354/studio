@@ -94,9 +94,9 @@ export default function SdLedgerGenerator() {
     };
 
     const generateLedger = useCallback(async (sdId: string) => {
-        const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId), orderBy('date'));
-        const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId), orderBy('date'));
-        const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId), orderBy('date'));
+        const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
+        const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId));
+        const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
 
         const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
 
@@ -317,7 +317,3 @@ export default function SdLedgerGenerator() {
         </>
     );
 }
-
-    
-
-    
