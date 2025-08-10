@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet } from 'lucide-react';
 import type { SubDistributor, Area, Order, Payment } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -30,6 +30,7 @@ const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName'> = {
   sdType: "",
   areaId: "",
   tsoId: "",
+  walletBalance: 0,
 };
 
 
@@ -43,7 +44,7 @@ const CreditHistoryPopover = ({ sdId, onOrderClick }: { sdId: string; onOrderCli
         setIsLoading(true);
         try {
             const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
-            const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
+            const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId));
 
             const [ordersSnap, paymentsSnap] = await Promise.all([
                 getDocs(ordersQuery),
@@ -217,6 +218,7 @@ export default function SDManagement() {
           sdType: formData.sdType,
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
+          walletBalance: formData.walletBalance || 0,
         };
 
         const sdDocRef = doc(db, "sds", editingSd.id);
@@ -235,6 +237,7 @@ export default function SDManagement() {
           areaName: selectedArea?.name || "",
           tsoId: currentUser.uid,
           tsoName: currentUser.displayName || "Admin",
+          walletBalance: formData.walletBalance || 0,
         };
         const docRef = await addDoc(collection(db, "sds"), newSdData);
         setSds([...sds, { id: docRef.id, ...newSdData }]);
@@ -261,6 +264,7 @@ export default function SDManagement() {
       sdType: sd.sdType || "",
       areaId: sd.areaId || "",
       tsoId: sd.tsoId,
+      walletBalance: sd.walletBalance || 0,
     });
     setIsDialogOpen(true);
   };
@@ -475,6 +479,7 @@ export default function SDManagement() {
                 <TableHead>Contact Phone</TableHead>
                 <TableHead>SD Type</TableHead>
                 <TableHead>Added By</TableHead>
+                <TableHead className="text-right">Wallet Balance</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -490,6 +495,7 @@ export default function SDManagement() {
                   <TableCell>{sd.contactPhone || '-'}</TableCell>
                   <TableCell>{sd.sdType || '-'}</TableCell>
                   <TableCell>{sd.tsoName || 'N/A'}</TableCell>
+                  <TableCell className="text-right font-semibold text-green-600">Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex flex-col items-end">
                         <span className="font-semibold text-red-600">Rs. {sd.outstandingAmount.toFixed(2)}</span>

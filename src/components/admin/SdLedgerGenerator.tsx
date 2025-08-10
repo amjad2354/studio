@@ -16,7 +16,7 @@ import { Loader2, BookOpen, Search, Download, PlusCircle, CalendarIcon, Building
 import type { SubDistributor, Order, Payment, LedgerEntry, Transaction, Company, Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, orderBy, where, addDoc } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, where, addDoc, doc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { format } from 'date-fns';
 import jsPDF from 'jspdf';
@@ -153,22 +153,41 @@ export default function SdLedgerGenerator() {
         if (!selectedSdForTransaction || !currentUser) return;
         setIsSubmitting(true);
         try {
-            const newEntry: Omit<LedgerEntry, 'id'> = {
-                ...transactionFormData,
-                sdId: selectedSdForTransaction.id,
-                sdName: selectedSdForTransaction.name,
-                date: new Date(transactionFormData.date).toISOString(),
-                recordedById: currentUser.uid,
-                recordedByName: currentUser.displayName || '',
-                claimAdjustment,
-                invoiceValue,
-                balanceAfter: 0, // This would require recalculating the entire ledger
-            };
-            await addDoc(collection(db, 'ledgerEntries'), newEntry);
-            toast({ title: "Success", description: "Ledger entry added successfully." });
+            await runTransaction(db, async (transaction) => {
+                const sdRef = doc(db, "sds", selectedSdForTransaction.id);
+                const sdDoc = await transaction.get(sdRef);
+                if (!sdDoc.exists()) {
+                    throw new Error("Sub-Distributor not found.");
+                }
+
+                const sdData = sdDoc.data() as SubDistributor;
+                const newWalletBalance = (sdData.walletBalance || 0) + invoiceValue;
+                transaction.update(sdRef, { walletBalance: newWalletBalance });
+                
+                const newEntryData: Omit<LedgerEntry, 'id'> = {
+                    ...transactionFormData,
+                    sdId: selectedSdForTransaction.id,
+                    sdName: selectedSdForTransaction.name,
+                    date: new Date(transactionFormData.date).toISOString(),
+                    recordedById: currentUser.uid,
+                    recordedByName: currentUser.displayName || '',
+                    claimAdjustment,
+                    invoiceValue,
+                    balanceAfter: 0, // This would require recalculating the entire ledger
+                };
+
+                const newEntryRef = doc(collection(db, 'ledgerEntries'));
+                transaction.set(newEntryRef, newEntryData);
+            });
+
+            toast({ title: "Success", description: "Ledger entry added and wallet balance updated." });
+
+            // Refresh data locally
+            setSds(sds.map(sd => sd.id === selectedSdForTransaction.id ? { ...sd, walletBalance: (sd.walletBalance || 0) + invoiceValue } : sd));
             if(expandedSd === selectedSdForTransaction.id) {
-                await generateLedger(selectedSdForTransaction.id); // Refresh ledger
+                await generateLedger(selectedSdForTransaction.id);
             }
+
             setIsTransactionDialogOpen(false);
         } catch (error: any) {
             toast({ title: "Error", description: `Failed to add transaction: ${error.message}`, variant: "destructive" });

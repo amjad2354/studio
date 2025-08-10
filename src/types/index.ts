@@ -57,6 +57,7 @@ export interface SubDistributor {
   tsoId: string;
   tsoName?: string;
   outstandingAmount: number;
+  walletBalance?: number;
   contactPerson?: string;
   contactPhone?: string;
   sdType?: string;
