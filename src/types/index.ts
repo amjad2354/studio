@@ -171,6 +171,23 @@ export interface Voucher {
   recordedByName: string;
 }
 
+export interface LedgerEntry {
+  id: string;
+  sdId: string;
+  sdName: string;
+  date: string; // ISO
+  type: 'Payment' | 'Trade Offer' | 'Claim Adjustment' | 'Invoice';
+  amount: number;
+  companyId?: string;
+  companyName?: string;
+  productId?: string;
+  productName?: string;
+  notes: string;
+  recordedById: string;
+  recordedByName: string;
+  balanceAfter: number;
+}
+
 // For Reports
 export interface InventoryReportItem { 
   productId: string;
@@ -191,7 +208,7 @@ export interface SalesReportItem {
 export type Transaction = {
   id: string;
   date: Date;
-  type: 'Order' | 'Payment' | 'Return';
+  type: 'Order' | 'Payment' | 'Return' | 'Trade Offer' | 'Claim Adjustment' | 'Invoice';
   details: string;
   debit: number;
   credit: number;
