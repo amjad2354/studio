@@ -31,7 +31,6 @@ const adminNavItems = [
   { id: 'reports', label: 'Reports', icon: FileText, color: 'blue-gray' },
   { id: 'returns', label: 'Returns', icon: ArrowLeftRight, color: 'purple' },
   { id: 'performance', label: 'Performance', icon: TrendingUp, color: 'green' },
-  { id: 'system-info', label: 'System Info', icon: HelpCircle, color: 'teal' },
 ];
 
 const tsoNavItems = [
