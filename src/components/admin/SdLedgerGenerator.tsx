@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -100,9 +100,9 @@ export default function SdLedgerGenerator() {
 
         const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
 
-        const orderTransactions: Transaction[] = ordersSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as Order).date), type: 'Order', details: `Order #${(d.data() as Order).orderId}`, debit: (d.data() as Order).totalAmount, credit: (d.data() as Order).amountPaid }));
-        const paymentTransactions: Transaction[] = paymentsSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as Payment).date), type: 'Payment', details: `Manual Payment`, debit: 0, credit: (d.data() as Payment).amount }));
-        const entryTransactions: Transaction[] = entriesSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as LedgerEntry).date), type: (d.data() as LedgerEntry).type, details: (d.data() as LedgerEntry).notes || (d.data() as LedgerEntry).type, debit: 0, credit: (d.data() as LedgerEntry).amount }));
+        const orderTransactions: Transaction[] = ordersSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as Order).date), type: 'Order', details: `Order #${(d.data() as Order).orderId}`, debit: (d.data() as Order).totalAmount, credit: (d.data() as Order).amountPaid, balance: 0 }));
+        const paymentTransactions: Transaction[] = paymentsSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as Payment).date), type: 'Payment', details: `Manual Payment`, debit: 0, credit: (d.data() as Payment).amount, balance: 0 }));
+        const entryTransactions: Transaction[] = entriesSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as LedgerEntry).date), type: (d.data() as LedgerEntry).type, details: (d.data() as LedgerEntry).notes || (d.data() as LedgerEntry).type, debit: (d.data() as LedgerEntry).invoiceValue || 0, credit: 0, balance: 0 }));
 
         const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
         setLedgerData(allTransactions);
@@ -122,9 +122,11 @@ export default function SdLedgerGenerator() {
             adjustment = newAmount * (tradeOfferValue / 100);
         } else if (tradeOfferType === 'Fixed') {
             adjustment = tradeOfferValue;
-        } else if (tradeOfferType === 'Per Box' && product) {
+        } else if (tradeOfferType === 'Per Box' && product && product.pricePerBox > 0) {
             const boxes = newAmount / product.pricePerBox;
             adjustment = boxes * tradeOfferValue;
+        } else {
+            adjustment = 0;
         }
 
         setClaimAdjustment(adjustment);
@@ -296,5 +298,7 @@ export default function SdLedgerGenerator() {
         </>
     );
 }
+
+    
 
     
