@@ -95,8 +95,6 @@ export default function SdLedgerGenerator() {
                 adjustment = tradeOfferValue;
                 break;
             case 'Per Box':
-                // This requires knowing the number of boxes, which depends on the final price.
-                // We'll calculate it based on the initial amount for now.
                 const product = products.find(p => p.id === productId);
                 if (product && product.pricePerBox > 0) {
                     const initialBoxes = Math.floor(newAmount / product.pricePerBox);
@@ -107,12 +105,12 @@ export default function SdLedgerGenerator() {
                 adjustment = 0;
         }
 
-        const invoiceValue = newAmount - adjustment;
+        const invoiceValue = newAmount + adjustment;
         setTransactionFormData(prev => ({
             ...prev,
             claimAdjustment: adjustment,
             invoiceValue: invoiceValue,
-            amount: isNaN(invoiceValue) ? 0 : invoiceValue, // amount for ledger is the final invoice value
+            amount: isNaN(invoiceValue) ? 0 : invoiceValue,
         }));
 
         const selectedProduct = products.find(p => p.id === productId);
