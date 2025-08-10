@@ -21,7 +21,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
-const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName'> = { 
+const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance'> = { 
   name: "", 
   location: "", 
   outstandingAmount: 0,
@@ -30,7 +30,6 @@ const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName'> = {
   sdType: "",
   areaId: "",
   tsoId: "",
-  walletBalance: 0,
 };
 
 
@@ -142,7 +141,7 @@ export default function SDManagement() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSd, setEditingSd] = useState<SubDistributor | null>(null);
   const { toast } = useToast();
-  const [formData, setFormData] = useState(initialFormData);
+  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName'>>(initialFormData);
   const { currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -223,7 +222,7 @@ export default function SDManagement() {
 
         const sdDocRef = doc(db, "sds", editingSd.id);
         await updateDoc(sdDocRef, sdUpdateData);
-        setSds(sds.map(s => s.id === editingSd.id ? { ...s, ...sdUpdateData } : s));
+        setSds(sds.map(s => s.id === editingSd.id ? { ...s, ...sdUpdateData } as SubDistributor : s));
         toast({ title: "Success", description: "Sub Distributor updated successfully." });
       } else {
         const newSdData: Omit<SubDistributor, 'id'> = {
@@ -539,3 +538,4 @@ export default function SDManagement() {
     </>
   );
 }
+
