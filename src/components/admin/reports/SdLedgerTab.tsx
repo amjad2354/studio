@@ -58,8 +58,9 @@ export default function SdLedgerTab() {
 
       const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
       const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId));
+      const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
 
-      const [ordersSnap, paymentsSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery)]);
+      const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesSnap)]);
 
       const orderTransactions: Omit<Transaction, 'balance'>[] = ordersSnap.docs.map(d => {
         const order = { id: d.id, ...d.data() } as Order;
@@ -82,6 +83,19 @@ export default function SdLedgerTab() {
         };
       });
       
+      const entryTransactions: Omit<Transaction, 'balance'>[] = entriesSnap.docs.map(d => {
+        const entry = d.data() as any;
+        return {
+            id: d.id,
+            date: new Date(entry.date),
+            type: entry.type || 'Ledger Entry',
+            details: entry.notes || entry.type || 'Ledger Entry',
+            debit: entry.invoiceValue > 0 ? entry.invoiceValue : 0,
+            credit: entry.invoiceValue < 0 ? Math.abs(entry.invoiceValue) : 0,
+            balance: 0
+        };
+      });
+
       const returnTransactions: Omit<Transaction, 'balance'>[] = orderTransactions
         .filter(ot => (ot as any).returns > 0)
         .map(ot => ({
@@ -90,7 +104,7 @@ export default function SdLedgerTab() {
             debit: 0, credit: (ot as any).returns
         }));
 
-      const allTransactions = [...orderTransactions, ...paymentTransactions, ...returnTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
+      const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions, ...returnTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
       
       let runningBalance = selectedSd.outstandingAmount;
       const reversedFinalTransactions = allTransactions.slice().reverse();
