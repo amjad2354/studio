@@ -177,7 +177,12 @@ export interface LedgerEntry {
   sdName: string;
   date: string; // ISO
   type: 'Payment' | 'Trade Offer' | 'Claim Adjustment' | 'Invoice';
-  amount: number;
+  amount: number; // Final calculated amount for the entry
+  newAmount: number;
+  tradeOfferType: 'None' | 'Percentage' | 'Fixed' | 'Per Box';
+  tradeOfferValue: number;
+  claimAdjustment: number;
+  invoiceValue: number;
   companyId?: string;
   companyName?: string;
   productId?: string;

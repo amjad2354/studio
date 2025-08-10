@@ -27,6 +27,11 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     date: new Date().toISOString(),
     type: 'Payment',
     amount: 0,
+    newAmount: 0,
+    tradeOfferType: 'None',
+    tradeOfferValue: 0,
+    claimAdjustment: 0,
+    invoiceValue: 0,
     companyId: '',
     companyName: '',
     productId: '',
@@ -53,6 +58,10 @@ export default function SdLedgerGenerator() {
     const [selectedSdForTransaction, setSelectedSdForTransaction] = useState<SubDistributor | null>(null);
     const [transactionFormData, setTransactionFormData] = useState(initialTransactionData);
     
+    // Calculated values for the form
+    const [calculatedBoxesWithOffer, setCalculatedBoxesWithOffer] = useState(0);
+    const [calculatedBoxesWithoutOffer, setCalculatedBoxesWithoutOffer] = useState(0);
+
     const fetchData = useCallback(async () => {
         setIsLoading(true);
         try {
@@ -73,6 +82,50 @@ export default function SdLedgerGenerator() {
     useEffect(() => {
         fetchData();
     }, [fetchData]);
+
+    useEffect(() => {
+        const { newAmount, tradeOfferType, tradeOfferValue, productId } = transactionFormData;
+        
+        let adjustment = 0;
+        switch(tradeOfferType) {
+            case 'Percentage':
+                adjustment = (newAmount * tradeOfferValue) / 100;
+                break;
+            case 'Fixed':
+                adjustment = tradeOfferValue;
+                break;
+            case 'Per Box':
+                // This requires knowing the number of boxes, which depends on the final price.
+                // We'll calculate it based on the initial amount for now.
+                const product = products.find(p => p.id === productId);
+                if (product && product.pricePerBox > 0) {
+                    const initialBoxes = Math.floor(newAmount / product.pricePerBox);
+                    adjustment = initialBoxes * tradeOfferValue;
+                }
+                break;
+            default:
+                adjustment = 0;
+        }
+
+        const invoiceValue = newAmount - adjustment;
+        setTransactionFormData(prev => ({
+            ...prev,
+            claimAdjustment: adjustment,
+            invoiceValue: invoiceValue,
+            amount: isNaN(invoiceValue) ? 0 : invoiceValue, // amount for ledger is the final invoice value
+        }));
+
+        const selectedProduct = products.find(p => p.id === productId);
+        if (selectedProduct && selectedProduct.pricePerBox > 0) {
+            setCalculatedBoxesWithOffer(Math.floor(invoiceValue / selectedProduct.pricePerBox));
+            setCalculatedBoxesWithoutOffer(Math.floor(newAmount / selectedProduct.pricePerBox));
+        } else {
+            setCalculatedBoxesWithOffer(0);
+            setCalculatedBoxesWithoutOffer(0);
+        }
+
+    }, [transactionFormData.newAmount, transactionFormData.tradeOfferType, transactionFormData.tradeOfferValue, transactionFormData.productId, products]);
+
 
     const handleToggleSd = async (sdId: string) => {
         if (expandedSd === sdId) {
@@ -107,7 +160,9 @@ export default function SdLedgerGenerator() {
         const entryTransactions: Omit<Transaction, 'balance'>[] = entriesSnap.docs.map(d => {
             const entry = d.data() as LedgerEntry;
             const isCredit = entry.type === 'Payment' || entry.type === 'Claim Adjustment';
-            return { id: d.id, date: new Date(entry.date), type: entry.type, details: entry.notes || entry.type, debit: isCredit ? 0 : entry.amount, credit: isCredit ? entry.amount : 0 };
+            const debitAmount = isCredit ? 0 : (entry.invoiceValue > 0 ? entry.invoiceValue : entry.amount);
+            const creditAmount = isCredit ? entry.amount : 0;
+            return { id: d.id, date: new Date(entry.date), type: entry.type, details: entry.notes || entry.type, debit: debitAmount, credit: creditAmount };
         });
 
         const allTransactions = [...orderTransactions, ...paymentTransactions, ...returnTransactions, ...entryTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -131,8 +186,8 @@ export default function SdLedgerGenerator() {
     };
 
     const handleTransactionSubmit = async () => {
-        if (!selectedSdForTransaction || !currentUser || transactionFormData.amount <= 0) {
-            toast({title: "Validation Error", description: "Please ensure all fields are correctly filled.", variant: "destructive"});
+        if (!selectedSdForTransaction || !currentUser || transactionFormData.newAmount <= 0) {
+            toast({title: "Validation Error", description: "Please ensure a new amount is entered.", variant: "destructive"});
             return;
         }
         setIsSubmitting(true);
@@ -144,19 +199,16 @@ export default function SdLedgerGenerator() {
 
                 const sdData = sdDoc.data() as SubDistributor;
                 const isCredit = transactionFormData.type === 'Payment' || transactionFormData.type === 'Claim Adjustment';
-                const newOutstanding = sdData.outstandingAmount + (isCredit ? -transactionFormData.amount : transactionFormData.amount);
+                const amountChange = isCredit ? -transactionFormData.amount : transactionFormData.invoiceValue;
+                const newOutstanding = sdData.outstandingAmount + amountChange;
 
                 const newEntry: Omit<LedgerEntry, 'id'> = {
+                    ...transactionFormData,
                     sdId: selectedSdForTransaction.id,
                     sdName: selectedSdForTransaction.name,
                     date: new Date(transactionFormData.date).toISOString(),
-                    type: transactionFormData.type,
-                    amount: transactionFormData.amount,
-                    companyId: transactionFormData.companyId,
                     companyName: companies.find(c => c.id === transactionFormData.companyId)?.name || '',
-                    productId: transactionFormData.productId,
                     productName: products.find(p => p.id === transactionFormData.productId)?.name || '',
-                    notes: transactionFormData.notes,
                     recordedById: currentUser.uid,
                     recordedByName: currentUser.displayName || '',
                     balanceAfter: newOutstanding,
@@ -255,17 +307,40 @@ export default function SdLedgerGenerator() {
             </Card>
 
             <Dialog open={isTransactionDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-lg">
                     <DialogHeader><DialogTitle>New Transaction for {selectedSdForTransaction?.name}</DialogTitle></DialogHeader>
-                    <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto pr-2">
+                    <div className="space-y-4 py-2 max-h-[70vh] overflow-y-auto pr-2">
                         <div>
                             <Label htmlFor="date">Date</Label>
                             <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{transactionFormData.date ? format(new Date(transactionFormData.date), "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={new Date(transactionFormData.date)} onSelect={(d) => setTransactionFormData(p => ({...p, date: d?.toISOString() || ''}))} /></PopoverContent></Popover>
                         </div>
                         <div><Label>Transaction Type</Label><Select value={transactionFormData.type} onValueChange={(v) => setTransactionFormData(p => ({...p, type: v as any}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Payment"><ArrowDownCircle className="mr-2 h-4 w-4 inline-block text-green-500"/>Payment</SelectItem><SelectItem value="Trade Offer"><ArrowUpCircle className="mr-2 h-4 w-4 inline-block text-red-500"/>Trade Offer</SelectItem><SelectItem value="Claim Adjustment"><ArrowDownCircle className="mr-2 h-4 w-4 inline-block text-green-500"/>Claim Adjustment</SelectItem><SelectItem value="Invoice"><ArrowUpCircle className="mr-2 h-4 w-4 inline-block text-red-500"/>Invoice</SelectItem></SelectContent></Select></div>
-                        <div><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" value={transactionFormData.amount} onChange={(e) => setTransactionFormData(p => ({...p, amount: parseFloat(e.target.value) || 0}))}/></div>
+                        
+                        <div><Label htmlFor="newAmount">New Amount (Rs.)</Label><Input id="newAmount" type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0}))}/></div>
+                        
+                        <div className="p-3 border rounded-lg space-y-2">
+                            <Label>Trade Offer</Label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="None">None</SelectItem><SelectItem value="Percentage">Percentage (%)</SelectItem><SelectItem value="Fixed">Fixed (Rs.)</SelectItem><SelectItem value="Per Box">Per Box (Rs.)</SelectItem></SelectContent></Select>
+                                <Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} disabled={transactionFormData.tradeOfferType === 'None'}/>
+                            </div>
+                        </div>
+
+                        <div className="p-3 border rounded-lg space-y-2 bg-muted/50">
+                            <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Claim Adjustment</span><span className="font-semibold text-green-600">Rs. {transactionFormData.claimAdjustment.toFixed(2)}</span></div>
+                            <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Final Invoice Value</span><span className="font-bold text-lg">Rs. {transactionFormData.invoiceValue.toFixed(2)}</span></div>
+                        </div>
+
                         <div><Label>Company</Label><Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Select company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
                         <div><Label>Product</Label><Select value={transactionFormData.productId} onValueChange={(v) => setTransactionFormData(p => ({...p, productId: v}))} disabled={!transactionFormData.companyId}><SelectTrigger><Package className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Select product..."/></SelectTrigger><SelectContent>{filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div>
+
+                        {transactionFormData.productId && (
+                             <div className="p-3 border rounded-lg space-y-2 bg-muted/50">
+                                <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Boxes w/o Offer</span><span className="font-semibold">{calculatedBoxesWithoutOffer}</span></div>
+                                <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Boxes w/ Offer</span><span className="font-bold text-lg text-primary">{calculatedBoxesWithOffer}</span></div>
+                            </div>
+                        )}
+
                         <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div>
                     </div>
                     <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleTransactionSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Add Transaction"}</Button></DialogFooter>
