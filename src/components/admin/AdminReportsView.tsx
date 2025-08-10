@@ -4,11 +4,12 @@ import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info } from 'lucide-react';
+import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info, BookOpen } from 'lucide-react';
 import InventoryReportTab from './reports/InventoryReportTab';
 import OrderReportTab from './reports/OrderReportTab';
 import PaymentReportTab from './reports/PaymentReportTab';
 import BillingReportTab from './reports/BillingReportTab';
+import SdLedgerTab from './reports/SdLedgerTab';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Store } from '@/types';
@@ -76,7 +77,7 @@ export default function AdminReportsView() {
           </div>
         ) : (
           <Tabs defaultValue="inventory" className="w-full">
-            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-4 mb-6">
+            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-5 mb-6">
               <TabsTrigger value="inventory" className="flex items-center gap-2">
                 <PackageSearch className="h-4 w-4" /> Inventory
               </TabsTrigger>
@@ -88,6 +89,9 @@ export default function AdminReportsView() {
               </TabsTrigger>
               <TabsTrigger value="billing" className="flex items-center gap-2">
                 <BarChart className="h-4 w-4" /> Billing
+              </TabsTrigger>
+              <TabsTrigger value="sd-ledger" className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4" /> SD Ledger
               </TabsTrigger>
             </TabsList>
             <TabsContent value="inventory">
@@ -101,6 +105,9 @@ export default function AdminReportsView() {
             </TabsContent>
             <TabsContent value="billing">
               <BillingReportTab storeId={selectedStoreId} dateRange={dateRange} />
+            </TabsContent>
+            <TabsContent value="sd-ledger">
+              <SdLedgerTab />
             </TabsContent>
           </Tabs>
         )}

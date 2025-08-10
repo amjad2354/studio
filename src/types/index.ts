@@ -151,8 +151,8 @@ export interface DeliveryMan {
 
 export interface Payment {
   id: string;
-  sdId: string;
-  sdName: string;
+  shopId: string;
+  shopName: string;
   amount: number;
   paymentMethod: 'Online' | 'Cash' | 'Cheque';
   date: string; // ISO String
@@ -186,3 +186,15 @@ export interface SalesReportItem {
   totalQuantitySold: number;
   totalRevenue: number;
 }
+
+// Transaction type for ledger
+export type Transaction = {
+  id: string;
+  date: Date;
+  type: 'Order' | 'Payment' | 'Return';
+  details: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  orderObject?: Order;
+};
