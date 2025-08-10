@@ -176,12 +176,20 @@ export interface LedgerEntry {
   sdId: string;
   sdName: string;
   date: string; // ISO
-  type: 'Amount Received';
-  amount: number;
+  type: 'Payment' | 'Trade Offer' | 'Claim Adjustment' | 'Invoice' | 'Amount Received';
+  amount: number; // General amount for simple entries
+  newAmount?: number; // Base amount for invoice calculation
+  tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Box';
+  tradeOfferValue?: number;
+  claimAdjustment?: number;
+  invoiceValue?: number;
+  companyId?: string;
+  productId?: string;
+  productPrice?: number; // Price per box at time of transaction
   notes: string;
   recordedById: string;
   recordedByName: string;
-  balanceAfter: number;
+  balanceAfter: number; // For running balance calculation
 }
 
 // For Reports
@@ -204,10 +212,12 @@ export interface SalesReportItem {
 export type Transaction = {
   id: string;
   date: Date;
-  type: 'Order' | 'Payment' | 'Return' | 'Amount Received';
+  type: 'Order' | 'Payment' | 'Return' | 'Amount Received' | 'Invoice' | 'Trade Offer' | 'Claim Adjustment';
   details: string;
   debit: number;
   credit: number;
   balance: number;
   orderObject?: Order;
 };
+
+    
