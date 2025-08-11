@@ -2,16 +2,17 @@
 "use client";
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ShoppingCart, Package, Loader2, FileText, PlusCircle, TrendingUp, Archive, BarChart, Inbox, BookCopy, Calendar } from 'lucide-react';
+import { ShoppingCart, Package, Loader2, FileText, PlusCircle, TrendingUp, Inbox, Activity } from 'lucide-react';
 import { collection, query, where, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import type { Order, Product, UserProfile } from '@/types';
+import type { Order, Product } from '@/types';
 import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ColoredIcon } from '../shared/ColoredIcon';
 
 interface PerformanceData {
     bookerId: string;
@@ -26,39 +27,27 @@ interface PerformanceData {
 }
 
 
-const StatCard = ({ title, value, icon: Icon, description, onClick, cta }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; cta?: string; }) => (
-  <Card className="shadow-md hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
-    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <CardTitle className="text-sm font-medium">{title}</CardTitle>
-      <Icon className="h-5 w-5 text-muted-foreground" />
-    </CardHeader>
-    <CardContent className="flex-grow">
-      <div className="text-2xl font-bold">{value}</div>
-      {description && <p className="text-xs text-muted-foreground">{description}</p>}
-    </CardContent>
-    {cta && (
-        <CardContent className="pt-0">
-            <p className="text-sm font-semibold text-primary">{cta} &rarr;</p>
-        </CardContent>
-    )}
-  </Card>
+const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => (
+    <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
+      <CardContent className="flex items-center gap-4 p-6">
+        <ColoredIcon icon={icon} color={color} />
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          {value !== undefined ? (
+            <p className="text-2xl font-bold">{value}</p>
+          ) : (
+            <div className="h-7" />
+          )}
+          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        </div>
+      </CardContent>
+    </Card>
 );
 
-const MiniStat = ({ title, value, icon: Icon }: { title: string, value: string | number, icon: React.ElementType}) => (
-  <div className="flex items-center gap-4 rounded-lg bg-background p-3">
-    <Icon className="h-8 w-8 text-primary" />
-    <div>
-      <p className="text-sm text-muted-foreground">{title}</p>
-      <p className="text-xl font-bold">{value}</p>
-    </div>
-  </div>
-);
-
-
-export default function OrderBookerOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
+export default function TSOOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const [stats, setStats] = useState({ ordersToday: 0, shopsCreated: 0 });
+  const [stats, setStats] = useState({ ordersToday: 0, sdsCreated: 0 });
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,19 +60,23 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
     setIsLoading(true);
 
     try {
-        const ordersQuery = query(collection(db, "orders"), where("orderBookerId", "==", currentUser.uid));
-        const shopsCreatedQuery = query(collection(db, "shops"), where("orderBookerId", "==", currentUser.uid));
+        const ordersQuery = query(collection(db, "orders"), where("tsoId", "==", currentUser.uid));
+        const sdsCreatedQuery = query(collection(db, "sds"), where("tsoId", "==", currentUser.uid));
         
-        const [ordersSnap, shopsCountSnap, productsSnap] = await Promise.all([
+        const productsQuery = (currentUser.assignedStoreId)
+            ? query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId))
+            : null;
+
+        const [ordersSnap, sdsCountSnap, productsSnap] = await Promise.all([
             getDocs(ordersQuery),
-            getCountFromServer(shopsCreatedQuery),
-            getDocs(query(collection(db, "products"), where("assignedStoreId", "==", currentUser.assignedStoreId)))
+            getCountFromServer(sdsCreatedQuery),
+            productsQuery ? getDocs(productsQuery) : Promise.resolve(null)
         ]);
         
         const fetchedOrders = ordersSnap.docs.map(doc => ({id: doc.id, ...doc.data()} as Order));
         fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         setAllOrders(fetchedOrders);
-        setAllProducts(productsSnap.docs.map(p => ({id: p.id, ...p.data()} as Product)));
+        setAllProducts(productsSnap ? productsSnap.docs.map(p => ({id: p.id, ...p.data()} as Product)) : []);
 
         const todayStart = startOfDay(new Date());
         const todayEnd = endOfDay(new Date());
@@ -94,7 +87,7 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
         
         setStats({
             ordersToday: ordersToday.length,
-            shopsCreated: shopsCountSnap.data().count,
+            sdsCreated: sdsCountSnap.data().count,
         });
 
     } catch (error) {
@@ -171,17 +164,18 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
 
   return (
     <div className="space-y-6">
-        <Card className="shadow-xl bg-gradient-to-r from-primary/10 to-background">
-            <CardHeader>
-                <CardTitle className="text-3xl font-headline">Welcome, {currentUser?.displayName}!</CardTitle>
-                <CardDescription>Here's a quick look at your activity for today, {format(new Date(), 'PPP')}.</CardDescription>
-            </CardHeader>
-        </Card>
+        <div className="flex items-center gap-3">
+            <ColoredIcon icon={Activity} color="purple" size="lg" />
+            <div>
+                <h1 className="text-2xl font-bold">Welcome, {currentUser?.displayName}!</h1>
+                <p className="text-muted-foreground">Here's a quick look at your activity for today, {format(new Date(), 'PPP')}.</p>
+            </div>
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <StatCard title="Create an Order" value={<PlusCircle className="h-8 w-8 text-accent"/>} icon={PlusCircle} description="Start a new order for a shop." onClick={() => setActiveView('new-order')} cta="Create Order"/>
-            <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} description="Total orders you've created today." onClick={() => setActiveView('my-orders')} cta="View My Orders"/>
-            <StatCard title="My Shops" value={stats.shopsCreated} icon={Package} description="Total shops you have added." onClick={() => setActiveView('my-shops')} cta="View My Shops"/>
+            <StatCard title="Create New Order" value="" icon={PlusCircle} description="Start a new order for a SD" color="green" onClick={() => setActiveView('new-order')} />
+            <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} color="blue" description="Total orders you've created today" onClick={() => setActiveView('my-orders')} />
+            <StatCard title="My Sub-Distributors" value={stats.sdsCreated} icon={Package} color="orange" description="Total SDs you have added" onClick={() => setActiveView('my-sds')} />
         </div>
         
          <Card>
@@ -283,9 +277,9 @@ export default function OrderBookerOverview({ setActiveView }: { setActiveView: 
                 {allOrders.length > 0 ? (
                     <ul className="space-y-2">
                         {allOrders.slice(0, 5).map(order => (
-                            <li key={order.id} className="flex justify-between items-center p-2 rounded-md hover:bg-muted">
+                            <li key={order.id} className="flex justify-between items-center p-3 rounded-lg hover:bg-muted">
                                 <div>
-                                    <p className="font-semibold">{order.shopName}</p>
+                                    <p className="font-semibold">{order.sdName}</p>
                                     <p className="text-sm text-muted-foreground">Order ID: {order.orderId}</p>
                                 </div>
                                 <div className="text-right">
