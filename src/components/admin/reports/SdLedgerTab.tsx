@@ -301,64 +301,62 @@ export default function SdLedgerTab() {
                   <CardHeader className="bg-muted/50">
                     <CardTitle>{format(startOfDay(new Date(date)), 'eeee, dd MMMM yyyy')}</CardTitle>
                   </CardHeader>
-                  <CardContent className="pt-4 space-y-4">
-                    {ledgerEntries.length > 0 && (
-                      <div>
-                        <h4 className="font-semibold mb-2 text-primary">Invoices & Adjustments</h4>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Company</TableHead>
-                              <TableHead>Product</TableHead>
-                              <TableHead className="text-right">New Amount</TableHead>
-                              <TableHead>Trade Offer</TableHead>
-                              <TableHead className="text-right">Claim Adj.</TableHead>
-                              <TableHead className="text-right">Invoice Value</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {ledgerEntries.map(e => (
-                              <TableRow key={e.id}>
-                                <TableCell>{e.companyName}</TableCell>
-                                <TableCell>{e.productName}</TableCell>
-                                <TableCell className="text-right">Rs. {(e.newAmount || 0).toFixed(2)}</TableCell>
-                                <TableCell>{e.tradeOfferValue} ({e.tradeOfferType})</TableCell>
-                                <TableCell className="text-right">Rs. {(e.claimAdjustment || 0).toFixed(2)}</TableCell>
-                                <TableCell className="text-right font-semibold">Rs. {(e.invoiceValue || 0).toFixed(2)}</TableCell>
+                  <CardContent className="pt-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className={cn(!ledgerEntries.length && "lg:col-span-2")}>
+                      {orders.length > 0 && (
+                        <div>
+                          <h4 className="font-semibold mb-2 text-primary">Sales Orders</h4>
+                          <Table>
+                             <TableHeader>
+                              <TableRow>
+                                <TableHead>Order #</TableHead>
+                                <TableHead className="text-right">Order Value</TableHead>
+                                <TableHead className="text-right">Product Load</TableHead>
                               </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    )}
-                    {orders.length > 0 && (
-                      <div>
-                        <h4 className="font-semibold mb-2 text-primary">Sales Orders</h4>
-                        <Table>
-                           <TableHeader>
-                            <TableRow>
-                              <TableHead>Order #</TableHead>
-                              <TableHead className="text-right">Order Value</TableHead>
-                              <TableHead className="text-right">Product Load</TableHead>
-                              <TableHead className="text-right">Status</TableHead>
-                              <TableHead className="text-right">Wallet Balance</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {orders.map(o => (
-                               <TableRow key={o.id}>
-                                <TableCell>
-                                    <Button variant="link" className="p-0 h-auto" onClick={() => handleViewBill(o)}>{o.orderId}</Button>
-                                </TableCell>
-                                <TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell>
-                                <TableCell className="text-right">{getProductLoad(o)}</TableCell>
-                                <TableCell className="text-right capitalize">{o.paymentType.replace('_', ' ')}</TableCell>
-                                <TableCell className="text-right text-green-600 font-semibold">Rs. {(sds.find(s=>s.id === selectedSdId)?.walletBalance || 0).toFixed(2)}</TableCell>
-                               </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                            </TableHeader>
+                            <TableBody>
+                              {orders.map(o => (
+                                 <TableRow key={o.id}>
+                                  <TableCell>
+                                      <Button variant="link" className="p-0 h-auto" onClick={() => handleViewBill(o)}>{o.orderId}</Button>
+                                  </TableCell>
+                                  <TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell>
+                                  <TableCell className="text-right">{getProductLoad(o)}</TableCell>
+                                 </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+                    </div>
+                     <div className={cn(!orders.length && "lg:col-span-2")}>
+                        {ledgerEntries.length > 0 && (
+                          <div>
+                            <h4 className="font-semibold mb-2 text-primary">Invoices & Adjustments</h4>
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>Company</TableHead>
+                                  <TableHead>Product</TableHead>
+                                  <TableHead className="text-right">Invoice Value</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {ledgerEntries.map(e => (
+                                  <TableRow key={e.id}>
+                                    <TableCell>{e.companyName}</TableCell>
+                                    <TableCell>{e.productName}</TableCell>
+                                    <TableCell className="text-right font-semibold">Rs. {(e.invoiceValue || 0).toFixed(2)}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                    </div>
+
+                    {(orders.length === 0 && ledgerEntries.length === 0) && (
+                        <p className="text-muted-foreground text-center col-span-2">No transactions recorded for this day.</p>
                     )}
                   </CardContent>
                 </Card>
