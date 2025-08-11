@@ -1,65 +1,49 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if a user has a specific role
-    function isRole(role) {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+  
+    // Helper function to check if the user is an admin
+    function isAdmin() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Admins have full access to all data for management purposes
+    // Helper function to check if the user is a TSO
+    function isTso() {
+        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
+    }
+
+    // Admins have full access to everything
     match /{document=**} {
-      allow read, write: if isRole('admin');
+      allow read, write: if isAdmin();
     }
 
-    // User Profile Rules
-    match /users/{userId} {
-      // Users can read their own profile
-      allow read: if request.auth.uid == userId;
-      // Admins can write to any user profile (covered by admin rule above)
-      // TSOs cannot write to profiles
-    }
-
-    // Pending Signups: Only unauthenticated users can create, only admins can delete
-    match /pendingSignups/{signupId} {
-      allow create: if request.auth == null;
-      allow read, delete: if isRole('admin');
-    }
-
-    // TSO-Specific Rules (in addition to Admin access)
-    // TSOs need to read a lot of data to create orders
-    match /companies/{companyId} {
-      allow read: if isRole('tso');
+    // Rules for TSOs
+    
+    // TSOs can read products, areas, companies, and their own user data
+    match /products/{productId} {
+      allow read: if isTso();
     }
     match /areas/{areaId} {
-      allow read: if isRole('tso');
+      allow read: if isTso();
     }
-    match /products/{productId} {
-      allow read: if isRole('tso');
-      // TSOs can update only the stock during an order
-      allow update: if isRole('tso') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']);
+    match /companies/{companyId} {
+      allow read: if isTso();
+    }
+     match /users/{userId} {
+      allow read: if isTso() && request.auth.uid == userId;
     }
 
-    // SDs can be read by any TSO, but created/updated with specific rules
-    match /sds/{sdId} {
-      allow read: if isRole('tso');
-      allow create: if isRole('tso') && request.resource.data.tsoId == request.auth.uid;
-      // TSOs can only update an SD's outstanding amount (during an order) or their own created SDs.
-      allow update: if isRole('tso') && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outstandingAmount']) || resource.data.tsoId == request.auth.uid) ;
-    }
-    
-    // Orders can be created by TSOs, and they can read their own orders.
+    // TSOs can create new orders
     match /orders/{orderId} {
-      allow create: if isRole('tso') && request.resource.data.tsoId == request.auth.uid;
-      allow read: if isRole('tso') && resource.data.tsoId == request.auth.uid;
+      allow create: if isTso();
+      allow read, update: if isTso() && resource.data.tsoId == request.auth.uid;
     }
-    
-    // TSOs cannot directly access these unless through specific logic covered above
-    match /deliveryMen/{dId} { allow read, write: if false; }
-    match /deliveryManAssignments/{aId} { allow read, write: if false; }
-    match /stores/{sId} { allow read, write: if false; }
-    match /manualPayments/{pId} { allow read, write: if false; }
-    match /vouchers/{vId} { allow read, write: if false; }
+
+    // TSOs can read and UPDATE sds (for wallet and outstanding balance)
+    match /sds/{sdId} {
+      allow read, update, create: if isTso();
+    }
   }
 }
