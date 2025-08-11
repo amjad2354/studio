@@ -51,6 +51,7 @@ export default function SdLedgerGenerator() {
     const [searchTerm, setSearchTerm] = useState('');
     const [expandedSd, setExpandedSd] = useState<string | null>(null);
     const [ledgerData, setLedgerData] = useState<Transaction[]>([]);
+    const [initialBalance, setInitialBalance] = useState(0);
 
     const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
     const [selectedSdForTransaction, setSelectedSdForTransaction] = useState<SubDistributor | null>(null);
@@ -83,6 +84,46 @@ export default function SdLedgerGenerator() {
         fetchData();
     }, [fetchData]);
 
+    const generateLedger = useCallback(async (sdId: string) => {
+        const sd = sds.find(s => s.id === sdId);
+        if (!sd) return;
+
+        const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
+        const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId));
+        const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
+
+        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
+
+        const orderTransactions: Omit<Transaction, 'balance'>[] = ordersSnap.docs.map(d => {
+            const order = { id: d.id, ...d.data() } as Order;
+            return { id: d.id, date: new Date(order.date), type: 'Order', details: `Order #${order.orderId}`, debit: order.totalAmount, credit: order.amountPaid, orderObject: order };
+        });
+
+        const paymentTransactions: Omit<Transaction, 'balance'>[] = paymentsSnap.docs.map(d => {
+            const payment = d.data() as Payment;
+            return { id: d.id, date: new Date(payment.date), type: 'Payment', details: `Manual Payment`, debit: 0, credit: payment.amount };
+        });
+
+        const entryTransactions: Omit<Transaction, 'balance'>[] = entriesSnap.docs.map(d => {
+            const entry = d.data() as LedgerEntry;
+            return { id: d.id, date: new Date(entry.date), type: entry.type, details: entry.notes || entry.type, debit: entry.invoiceValue || 0, credit: 0 };
+        });
+
+        const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
+
+        let runningBalance = sd.outstandingAmount;
+        const reversedFinalTransactions = allTransactions.slice().reverse();
+        const transactionsWithBalance = reversedFinalTransactions.map(t => {
+            const balanceBefore = runningBalance;
+            runningBalance = runningBalance - t.debit + t.credit;
+            return { ...t, balance: balanceBefore };
+        }).reverse();
+
+        setInitialBalance(runningBalance);
+        setLedgerData(transactionsWithBalance as Transaction[]);
+    }, [sds]);
+
+
     const handleToggleSd = async (sdId: string) => {
         if (expandedSd === sdId) {
             setExpandedSd(null);
@@ -92,21 +133,6 @@ export default function SdLedgerGenerator() {
             await generateLedger(sdId);
         }
     };
-
-    const generateLedger = useCallback(async (sdId: string) => {
-        const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
-        const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId));
-        const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
-
-        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
-
-        const orderTransactions: Transaction[] = ordersSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as Order).date), type: 'Order', details: `Order #${(d.data() as Order).orderId}`, debit: (d.data() as Order).totalAmount, credit: (d.data() as Order).amountPaid, balance: 0 }));
-        const paymentTransactions: Transaction[] = paymentsSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as Payment).date), type: 'Payment', details: `Manual Payment`, debit: 0, credit: (d.data() as Payment).amount, balance: 0 }));
-        const entryTransactions: Transaction[] = entriesSnap.docs.map(d => ({ id: d.id, date: new Date((d.data() as LedgerEntry).date), type: (d.data() as LedgerEntry).type, details: (d.data() as LedgerEntry).notes || (d.data() as LedgerEntry).type, debit: (d.data() as LedgerEntry).invoiceValue || 0, credit: 0, balance: 0 }));
-
-        const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
-        setLedgerData(allTransactions);
-    }, []);
 
     const filteredProducts = useMemo(() => {
         if (!transactionFormData.companyId) return [];
@@ -196,7 +222,39 @@ export default function SdLedgerGenerator() {
     };
 
     const handleDownloadPdf = (sdId: string) => {
-        // Implement PDF download logic
+        const sd = sds.find(s => s.id === sdId);
+        if (!sd || ledgerData.length === 0) {
+            toast({ title: 'No Data', description: 'Cannot generate PDF without ledger data.', variant: 'default' });
+            return;
+        };
+
+        const doc = new jsPDF();
+        addReportHeader(doc, `Ledger for ${sd.name}`);
+
+        doc.setFontSize(10);
+        doc.text(`Initial Balance: Rs. ${initialBalance.toFixed(2)}`, 14, 40);
+
+        (doc as any).autoTable({
+            head: [['Date', 'Details', 'Debit (Rs.)', 'Credit (Rs.)', 'Balance (Rs.)']],
+            body: ledgerData.map(t => [
+                t.date.toLocaleDateString(),
+                t.details,
+                t.debit > 0 ? t.debit.toFixed(2) : '-',
+                t.credit > 0 ? t.credit.toFixed(2) : '-',
+                t.balance.toFixed(2)
+            ]),
+            startY: 45,
+            headStyles: getHeadStyles(),
+            theme: 'striped',
+            columnStyles: {
+                2: { halign: 'right' },
+                3: { halign: 'right' },
+                4: { halign: 'right' }
+            }
+        });
+
+        addReportFooter(doc);
+        doc.save(`ledger_${sd.name}_${new Date().toISOString().split('T')[0]}.pdf`);
     };
     
     const filteredSds = sds.filter(sd => sd.name.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -231,14 +289,25 @@ export default function SdLedgerGenerator() {
                                             <Button size="sm" variant="outline" onClick={() => handleDownloadPdf(sd.id)} disabled={ledgerData.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                                         </div>
                                         <Table>
-                                            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Debit</TableHead><TableHead className="text-right">Credit</TableHead></TableRow></TableHeader>
+                                            <TableHeader><TableRow>
+                                                <TableHead>Date</TableHead>
+                                                <TableHead>Details</TableHead>
+                                                <TableHead className="text-right">Debit</TableHead>
+                                                <TableHead className="text-right">Credit</TableHead>
+                                                <TableHead className="text-right">Balance</TableHead>
+                                            </TableRow></TableHeader>
                                             <TableBody>
+                                                <TableRow className="bg-muted/50 font-semibold">
+                                                    <TableCell colSpan={4} className="text-right">Opening Balance</TableCell>
+                                                    <TableCell className="text-right">Rs. {initialBalance.toFixed(2)}</TableCell>
+                                                </TableRow>
                                                 {ledgerData.map(t => (
                                                     <TableRow key={t.id}>
                                                         <TableCell>{t.date.toLocaleDateString()}</TableCell>
                                                         <TableCell>{t.details}</TableCell>
                                                         <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
                                                         <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
+                                                        <TableCell className="text-right font-medium">Rs. {t.balance.toFixed(2)}</TableCell>
                                                     </TableRow>
                                                 ))}
                                             </TableBody>
