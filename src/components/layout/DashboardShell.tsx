@@ -27,7 +27,7 @@ const adminNavItems = [
   { id: 'assignments', label: 'Daily Assignments', icon: Route, color: 'pink' },
   { id: 'orders', label: 'All Orders', icon: ShoppingBag, color: 'yellow' },
   { id: 'payments', label: 'Payments', icon: CreditCard, color: 'lime' },
-  { id: 'sd-ledger', label: 'SD Ledger', icon: BookOpen, color: 'blue' },
+  { id: 'sd-ledger', label: 'SD Payments', icon: BookOpen, color: 'blue' },
   { id: 'reports', label: 'Reports', icon: FileText, color: 'blue-gray' },
   { id: 'returns', label: 'Returns', icon: ArrowLeftRight, color: 'purple' },
   { id: 'performance', label: 'Performance', icon: TrendingUp, color: 'green' },
