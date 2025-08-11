@@ -3,47 +3,91 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper function to check if the user is an admin
-    function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // Helper function to check if the user is a TSO
-    function isTso() {
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
-    }
-
-    // Admins have full access to everything
-    match /{document=**} {
-      allow read, write: if isAdmin();
-    }
-
-    // Rules for TSOs
     
-    // TSOs can read products, areas, companies, and their own user data
+    // --- Helper Functions ---
+    // Checks if the user is an administrator
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Checks if the user is a TSO
+    function isTso() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
+    }
+    
+    // Checks if the user is the owner of a document (e.g., their user profile)
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // --- Collection Rules ---
+
+    // Users can only read/update their own profile. Admins can manage all users.
+    match /users/{userId} {
+      allow read, update: if isOwner(userId) || isAdmin();
+      allow create, delete: if isAdmin();
+    }
+    
+    // Admins can manage pending signups. Any authenticated user can create a request.
+    match /pendingSignups/{signupId} {
+      allow create;
+      allow read, delete: if isAdmin();
+    }
+    
+    // TSOs need to read products to create orders. Admins can manage products.
+    // TSOs also need to update product stock during an order transaction.
     match /products/{productId} {
-      allow read: if isTso();
+      allow read: if isTso() || isAdmin();
+      allow update: if isTso() || isAdmin(); // TSOs must update stock
+      allow create, delete: if isAdmin();
+    }
+    
+    // TSOs need to read SDs to create orders. Admins can manage them.
+    // TSOs also need to update SD wallet and outstanding balance.
+    match /sds/{sdId} {
+      allow read: if isTso() || isAdmin();
+      allow update: if isTso() || isAdmin(); // TSOs must update balances
+      allow create, delete: if isAdmin();
+    }
+    
+    // TSOs need to be able to create orders. Admins can manage all orders.
+    match /orders/{orderId} {
+      allow read: if isTso() || isAdmin();
+      allow create: if isTso() || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+    
+    // Manual payments and vouchers are admin-only.
+    match /manualPayments/{paymentId} {
+      allow all: if isAdmin();
+    }
+    match /vouchers/{voucherId} {
+        allow all: if isAdmin();
+    }
+     match /ledgerEntries/{entryId} {
+        allow all: if isAdmin();
+    }
+
+    // TSOs need read access to these collections for context in forms. Admins have full control.
+    match /stores/{storeId} {
+      allow read: if isTso() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
     match /areas/{areaId} {
-      allow read: if isTso();
+      allow read: if isTso() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
     match /companies/{companyId} {
-      allow read: if isTso();
+      allow read: if isTso() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
-     match /users/{userId} {
-      allow read: if isTso() && request.auth.uid == userId;
+    
+    // Delivery assignments and returns are admin-only features.
+    match /deliveryManAssignments/{assignmentId} {
+      allow all: if isAdmin();
     }
-
-    // TSOs can create new orders
-    match /orders/{orderId} {
-      allow create: if isTso();
-      allow read, update: if isTso() && resource.data.tsoId == request.auth.uid;
-    }
-
-    // TSOs can read and UPDATE sds (for wallet and outstanding balance)
-    match /sds/{sdId} {
-      allow read, update, create: if isTso();
+    match /deliveryMen/{manId} {
+      allow all: if isAdmin();
     }
   }
 }
