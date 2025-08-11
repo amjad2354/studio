@@ -3,7 +3,8 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // Helper functions to check user roles
     function isAdmin() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
@@ -12,53 +13,61 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
     }
 
-    // Admins have god-mode access.
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    // Admins have full read/write access to everything. This is the broadest rule.
     match /{document=**} {
       allow read, write: if isAdmin();
     }
-
-    // TSOs have specific, limited access.
     
-    // Allow users to read their own user document to get their name, etc.
-    match /users/{userId} {
-      allow read: if request.auth.uid == userId || isAdmin();
-    }
-    
-    // TSOs need to read products to create orders.
+    // TSO Permissions
+    // TSOs need to read various collections to create orders and view their data.
     match /products/{productId} {
-      allow read: if isTso() || isAdmin();
-      allow update: if isTso() || isAdmin(); // For stock updates during order transaction
+      allow read: if isTso();
+      allow update: if isTso(); // Required for stock updates within a transaction
     }
-
-    // TSOs need to read and update SDs for outstanding balance and wallet.
     match /sds/{sdId} {
-      allow read, update: if isTso() || isAdmin();
+      allow read, create, update: if isTso(); // Allow update for transactions
     }
-
-    // TSOs need to read areas to filter SDs.
     match /areas/{areaId} {
-      allow read: if isTso() || isAdmin();
+      allow read: if isTso();
+    }
+    match /companies/{companyId} {
+      allow read: if isTso();
+    }
+    match /manualPayments/{paymentId} {
+      allow read: if isTso();
+    }
+    match /ledgerEntries/{entryId} {
+      allow read: if isTso();
+    }
+    match /stores/{storeId} {
+      allow read: if isTso();
+    }
+     match /deliveryManAssignments/{assignmentId} {
+      allow read: if isTso();
     }
 
-    // TSOs need to read companies to create products (if allowed) or for context.
-    match /companies/{companyId} {
-      allow read: if isTso() || isAdmin();
-    }
-    
-    // TSOs can create orders. Admins might need to read them for reports.
+    // TSOs can create and read orders.
     match /orders/{orderId} {
       allow create: if isTso();
-      allow read: if isAdmin();
-    }
-
-    // Admins need to read manualPayments for ledger reports.
-    match /manualPayments/{paymentId} {
-        allow read: if isAdmin();
+      // A TSO can only read their own orders.
+      allow read: if isTso() && resource.data.tsoId == request.auth.uid;
     }
     
-    // Admins need to read ledgerEntries for ledger reports.
-    match /ledgerEntries/{entryId} {
-        allow read: if isAdmin();
+    // General User Permissions
+    // Any authenticated user can read their own user document.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+    }
+
+    // Public Permissions
+    // Anyone can create a sign-up request. Only admins can read/delete them.
+    match /pendingSignups/{signupId} {
+      allow create;
+      allow read, delete: if isAdmin();
     }
   }
 }
