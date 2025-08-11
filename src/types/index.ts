@@ -220,5 +220,3 @@ export type Transaction = {
   balance: number;
   orderObject?: Order;
 };
-
-    

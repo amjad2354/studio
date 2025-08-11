@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package, Building2 } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package, Building2, Wallet } from 'lucide-react';
 import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile, Company, TaxStatus } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -307,7 +307,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
       const finalOutstanding = summary.totalAmount - (Number(data.amountPaid) || 0);
       const newOutstandingAmount = previousSDBalance + finalOutstanding;
-      transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
+      const newWalletBalance = (sdData.walletBalance || 0) - summary.totalAmount;
+
+      transaction.update(sdRef, { 
+        outstandingAmount: newOutstandingAmount,
+        walletBalance: newWalletBalance < 0 ? 0 : newWalletBalance 
+      });
 
       const orderDocRef = doc(collection(db, "orders"));
       const finalOrder: Omit<Order, 'id'> = {
@@ -606,19 +611,32 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 </>
             )}
           </div>
-          <div className="space-y-2">
-            <Label>Sub Distributor</Label>
-            <Button 
-                type="button" 
-                variant="outline" 
-                className="w-full justify-start text-left font-normal"
-                onClick={() => { setSdSearchTerm(''); setIsSdSelectorOpen(true); }}
-                disabled={isEditMode}
-            >
-                <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
-                {sdForOrder ? sdForOrder.name : "Click to Select a Sub Distributor"}
-            </Button>
-             {errors.sdId && <p className="text-sm text-destructive mt-1">{errors.sdId.message}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <div className="space-y-2">
+              <Label>Sub Distributor</Label>
+              <Button 
+                  type="button" 
+                  variant="outline" 
+                  className="w-full justify-start text-left font-normal"
+                  onClick={() => { setSdSearchTerm(''); setIsSdSelectorOpen(true); }}
+                  disabled={isEditMode}
+              >
+                  <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
+                  {sdForOrder ? sdForOrder.name : "Click to Select a Sub Distributor"}
+              </Button>
+              {errors.sdId && <p className="text-sm text-destructive mt-1">{errors.sdId.message}</p>}
+            </div>
+            {sdForOrder && (
+              <Card className="bg-muted/50">
+                <CardContent className="p-3 flex items-center gap-3">
+                  <Wallet className="h-6 w-6 text-green-600" />
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">Wallet Balance</p>
+                    <p className="text-xl font-bold text-green-700">Rs. {(sdForOrder.walletBalance || 0).toFixed(2)}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           <Card className="mt-6 border-dashed">
@@ -772,3 +790,5 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
+    
