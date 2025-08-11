@@ -11,67 +11,54 @@ service cloud.firestore {
     function isTso() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
     }
-    
-    // Admins can do anything
+
+    // Admins have god-mode access.
     match /{document=**} {
       allow read, write: if isAdmin();
     }
 
-    // TSOs can create orders
+    // TSOs have specific, limited access.
+    
+    // Allow users to read their own user document to get their name, etc.
+    match /users/{userId} {
+      allow read: if request.auth.uid == userId || isAdmin();
+    }
+    
+    // TSOs need to read products to create orders.
+    match /products/{productId} {
+      allow read: if isTso() || isAdmin();
+      allow update: if isTso() || isAdmin(); // For stock updates during order transaction
+    }
+
+    // TSOs need to read and update SDs for outstanding balance and wallet.
+    match /sds/{sdId} {
+      allow read, update: if isTso() || isAdmin();
+    }
+
+    // TSOs need to read areas to filter SDs.
+    match /areas/{areaId} {
+      allow read: if isTso() || isAdmin();
+    }
+
+    // TSOs need to read companies to create products (if allowed) or for context.
+    match /companies/{companyId} {
+      allow read: if isTso() || isAdmin();
+    }
+    
+    // TSOs can create orders. Admins might need to read them for reports.
     match /orders/{orderId} {
       allow create: if isTso();
+      allow read: if isAdmin();
     }
 
-    // TSOs can read products and update their stock
-    match /products/{productId} {
-      allow read, update: if isTso();
-    }
-
-    // TSOs can read and update SDs (for wallet/outstanding)
-    match /sds/{sdId} {
-      allow read, update: if isTso();
-    }
-    
-    // TSOs can read ancillary data needed for orders
-    match /areas/{areaId} {
-      allow read: if isTso();
-    }
-    match /companies/{companyId} {
-      allow read: if isTso();
-    }
-    match /stores/{storeId} {
-      allow read: if isTso();
-    }
-    
-    // Allow any authenticated user to read their OWN user document
-    match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-    }
-    
-    // TSOs can read all other users for assignment purposes.
-    match /users/{userId} {
-        allow read: if isTso();
-    }
-    
-    // Allow TSOs to read necessary collections for creating orders and viewing data.
-    match /deliveryManAssignments/{assignmentId} {
-        allow read: if isTso();
-    }
-    
-    match /deliveryMen/{manId} {
-        allow read: if isTso();
-    }
-    
+    // Admins need to read manualPayments for ledger reports.
     match /manualPayments/{paymentId} {
-        allow read: if isTso();
+        allow read: if isAdmin();
     }
     
-    match /vouchers/{voucherId} {
-        allow read: if isTso();
-    }
-    
+    // Admins need to read ledgerEntries for ledger reports.
     match /ledgerEntries/{entryId} {
-        allow read: if isTso();
+        allow read: if isAdmin();
     }
   }
 }
