@@ -185,7 +185,9 @@ export interface LedgerEntry {
   claimAdjustment?: number;
   invoiceValue?: number;
   companyId?: string;
+  companyName?: string;
   productId?: string;
+  productName?: string;
   productPrice?: number; // Price per box at time of transaction
   notes: string;
   recordedById: string;
@@ -213,10 +215,11 @@ export interface SalesReportItem {
 export type Transaction = {
   id: string;
   date: Date;
-  type: 'Order' | 'Payment' | 'Return' | 'Amount Received' | 'Invoice' | 'Trade Offer' | 'Claim Adjustment';
+  type: 'Order' | 'Payment' | 'Return' | 'Amount Received' | 'Invoice' | 'Trade Offer' | 'Claim Adjustment' | 'Ledger Entry';
   details: string;
   debit: number;
   credit: number;
   balance: number;
   orderObject?: Order;
+  ledgerEntryObject?: LedgerEntry;
 };

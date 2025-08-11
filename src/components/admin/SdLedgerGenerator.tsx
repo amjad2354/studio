@@ -23,7 +23,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
-const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'recordedById' | 'recordedByName' | 'balanceAfter'> = {
+const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'recordedById' | 'recordedByName' | 'balanceAfter' | 'companyName' | 'productName'> = {
     date: new Date().toISOString(),
     type: 'Invoice',
     amount: 0,
@@ -190,6 +190,9 @@ export default function SdLedgerGenerator() {
                 const newWalletBalance = (sdData.walletBalance || 0) + invoiceValue;
                 transaction.update(sdRef, { walletBalance: newWalletBalance });
                 
+                const selectedCompany = companies.find(c => c.id === transactionFormData.companyId);
+                const selectedProduct = products.find(p => p.id === transactionFormData.productId);
+
                 const newEntryData: Omit<LedgerEntry, 'id'> = {
                     ...transactionFormData,
                     sdId: selectedSdForTransaction.id,
@@ -197,6 +200,8 @@ export default function SdLedgerGenerator() {
                     date: new Date(transactionFormData.date).toISOString(),
                     recordedById: currentUser.uid,
                     recordedByName: currentUser.displayName || '',
+                    companyName: selectedCompany?.name || '',
+                    productName: selectedProduct?.name || '',
                     claimAdjustment,
                     invoiceValue,
                     balanceAfter: 0, // This would require recalculating the entire ledger
