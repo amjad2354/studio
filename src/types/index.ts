@@ -131,6 +131,7 @@ export interface Order {
   amountPaid: number;
   outstandingAmountForThisOrder: number;
   previousSDBalance?: number;
+  walletBalanceAfter?: number; // For reporting
 }
 
 export interface PendingSignup {

@@ -84,9 +84,22 @@ export default function SdLedgerTab() {
         group.ledgerEntries.push(t.ledgerEntryObject);
       }
     });
+    
+    // Enrich orders with running wallet balance
+    const reversedTransactions = [...transactions].reverse();
+    let runningWalletBalance = sds.find(s => s.id === selectedSdId)?.walletBalance || 0;
+
+    reversedTransactions.forEach(t => {
+        if (t.orderObject) {
+            t.orderObject.walletBalanceAfter = runningWalletBalance;
+            const amountPaidFromWallet = (t.orderObject.amountPaid || 0) - (t.orderObject.previousSDBalance ? 0 : (t.orderObject.amountPaid - t.orderObject.outstandingAmountForThisOrder)); // Simplified logic, might need refinement
+            runningWalletBalance += amountPaidFromWallet;
+        }
+    });
+
 
     return Array.from(grouped.values()).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [transactions]);
+  }, [transactions, sds, selectedSdId]);
 
 
   const generateLedger = useCallback(async (sdId: string) => {
@@ -231,16 +244,17 @@ export default function SdLedgerTab() {
             finalY += 2;
             (doc as any).autoTable({
                 startY: finalY,
-                head: [['Order #', 'Value', 'Paid', 'Outstanding']],
+                head: [['Order #', 'Value', 'Paid', 'Outstanding', 'Wallet Balance']],
                 body: orders.map(o => [
                     o.orderId,
                     `Rs. ${o.totalAmount.toFixed(2)}`,
                     `Rs. ${o.amountPaid.toFixed(2)}`,
-                    `Rs. ${o.outstandingAmountForThisOrder.toFixed(2)}`
+                    `Rs. ${o.outstandingAmountForThisOrder.toFixed(2)}`,
+                    `Rs. ${(o.walletBalanceAfter || 0).toFixed(2)}`,
                 ]),
                 headStyles: getHeadStyles(),
                 theme: 'striped',
-                columnStyles: { 1: { halign: 'right'}, 2: { halign: 'right'}, 3: { halign: 'right'}}
+                columnStyles: { 1: { halign: 'right'}, 2: { halign: 'right'}, 3: { halign: 'right'}, 4: {halign: 'right'}}
             });
             finalY = (doc as any).lastAutoTable.finalY + 8;
         }
@@ -327,6 +341,7 @@ export default function SdLedgerTab() {
                                 <TableHead>Order #</TableHead>
                                 <TableHead className="text-right">Order Value</TableHead>
                                 <TableHead className="text-right">Product Load</TableHead>
+                                <TableHead className="text-right">Wallet Balance</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -337,6 +352,7 @@ export default function SdLedgerTab() {
                                   </TableCell>
                                   <TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell>
                                   <TableCell className="text-right">{getProductLoad(o)}</TableCell>
+                                  <TableCell className="text-right font-semibold text-green-600">Rs. {(o.walletBalanceAfter || 0).toFixed(2)}</TableCell>
                                  </TableRow>
                               ))}
                             </TableBody>
