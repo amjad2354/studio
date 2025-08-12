@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark } from 'lucide-react';
-import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, Shop } from '@/types';
+import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -49,7 +49,7 @@ export default function DailyAssignmentManagement() {
   const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [shops, setShops] = useState<Shop[]>([]);
+  const [sds, setSds] = useState<SubDistributor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -80,14 +80,14 @@ export default function DailyAssignmentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [deliveryManAssignmentsSnap, usersSnap, areasSnap, deliveryMenSnap, productsSnap, ordersSnap, shopsSnap] = await Promise.all([
+      const [deliveryManAssignmentsSnap, usersSnap, areasSnap, deliveryMenSnap, productsSnap, ordersSnap, sdsSnap] = await Promise.all([
         getDocs(collection(db, "deliveryManAssignments")),
         getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
         getDocs(collection(db, "areas")),
         getDocs(collection(db, "deliveryMen")),
         getDocs(collection(db, "products")),
         getDocs(query(collection(db, "orders"))),
-        getDocs(collection(db, "shops")),
+        getDocs(collection(db, "sds")),
       ]);
 
       setDeliveryManAssignments(deliveryManAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryManAssignment)));
@@ -96,7 +96,7 @@ export default function DailyAssignmentManagement() {
       setDeliveryMen(deliveryMenSnap.docs.map(s => ({ id: s.id, ...s.data() } as DeliveryMan)));
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
       setOrders(ordersSnap.docs.map(o => ({ id: o.id, ...o.data() } as Order)));
-      setShops(shopsSnap.docs.map(s => ({ id: s.id, ...s.data() } as Shop)));
+      setSds(sdsSnap.docs.map(s => ({ id: s.id, ...s.data() } as SubDistributor)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -216,12 +216,12 @@ export default function DailyAssignmentManagement() {
       const assignmentStartUTC = startOfDay(new Date(assignment.date));
       const assignmentEndUTC = endOfDay(new Date(assignment.date));
 
-      const allRelevantShops = shops.filter(shop => (assignment.assignedAreaIds || []).includes(shop.areaId || ''));
+      const allRelevantSds = sds.filter(sd => (assignment.assignedAreaIds || []).includes(sd.areaId || ''));
 
       const relevantOrders = orders.filter(order => {
         const orderDateUTC = new Date(order.date);
         const bookerMatch = assignment.assignedTsoIds.includes(order.tsoId);
-        const areaMatch = allRelevantShops.some(shop => shop.id === order.sdId);
+        const areaMatch = allRelevantSds.some(sd => sd.id === order.sdId);
         const dateMatch = isWithinInterval(orderDateUTC, { start: assignmentStartUTC, end: assignmentEndUTC });
         return bookerMatch && areaMatch && dateMatch;
       });
