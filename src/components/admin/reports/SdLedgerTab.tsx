@@ -202,6 +202,12 @@ export default function SdLedgerTab() {
     addReportHeader(doc, `Ledger for ${sd.name}`);
     let finalY = 40;
 
+    const tableStyles = {
+        headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
+        bodyStyles: { halign: 'center', valign: 'middle' },
+        theme: 'striped',
+    };
+
     groupedTransactions.forEach(({ date, ledgerEntries, orders }) => {
         if (finalY > 180) {
             doc.addPage();
@@ -230,9 +236,7 @@ export default function SdLedgerTab() {
                     `Rs. ${(e.claimAdjustment || 0).toFixed(2)}`,
                     `Rs. ${(e.invoiceValue || 0).toFixed(2)}`
                 ]),
-                headStyles: getHeadStyles(),
-                theme: 'striped',
-                columnStyles: { 2: { halign: 'right'}, 3: { halign: 'center'}, 4: { halign: 'right'}, 5: { halign: 'right'}}
+                ...tableStyles,
             });
             finalY = (doc as any).lastAutoTable.finalY + 8;
         }
@@ -252,9 +256,7 @@ export default function SdLedgerTab() {
                     `Rs. ${o.outstandingAmountForThisOrder.toFixed(2)}`,
                     `Rs. ${(o.walletBalanceAfter || 0).toFixed(2)}`,
                 ]),
-                headStyles: getHeadStyles(),
-                theme: 'striped',
-                columnStyles: { 1: { halign: 'right'}, 2: { halign: 'right'}, 3: { halign: 'right'}, 4: {halign: 'right'}}
+                ...tableStyles,
             });
             finalY = (doc as any).lastAutoTable.finalY + 8;
         }
