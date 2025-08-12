@@ -18,6 +18,7 @@ import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils'
 import OrderBillView from '@/components/shared/OrderBillView';
 import { format, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { Label } from '@/components/ui/label';
 
 interface GroupedTransaction {
     date: string;
