@@ -17,6 +17,7 @@ import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import OrderBillView from '@/components/shared/OrderBillView';
 import { format, startOfDay } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 interface GroupedTransaction {
     date: string;
