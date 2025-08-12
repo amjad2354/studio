@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart } from 'lucide-react';
+import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet } from 'lucide-react';
 import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company } from '@/types';
 import { collection, getDocs, query, orderBy, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -259,6 +259,8 @@ export default function SdLedgerTab() {
     return `${totalBoxes} B, ${totalPieces} P`;
   }
 
+  const selectedSd = useMemo(() => sds.find(s => s.id === selectedSdId), [sds, selectedSdId]);
+
   return (
     <>
       <Card>
@@ -274,16 +276,27 @@ export default function SdLedgerTab() {
               <Download className="mr-2 h-4 w-4" /> Download Ledger
             </Button>
           </div>
-          <div className="pt-4 max-w-sm">
-            <Select onValueChange={setSelectedSdId} value={selectedSdId} disabled={isLoading}>
-              <SelectTrigger>
-                <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} />
-              </SelectTrigger>
-              <SelectContent>
-                {sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+          <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <div className="space-y-2">
+                <Label>Select Sub Distributor</Label>
+                <Select onValueChange={setSelectedSdId} value={selectedSdId} disabled={isLoading}>
+                <SelectTrigger>
+                    <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} />
+                </SelectTrigger>
+                <SelectContent>
+                    {sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}
+                </SelectContent>
+                </Select>
+            </div>
+            {selectedSd && (
+                <Card className="bg-muted/50 shadow-inner">
+                    <CardHeader className="p-3 flex-row items-center justify-between">
+                        <CardTitle className="text-base flex items-center gap-2"><Wallet className="text-green-600"/> Wallet Balance</CardTitle>
+                        <p className="text-xl font-bold text-green-600">Rs. {(selectedSd.walletBalance || 0).toFixed(2)}</p>
+                    </CardHeader>
+                </Card>
+            )}
           </div>
         </CardHeader>
         <CardContent>
