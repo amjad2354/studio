@@ -184,7 +184,7 @@ export interface LedgerEntry {
   sdId: string;
   sdName: string;
   date: string; // ISO
-  type: 'Payment' | 'Trade Offer' | 'Claim Adjustment' | 'Invoice';
+  type: 'Payment' | 'Trade Offer' | 'Claim Adjustment' | 'Invoice' | 'Amount Received';
   amount: number;
   newAmount?: number;
   tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Box';
@@ -200,6 +200,10 @@ export interface LedgerEntry {
   recordedById: string;
   recordedByName: string;
   balanceAfter: number;
+  slipNo?: string;
+  easypaisaId?: string;
+  chequeNo?: string;
+  bankName?: string;
 }
 
 // For Reports
@@ -222,7 +226,7 @@ export interface SalesReportItem {
 export type Transaction = {
   id: string;
   date: Date;
-  type: 'Order' | 'Payment' | 'Return' | 'Invoice' | 'Trade Offer' | 'Claim Adjustment' | 'Ledger Entry';
+  type: 'Order' | 'Payment' | 'Return' | 'Invoice' | 'Trade Offer' | 'Claim Adjustment' | 'Ledger Entry' | 'Amount Received';
   details: string;
   debit: number;
   credit: number;

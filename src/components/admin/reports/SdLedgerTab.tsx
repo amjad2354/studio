@@ -78,8 +78,7 @@ export default function SdLedgerTab() {
   const [boxesWithOffer, setBoxesWithOffer] = useState(0);
   const [boxesWithoutOffer, setBoxesWithoutOffer] = useState(0);
   
-  useEffect(() => {
-    const fetchData = async () => {
+  const fetchData = useCallback(async () => {
       setIsLoading(true);
       try {
         const [sdsSnap, productsSnap, companiesSnap] = await Promise.all([
@@ -95,9 +94,11 @@ export default function SdLedgerTab() {
         toast({ title: 'Error', description: 'Failed to fetch Sub Distributors.', variant: 'destructive' });
       }
       setIsLoading(false);
-    };
+    }, [toast]);
+    
+  useEffect(() => {
     fetchData();
-  }, [toast]);
+  }, [fetchData]);
   
   const groupedTransactions = useMemo(() => {
     const grouped = new Map<string, GroupedTransaction>();
@@ -412,7 +413,7 @@ const handleTransactionSubmit = async () => {
         toast({ title: "Success", description: "Ledger entry added and balances updated." });
 
         await fetchData(); // Full refresh
-        if(expandedSd === selectedSdForTransaction.id) {
+        if(selectedSdId === selectedSdForTransaction.id) {
             await generateLedger(selectedSdForTransaction.id);
         }
 
