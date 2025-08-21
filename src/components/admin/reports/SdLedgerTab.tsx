@@ -148,7 +148,7 @@ export default function SdLedgerTab() {
       const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
       const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
 
-      const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesSnap)]);
+      const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
 
       const orderTransactions: Omit<Transaction, 'balance'>[] = ordersSnap.docs.map(d => {
         const order = { id: d.id, ...d.data() } as Order;
