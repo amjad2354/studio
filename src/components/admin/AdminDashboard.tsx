@@ -38,7 +38,7 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
       case 'tsos':
         return <TSOManagement />;
       case 'sds':
-        return <SDManagement />;
+        return <SDManagement setActiveView={setActiveView} />;
       case 'stores':
         return <StoreManagement />;
       case 'areas':
