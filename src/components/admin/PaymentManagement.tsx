@@ -13,17 +13,15 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download } from 'lucide-react';
-import type { SubDistributor, Payment, Order, Voucher, LedgerEntry } from '@/types';
+import type { SubDistributor, Payment, Order, Voucher } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc, where } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { startOfDay, endOfDay, isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
-import type { DateRange } from 'react-day-picker';
+import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportFooter, addReportHeader, getHeadStyles } from '@/lib/pdfUtils';
-import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 
 const paymentSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
@@ -57,7 +55,6 @@ export default function PaymentManagement() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
-  const [ledgerPayments, setLedgerPayments] = useState<LedgerEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -65,9 +62,6 @@ export default function PaymentManagement() {
   const [searchTerm, setSearchTerm] = useState('');
   const { currentUser } = useAuth();
   const { toast } = useToast();
-
-  const [sdPaymentFilter, setSdPaymentFilter] = useState('all');
-  const [sdPaymentDateRange, setSdPaymentDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
 
   const paymentForm = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema),
@@ -85,18 +79,16 @@ export default function PaymentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, ledgerPaymentsSnap] = await Promise.all([
+      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'orders'), orderBy('date', 'desc'))),
-        getDocs(query(collection(db, 'vouchers'), orderBy('date', 'desc'))),
-        getDocs(query(collection(db, 'ledgerEntries'), where('type', '==', 'Amount Received'), orderBy('date', 'desc')))
+        getDocs(query(collection(db, 'vouchers'), orderBy('date', 'desc')))
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
       setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
       setVouchers(vouchersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Voucher)));
-      setLedgerPayments(ledgerPaymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as LedgerEntry)));
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: 'Error', description: 'Failed to fetch financial data.', variant: 'destructive' });
@@ -201,17 +193,7 @@ export default function PaymentManagement() {
     (sd.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
      (sd.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()))
   );
-
-  const filteredLedgerPayments = useMemo(() => {
-    return ledgerPayments.filter(p => {
-        const matchesSd = sdPaymentFilter === 'all' || p.sdId === sdPaymentFilter;
-        const matchesDate = sdPaymentDateRange?.from && sdPaymentDateRange?.to 
-            ? isWithinInterval(new Date(p.date), { start: startOfDay(sdPaymentDateRange.from), end: endOfDay(sdPaymentDateRange.to) })
-            : true;
-        return matchesSd && matchesDate;
-    });
-  }, [ledgerPayments, sdPaymentFilter, sdPaymentDateRange]);
-
+  
   const handleDownloadVouchers = () => {
     const doc = new jsPDF();
     addReportHeader(doc, "Recent Vouchers / Expenses");
@@ -321,45 +303,6 @@ export default function PaymentManagement() {
         </Card>
       </div>
 
-       <Card>
-        <CardHeader>
-          <CardTitle className="text-xl font-headline flex items-center"><ReceiptText className="mr-2 h-5 w-5" /> SD Payments Received</CardTitle>
-          <CardDescription>A log of payments received from Sub-Distributors, recorded via the SD Payments module.</CardDescription>
-          <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Select value={sdPaymentFilter} onValueChange={setSdPaymentFilter}>
-                <SelectTrigger><Search className="mr-2 h-4 w-4" /> <SelectValue/></SelectTrigger>
-                <SelectContent><SelectItem value="all">All Sub-Distributors</SelectItem>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</SelectContent>
-            </Select>
-            <UnifiedDateFilter dateRange={sdPaymentDateRange} setDateRange={setSdPaymentDateRange}/>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>
-                {filteredLedgerPayments.length === 0 ? (
-                    <TableRow><TableCell colSpan={5} className="text-center h-24">No payments found for the selected filters.</TableCell></TableRow>
-                ) : (
-                    filteredLedgerPayments.map(p => (
-                        <TableRow key={p.id}>
-                            <TableCell>{new Date(p.date).toLocaleString()}</TableCell>
-                            <TableCell>{p.sdName}</TableCell>
-                            <TableCell>{p.notes}</TableCell>
-                            <TableCell className="text-xs">
-                                {p.slipNo && <div>Slip: {p.slipNo}</div>}
-                                {p.easypaisaId && <div>EasyPaisa: {p.easypaisaId}</div>}
-                                {p.chequeNo && <div>Cheque: {p.chequeNo}</div>}
-                                {p.bankName && <div>Bank: {p.bankName}</div>}
-                            </TableCell>
-                            <TableCell className="text-right font-medium text-green-600">Rs. {(p.amount || 0).toFixed(2)}</TableCell>
-                        </TableRow>
-                    ))
-                )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-      
       <Card>
         <CardHeader>
           <div className="flex justify-between items-center">
