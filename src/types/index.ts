@@ -200,6 +200,11 @@ export interface LedgerEntry {
   recordedById: string;
   recordedByName: string;
   balanceAfter: number; // For running balance calculation
+  // Payment specific fields
+  slipNo?: string;
+  easypaisaId?: string;
+  chequeNo?: string;
+  bankName?: string;
 }
 
 // For Reports
