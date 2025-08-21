@@ -173,6 +173,10 @@ export interface Voucher {
   details: string;
   recordedById: string;
   recordedByName: string;
+  slipNo?: string;
+  payOrderNo?: string;
+  chequeNo?: string;
+  bankName?: string;
 }
 
 export interface LedgerEntry {

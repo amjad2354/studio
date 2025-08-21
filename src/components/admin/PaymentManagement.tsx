@@ -33,8 +33,21 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
   type: z.enum(['Company Payment', 'Other Expense']),
-  details: z.string().min(1, "Details are required"),
+  details: z.string().optional(),
+  slipNo: z.string().optional(),
+  payOrderNo: z.string().optional(),
+  chequeNo: z.string().optional(),
+  bankName: z.string().optional(),
+}).refine(data => {
+    if (data.type === 'Other Expense') {
+        return !!data.details && data.details.length > 0;
+    }
+    return true;
+}, {
+    message: "Details are required for 'Other Expense'.",
+    path: ["details"],
 });
+
 type VoucherFormValues = z.infer<typeof voucherSchema>;
 
 export default function PaymentManagement() {
@@ -57,8 +70,10 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '' },
+    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '' },
   });
+  const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, formState: { errors: voucherErrors } } = voucherForm;
+  const voucherType = watchVoucherType('type');
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -133,10 +148,14 @@ export default function PaymentManagement() {
       const voucherData: Omit<Voucher, 'id'> = {
         amount: data.amount,
         type: data.type,
-        details: data.details,
+        details: data.details || '',
         date: new Date().toISOString(),
         recordedById: currentUser.uid,
         recordedByName: currentUser.displayName || 'Admin',
+        slipNo: data.slipNo,
+        payOrderNo: data.payOrderNo,
+        chequeNo: data.chequeNo,
+        bankName: data.bankName,
       };
       await addDoc(collection(db, "vouchers"), voucherData);
       toast({ title: 'Success', description: 'Expense voucher recorded.' });
@@ -259,7 +278,28 @@ export default function PaymentManagement() {
         </Card>
          <Card>
             <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
-            <CardContent><form onSubmit={voucherForm.handleSubmit(onVoucherSubmit)} className="space-y-4"><Controller name="type" control={voucherForm.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem></SelectContent></Select>)} /><div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...voucherForm.register("amount")} placeholder="0.00" />{voucherForm.formState.errors.amount && <p className="text-sm text-destructive">{voucherForm.formState.errors.amount.message}</p>}</div><div className="space-y-1"><Label htmlFor="details">Details</Label><Textarea id="details" {...voucherForm.register("details")} placeholder="e.g., Paid monthly utility bill" />{voucherForm.formState.errors.details && <p className="text-sm text-destructive">{voucherForm.formState.errors.details.message}</p>}</div><div className="flex justify-end"><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <FilePenLine className="mr-2 h-4 w-4"/>}Record Voucher</Button></div></form></CardContent>
+            <CardContent>
+              <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4">
+                <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem></SelectContent></Select>)} />
+                <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
+                
+                {voucherType === 'Company Payment' && (
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div>
+                      <div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div>
+                    </div>
+                     <div className="grid grid-cols-2 gap-4">
+                        <div><Label htmlFor="chequeNo">Cheque No.</Label><Input id="chequeNo" {...registerVoucher("chequeNo")} /></div>
+                        <div><Label htmlFor="bankName">Bank Name</Label><Input id="bankName" {...registerVoucher("bankName")} /></div>
+                    </div>
+                  </>
+                )}
+
+                <div className="space-y-1"><Label htmlFor="details">Details / Notes</Label><Textarea id="details" {...registerVoucher("details")} placeholder="e.g., Paid monthly utility bill" />{voucherErrors.details && <p className="text-sm text-destructive">{voucherErrors.details.message}</p>}</div>
+                <div className="flex justify-end"><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <FilePenLine className="mr-2 h-4 w-4"/>}Record Voucher</Button></div>
+              </form>
+            </CardContent>
         </Card>
       </div>
 
