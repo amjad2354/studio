@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge } from 'lucide-react';
 import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -464,6 +464,84 @@ export default function DailyAssignmentManagement() {
     doc.save(`billing_${assignment.deliveryManName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
   };
 
+  const handleGenerateGatePassPdf = async (assignment: DeliveryManAssignment) => {
+    toast({ title: 'Generating...', description: 'Please wait while the gate pass is being generated.' });
+
+    const assignmentStartUTC = startOfDay(new Date(assignment.date));
+    const assignmentEndUTC = endOfDay(new Date(assignment.date));
+
+    const allRelevantSds = sds.filter(sd => (assignment.assignedAreaIds || []).includes(sd.areaId || ''));
+    const relevantOrders = orders.filter(order => {
+        const orderDateUTC = new Date(order.date);
+        return assignment.assignedTsoIds.includes(order.tsoId) &&
+               allRelevantSds.some(sd => sd.id === order.sdId) &&
+               isWithinInterval(orderDateUTC, { start: assignmentStartUTC, end: assignmentEndUTC });
+    });
+
+    if (relevantOrders.length === 0) {
+        toast({ title: 'No Data', description: 'No orders found for this assignment to generate a gate pass.', variant: 'destructive' });
+        return;
+    }
+
+    const productLoad = new Map<string, { productName: string; totalPieces: number }>();
+    relevantOrders.forEach(order => {
+        order.items.forEach(item => {
+            const product = products.find(p => p.id === item.productId);
+            if (product?.piecesPerBox > 0) {
+                const totalPiecesForItem = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
+                const existingLoad = productLoad.get(item.productId);
+                if (existingLoad) {
+                    existingLoad.totalPieces += totalPiecesForItem;
+                } else {
+                    productLoad.set(item.productId, { productName: item.productName, totalPieces: totalPiecesForItem });
+                }
+            }
+        });
+    });
+
+    const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
+        const product = products.find(p => p.id === productId);
+        const piecesPerBox = product?.piecesPerBox || 1;
+        return {
+            productName: load.productName,
+            totalBoxes: Math.floor(load.totalPieces / piecesPerBox),
+            totalPieces: load.totalPieces % piecesPerBox,
+        };
+    }).sort((a, b) => a.productName.localeCompare(b.productName));
+
+    const deliveryMan = deliveryMen.find(dm => dm.id === assignment.deliveryManId);
+
+    const doc = new jsPDF('p', 'mm', 'a4');
+    addReportHeader(doc, "Gate Pass");
+
+    const topMargin = 40;
+    doc.setFontSize(11);
+    doc.text(`Gate Pass #: GP-${assignment.id.substring(0,6).toUpperCase()}`, 14, topMargin);
+    doc.text(`Date: ${format(new Date(assignment.date), 'PPP')}`, doc.internal.pageSize.getWidth() - 14, topMargin, { align: 'right' });
+    
+    doc.text(`Delivery Man: ${assignment.deliveryManName}`, 14, topMargin + 6);
+    doc.text(`Vehicle Type: ${deliveryMan?.vehicleType || 'N/A'}`, 14, topMargin + 12);
+    doc.text(`Vehicle #: ${deliveryMan?.vehicleNumber || 'N/A'}`, doc.internal.pageSize.getWidth() - 14, topMargin + 12, { align: 'right' });
+
+    (doc as any).autoTable({
+        head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
+        body: productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]),
+        startY: topMargin + 20,
+        headStyles: { ...getHeadStyles(), halign: 'center' },
+        bodyStyles: { halign: 'center' },
+        columnStyles: {
+            0: { cellWidth: 15 }
+        }
+    });
+    
+    let finalY = (doc as any).lastAutoTable.finalY + 25;
+    doc.text('Signature (Dispatch): ___________________', 14, finalY);
+    doc.text('Signature (Security): ___________________', doc.internal.pageSize.getWidth() - 14, finalY, { align: 'right' });
+
+    addReportFooter(doc);
+    doc.save(`GatePass_${assignment.deliveryManName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
+};
+
   const handlePrint = () => {
     const printContent = document.getElementById('report-content');
     if (!printContent) return;
@@ -566,6 +644,7 @@ export default function DailyAssignmentManagement() {
                         <TableCell>{(a.assignedAreaNames || []).join(', ')}</TableCell>
                         <TableCell>{(a.assignedTsoNames || []).join(', ')}</TableCell>
                          <TableCell className="text-right space-x-2">
+                          <Button variant="outline" size="sm" onClick={() => handleGenerateGatePassPdf(a)}><FileBadge className="mr-2 h-4 w-4"/>Gate Pass</Button>
                           <Button variant="outline" size="sm" onClick={() => handleViewReport(a)}><FileBarChart2 className="mr-2 h-4 w-4"/>Billing</Button>
                           <Button variant="outline" size="icon" onClick={() => handleDeliveryManEdit(a)}><Edit3 className="h-4 w-4" /></Button>
                           <Button variant="destructive" size="icon" onClick={() => handleDeliveryManDelete(a.id)}><Trash2 className="h-4 w-4" /></Button>
@@ -828,3 +907,4 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
