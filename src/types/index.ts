@@ -149,6 +149,8 @@ export interface DeliveryMan {
   contactPhone: string;
   address: string;
   cnicNumber?: string;
+  vehicleType?: string;
+  vehicleNumber?: string;
 }
 
 export interface Payment {

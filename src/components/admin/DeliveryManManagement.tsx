@@ -20,6 +20,8 @@ const initialFormData: Omit<DeliveryMan, 'id'> = {
     contactPhone: "",
     address: "",
     cnicNumber: "",
+    vehicleType: "",
+    vehicleNumber: "",
 };
 
 export default function DeliveryManManagement() {
@@ -74,6 +76,8 @@ export default function DeliveryManManagement() {
         contactPhone: formData.contactPhone,
         address: formData.address || "",
         cnicNumber: formData.cnicNumber || "",
+        vehicleType: formData.vehicleType || "",
+        vehicleNumber: formData.vehicleNumber || "",
     };
 
     try {
@@ -110,6 +114,8 @@ export default function DeliveryManManagement() {
       contactPhone: deliveryMan.contactPhone,
       address: deliveryMan.address || "",
       cnicNumber: deliveryMan.cnicNumber || "",
+      vehicleType: deliveryMan.vehicleType || "",
+      vehicleNumber: deliveryMan.vehicleNumber || "",
     });
     setIsDialogOpen(true);
   };
@@ -160,6 +166,16 @@ export default function DeliveryManManagement() {
                 <Label htmlFor="cnicNumber">CNIC Number (Optional)</Label>
                 <Input id="cnicNumber" name="cnicNumber" value={formData.cnicNumber || ''} onChange={handleInputChange} placeholder="e.g., 12345-1234567-1" />
               </div>
+               <div className="grid grid-cols-2 gap-4">
+                <div>
+                    <Label htmlFor="vehicleType">Vehicle Type (Optional)</Label>
+                    <Input id="vehicleType" name="vehicleType" value={formData.vehicleType || ''} onChange={handleInputChange} placeholder="e.g., Motorcycle" />
+                </div>
+                <div>
+                    <Label htmlFor="vehicleNumber">Vehicle Number (Optional)</Label>
+                    <Input id="vehicleNumber" name="vehicleNumber" value={formData.vehicleNumber || ''} onChange={handleInputChange} placeholder="e.g., KHI-1234" />
+                </div>
+              </div>
               <div>
                 <Label htmlFor="address">Address (Optional)</Label>
                 <Textarea id="address" name="address" value={formData.address} onChange={handleInputChange} placeholder="Delivery Man's address" />
@@ -195,7 +211,8 @@ export default function DeliveryManManagement() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Phone</TableHead>
-                <TableHead>CNIC</TableHead>
+                <TableHead>Vehicle Type</TableHead>
+                <TableHead>Vehicle Number</TableHead>
                 <TableHead>Address</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -205,7 +222,8 @@ export default function DeliveryManManagement() {
                 <TableRow key={deliveryMan.id}>
                   <TableCell className="font-medium">{deliveryMan.name}</TableCell>
                   <TableCell>{deliveryMan.contactPhone}</TableCell>
-                  <TableCell>{deliveryMan.cnicNumber || 'N/A'}</TableCell>
+                  <TableCell>{deliveryMan.vehicleType || 'N/A'}</TableCell>
+                  <TableCell>{deliveryMan.vehicleNumber || 'N/A'}</TableCell>
                   <TableCell>{deliveryMan.address || 'N/A'}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button variant="outline" size="icon" onClick={() => handleEdit(deliveryMan)} aria-label="Edit Delivery Man" disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
