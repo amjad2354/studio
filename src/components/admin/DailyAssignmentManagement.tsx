@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck } from 'lucide-react';
 import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -22,6 +22,7 @@ import 'jspdf-autotable';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { Input } from '../ui/input';
 
 interface BillingData {
     orders: Order[];
@@ -116,6 +117,11 @@ export default function DailyAssignmentManagement() {
     const selectedDate = startOfDay(deliveryManDutyDate);
     return deliveryManAssignments.filter(a => isSameDay(new Date(a.date), selectedDate));
   }, [deliveryManAssignments, deliveryManDutyDate]);
+
+  const selectedDeliveryManDetails = useMemo(() => {
+    if (!deliveryManFormData.deliveryManId) return null;
+    return deliveryMen.find(dm => dm.id === deliveryManFormData.deliveryManId);
+  }, [deliveryManFormData.deliveryManId, deliveryMen]);
 
   // --- Delivery Man Assignment Logic ---
   const handleDeliveryManFormSubmit = async () => {
@@ -663,7 +669,25 @@ export default function DailyAssignmentManagement() {
           <DialogHeader><DialogTitle>{editingDeliveryManAssignment ? 'Edit' : 'Create'} Delivery Man Assignment</DialogTitle></DialogHeader>
           <div className="space-y-4 py-4">
             <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{deliveryManFormData.date ? format(deliveryManFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={deliveryManFormData.date} onSelect={(d) => setDeliveryManFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
-            <div><Label>Delivery Man</Label><Select value={deliveryManFormData.deliveryManId} onValueChange={(v) => setDeliveryManFormData(p => ({...p, deliveryManId: v}))}><SelectTrigger><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger><SelectContent>{deliveryMen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
+            <div>
+                <Label>Delivery Man</Label>
+                <Select value={deliveryManFormData.deliveryManId} onValueChange={(v) => setDeliveryManFormData(p => ({...p, deliveryManId: v}))}>
+                    <SelectTrigger><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger>
+                    <SelectContent>{deliveryMen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                </Select>
+            </div>
+            {selectedDeliveryManDetails && (
+                <div className="grid grid-cols-2 gap-4 pt-2">
+                    <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Vehicle Type</Label>
+                        <Input value={selectedDeliveryManDetails.vehicleType || 'N/A'} disabled leftIcon={Truck} />
+                    </div>
+                     <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Vehicle Number</Label>
+                        <Input value={selectedDeliveryManDetails.vehicleNumber || 'N/A'} disabled />
+                    </div>
+                </div>
+            )}
             <div>
                 <Label>Assign Areas</Label>
                 <ScrollArea className="h-32 w-full rounded-md border p-2">
@@ -908,3 +932,6 @@ export default function DailyAssignmentManagement() {
   );
 }
 
+
+
+    
