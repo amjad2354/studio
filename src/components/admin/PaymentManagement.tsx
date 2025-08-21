@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download } from 'lucide-react';
-import type { Shop, Payment, Order, Voucher } from '@/types';
+import type { SubDistributor, Payment, Order, Voucher } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc } from 'firebase/firestore';
@@ -38,14 +38,14 @@ const voucherSchema = z.object({
 type VoucherFormValues = z.infer<typeof voucherSchema>;
 
 export default function PaymentManagement() {
-  const [shops, setShops] = useState<Shop[]>([]);
+  const [sds, setSds] = useState<SubDistributor[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
-  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
+  const [selectedSd, setSelectedSd] = useState<SubDistributor | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -64,13 +64,13 @@ export default function PaymentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [shopsSnap, paymentsSnap, ordersSnap, vouchersSnap] = await Promise.all([
-        getDocs(query(collection(db, 'shops'), orderBy('name'))),
+      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap] = await Promise.all([
+        getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'orders'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'vouchers'), orderBy('date', 'desc')))
       ]);
-      setShops(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Shop)));
+      setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
       setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
       setVouchers(vouchersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Voucher)));
@@ -85,29 +85,29 @@ export default function PaymentManagement() {
     fetchData();
   }, [fetchData]);
 
-  const handleOpenPaymentDialog = (shop: Shop) => {
-    setSelectedShop(shop);
+  const handleOpenPaymentDialog = (sd: SubDistributor) => {
+    setSelectedSd(sd);
     paymentForm.reset();
     setIsPaymentDialogOpen(true);
   };
 
   const onPaymentSubmit = async (data: PaymentFormValues) => {
-    if (!selectedShop || !currentUser) return;
+    if (!selectedSd || !currentUser) return;
     setIsSubmitting(true);
     try {
       await runTransaction(db, async (transaction) => {
-        const shopRef = doc(db, "shops", selectedShop.id);
-        const shopDoc = await transaction.get(shopRef);
-        if (!shopDoc.exists()) throw new Error("Shop not found.");
+        const sdRef = doc(db, "sds", selectedSd.id);
+        const sdDoc = await transaction.get(sdRef);
+        if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
 
-        const shopData = shopDoc.data() as Shop;
-        const newOutstandingAmount = (shopData.outstandingAmount || 0) - data.amount;
-        transaction.update(shopRef, { outstandingAmount: newOutstandingAmount });
+        const sdData = sdDoc.data() as SubDistributor;
+        const newOutstandingAmount = (sdData.outstandingAmount || 0) - data.amount;
+        transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
 
         const paymentDocRef = doc(collection(db, "manualPayments"));
         const paymentData: Omit<Payment, 'id'> = {
-          shopId: selectedShop.id,
-          shopName: shopData.name,
+          sdId: selectedSd.id,
+          sdName: sdData.name,
           amount: data.amount,
           paymentMethod: data.paymentMethod,
           date: new Date().toISOString(),
@@ -117,7 +117,7 @@ export default function PaymentManagement() {
         };
         transaction.set(paymentDocRef, paymentData);
       });
-      toast({ title: 'Success', description: `Payment for ${selectedShop.name} recorded.` });
+      toast({ title: 'Success', description: `Payment for ${selectedSd.name} recorded.` });
       fetchData();
       setIsPaymentDialogOpen(false);
     } catch (error: any) {
@@ -162,14 +162,18 @@ export default function PaymentManagement() {
     const totalCashOut = companyPaymentsToday + otherExpensesToday;
     
     return {
-      totalOutstanding: shops.reduce((acc, shop) => acc + (shop.outstandingAmount || 0), 0),
+      totalOutstanding: sds.reduce((acc, sd) => acc + (sd.outstandingAmount || 0), 0),
       totalCashIn,
       totalCashOut,
       netDifference: totalCashIn - totalCashOut
     };
-  }, [shops, payments, orders, vouchers]);
+  }, [sds, payments, orders, vouchers]);
 
-  const filteredShops = shops.filter(shop => shop.name.toLowerCase().includes(searchTerm.toLowerCase()) || (shop.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredSds = sds.filter(sd => 
+    (sd.outstandingAmount || 0) > 0 &&
+    (sd.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+     (sd.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()))
+  );
 
   const handleDownloadVouchers = () => {
     const doc = new jsPDF();
@@ -197,10 +201,10 @@ export default function PaymentManagement() {
     addReportHeader(doc, "Recent Payments from Orders");
 
     (doc as any).autoTable({
-        head: [['Date', 'Shop', 'Order ID', 'Order Total (Rs.)', 'Amount Paid (Rs.)']],
+        head: [['Date', 'SD Name', 'Order ID', 'Order Total (Rs.)', 'Amount Paid (Rs.)']],
         body: orders.map(o => [
             new Date(o.date).toLocaleString(),
-            o.shopName,
+            o.sdName,
             o.orderId,
             (o.totalAmount || 0).toFixed(2),
             (o.amountPaid || 0).toFixed(2)
@@ -219,10 +223,10 @@ export default function PaymentManagement() {
     addReportHeader(doc, "Recent Manual Payments");
 
     (doc as any).autoTable({
-        head: [['Date', 'Shop', 'Method', 'Recorded By', 'Amount (Rs.)']],
+        head: [['Date', 'SD Name', 'Method', 'Recorded By', 'Amount (Rs.)']],
         body: payments.map(p => [
             new Date(p.date).toLocaleString(),
-            p.shopName,
+            p.sdName,
             p.paymentMethod,
             p.recordedByName,
             (p.amount || 0).toFixed(2)
@@ -250,8 +254,8 @@ export default function PaymentManagement() {
       
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
-            <CardHeader><CardTitle className="text-xl font-headline">Shop Receivables</CardTitle><CardDescription>Record payments from shops against their balances.</CardDescription><div className="relative pt-4"><Search className="absolute left-2.5 top-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search for a shop..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 w-full" /></div></CardHeader>
-            <CardContent><Table><TableHeader><TableRow><TableHead>Shop Name</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredShops.map(shop => (<TableRow key={shop.id}><TableCell className="font-medium">{shop.name}</TableCell><TableCell className="text-right font-semibold text-red-600">Rs. {(shop.outstandingAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right"><Button onClick={() => handleOpenPaymentDialog(shop)} size="sm"><CreditCard className="mr-2 h-4 w-4" /> Record</Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
+            <CardHeader><CardTitle className="text-xl font-headline">SD Receivables</CardTitle><CardDescription>Record payments from Sub Distributors against their balances.</CardDescription><div className="relative pt-4"><Search className="absolute left-2.5 top-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search for an SD..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 w-full" /></div></CardHeader>
+            <CardContent><Table><TableHeader><TableRow><TableHead>SD Name</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredSds.map(sd => (<TableRow key={sd.id}><TableCell className="font-medium">{sd.name}</TableCell><TableCell className="text-right font-semibold text-red-600">Rs. {(sd.outstandingAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right"><Button onClick={() => handleOpenPaymentDialog(sd)} size="sm"><CreditCard className="mr-2 h-4 w-4" /> Record</Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
         </Card>
          <Card>
             <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
@@ -289,8 +293,8 @@ export default function PaymentManagement() {
         </CardHeader>
         <CardContent>
           <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
-            <TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.shopName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
+            <TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>
         </CardContent>
       </Card>
@@ -307,14 +311,14 @@ export default function PaymentManagement() {
         </CardHeader>
         <CardContent>
           <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Shop</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.shopName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
+            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.sdName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>
         </CardContent>
       </Card>
 
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-        <DialogContent><DialogHeader><DialogTitle>Record Payment for {selectedShop?.name}</DialogTitle></DialogHeader><form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4 py-2"><div><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...paymentForm.register("amount")} placeholder="0.00" />{paymentForm.formState.errors.amount && <p className="text-sm text-destructive">{paymentForm.formState.errors.amount.message}</p>}</div><div><Label htmlFor="paymentMethod">Payment Method</Label><Controller name="paymentMethod" control={paymentForm.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="paymentMethod"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Online">Online</SelectItem><SelectItem value="Cheque">Cheque</SelectItem></SelectContent></Select>)} /></div><div><Label htmlFor="notes">Notes (Optional)</Label><Textarea id="notes" {...paymentForm.register("notes")} placeholder="e.g., Cheque #12345" /></div><DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <DollarSign className="mr-2 h-4 w-4" />}Confirm Payment</Button></DialogFooter></form></DialogContent>
+        <DialogContent><DialogHeader><DialogTitle>Record Payment for {selectedSd?.name}</DialogTitle></DialogHeader><form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4 py-2"><div><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...paymentForm.register("amount")} placeholder="0.00" />{paymentForm.formState.errors.amount && <p className="text-sm text-destructive">{paymentForm.formState.errors.amount.message}</p>}</div><div><Label htmlFor="paymentMethod">Payment Method</Label><Controller name="paymentMethod" control={paymentForm.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="paymentMethod"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Online">Online</SelectItem><SelectItem value="Cheque">Cheque</SelectItem></SelectContent></Select>)} /></div><div><Label htmlFor="notes">Notes (Optional)</Label><Textarea id="notes" {...paymentForm.register("notes")} placeholder="e.g., Cheque #12345" /></div><DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <DollarSign className="mr-2 h-4 w-4" />}Confirm Payment</Button></DialogFooter></form></DialogContent>
       </Dialog>
     </div>
   );

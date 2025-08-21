@@ -155,8 +155,8 @@ export interface DeliveryMan {
 
 export interface Payment {
   id: string;
-  shopId: string;
-  shopName: string;
+  sdId: string;
+  sdName: string;
   amount: number;
   paymentMethod: 'Online' | 'Cash' | 'Cheque';
   date: string; // ISO String
