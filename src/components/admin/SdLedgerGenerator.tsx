@@ -12,7 +12,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, BookOpen, Search, Download, PlusCircle, CalendarIcon, Building2, Package } from 'lucide-react';
+import { Loader2, BookOpen, Search, Download, PlusCircle, CalendarIcon, Building2, Package, Wallet } from 'lucide-react';
 import type { SubDistributor, Order, Payment, LedgerEntry, Transaction, Company, Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -36,6 +36,10 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     productId: '',
     productPrice: 0,
     notes: '',
+    slipNo: '',
+    easypaisaId: '',
+    chequeNo: '',
+    bankName: '',
 };
 
 export default function SdLedgerGenerator() {
@@ -89,7 +93,7 @@ export default function SdLedgerGenerator() {
         if (!sd) return;
 
         const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
-        const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId));
+        const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
         const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
 
         const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
@@ -106,7 +110,16 @@ export default function SdLedgerGenerator() {
 
         const entryTransactions: Omit<Transaction, 'balance'>[] = entriesSnap.docs.map(d => {
             const entry = d.data() as LedgerEntry;
-            return { id: d.id, date: new Date(entry.date), type: entry.type, details: entry.notes || entry.type, debit: entry.invoiceValue || 0, credit: 0 };
+            const isPayment = entry.type === 'Amount Received';
+            return { 
+                id: d.id, 
+                date: new Date(entry.date), 
+                type: entry.type, 
+                details: entry.notes || entry.type, 
+                debit: isPayment ? 0 : (entry.invoiceValue || 0), 
+                credit: isPayment ? (entry.invoiceValue || 0) : 0, // Amount Received uses invoiceValue for credit
+                ledgerEntryObject: entry 
+            };
         });
 
         const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -187,8 +200,15 @@ export default function SdLedgerGenerator() {
                 }
 
                 const sdData = sdDoc.data() as SubDistributor;
-                const newWalletBalance = (sdData.walletBalance || 0) + invoiceValue;
-                transaction.update(sdRef, { walletBalance: newWalletBalance });
+                const isPayment = transactionFormData.type === 'Amount Received';
+
+                if (isPayment) {
+                    const newWalletBalance = (sdData.walletBalance || 0) + invoiceValue;
+                    transaction.update(sdRef, { walletBalance: newWalletBalance });
+                } else { // Invoice
+                    const newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
+                    transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
+                }
                 
                 const selectedCompany = companies.find(c => c.id === transactionFormData.companyId);
                 const selectedProduct = products.find(p => p.id === transactionFormData.productId);
@@ -211,10 +231,9 @@ export default function SdLedgerGenerator() {
                 transaction.set(newEntryRef, newEntryData);
             });
 
-            toast({ title: "Success", description: "Ledger entry added and wallet balance updated." });
+            toast({ title: "Success", description: "Ledger entry added and SD balance updated." });
 
-            // Refresh data locally
-            setSds(sds.map(sd => sd.id === selectedSdForTransaction.id ? { ...sd, walletBalance: (sd.walletBalance || 0) + invoiceValue } : sd));
+            await fetchData();
             if(expandedSd === selectedSdForTransaction.id) {
                 await generateLedger(selectedSdForTransaction.id);
             }
@@ -284,7 +303,10 @@ export default function SdLedgerGenerator() {
                                             <p className="font-bold text-base">{sd.name}</p>
                                             <p className="text-sm text-muted-foreground">{sd.areaName}</p>
                                         </div>
-                                        <p className="text-right font-semibold text-red-600">Outstanding: Rs. {sd.outstandingAmount.toFixed(2)}</p>
+                                        <div className='flex gap-4 items-center'>
+                                            <p className="text-right font-semibold text-green-600">Wallet: Rs. {(sd.walletBalance || 0).toFixed(2)}</p>
+                                            <p className="text-right font-semibold text-red-600">Outstanding: Rs. {sd.outstandingAmount.toFixed(2)}</p>
+                                        </div>
                                     </div>
                                 </AccordionTrigger>
                                 <AccordionContent>
@@ -333,9 +355,19 @@ export default function SdLedgerGenerator() {
                             <Label htmlFor="date">Date</Label>
                             <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{transactionFormData.date ? format(new Date(transactionFormData.date), "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={new Date(transactionFormData.date)} onSelect={(d) => setTransactionFormData(p => ({...p, date: d?.toISOString() || ''}))} /></PopoverContent></Popover>
                         </div>
+                         <div>
+                            <Label>Transaction Type</Label>
+                            <Select value={transactionFormData.type} onValueChange={(v) => setTransactionFormData(p => ({ ...p, type: v as any }))}>
+                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Invoice">Invoice</SelectItem>
+                                    <SelectItem value="Amount Received">Amount Received</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                         
                         <div>
-                            <Label htmlFor="newAmount">New Amount (Rs.)</Label>
+                            <Label>Amount / New Amount (Rs.)</Label>
                             <Input id="newAmount" type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0}))}/>
                         </div>
 
@@ -374,11 +406,26 @@ export default function SdLedgerGenerator() {
                                 </Select>
                             </div>
                         </div>
+                        
+                        {transactionFormData.type === 'Amount Received' && (
+                            <div className='border p-3 rounded-md space-y-3'>
+                                <Label>Payment Details</Label>
+                                 <div className="grid grid-cols-2 gap-4">
+                                    <div><Label className='text-xs'>Slip No.</Label><Input value={transactionFormData.slipNo} onChange={e => setTransactionFormData(p=>({...p, slipNo: e.target.value}))}/></div>
+                                    <div><Label className='text-xs'>Easypaisa ID</Label><Input value={transactionFormData.easypaisaId} onChange={e => setTransactionFormData(p=>({...p, easypaisaId: e.target.value}))}/></div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div><Label className='text-xs'>Cheque No.</Label><Input value={transactionFormData.chequeNo} onChange={e => setTransactionFormData(p=>({...p, chequeNo: e.target.value}))}/></div>
+                                    <div><Label className='text-xs'>Bank Name</Label><Input value={transactionFormData.bankName} onChange={e => setTransactionFormData(p=>({...p, bankName: e.target.value}))}/></div>
+                                </div>
+                            </div>
+                        )}
+
 
                         <div className="p-3 border rounded-md space-y-2 bg-muted/50">
                             <h4 className="font-semibold text-sm">Calculations</h4>
                             <div className="flex justify-between text-sm"><span className="text-muted-foreground">Claim Adjustment:</span><span className="font-medium">Rs. {claimAdjustment.toFixed(2)}</span></div>
-                            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Invoice Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div>
+                            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div>
                             <div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (with offer):</span><span className="font-medium">{boxesWithOffer.toFixed(2)}</span></div>
                             <div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (without offer):</span><span className="font-medium">{boxesWithoutOffer.toFixed(2)}</span></div>
                         </div>
@@ -391,3 +438,4 @@ export default function SdLedgerGenerator() {
         </>
     );
 }
+
