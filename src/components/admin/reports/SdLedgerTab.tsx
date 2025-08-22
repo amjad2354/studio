@@ -28,7 +28,10 @@ interface GroupedTransaction {
     date: string;
     ledgerEntries: LedgerEntry[];
     orders: Order[];
+    payments: Payment[];
+    returns: { amount: number; orderId: string }[];
 }
+
 
 const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'recordedById' | 'recordedByName' | 'balanceAfter' | 'companyName' | 'productName'> = {
     date: new Date().toISOString(),
@@ -43,6 +46,10 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     productId: '',
     productPrice: 0,
     notes: '',
+    slipNo: '',
+    easypaisaId: '',
+    chequeNo: '',
+    bankName: '',
 };
 
 
@@ -102,36 +109,18 @@ export default function SdLedgerTab() {
     transactions.forEach(t => {
       const dateStr = t.date.toISOString().split('T')[0];
       if (!grouped.has(dateStr)) {
-        grouped.set(dateStr, {
-          date: dateStr,
-          ledgerEntries: [],
-          orders: []
-        });
+        grouped.set(dateStr, { date: dateStr, ledgerEntries: [], orders: [], payments: [], returns: [] });
       }
       const group = grouped.get(dateStr)!;
 
-      if (t.type === 'Order' && t.orderObject) {
-        group.orders.push(t.orderObject);
-      } else if (t.ledgerEntryObject) {
-        group.ledgerEntries.push(t.ledgerEntryObject);
-      }
+      if (t.type === 'Order' && t.orderObject) group.orders.push(t.orderObject);
+      else if (t.type === 'Payment' && t.paymentObject) group.payments.push(t.paymentObject);
+      else if (t.type === 'Return' && t.returnObject) group.returns.push(t.returnObject);
+      else if (t.ledgerEntryObject) group.ledgerEntries.push(t.ledgerEntryObject);
     });
     
-    // Enrich orders with running wallet balance
-    const reversedTransactions = [...transactions].reverse();
-    let runningWalletBalance = sds.find(s => s.id === selectedSdId)?.walletBalance || 0;
-
-    reversedTransactions.forEach(t => {
-        if (t.orderObject) {
-            t.orderObject.walletBalanceAfter = runningWalletBalance;
-            const amountPaidFromWallet = (t.orderObject.amountPaid || 0) - (t.orderObject.previousSDBalance ? 0 : (t.orderObject.amountPaid - t.orderObject.outstandingAmountForThisOrder)); // Simplified logic, might need refinement
-            runningWalletBalance += amountPaidFromWallet;
-        }
-    });
-
-
     return Array.from(grouped.values()).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [transactions, sds, selectedSdId]);
+  }, [transactions]);
 
 
   const generateLedger = useCallback(async (sdId: string) => {
@@ -158,38 +147,38 @@ export default function SdLedgerTab() {
           details: `Order #${order.orderId}`,
           debit: order.totalAmount, credit: order.amountPaid,
           orderObject: order,
-          returns: totalReturnValue,
+          returnObject: {amount: totalReturnValue, orderId: order.id}
         };
       });
 
       const paymentTransactions: Omit<Transaction, 'balance'>[] = paymentsSnap.docs.map(d => {
-        const payment = d.data() as Payment;
+        const payment = { id: d.id, ...d.data() } as Payment;
         return {
           id: d.id, date: new Date(payment.date), type: 'Payment',
           details: `Manual Payment (${payment.paymentMethod})`,
-          debit: 0, credit: payment.amount,
+          debit: 0, credit: payment.amount, paymentObject: payment,
         };
       });
       
       const entryTransactions: Omit<Transaction, 'balance'>[] = entriesSnap.docs.map(d => {
         const entry = {id: d.id, ...d.data()} as LedgerEntry;
+        const isPayment = entry.type === 'Amount Received';
         return {
-            id: d.id,
-            date: new Date(entry.date),
-            type: entry.type,
+            id: d.id, date: new Date(entry.date), type: entry.type,
             details: entry.notes || entry.type,
-            debit: entry.invoiceValue || 0,
-            credit: 0,
+            debit: isPayment ? 0 : (entry.invoiceValue || 0),
+            credit: isPayment ? (entry.amount || 0) : 0,
             ledgerEntryObject: entry,
         };
       });
 
       const returnTransactions: Omit<Transaction, 'balance'>[] = orderTransactions
-        .filter(ot => (ot as any).returns > 0)
+        .filter(ot => (ot as any).returnObject.amount > 0)
         .map(ot => ({
             id: `${ot.id}-return`, date: ot.date, type: 'Return',
             details: `Return for Order #${ot.orderObject?.orderId}`,
-            debit: 0, credit: (ot as any).returns
+            debit: 0, credit: (ot as any).returnObject.amount,
+            returnObject: (ot as any).returnObject
         }));
 
       const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions, ...returnTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -240,58 +229,21 @@ export default function SdLedgerTab() {
         theme: 'striped',
     };
 
-    groupedTransactions.forEach(({ date, ledgerEntries, orders }) => {
-        if (finalY > 180) {
-            doc.addPage();
-            addReportHeader(doc, `Ledger for ${sd.name}`);
-            finalY = 40;
-        }
+    doc.setFontSize(10);
+    doc.text(`Opening Balance: Rs. ${initialBalance.toFixed(2)}`, 14, finalY);
+    finalY += 8;
 
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.text(`Date: ${format(startOfDay(new Date(date)), 'PPP')}`, 14, finalY);
-        finalY += 8;
-
-        if (ledgerEntries.length > 0) {
-            doc.setFontSize(10);
-            doc.setFont('helvetica', 'bold');
-            doc.text('Invoices & Adjustments', 14, finalY);
-            finalY += 2;
-            (doc as any).autoTable({
-                startY: finalY,
-                head: [['Company', 'Product', 'New Amount', 'Trade Offer', 'Claim Adj.', 'Invoice Value']],
-                body: ledgerEntries.map(e => [
-                    e.companyName,
-                    e.productName,
-                    `Rs. ${(e.newAmount || 0).toFixed(2)}`,
-                    `${e.tradeOfferValue} (${e.tradeOfferType})`,
-                    `Rs. ${(e.claimAdjustment || 0).toFixed(2)}`,
-                    `Rs. ${(e.invoiceValue || 0).toFixed(2)}`
-                ]),
-                ...tableStyles,
-            });
-            finalY = (doc as any).lastAutoTable.finalY + 8;
-        }
-        
-        if (orders.length > 0) {
-            doc.setFontSize(10);
-            doc.setFont('helvetica', 'bold');
-            doc.text('Sales Orders', 14, finalY);
-            finalY += 2;
-            (doc as any).autoTable({
-                startY: finalY,
-                head: [['Order #', 'Value', 'Paid', 'Outstanding', 'Wallet Balance']],
-                body: orders.map(o => [
-                    o.orderId,
-                    `Rs. ${o.totalAmount.toFixed(2)}`,
-                    `Rs. ${o.amountPaid.toFixed(2)}`,
-                    `Rs. ${o.outstandingAmountForThisOrder.toFixed(2)}`,
-                    `Rs. ${(o.walletBalanceAfter || 0).toFixed(2)}`,
-                ]),
-                ...tableStyles,
-            });
-            finalY = (doc as any).lastAutoTable.finalY + 8;
-        }
+    (doc as any).autoTable({
+        startY: finalY,
+        head: [['Date', 'Details', 'Debit', 'Credit', 'Balance']],
+        body: transactions.map(t => [
+            format(t.date, 'dd-MMM-yyyy'),
+            t.details,
+            t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-',
+            t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
+            `Rs. ${t.balance.toFixed(2)}`
+        ]),
+        ...tableStyles,
     });
     
     addReportFooter(doc);
@@ -317,6 +269,12 @@ export default function SdLedgerTab() {
 
 useEffect(() => {
     const { newAmount, tradeOfferType, tradeOfferValue, productId } = transactionFormData;
+    if(transactionFormData.type !== 'Invoice') {
+        setInvoiceValue(0);
+        setClaimAdjustment(0);
+        return;
+    };
+
     const product = products.find(p => p.id === productId);
     let adjustment = 0;
 
@@ -361,10 +319,18 @@ const handleTransactionSubmit = async () => {
             if (!sdDoc.exists()) {
                 throw new Error("Sub-Distributor not found.");
             }
-
+            
+            const isPayment = transactionFormData.type === 'Amount Received';
             const sdData = sdDoc.data() as SubDistributor;
-            const newWalletBalance = (sdData.walletBalance || 0) + invoiceValue;
-            transaction.update(sdRef, { walletBalance: newWalletBalance });
+            
+            let newOutstandingAmount;
+            if (isPayment) {
+                newOutstandingAmount = (sdData.outstandingAmount || 0) - transactionFormData.amount;
+            } else { // Invoice
+                newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
+            }
+
+            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
             
             const selectedCompany = companies.find(c => c.id === transactionFormData.companyId);
             const selectedProduct = products.find(p => p.id === transactionFormData.productId);
@@ -378,18 +344,18 @@ const handleTransactionSubmit = async () => {
                 recordedByName: currentUser.displayName || '',
                 companyName: selectedCompany?.name || '',
                 productName: selectedProduct?.name || '',
-                claimAdjustment,
-                invoiceValue,
-                balanceAfter: 0, // This would require recalculating the entire ledger
+                claimAdjustment: isPayment ? 0 : claimAdjustment,
+                invoiceValue: isPayment ? 0 : invoiceValue,
+                balanceAfter: 0,
             };
 
             const newEntryRef = doc(collection(db, 'ledgerEntries'));
             transaction.set(newEntryRef, newEntryData);
         });
 
-        toast({ title: "Success", description: "Ledger entry added and wallet balance updated." });
+        toast({ title: "Success", description: "Ledger entry added and SD balance updated." });
 
-        await fetchData(); // Full refresh
+        await fetchData(); 
         if(selectedSdId === selectedSdForTransaction.id) {
             await generateLedger(selectedSdForTransaction.id);
         }
@@ -429,14 +395,6 @@ const handleTransactionSubmit = async () => {
                 </SelectContent>
                 </Select>
             </div>
-            {selectedSd && (
-                <Card className="bg-muted/50 shadow-inner">
-                    <CardHeader className="p-3 flex-row items-center justify-between">
-                        <CardTitle className="text-base flex items-center gap-2"><Wallet className="text-green-600"/> Wallet Balance</CardTitle>
-                        <p className="text-xl font-bold text-green-600">Rs. {(selectedSd.walletBalance || 0).toFixed(2)}</p>
-                    </CardHeader>
-                </Card>
-            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -453,68 +411,68 @@ const handleTransactionSubmit = async () => {
                  <div className="flex justify-end items-center gap-2 mb-2">
                     <Button size="sm" onClick={() => handleOpenTransactionDialog(selectedSd!)}><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Button>
                 </div>
-              {groupedTransactions.map(({ date, ledgerEntries, orders }) => (
+              {groupedTransactions.map(({ date, ledgerEntries, orders, payments, returns }) => (
                 <Card key={date} className="shadow-md">
                   <CardHeader className="bg-muted/50">
                     <CardTitle>{format(startOfDay(new Date(date)), 'eeee, dd MMMM yyyy')}</CardTitle>
                   </CardHeader>
-                  <CardContent className="pt-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className={cn(!ledgerEntries.length && "lg:col-span-2")}>
+                  <CardContent className="pt-4 space-y-4">
                       {orders.length > 0 && (
                         <div>
                           <h4 className="font-semibold mb-2 text-primary">Sales Orders</h4>
                           <Table>
-                             <TableHeader>
-                              <TableRow>
-                                <TableHead>Order #</TableHead>
-                                <TableHead className="text-right">Order Value</TableHead>
-                                <TableHead className="text-right">Product Load</TableHead>
-                                <TableHead className="text-right">Wallet Balance</TableHead>
-                              </TableRow>
-                            </TableHeader>
                             <TableBody>
                               {orders.map(o => (
                                  <TableRow key={o.id}>
-                                  <TableCell>
+                                  <TableCell className="w-[20%]">
                                       <Button variant="link" className="p-0 h-auto" onClick={() => handleViewBill(o)}>{o.orderId}</Button>
                                   </TableCell>
-                                  <TableCell className="text-right">Rs. {o.totalAmount.toFixed(2)}</TableCell>
-                                  <TableCell className="text-right">{getProductLoad(o)}</TableCell>
-                                  <TableCell className="text-right font-semibold text-green-600">Rs. {(o.walletBalanceAfter || 0).toFixed(2)}</TableCell>
+                                  <TableCell>Value: <span className="font-semibold">Rs. {o.totalAmount.toFixed(2)}</span></TableCell>
+                                  <TableCell>Paid: <span className="font-semibold text-green-600">Rs. {o.amountPaid.toFixed(2)}</span></TableCell>
+                                  <TableCell>Outstanding: <span className="font-semibold text-red-600">Rs. {o.outstandingAmountForThisOrder.toFixed(2)}</span></TableCell>
                                  </TableRow>
                               ))}
                             </TableBody>
                           </Table>
                         </div>
                       )}
-                    </div>
-                     <div className={cn(!orders.length && "lg:col-span-2")}>
-                        {ledgerEntries.length > 0 && (
+                       {(ledgerEntries.length > 0 || payments.length > 0 || returns.length > 0) && (
                           <div>
-                            <h4 className="font-semibold mb-2 text-primary">Invoices & Adjustments</h4>
+                            <h4 className="font-semibold mb-2 text-primary">Payments & Adjustments</h4>
                             <Table>
-                              <TableHeader>
-                                <TableRow>
-                                  <TableHead>Type</TableHead>
-                                  <TableHead>Details</TableHead>
-                                  <TableHead className="text-right">Amount</TableHead>
-                                </TableRow>
-                              </TableHeader>
                               <TableBody>
+                                {payments.map(p => (
+                                  <TableRow key={p.id}>
+                                    <TableCell className="w-[20%] font-medium">Manual Payment</TableCell>
+                                    <TableCell>Method: {p.paymentMethod}</TableCell>
+                                    <TableCell>Amount: <span className="font-semibold text-green-600">Rs. {p.amount.toFixed(2)}</span></TableCell>
+                                    <TableCell>Note: {p.notes}</TableCell>
+                                  </TableRow>
+                                ))}
+                                 {returns.map(r => (
+                                  <TableRow key={r.orderId}>
+                                    <TableCell className="w-[20%] font-medium">Return</TableCell>
+                                    <TableCell>For Order: <span className="font-semibold">{r.orderId.substring(0,6)}...</span></TableCell>
+                                    <TableCell colSpan={2}>Value: <span className="font-semibold text-blue-600">Rs. {r.amount.toFixed(2)}</span></TableCell>
+                                  </TableRow>
+                                ))}
                                 {ledgerEntries.map(e => (
                                   <TableRow key={e.id}>
-                                    <TableCell>{e.type}</TableCell>
+                                    <TableCell className="w-[20%] font-medium">{e.type}</TableCell>
                                     <TableCell>{e.type === 'Invoice' ? `${e.companyName} - ${e.productName}` : e.notes}</TableCell>
-                                    <TableCell className="text-right font-semibold">Rs. {(e.invoiceValue || 0).toFixed(2)}</TableCell>
+                                    <TableCell colSpan={2}>
+                                      {e.type === 'Amount Received' ? 
+                                        `Received: Rs. ${(e.amount || 0).toFixed(2)}` : 
+                                        `Invoice Value: Rs. ${(e.invoiceValue || 0).toFixed(2)}`}
+                                    </TableCell>
                                   </TableRow>
                                 ))}
                               </TableBody>
                             </Table>
                           </div>
                         )}
-                    </div>
 
-                    {(orders.length === 0 && ledgerEntries.length === 0) && (
+                    {(orders.length === 0 && ledgerEntries.length === 0 && payments.length === 0 && returns.length === 0) && (
                         <p className="text-muted-foreground text-center col-span-2">No transactions recorded for this day.</p>
                     )}
                   </CardContent>
@@ -540,10 +498,23 @@ const handleTransactionSubmit = async () => {
             <DialogHeader><DialogTitle>New Transaction for {selectedSdForTransaction?.name}</DialogTitle></DialogHeader>
             <div className="space-y-4 py-2 max-h-[70vh] overflow-y-auto pr-2">
                 <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{transactionFormData.date ? format(new Date(transactionFormData.date), "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={new Date(transactionFormData.date)} onSelect={(d) => setTransactionFormData(p => ({...p, date: d?.toISOString() || ''}))} /></PopoverContent></Popover></div>
-                <div><Label>New Amount (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0}))}/></div>
-                <div className="p-3 border rounded-md space-y-3"><Label>Trade Offer</Label><div className="grid grid-cols-2 gap-2"><Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Fixed">Fixed</SelectItem><SelectItem value="Per Box">Per Box</SelectItem></SelectContent></Select><Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} /></div></div>
-                <div className="grid grid-cols-2 gap-2"><div><Label>Company</Label><Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}><SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>Product</Label><Select value={transactionFormData.productId} onValueChange={(v) => { const prod = products.find(p => p.id === v); setTransactionFormData(p => ({...p, productId: v, productPrice: prod?.pricePerBox || 0 }))}}><SelectTrigger disabled={!transactionFormData.companyId}><Package className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div></div>
-                <div className="p-3 border rounded-md space-y-2 bg-muted/50"><h4 className="font-semibold text-sm">Calculations</h4><div className="flex justify-between text-sm"><span className="text-muted-foreground">Claim Adjustment:</span><span className="font-medium">Rs. {claimAdjustment.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Invoice Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (with offer):</span><span className="font-medium">{boxesWithOffer.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (without offer):</span><span className="font-medium">{boxesWithoutOffer.toFixed(2)}</span></div></div>
+                <div><Label>Transaction Type</Label><Select value={transactionFormData.type} onValueChange={(v) => setTransactionFormData(p => ({ ...p, type: v as any }))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Invoice">Invoice</SelectItem><SelectItem value="Amount Received">Amount Received</SelectItem></SelectContent></Select></div>
+                
+                {transactionFormData.type === 'Invoice' && (<>
+                    <div><Label>New Amount (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0}))}/></div>
+                    <div className="p-3 border rounded-md space-y-3"><Label>Trade Offer</Label><div className="grid grid-cols-2 gap-2"><Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Fixed">Fixed</SelectItem><SelectItem value="Per Box">Per Box</SelectItem></SelectContent></Select><Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} /></div></div>
+                    <div className="grid grid-cols-2 gap-2"><div><Label>Company</Label><Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}><SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>Product</Label><Select value={transactionFormData.productId} onValueChange={(v) => { const prod = products.find(p => p.id === v); setTransactionFormData(p => ({...p, productId: v, productPrice: prod?.pricePerBox || 0 }))}}><SelectTrigger disabled={!transactionFormData.companyId}><Package className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div></div>
+                    <div className="p-3 border rounded-md space-y-2 bg-muted/50"><h4 className="font-semibold text-sm">Calculations</h4><div className="flex justify-between text-sm"><span className="text-muted-foreground">Claim Adjustment:</span><span className="font-medium">Rs. {claimAdjustment.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Invoice Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (with offer):</span><span className="font-medium">{boxesWithOffer.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (without offer):</span><span className="font-medium">{boxesWithoutOffer.toFixed(2)}</span></div></div>
+                </>)}
+                
+                {transactionFormData.type === 'Amount Received' && (<>
+                    <div><Label>Amount Received (Rs.)</Label><Input type="number" value={transactionFormData.amount} onChange={(e) => setTransactionFormData(p => ({...p, amount: parseFloat(e.target.value) || 0}))} /></div>
+                    <div><Label>Slip No.</Label><Input value={transactionFormData.slipNo} onChange={(e) => setTransactionFormData(p => ({...p, slipNo: e.target.value}))} /></div>
+                    <div><Label>Easypaisa ID</Label><Input value={transactionFormData.easypaisaId} onChange={(e) => setTransactionFormData(p => ({...p, easypaisaId: e.target.value}))} /></div>
+                    <div><Label>Cheque No.</Label><Input value={transactionFormData.chequeNo} onChange={(e) => setTransactionFormData(p => ({...p, chequeNo: e.target.value}))} /></div>
+                    <div><Label>Bank Name</Label><Input value={transactionFormData.bankName} onChange={(e) => setTransactionFormData(p => ({...p, bankName: e.target.value}))} /></div>
+                </>)}
+
                 <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div>
             </div>
             <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleTransactionSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Add Transaction"}</Button></DialogFooter>
