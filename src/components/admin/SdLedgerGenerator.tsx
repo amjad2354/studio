@@ -309,32 +309,61 @@ export default function SdLedgerGenerator() {
             toast({ title: 'No Data', description: 'Cannot generate PDF without ledger data.', variant: 'default' });
             return;
         };
-
+    
         const doc = new jsPDF();
         addReportHeader(doc, `Ledger for ${sd.name}`);
-
+    
         doc.setFontSize(10);
         doc.text(`Initial Balance: Rs. ${initialBalance.toFixed(2)}`, 14, 40);
-
-        (doc as any).autoTable({
-            head: [['Date', 'Details', 'Debit (Rs.)', 'Credit (Rs.)', 'Balance (Rs.)']],
-            body: ledgerData.map(t => [
+    
+        const body = ledgerData.flatMap(t => {
+            const mainRow = [
                 t.date.toLocaleDateString(),
                 t.details,
                 t.debit > 0 ? t.debit.toFixed(2) : '-',
                 t.credit > 0 ? t.credit.toFixed(2) : '-',
                 t.balance.toFixed(2)
-            ]),
+            ];
+    
+            if (t.ledgerEntryObject) {
+                const e = t.ledgerEntryObject;
+                let details = [
+                    e.companyName ? `Company: ${e.companyName}` : null,
+                    e.productName ? `Product: ${e.productName}` : null,
+                    e.newAmount ? `New Amount: Rs. ${e.newAmount.toFixed(2)}` : null,
+                    e.tradeOfferType !== 'Percentage' || e.tradeOfferValue ? `Trade Offer: ${e.tradeOfferType} (${e.tradeOfferValue})` : null,
+                    e.claimAdjustment ? `Claim Adj.: Rs. ${e.claimAdjustment.toFixed(2)}` : null,
+                    e.invoiceValue ? `Final Value: Rs. ${e.invoiceValue.toFixed(2)}` : null,
+                    e.actualAmountReceived ? `Actual Received: Rs. ${e.actualAmountReceived.toFixed(2)}` : null,
+                    e.slipNo ? `Slip No: ${e.slipNo}` : null,
+                    e.easypaisaId ? `Easypaisa ID: ${e.easypaisaId}` : null,
+                    e.chequeNo ? `Cheque No: ${e.chequeNo}` : null,
+                    e.bankName ? `Bank: ${e.bankName}` : null,
+                    e.notes ? `Notes: ${e.notes}` : null,
+                ].filter(Boolean).join('\n');
+                
+                const detailRow = [{ content: details, colSpan: 5, styles: { fillColor: [245, 245, 245], textColor: 50, fontSize: 8 } }];
+                return [mainRow, detailRow];
+            }
+    
+            return [mainRow];
+        });
+    
+        (doc as any).autoTable({
+            head: [['Date', 'Details', 'Debit (Rs.)', 'Credit (Rs.)', 'Balance (Rs.)']],
+            body: body,
             startY: 45,
             headStyles: getHeadStyles(),
-            theme: 'striped',
+            theme: 'grid',
             columnStyles: {
-                2: { halign: 'right' },
-                3: { halign: 'right' },
-                4: { halign: 'right' }
+                0: { cellWidth: 25 },
+                1: { cellWidth: 'auto' },
+                2: { halign: 'right', cellWidth: 25 },
+                3: { halign: 'right', cellWidth: 25 },
+                4: { halign: 'right', cellWidth: 30 }
             }
         });
-
+    
         addReportFooter(doc);
         doc.save(`ledger_${sd.name}_${new Date().toISOString().split('T')[0]}.pdf`);
     };
@@ -456,7 +485,7 @@ export default function SdLedgerGenerator() {
                             </Select>
                         </div>
                         
-                        <div><Label>{transactionFormData.type === 'Amount Received' ? 'New Amount / Received' : 'New Amount'} (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0, amount: parseFloat(e.target.value) || 0}))}/></div>
+                        <div><Label>{transactionFormData.type === 'Amount Received' ? 'Amount Received' : 'New Amount'} (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0, amount: parseFloat(e.target.value) || 0}))}/></div>
                         <div><Label>Actual Received Amount (Rs.)</Label><Input type="number" value={transactionFormData.actualAmountReceived} onChange={(e) => setTransactionFormData(p => ({...p, actualAmountReceived: parseFloat(e.target.value) || 0}))} /></div>
                         
                         <div className="p-3 border rounded-md space-y-3"><Label>Trade Offer</Label><div className="grid grid-cols-2 gap-2"><Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Fixed">Fixed</SelectItem><SelectItem value="Per Box">Per Box</SelectItem></SelectContent></Select><Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} /></div></div>
