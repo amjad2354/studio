@@ -327,23 +327,47 @@ export default function SdLedgerGenerator() {
     
             if (t.ledgerEntryObject) {
                 const e = t.ledgerEntryObject;
-                let details = [
-                    e.companyName ? `Company: ${e.companyName}` : null,
-                    e.productName ? `Product: ${e.productName}` : null,
-                    e.newAmount ? `New Amount: Rs. ${e.newAmount.toFixed(2)}` : null,
-                    e.tradeOfferType !== 'Percentage' || e.tradeOfferValue ? `Trade Offer: ${e.tradeOfferType} (${e.tradeOfferValue})` : null,
-                    e.claimAdjustment ? `Claim Adj.: Rs. ${e.claimAdjustment.toFixed(2)}` : null,
-                    e.invoiceValue ? `Final Value: Rs. ${e.invoiceValue.toFixed(2)}` : null,
-                    e.actualAmountReceived ? `Actual Received: Rs. ${e.actualAmountReceived.toFixed(2)}` : null,
-                    e.slipNo ? `Slip No: ${e.slipNo}` : null,
-                    e.easypaisaId ? `Easypaisa ID: ${e.easypaisaId}` : null,
-                    e.chequeNo ? `Cheque No: ${e.chequeNo}` : null,
-                    e.bankName ? `Bank: ${e.bankName}` : null,
-                    e.notes ? `Notes: ${e.notes}` : null,
-                ].filter(Boolean).join('\n');
-                
-                const detailRow = [{ content: details, colSpan: 5, styles: { fillColor: [245, 245, 245], textColor: 50, fontSize: 8 } }];
-                return [mainRow, detailRow];
+                const detailData = [
+                    { label: "Company", value: e.companyName },
+                    { label: "Product", value: e.productName },
+                    { label: "New Amt", value: e.newAmount ? `Rs. ${e.newAmount.toFixed(2)}` : null },
+                    { label: "Trade Offer", value: (e.tradeOfferType !== 'Percentage' || e.tradeOfferValue) ? `${e.tradeOfferType} (${e.tradeOfferValue})` : null },
+                    { label: "Claim Adj.", value: e.claimAdjustment ? `Rs. ${e.claimAdjustment.toFixed(2)}` : null },
+                    { label: "Final Value", value: e.invoiceValue ? `Rs. ${e.invoiceValue.toFixed(2)}` : null },
+                    { label: "Actual Received", value: e.actualAmountReceived ? `Rs. ${e.actualAmountReceived.toFixed(2)}` : null },
+                    { label: "Slip No.", value: e.slipNo },
+                    { label: "Easypaisa ID", value: e.easypaisaId },
+                    { label: "Cheque No.", value: e.chequeNo },
+                    { label: "Bank Name", value: e.bankName },
+                    { label: "Notes", value: e.notes },
+                ].filter(item => item.value);
+
+                const detailBody: string[][] = [];
+                for (let i = 0; i < detailData.length; i += 6) {
+                    const rowChunk = detailData.slice(i, i + 6);
+                    const row: string[] = [];
+                    rowChunk.forEach(item => {
+                        row.push(`${item.label}: ${item.value}`);
+                    });
+                    detailBody.push(row);
+                }
+
+                const detailTable = {
+                    content: {
+                        body: detailBody,
+                        styles: {
+                            halign: 'left',
+                            fontSize: 7,
+                            cellPadding: 0.5,
+                            fillColor: [245, 245, 245],
+                        },
+                        columnStyles: Array(6).fill({ cellWidth: 'auto' }),
+                    },
+                    colSpan: 5,
+                    styles: { cellPadding: 1, fillColor: [245, 245, 245] },
+                };
+
+                return [mainRow, [detailTable]];
             }
     
             return [mainRow];
@@ -355,6 +379,16 @@ export default function SdLedgerGenerator() {
             startY: 45,
             headStyles: getHeadStyles(),
             theme: 'grid',
+            didDrawCell: (data: any) => {
+                if (data.row.raw[0]?.content) {
+                    data.cell.styles.lineWidth = 0;
+                    (doc as any).autoTable({
+                        ...data.row.raw[0].content,
+                        startY: data.cell.y + 1,
+                        margin: { left: data.cell.x + 1 }
+                    });
+                }
+            },
             columnStyles: {
                 0: { cellWidth: 25 },
                 1: { cellWidth: 'auto' },
