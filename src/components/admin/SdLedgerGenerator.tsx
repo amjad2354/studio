@@ -3,25 +3,35 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, BookOpen, Search, Download, PlusCircle, CalendarIcon, Building2, Package, Wallet, ChevronDown, ChevronRight } from 'lucide-react';
-import type { SubDistributor, Order, Payment, LedgerEntry, Transaction, Company, Product } from '@/types';
+import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet, PlusCircle, CalendarIcon, Building2, Package, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company } from '@/types';
+import { collection, getDocs, query, orderBy, where, runTransaction, doc, addDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, orderBy, where, addDoc, doc, runTransaction } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { format } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import OrderBillView from '@/components/shared/OrderBillView';
+import { format, startOfDay } from 'date-fns';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+
+interface GroupedTransaction {
+    date: string;
+    ledgerEntries: LedgerEntry[];
+    orders: Order[];
+    payments: Payment[];
+    returns: { amount: number; orderId: string }[];
+}
+
 
 const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'recordedById' | 'recordedByName' | 'balanceAfter' | 'companyName' | 'productName'> = {
     date: new Date().toISOString(),
@@ -178,9 +188,16 @@ export default function SdLedgerGenerator() {
     }, [products, transactionFormData.companyId]);
     
     useEffect(() => {
-        const { newAmount, tradeOfferType, tradeOfferValue, productId } = transactionFormData;
+        const { newAmount, tradeOfferType, tradeOfferValue, productId, type } = transactionFormData;
+        if(type !== 'Invoice' && type !== 'Amount Received') {
+             setInvoiceValue(0);
+             setClaimAdjustment(0);
+             return;
+        }
+
         const product = products.find(p => p.id === productId);
         let adjustment = 0;
+        let finalValue = newAmount;
 
         if (tradeOfferType === 'Percentage') {
             adjustment = newAmount * (tradeOfferValue / 100);
@@ -193,12 +210,13 @@ export default function SdLedgerGenerator() {
             adjustment = 0;
         }
 
+        finalValue = newAmount + adjustment;
+        
         setClaimAdjustment(adjustment);
-        const finalInvoiceValue = newAmount + adjustment;
-        setInvoiceValue(finalInvoiceValue);
+        setInvoiceValue(finalValue);
 
         if (product && product.pricePerBox > 0) {
-            setBoxesWithOffer(finalInvoiceValue / product.pricePerBox);
+            setBoxesWithOffer(finalValue / product.pricePerBox);
             setBoxesWithoutOffer(newAmount / product.pricePerBox);
         } else {
             setBoxesWithOffer(0);
@@ -226,12 +244,27 @@ export default function SdLedgerGenerator() {
 
                 const sdData = sdDoc.data() as SubDistributor;
                 const isPayment = transactionFormData.type === 'Amount Received';
+                let currentOutstanding = sdData.outstandingAmount || 0;
+                let currentWallet = sdData.walletBalance || 0;
 
                 if (isPayment) {
-                    const newWalletBalance = (sdData.walletBalance || 0) + transactionFormData.amount;
-                    transaction.update(sdRef, { walletBalance: newWalletBalance });
+                    const receivedAmount = invoiceValue > 0 ? invoiceValue : transactionFormData.amount;
+                    let amountToPayOffDebt = 0;
+                    let amountToWallet = 0;
+
+                    if (currentOutstanding > 0) {
+                        amountToPayOffDebt = Math.min(receivedAmount, currentOutstanding);
+                        amountToWallet = receivedAmount - amountToPayOffDebt;
+                    } else {
+                        amountToWallet = receivedAmount;
+                    }
+
+                    transaction.update(sdRef, {
+                        outstandingAmount: currentOutstanding - amountToPayOffDebt,
+                        walletBalance: currentWallet + amountToWallet
+                    });
                 } else { // Invoice
-                    const newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
+                    const newOutstandingAmount = currentOutstanding + invoiceValue;
                     transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
                 }
                 
@@ -423,14 +456,15 @@ export default function SdLedgerGenerator() {
                             </Select>
                         </div>
                         
-                        <div><Label>Amount (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0, amount: parseFloat(e.target.value) || 0}))}/></div>
+                        <div><Label>{transactionFormData.type === 'Amount Received' ? 'New Amount / Received' : 'New Amount'} (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0, amount: parseFloat(e.target.value) || 0}))}/></div>
+                        <div><Label>Actual Received Amount (Rs.)</Label><Input type="number" value={transactionFormData.actualAmountReceived} onChange={(e) => setTransactionFormData(p => ({...p, actualAmountReceived: parseFloat(e.target.value) || 0}))} /></div>
+                        
                         <div className="p-3 border rounded-md space-y-3"><Label>Trade Offer</Label><div className="grid grid-cols-2 gap-2"><Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Fixed">Fixed</SelectItem><SelectItem value="Per Box">Per Box</SelectItem></SelectContent></Select><Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} /></div></div>
                         <div className="grid grid-cols-2 gap-2"><div><Label>Company</Label><Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}><SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>Product</Label><Select value={transactionFormData.productId} onValueChange={(v) => { const prod = products.find(p => p.id === v); setTransactionFormData(p => ({...p, productId: v, productPrice: prod?.pricePerBox || 0 }))}}><SelectTrigger disabled={!transactionFormData.companyId}><Package className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div></div>
                         
                         {transactionFormData.type === 'Amount Received' && (
                             <div className='border p-3 rounded-md space-y-3'>
                                 <Label>Payment Details</Label>
-                                 <div><Label className='text-xs'>Actual Received Amount (Rs.)</Label><Input type="number" value={transactionFormData.actualAmountReceived} onChange={e => setTransactionFormData(p=>({...p, actualAmountReceived: parseFloat(e.target.value) || 0}))}/></div>
                                  <div className="grid grid-cols-2 gap-4">
                                     <div><Label className='text-xs'>Slip No.</Label><Input value={transactionFormData.slipNo} onChange={e => setTransactionFormData(p=>({...p, slipNo: e.target.value}))}/></div>
                                     <div><Label className='text-xs'>Easypaisa ID</Label><Input value={transactionFormData.easypaisaId} onChange={e => setTransactionFormData(p=>({...p, easypaisaId: e.target.value}))}/></div>

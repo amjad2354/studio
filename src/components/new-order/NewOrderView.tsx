@@ -315,14 +315,25 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         transaction.update(productRef, { currentStock: productData.currentStock - piecesRequested });
       }
 
-      const totalAmount = summary.totalAmount;
-      const amountFromWallet = (data.paymentType === 'full_payment') ? Math.min(totalAmount, currentWalletBalance) : 0;
-      const remainingAmountAfterWallet = totalAmount - amountFromWallet;
-      
-      const newWalletBalance = currentWalletBalance - amountFromWallet;
+      const orderTotalAmount = summary.totalAmount;
+      let amountFromWallet = 0;
+      let amountFromCash = Number(data.amountPaid) || 0;
 
-      const finalOutstanding = remainingAmountAfterWallet - (Number(data.amountPaid) || 0);
-      const newOutstandingAmount = previousSDBalance + finalOutstanding;
+      if (data.paymentType === 'full_payment') {
+          amountFromWallet = Math.min(orderTotalAmount, currentWalletBalance);
+          if (orderTotalAmount > currentWalletBalance) {
+              throw new Error("Full payment selected, but wallet balance is insufficient.");
+          }
+      } else if (data.paymentType === 'credit') {
+          // Auto-deduct from wallet if available
+          amountFromWallet = Math.min(orderTotalAmount, currentWalletBalance);
+      }
+      
+      const totalAmountPaid = amountFromWallet + amountFromCash;
+      const finalOutstandingForThisOrder = orderTotalAmount - totalAmountPaid;
+
+      const newWalletBalance = currentWalletBalance - amountFromWallet;
+      const newOutstandingAmount = previousSDBalance + finalOutstandingForThisOrder;
 
       transaction.update(sdRef, { 
           outstandingAmount: newOutstandingAmount,
@@ -351,9 +362,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         subtotal: summary.subtotal,
         discountAmount: summary.discountAmount,
         totalTaxAmount: summary.totalTaxAmount,
-        totalAmount: summary.totalAmount,
-        amountPaid: (Number(data.amountPaid) || 0) + amountFromWallet,
-        outstandingAmountForThisOrder: finalOutstanding,
+        totalAmount: orderTotalAmount,
+        amountPaid: totalAmountPaid,
+        outstandingAmountForThisOrder: finalOutstandingForThisOrder,
         previousSDBalance: previousSDBalance,
       };
       transaction.set(orderDocRef, finalOrder);
