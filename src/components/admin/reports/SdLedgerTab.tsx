@@ -46,6 +46,10 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     productId: '',
     productPrice: 0,
     notes: '',
+    slipNo: '',
+    easypaisaId: '',
+    chequeNo: '',
+    bankName: '',
 };
 
 
@@ -505,6 +509,14 @@ const handleTransactionSubmit = async () => {
                 
                 {transactionFormData.type === 'Amount Received' && (<>
                     <div><Label>Amount Received (Rs.)</Label><Input type="number" value={transactionFormData.amount} onChange={(e) => setTransactionFormData(p => ({...p, amount: parseFloat(e.target.value) || 0}))} /></div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><Label>Slip No.</Label><Input value={transactionFormData.slipNo} onChange={(e) => setTransactionFormData(p => ({...p, slipNo: e.target.value}))} /></div>
+                      <div><Label>Easypaisa ID</Label><Input value={transactionFormData.easypaisaId} onChange={(e) => setTransactionFormData(p => ({...p, easypaisaId: e.target.value}))} /></div>
+                    </div>
+                     <div className="grid grid-cols-2 gap-4">
+                        <div><Label>Cheque No.</Label><Input value={transactionFormData.chequeNo} onChange={(e) => setTransactionFormData(p => ({...p, chequeNo: e.target.value}))} /></div>
+                        <div><Label>Bank Name</Label><Input value={transactionFormData.bankName} onChange={(e) => setTransactionFormData(p => ({...p, bankName: e.target.value}))} /></div>
+                    </div>
                 </>)}
 
                 <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div>
