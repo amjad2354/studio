@@ -322,14 +322,13 @@ const handleTransactionSubmit = async () => {
             const isPayment = transactionFormData.type === 'Amount Received';
             const sdData = sdDoc.data() as SubDistributor;
             
-            let newOutstandingAmount;
             if (isPayment) {
-                newOutstandingAmount = (sdData.outstandingAmount || 0) - transactionFormData.amount;
+                const newWalletBalance = (sdData.walletBalance || 0) + transactionFormData.amount;
+                transaction.update(sdRef, { walletBalance: newWalletBalance });
             } else { // Invoice
-                newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
+                const newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
+                transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
             }
-
-            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
             
             const selectedCompany = companies.find(c => c.id === transactionFormData.companyId);
             const selectedProduct = products.find(p => p.id === transactionFormData.productId);

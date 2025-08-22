@@ -47,7 +47,7 @@ const CreditHistoryPopover = ({ sdId, onOrderClick }: { sdId: string; onOrderCli
         setIsLoading(true);
         try {
             const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
-            const paymentsQuery = query(collection(db, 'manualPayments'), where('shopId', '==', sdId));
+            const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
 
             const [ordersSnap, paymentsSnap] = await Promise.all([
                 getDocs(ordersQuery),
@@ -443,6 +443,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <div>
                     <Label htmlFor="outstandingAmount">Initial Outstanding Amount (Rs.)</Label>
                     <Input id="outstandingAmount" name="outstandingAmount" type="number" step="0.01" value={formData.outstandingAmount} onChange={handleInputChange} placeholder="0.00" disabled={!!editingSd} />
+                  </div>
+                   <div>
+                    <Label htmlFor="walletBalance">Initial Wallet Balance (Rs.)</Label>
+                    <Input id="walletBalance" name="walletBalance" type="number" step="0.01" value={formData.walletBalance || 0} onChange={handleInputChange} placeholder="0.00" />
                   </div>
                 </div>
                 <DialogFooter>
