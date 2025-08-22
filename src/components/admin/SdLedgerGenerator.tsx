@@ -97,7 +97,7 @@ export default function SdLedgerGenerator() {
         const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
         const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
 
-        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesSnap)]);
+        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
 
         const orderTransactions: Omit<Transaction, 'balance'>[] = ordersSnap.docs.map(d => {
             const order = { id: d.id, ...d.data() } as Order;
@@ -118,7 +118,7 @@ export default function SdLedgerGenerator() {
                 type: entry.type, 
                 details: entry.notes || entry.type, 
                 debit: isPayment ? 0 : (entry.invoiceValue || 0), 
-                credit: isPayment ? (entry.invoiceValue || 0) : 0, // Amount Received uses invoiceValue for credit
+                credit: isPayment ? (entry.actualAmountReceived || 0) : 0,
                 ledgerEntryObject: entry 
             };
         });
