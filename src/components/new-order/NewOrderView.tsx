@@ -256,11 +256,20 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     return { processedItems, subtotal, discountAmount: totalDiscount, totalTaxAmount: totalTax, totalAmount, outstandingAmountForThisOrder };
   }, [watchedFormValues, availableProducts]);
 
+  const sdForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
+
   useEffect(() => {
     if (watchedFormValues.paymentType === 'full_payment') {
-      setValue('amountPaid', summary.totalAmount > 0 ? summary.totalAmount : 0, { shouldValidate: true });
+      const totalToPay = summary.totalAmount > 0 ? summary.totalAmount : 0;
+      const walletBalance = sdForOrder?.walletBalance || 0;
+      
+      if (walletBalance < totalToPay) {
+        setValue('amountPaid', 0);
+      } else {
+        setValue('amountPaid', totalToPay, { shouldValidate: true });
+      }
     }
-  }, [watchedFormValues.paymentType, summary.totalAmount, setValue]);
+  }, [watchedFormValues.paymentType, summary.totalAmount, setValue, sdForOrder]);
   
   const handleSelectAndAppend = (product: Product) => {
     append({
@@ -307,7 +316,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       }
 
       const totalAmount = summary.totalAmount;
-      const amountFromWallet = Math.min(totalAmount, currentWalletBalance);
+      const amountFromWallet = (data.paymentType === 'full_payment') ? Math.min(totalAmount, currentWalletBalance) : 0;
       const remainingAmountAfterWallet = totalAmount - amountFromWallet;
       
       const newWalletBalance = currentWalletBalance - amountFromWallet;
@@ -532,8 +541,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         (selectedCompanyId === 'all' || p.companyId === selectedCompanyId)
     ), [availableProducts, productSearchTerm, selectedCompanyId]);
   
-  const sdForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
-
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
   }
@@ -700,7 +707,29 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <div className="space-y-2 border-t pt-4">
                             <Label>Payment</Label>
                             <div className="grid grid-cols-2 gap-2">
-                                <Controller name="paymentType" control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="credit">Credit</SelectItem><SelectItem value="full_payment">Full Payment</SelectItem></SelectContent></Select>)}/>
+                                <Controller name="paymentType" control={control} render={({field}) => (
+                                    <Select 
+                                        onValueChange={(value) => {
+                                            const walletBalance = sdForOrder?.walletBalance || 0;
+                                            if (value === 'full_payment' && walletBalance <= 0) {
+                                                toast({
+                                                    title: "Insufficient Wallet Balance",
+                                                    description: "Cannot select full payment when wallet balance is zero or less.",
+                                                    variant: "destructive",
+                                                });
+                                                return; // Prevent change
+                                            }
+                                            field.onChange(value);
+                                        }} 
+                                        value={field.value}
+                                    >
+                                        <SelectTrigger><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="credit">Credit</SelectItem>
+                                            <SelectItem value="full_payment">Full Payment (from Wallet)</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )}/>
                                 <Controller name="amountPaid" control={control} render={({field}) => (<Input type="number" placeholder="Amount Paid" {...field} disabled={watchedFormValues.paymentType === 'full_payment'}/>)} />
                             </div>
                         </div>
