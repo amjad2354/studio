@@ -160,6 +160,18 @@ export default function SdLedgerGenerator() {
         }
     };
 
+    const handleSelectSd = (sdId: string) => {
+        const sd = sds.find(s => s.id === sdId);
+        if (sd && (sd.walletBalance || 0) <= 0) {
+            toast({
+                title: "Low Balance",
+                description: `Sub-Distributor ${sd.name} has a zero or negative wallet balance.`,
+                variant: 'destructive'
+            });
+        }
+    };
+
+
     const filteredProducts = useMemo(() => {
         if (!transactionFormData.companyId) return [];
         return products.filter(p => p.companyId === transactionFormData.companyId);
@@ -310,14 +322,14 @@ export default function SdLedgerGenerator() {
                     <Accordion type="single" collapsible value={expandedSd || ''} onValueChange={handleToggleSd}>
                         {filteredSds.map(sd => (
                             <AccordionItem value={sd.id} key={sd.id}>
-                                <AccordionTrigger className="hover:no-underline">
+                                <AccordionTrigger className="hover:no-underline" onClick={() => handleSelectSd(sd.id)}>
                                     <div className="flex justify-between items-center w-full pr-4">
                                         <div className="text-left">
                                             <p className="font-bold text-base">{sd.name}</p>
                                             <p className="text-sm text-muted-foreground">{sd.areaName}</p>
                                         </div>
                                         <div className='flex gap-4 items-center'>
-                                            <p className="text-right font-semibold text-green-600">Wallet: Rs. {(sd.walletBalance || 0).toFixed(2)}</p>
+                                            <p className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Wallet: Rs. {(sd.walletBalance || 0).toFixed(2)}</p>
                                             <p className="text-right font-semibold text-red-600">Outstanding: Rs. {sd.outstandingAmount.toFixed(2)}</p>
                                         </div>
                                     </div>
@@ -441,3 +453,4 @@ export default function SdLedgerGenerator() {
         </>
     );
 }
+
