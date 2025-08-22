@@ -199,6 +199,10 @@ export interface LedgerEntry {
   recordedById: string;
   recordedByName: string;
   balanceAfter: number;
+  slipNo?: string;
+  easypaisaId?: string;
+  chequeNo?: string;
+  bankName?: string;
 }
 
 // For Reports
