@@ -370,78 +370,86 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     if (!orderIdToEdit || !currentUser) throw new Error("Missing data for update.");
 
     await runTransaction(db, async (transaction) => {
-      const orderRef = doc(db, 'orders', orderIdToEdit);
-      const originalOrderDoc = await transaction.get(orderRef);
-      if (!originalOrderDoc.exists()) throw new Error("Original order not found.");
-      const originalOrder = originalOrderDoc.data() as Order;
+        // --- 1. READ all documents first ---
+        const orderRef = doc(db, 'orders', orderIdToEdit);
+        const originalOrderDoc = await transaction.get(orderRef);
+        if (!originalOrderDoc.exists()) throw new Error("Original order not found.");
+        const originalOrder = originalOrderDoc.data() as Order;
 
-      const sdRef = doc(db, 'sds', originalOrder.sdId);
-      const sdDoc = await transaction.get(sdRef);
-      if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
-      let sdData = sdDoc.data() as SubDistributor;
+        const sdRef = doc(db, 'sds', originalOrder.sdId);
+        const sdDoc = await transaction.get(sdRef);
+        if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+        
+        const productIds = new Set([...originalOrder.items.map(i => i.productId), ...data.items.map(i => i.productId)]);
+        const productRefs = Array.from(productIds).map(id => doc(db, 'products', id));
+        const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
 
-      const productIds = new Set([...originalOrder.items.map(i => i.productId), ...data.items.map(i => i.productId)]);
-      const productRefs = Array.from(productIds).map(id => doc(db, 'products', id));
-      const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
-      const productDataMap = new Map(productDocs.map(p => [p.id, p.exists() ? p.data() as Product : null]));
+        // --- 2. PREPARE data and perform calculations ---
+        const sdData = sdDoc.data() as SubDistributor;
+        const productDataMap = new Map(productDocs.map(p => [p.id, p.exists() ? p.data() as Product : null]));
+        const stockUpdates: Record<string, number> = {};
 
-      // Revert original transaction
-      sdData.outstandingAmount -= originalOrder.outstandingAmountForThisOrder;
-      for (const item of originalOrder.items) {
-        const productData = productDataMap.get(item.productId);
-        if(productData) {
-          const piecesToRevert = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
-          productData.currentStock += piecesToRevert;
+        // Revert original transaction effects
+        let updatedOutstanding = sdData.outstandingAmount - originalOrder.outstandingAmountForThisOrder;
+        for (const item of originalOrder.items) {
+            const productData = productDataMap.get(item.productId);
+            if (productData) {
+                const piecesToRevert = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+                stockUpdates[item.productId] = (stockUpdates[item.productId] || productData.currentStock) + piecesToRevert;
+            }
         }
-      }
-      
-      // Apply new transaction
-      for (const item of data.items) {
-        const productData = productDataMap.get(item.productId);
-        if(!productData) throw new Error(`Product ${item.productName} not found during update.`);
-        const piecesToDeduct = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
-        if (productData.currentStock < piecesToDeduct) {
-          throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} pieces.`);
+
+        // Apply new transaction effects
+        for (const item of data.items) {
+            const productData = productDataMap.get(item.productId);
+            if (!productData) throw new Error(`Product ${item.productName} not found during update.`);
+            
+            const currentStock = stockUpdates[item.productId] || productData.currentStock;
+            const piecesToDeduct = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+
+            if (currentStock < piecesToDeduct) {
+                throw new Error(`Not enough stock for ${productData.name}. Available: ${currentStock} pieces.`);
+            }
+            stockUpdates[item.productId] = currentStock - piecesToDeduct;
         }
-        productData.currentStock -= piecesToDeduct;
-      }
-      
-      const newOutstandingForThisOrder = summary.totalAmount - (Number(data.amountPaid) || 0);
-      sdData.outstandingAmount += newOutstandingForThisOrder;
+        
+        const newOutstandingForThisOrder = summary.totalAmount - (Number(data.amountPaid) || 0);
+        updatedOutstanding += newOutstandingForThisOrder;
 
-      // Commit writes
-      transaction.update(sdRef, { outstandingAmount: sdData.outstandingAmount });
-      productDataMap.forEach((productData, productId) => {
-        if(productData) transaction.update(doc(db, 'products', productId), { currentStock: productData.currentStock });
-      });
+        const updatedOrderData: Partial<Order> = {
+            date: new Date().toISOString(), // Update date on edit
+            items: summary.processedItems.map(i => ({
+                productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
+                pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
+                totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount, taxAmount: i.taxAmount,
+                discountType: i.discountType, discountValue: i.discountValue,
+                quantity: (i.boxQuantity * (allProducts.find(p=>p.id===i.productId)?.piecesPerBox||1)) + i.pieceQuantity,
+                pricingUnit: 'piece',
+            } as OrderItemType)),
+            paymentType: data.paymentType,
+            taxStatus: data.taxStatus as TaxStatus,
+            subtotal: summary.subtotal,
+            discountAmount: summary.discountAmount,
+            totalTaxAmount: summary.totalTaxAmount,
+            totalAmount: summary.totalAmount,
+            amountPaid: Number(data.amountPaid) || 0,
+            outstandingAmountForThisOrder: newOutstandingForThisOrder,
+            previousSDBalance: originalOrder.previousSDBalance,
+        };
 
-      const updatedOrderData: Partial<Order> = {
-        date: originalOrder.date, // Preserve original order date on update
-        items: summary.processedItems.map(i => ({
-            productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
-            pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
-            totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount, taxAmount: i.taxAmount,
-            discountType: i.discountType, discountValue: i.discountValue,
-            quantity: (i.boxQuantity * (allProducts.find(p=>p.id===i.productId)?.piecesPerBox||1)) + i.pieceQuantity,
-            pricingUnit: 'piece',
-        } as OrderItemType)),
-        paymentType: data.paymentType,
-        taxStatus: data.taxStatus as TaxStatus,
-        subtotal: summary.subtotal,
-        discountAmount: summary.discountAmount,
-        totalTaxAmount: summary.totalTaxAmount,
-        totalAmount: summary.totalAmount,
-        amountPaid: Number(data.amountPaid) || 0,
-        outstandingAmountForThisOrder: newOutstandingForThisOrder,
-        previousSDBalance: originalOrder.previousSDBalance,
-      };
-      transaction.update(orderRef, updatedOrderData);
+        // --- 3. WRITE all changes to the database ---
+        transaction.update(sdRef, { outstandingAmount: updatedOutstanding });
+        for (const [productId, newStock] of Object.entries(stockUpdates)) {
+            transaction.update(doc(db, 'products', productId), { currentStock: newStock });
+        }
+        transaction.update(orderRef, updatedOrderData);
     });
 
     toast({ title: 'Success', description: 'Order updated successfully.' });
     form.reset();
     onOrderProcessed();
-  };
+};
+
 
   const onSubmit = async (data: NewOrderFormValues) => {
     setIsSubmitting(true);
@@ -822,3 +830,5 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
+    
