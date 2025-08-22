@@ -27,6 +27,7 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     date: new Date().toISOString(),
     type: 'Invoice',
     amount: 0,
+    actualAmountReceived: 0,
     newAmount: 0,
     tradeOfferType: 'Percentage',
     tradeOfferValue: 0,
@@ -96,7 +97,7 @@ export default function SdLedgerGenerator() {
         const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
         const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
 
-        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
+        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesSnap)]);
 
         const orderTransactions: Omit<Transaction, 'balance'>[] = ordersSnap.docs.map(d => {
             const order = { id: d.id, ...d.data() } as Order;
@@ -367,7 +368,7 @@ export default function SdLedgerGenerator() {
                         </div>
                         
                         <div>
-                            <Label>Amount / New Amount (Rs.)</Label>
+                            <Label>New Amount (Rs.)</Label>
                             <Input id="newAmount" type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0}))}/>
                         </div>
 
@@ -410,6 +411,7 @@ export default function SdLedgerGenerator() {
                         {transactionFormData.type === 'Amount Received' && (
                             <div className='border p-3 rounded-md space-y-3'>
                                 <Label>Payment Details</Label>
+                                 <div><Label className='text-xs'>Actual Received Amount (Rs.)</Label><Input type="number" value={transactionFormData.actualAmountReceived} onChange={e => setTransactionFormData(p=>({...p, actualAmountReceived: parseFloat(e.target.value) || 0}))}/></div>
                                  <div className="grid grid-cols-2 gap-4">
                                     <div><Label className='text-xs'>Slip No.</Label><Input value={transactionFormData.slipNo} onChange={e => setTransactionFormData(p=>({...p, slipNo: e.target.value}))}/></div>
                                     <div><Label className='text-xs'>Easypaisa ID</Label><Input value={transactionFormData.easypaisaId} onChange={e => setTransactionFormData(p=>({...p, easypaisaId: e.target.value}))}/></div>
@@ -438,4 +440,3 @@ export default function SdLedgerGenerator() {
         </>
     );
 }
-

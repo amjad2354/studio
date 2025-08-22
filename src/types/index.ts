@@ -185,6 +185,7 @@ export interface LedgerEntry {
   date: string; // ISO
   type: 'Invoice' | 'Amount Received';
   amount: number;
+  actualAmountReceived?: number;
   newAmount?: number;
   tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Box';
   tradeOfferValue?: number;
@@ -235,4 +236,3 @@ export type Transaction = {
   paymentObject?: Payment;
   returnObject?: {amount: number, orderId: string};
 };
-
