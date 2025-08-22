@@ -1,5 +1,4 @@
 
-
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -200,10 +199,6 @@ export interface LedgerEntry {
   recordedById: string;
   recordedByName: string;
   balanceAfter: number;
-  slipNo?: string;
-  easypaisaId?: string;
-  chequeNo?: string;
-  bankName?: string;
 }
 
 // For Reports
