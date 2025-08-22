@@ -12,7 +12,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, BookOpen, Search, Download, PlusCircle, CalendarIcon, Building2, Package, Wallet } from 'lucide-react';
+import { Loader2, BookOpen, Search, Download, PlusCircle, CalendarIcon, Building2, Package, Wallet, ChevronDown, ChevronRight } from 'lucide-react';
 import type { SubDistributor, Order, Payment, LedgerEntry, Transaction, Company, Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -43,6 +43,17 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     bankName: '',
 };
 
+const DetailRow = ({ label, value }: { label: string, value?: string | number | null }) => {
+    if (!value) return null;
+    return (
+        <div className="grid grid-cols-2 text-xs">
+            <span className="text-muted-foreground">{label}:</span>
+            <span className="font-medium">{value}</span>
+        </div>
+    )
+};
+
+
 export default function SdLedgerGenerator() {
     const { currentUser } = useAuth();
     const { toast } = useToast();
@@ -57,6 +68,7 @@ export default function SdLedgerGenerator() {
     const [expandedSd, setExpandedSd] = useState<string | null>(null);
     const [ledgerData, setLedgerData] = useState<Transaction[]>([]);
     const [initialBalance, setInitialBalance] = useState(0);
+    const [expandedTransaction, setExpandedTransaction] = useState<string | null>(null);
 
     const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
     const [selectedSdForTransaction, setSelectedSdForTransaction] = useState<SubDistributor | null>(null);
@@ -110,7 +122,7 @@ export default function SdLedgerGenerator() {
         });
 
         const entryTransactions: Omit<Transaction, 'balance'>[] = entriesSnap.docs.map(d => {
-            const entry = d.data() as LedgerEntry;
+            const entry = {id: d.id, ...d.data()} as LedgerEntry;
             const isPayment = entry.type === 'Amount Received';
             return { 
                 id: d.id, 
@@ -118,7 +130,7 @@ export default function SdLedgerGenerator() {
                 type: entry.type, 
                 details: entry.notes || entry.type, 
                 debit: isPayment ? 0 : (entry.invoiceValue || 0), 
-                credit: isPayment ? (entry.actualAmountReceived || 0) : 0,
+                credit: isPayment ? (entry.amount || 0) : 0,
                 ledgerEntryObject: entry 
             };
         });
@@ -204,7 +216,7 @@ export default function SdLedgerGenerator() {
                 const isPayment = transactionFormData.type === 'Amount Received';
 
                 if (isPayment) {
-                    const newWalletBalance = (sdData.walletBalance || 0) + invoiceValue;
+                    const newWalletBalance = (sdData.walletBalance || 0) + transactionFormData.amount;
                     transaction.update(sdRef, { walletBalance: newWalletBalance });
                 } else { // Invoice
                     const newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
@@ -318,6 +330,7 @@ export default function SdLedgerGenerator() {
                                         </div>
                                         <Table>
                                             <TableHeader><TableRow>
+                                                <TableHead className="w-8"></TableHead>
                                                 <TableHead>Date</TableHead>
                                                 <TableHead>Details</TableHead>
                                                 <TableHead className="text-right">Debit</TableHead>
@@ -326,17 +339,48 @@ export default function SdLedgerGenerator() {
                                             </TableRow></TableHeader>
                                             <TableBody>
                                                 <TableRow className="bg-muted/50 font-semibold">
+                                                    <TableCell></TableCell>
                                                     <TableCell colSpan={4} className="text-right">Opening Balance</TableCell>
                                                     <TableCell className="text-right">Rs. {initialBalance.toFixed(2)}</TableCell>
                                                 </TableRow>
                                                 {ledgerData.map(t => (
-                                                    <TableRow key={t.id}>
+                                                    <React.Fragment key={t.id}>
+                                                    <TableRow>
+                                                        <TableCell>
+                                                          {t.ledgerEntryObject && (
+                                                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setExpandedTransaction(expandedTransaction === t.id ? null : t.id)}>
+                                                              {expandedTransaction === t.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                                                            </Button>
+                                                          )}
+                                                        </TableCell>
                                                         <TableCell>{t.date.toLocaleDateString()}</TableCell>
                                                         <TableCell>{t.details}</TableCell>
                                                         <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
                                                         <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
                                                         <TableCell className="text-right font-medium">Rs. {t.balance.toFixed(2)}</TableCell>
                                                     </TableRow>
+                                                    {expandedTransaction === t.id && t.ledgerEntryObject && (
+                                                      <TableRow className="bg-muted/20">
+                                                        <TableCell colSpan={6} className="p-2">
+                                                            <div className="p-3 rounded-md border bg-background grid grid-cols-2 gap-x-8 gap-y-2">
+                                                                <DetailRow label="Transaction Type" value={t.ledgerEntryObject.type} />
+                                                                <DetailRow label="Company" value={t.ledgerEntryObject.companyName} />
+                                                                <DetailRow label="Product" value={t.ledgerEntryObject.productName} />
+                                                                <DetailRow label="New Amount" value={t.ledgerEntryObject.newAmount?.toFixed(2)} />
+                                                                <DetailRow label="Trade Offer" value={`${t.ledgerEntryObject.tradeOfferType} (${t.ledgerEntryObject.tradeOfferValue})`} />
+                                                                <DetailRow label="Claim Adjustment" value={t.ledgerEntryObject.claimAdjustment?.toFixed(2)} />
+                                                                <DetailRow label="Final Invoice Value" value={t.ledgerEntryObject.invoiceValue?.toFixed(2)} />
+                                                                <DetailRow label="Actual Amount Received" value={t.ledgerEntryObject.actualAmountReceived?.toFixed(2)} />
+                                                                <DetailRow label="Slip No." value={t.ledgerEntryObject.slipNo} />
+                                                                <DetailRow label="Easypaisa ID" value={t.ledgerEntryObject.easypaisaId} />
+                                                                <DetailRow label="Cheque No." value={t.ledgerEntryObject.chequeNo} />
+                                                                <DetailRow label="Bank Name" value={t.ledgerEntryObject.bankName} />
+                                                                <DetailRow label="Notes" value={t.ledgerEntryObject.notes} />
+                                                            </div>
+                                                        </TableCell>
+                                                      </TableRow>
+                                                    )}
+                                                    </React.Fragment>
                                                 ))}
                                             </TableBody>
                                         </Table>
@@ -367,46 +411,9 @@ export default function SdLedgerGenerator() {
                             </Select>
                         </div>
                         
-                        <div>
-                            <Label>New Amount (Rs.)</Label>
-                            <Input id="newAmount" type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0}))}/>
-                        </div>
-
-                        <div className="p-3 border rounded-md space-y-3">
-                            <Label>Trade Offer</Label>
-                            <div className="grid grid-cols-2 gap-2">
-                                <Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}>
-                                    <SelectTrigger><SelectValue/></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Percentage">Percentage</SelectItem>
-                                        <SelectItem value="Fixed">Fixed</SelectItem>
-                                        <SelectItem value="Per Box">Per Box</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                            <div>
-                                <Label htmlFor="companyId">Company</Label>
-                                <Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}>
-                                    <SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger>
-                                    <SelectContent>
-                                        {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div>
-                                <Label htmlFor="productId">Product</Label>
-                                <Select value={transactionFormData.productId} onValueChange={(v) => { const prod = products.find(p => p.id === v); setTransactionFormData(p => ({...p, productId: v, productPrice: prod?.pricePerBox || 0 }))}}>
-                                    <SelectTrigger disabled={!transactionFormData.companyId}><Package className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger>
-                                    <SelectContent>
-                                        {filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
+                        <div><Label>Amount (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0, amount: parseFloat(e.target.value) || 0}))}/></div>
+                        <div className="p-3 border rounded-md space-y-3"><Label>Trade Offer</Label><div className="grid grid-cols-2 gap-2"><Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Fixed">Fixed</SelectItem><SelectItem value="Per Box">Per Box</SelectItem></SelectContent></Select><Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} /></div></div>
+                        <div className="grid grid-cols-2 gap-2"><div><Label>Company</Label><Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}><SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>Product</Label><Select value={transactionFormData.productId} onValueChange={(v) => { const prod = products.find(p => p.id === v); setTransactionFormData(p => ({...p, productId: v, productPrice: prod?.pricePerBox || 0 }))}}><SelectTrigger disabled={!transactionFormData.companyId}><Package className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div></div>
                         
                         {transactionFormData.type === 'Amount Received' && (
                             <div className='border p-3 rounded-md space-y-3'>
@@ -424,13 +431,7 @@ export default function SdLedgerGenerator() {
                         )}
 
 
-                        <div className="p-3 border rounded-md space-y-2 bg-muted/50">
-                            <h4 className="font-semibold text-sm">Calculations</h4>
-                            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Claim Adjustment:</span><span className="font-medium">Rs. {claimAdjustment.toFixed(2)}</span></div>
-                            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div>
-                            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (with offer):</span><span className="font-medium">{boxesWithOffer.toFixed(2)}</span></div>
-                            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (without offer):</span><span className="font-medium">{boxesWithoutOffer.toFixed(2)}</span></div>
-                        </div>
+                        <div className="p-3 border rounded-md space-y-2 bg-muted/50"><h4 className="font-semibold text-sm">Calculations</h4><div className="flex justify-between text-sm"><span className="text-muted-foreground">Claim Adjustment:</span><span className="font-medium">Rs. {claimAdjustment.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (with offer):</span><span className="font-medium">{boxesWithOffer.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (without offer):</span><span className="font-medium">{boxesWithoutOffer.toFixed(2)}</span></div></div>
 
                         <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div>
                     </div>
