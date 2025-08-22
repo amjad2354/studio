@@ -246,9 +246,9 @@ export default function SdLedgerGenerator() {
                 const isPayment = transactionFormData.type === 'Amount Received';
                 let currentOutstanding = sdData.outstandingAmount || 0;
                 let currentWallet = sdData.walletBalance || 0;
-
+                const receivedAmount = invoiceValue > 0 ? invoiceValue : transactionFormData.amount;
+                
                 if (isPayment) {
-                    const receivedAmount = invoiceValue > 0 ? invoiceValue : transactionFormData.amount;
                     let amountToPayOffDebt = 0;
                     let amountToWallet = 0;
 
@@ -341,33 +341,21 @@ export default function SdLedgerGenerator() {
                     { label: "Bank Name", value: e.bankName },
                     { label: "Notes", value: e.notes },
                 ].filter(item => item.value);
-
-                const detailBody: string[][] = [];
-                for (let i = 0; i < detailData.length; i += 6) {
-                    const rowChunk = detailData.slice(i, i + 6);
-                    const row: string[] = [];
-                    rowChunk.forEach(item => {
-                        row.push(`${item.label}: ${item.value}`);
-                    });
-                    detailBody.push(row);
+    
+                if (detailData.length > 0) {
+                    const detailText = detailData.map(item => `${item.label}: ${item.value}`).join(' | ');
+                    const detailRow = [{ 
+                        content: detailText, 
+                        colSpan: 5, 
+                        styles: { 
+                            fillColor: [245, 245, 245], 
+                            textColor: [80, 80, 80], 
+                            fontStyle: 'italic', 
+                            fontSize: 8 
+                        } 
+                    }];
+                    return [mainRow, detailRow];
                 }
-
-                const detailTable = {
-                    content: {
-                        body: detailBody,
-                        styles: {
-                            halign: 'left',
-                            fontSize: 7,
-                            cellPadding: 0.5,
-                            fillColor: [245, 245, 245],
-                        },
-                        columnStyles: Array(6).fill({ cellWidth: 'auto' }),
-                    },
-                    colSpan: 5,
-                    styles: { cellPadding: 1, fillColor: [245, 245, 245] },
-                };
-
-                return [mainRow, [detailTable]];
             }
     
             return [mainRow];
@@ -379,16 +367,6 @@ export default function SdLedgerGenerator() {
             startY: 45,
             headStyles: getHeadStyles(),
             theme: 'grid',
-            didDrawCell: (data: any) => {
-                if (data.row.raw[0]?.content) {
-                    data.cell.styles.lineWidth = 0;
-                    (doc as any).autoTable({
-                        ...data.row.raw[0].content,
-                        startY: data.cell.y + 1,
-                        margin: { left: data.cell.x + 1 }
-                    });
-                }
-            },
             columnStyles: {
                 0: { cellWidth: 25 },
                 1: { cellWidth: 'auto' },
@@ -551,3 +529,6 @@ export default function SdLedgerGenerator() {
     );
 }
 
+
+
+    
