@@ -77,11 +77,11 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
   const performanceData = useMemo((): PerformanceData[] => {
     if (filteredOrders.length === 0 || products.length === 0) return [];
     
-    const bookerIds = [...new Set(filteredOrders.map(o => o.orderBookerId))];
+    const bookerIds = [...new Set(filteredOrders.map(o => o.tsoId))];
 
     const result = bookerIds.map(bookerId => {
-        const bookerOrders = filteredOrders.filter(o => o.orderBookerId === bookerId);
-        const bookerName = bookerOrders[0]?.orderBookerName || 'Unknown';
+        const bookerOrders = filteredOrders.filter(o => o.tsoId === bookerId);
+        const bookerName = bookerOrders[0]?.tsoName || 'Unknown';
         
         const perf: PerformanceData = {
             bookerId,
@@ -246,7 +246,7 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
                       <TableCell className="text-right font-semibold">{data.totalBillingAmount.toFixed(2)}</TableCell>
                     </TableRow>
                     {expandedRow === data.bookerId && (
-                      <TableRow className="bg-muted/20 hover:bg-muted/30">
+                      <TableRow key={`${data.bookerId}-details`} className="bg-muted/20 hover:bg-muted/30">
                         <TableCell colSpan={6} className="p-0">
                           <div className="p-4">
                             <h4 className="font-semibold mb-2 ml-2 text-primary">Product-wise Load for {data.bookerName}</h4>
