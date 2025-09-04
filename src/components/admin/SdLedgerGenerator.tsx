@@ -147,7 +147,7 @@ export default function SdLedgerGenerator() {
 
         const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
 
-        let runningBalance = sd.outstandingAmount;
+        let runningBalance = sd.outstandingAmount || 0;
         const reversedFinalTransactions = allTransactions.slice().reverse();
         const transactionsWithBalance = reversedFinalTransactions.map(t => {
             const balanceBefore = runningBalance;
@@ -343,18 +343,10 @@ export default function SdLedgerGenerator() {
                 ].filter(item => item.value);
     
                 if (detailData.length > 0) {
-                    const detailText = detailData.map(item => `${item.label}: ${item.value}`).join(' | ');
-                    const detailRow = [{ 
-                        content: detailText, 
-                        colSpan: 5, 
-                        styles: { 
-                            fillColor: [245, 245, 245], 
-                            textColor: [80, 80, 80], 
-                            fontStyle: 'italic', 
-                            fontSize: 8 
-                        } 
-                    }];
-                    return [mainRow, detailRow];
+                    const detailRows = detailData.map(item => [
+                        { content: `${item.label}: ${item.value}`, colSpan: 5, styles: { fillColor: [245, 245, 245], textColor: [80, 80, 80], fontStyle: 'italic', fontSize: 8, cellPadding: {top: 1, right: 2, bottom: 1, left: 10} } }
+                    ]);
+                    return [mainRow, ...detailRows];
                 }
             }
     
@@ -404,7 +396,7 @@ export default function SdLedgerGenerator() {
                                         </div>
                                         <div className='flex gap-4 items-center'>
                                             <p className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Wallet: Rs. {(sd.walletBalance || 0).toFixed(2)}</p>
-                                            <p className="text-right font-semibold text-red-600">Outstanding: Rs. {sd.outstandingAmount.toFixed(2)}</p>
+                                            <p className="text-right font-semibold text-red-600">Outstanding: Rs. {(sd.outstandingAmount || 0).toFixed(2)}</p>
                                         </div>
                                     </div>
                                 </AccordionTrigger>
