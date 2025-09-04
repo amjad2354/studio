@@ -510,8 +510,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex flex-col items-end">
-                        <span className="font-semibold text-red-600">Rs. {sd.outstandingAmount.toFixed(2)}</span>
-                        {sd.outstandingAmount > 0.01 && <CreditHistoryPopover sdId={sd.id} onOrderClick={handleViewBill} />}
+                        <span className="font-semibold text-red-600">Rs. {(sd.outstandingAmount || 0).toFixed(2)}</span>
+                        {(sd.outstandingAmount || 0) > 0.01 && <CreditHistoryPopover sdId={sd.id} onOrderClick={handleViewBill} />}
                     </div>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
@@ -552,3 +552,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   );
 }
 
+
+
+    
