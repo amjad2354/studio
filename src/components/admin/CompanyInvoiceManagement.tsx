@@ -24,7 +24,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription
+  CardDescription,
+  CardFooter
 } from '@/components/ui/card';
 import {
   Table,
@@ -32,7 +33,8 @@ import {
   TableCell,
   TableHead,
   TableHeader,
-  TableRow
+  TableRow,
+  TableFooter
 } from '@/components/ui/table';
 import {
   Dialog,
@@ -96,11 +98,10 @@ import {
 const invoiceItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
   productName: z.string(),
-  cartonQuantity: z.coerce.number().int().min(0).default(0),
-  pieceQuantity: z.coerce.number().int().min(0).default(0),
-}).refine(data => data.cartonQuantity > 0 || data.pieceQuantity > 0, {
-  message: "At least one carton or piece is required.",
-  path: ["cartonQuantity"],
+  cartonQuantity: z.coerce.number().int().min(1, "Carton quantity must be at least 1").default(1),
+  pricePerCarton: z.coerce.number().default(0),
+  grossValue: z.coerce.number().default(0),
+  totalAmount: z.coerce.number().default(0),
 });
 
 const companyInvoiceSchema = z.object({
@@ -112,9 +113,9 @@ const companyInvoiceSchema = z.object({
 type CompanyInvoiceFormValues = z.infer<typeof companyInvoiceSchema>;
 
 export default function CompanyInvoiceManagement() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [stores, setStores] = useState<Store[]>([]);
-  const [companies, setCompanies] = useState<Company[]>([]);
+  const [products, setProducts] useState<Product[]>([]);
+  const [stores, setStores] useState<Store[]>([]);
+  const [companies, setCompanies] useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -157,6 +158,16 @@ export default function CompanyInvoiceManagement() {
   });
 
   const watchedCompanyId = watch("companyId");
+  const watchedItems = watch("items");
+
+  const grandTotals = useMemo(() => {
+    return watchedItems.reduce((acc, item) => {
+      acc.cartonQuantity += Number(item.cartonQuantity) || 0;
+      acc.grossValue += Number(item.grossValue) || 0;
+      acc.totalAmount += Number(item.totalAmount) || 0;
+      return acc;
+    }, { cartonQuantity: 0, grossValue: 0, totalAmount: 0 });
+  }, [watchedItems]);
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -212,7 +223,7 @@ export default function CompanyInvoiceManagement() {
           }
           const productData = productDoc.data() as Product;
           const piecesPerCarton = productData.piecesPerCarton || 1;
-          const stockToAdd = (item.cartonQuantity * piecesPerCarton) + item.pieceQuantity;
+          const stockToAdd = item.cartonQuantity * piecesPerCarton;
           const newStock = productData.currentStock + stockToAdd;
           transaction.update(productRef, {
             currentStock: newStock
@@ -241,10 +252,28 @@ export default function CompanyInvoiceManagement() {
       productId: product.id,
       productName: product.name,
       cartonQuantity: 1,
-      pieceQuantity: 0
+      pricePerCarton: product.pricePerCarton,
+      grossValue: product.pricePerCarton,
+      totalAmount: product.pricePerCarton,
     });
     setIsProductSelectorOpen(false);
   };
+
+  const updateItemTotals = useCallback((index: number) => {
+    const item = getValues(`items.${index}`);
+    const product = products.find(p => p.id === item.productId);
+    if (!product) return;
+
+    const cartonQuantity = Number(item.cartonQuantity) || 0;
+    const pricePerCarton = product.pricePerCarton;
+
+    const grossValue = cartonQuantity * pricePerCarton;
+    const totalAmount = grossValue; // Placeholder for future logic with discounts/taxes
+
+    setValue(`items.${index}.pricePerCarton`, pricePerCarton);
+    setValue(`items.${index}.grossValue`, grossValue);
+    setValue(`items.${index}.totalAmount`, totalAmount);
+  }, [getValues, setValue, products]);
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /><p className="ml-2">Loading...</p></div>;
@@ -329,15 +358,16 @@ export default function CompanyInvoiceManagement() {
                         <Table>
                           <TableHeader>
                             <TableRow>
-                              <TableHead className="w-[40%]">Product</TableHead>
-                              <TableHead className="w-36 text-center">Carton Qty</TableHead>
-                              <TableHead className="w-36 text-center">Piece Qty</TableHead>
+                              <TableHead className="w-[30%]">Product</TableHead>
+                              <TableHead className="w-40 text-center">Carton Qty</TableHead>
+                              <TableHead className="text-right">Gross Value</TableHead>
+                              <TableHead className="text-right">Total Amount</TableHead>
                               <TableHead>Action</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>{
                             fields.length === 0 ? (
-                              <TableRow><TableCell colSpan={4} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2" />No products added.</TableCell></TableRow>
+                              <TableRow><TableCell colSpan={5} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2" />No products added.</TableCell></TableRow>
                             ) : (
                               fields.map((field, index) => (
                                 <TableRow key={field.id} className="align-top">
@@ -347,31 +377,20 @@ export default function CompanyInvoiceManagement() {
                                       <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0"
                                         onClick={() => {
                                           const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0;
-                                          setValue(`items.${index}.cartonQuantity`, Math.max(0, currentVal - 1));
+                                          setValue(`items.${index}.cartonQuantity`, Math.max(1, currentVal - 1));
+                                          updateItemTotals(index);
                                         }}><Minus className="h-4 w-4" /></Button>
-                                      <Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.cartonQuantity`)} />
+                                      <Input type="number" min="1" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.cartonQuantity`)} onBlur={() => updateItemTotals(index)} />
                                       <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0"
                                         onClick={() => {
                                           const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0;
                                           setValue(`items.${index}.cartonQuantity`, currentVal + 1);
+                                          updateItemTotals(index);
                                         }}><Plus className="h-4 w-4" /></Button>
                                     </div>
                                   </TableCell>
-                                  <TableCell>
-                                    <div className="flex items-center justify-center space-x-1">
-                                      <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0"
-                                        onClick={() => {
-                                          const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0;
-                                          setValue(`items.${index}.pieceQuantity`, Math.max(0, currentVal - 1));
-                                        }}><Minus className="h-4 w-4" /></Button>
-                                      <Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.pieceQuantity`)} />
-                                      <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0"
-                                        onClick={() => {
-                                          const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0;
-                                          setValue(`items.${index}.pieceQuantity`, currentVal + 1);
-                                        }}><Plus className="h-4 w-4" /></Button>
-                                    </div>
-                                  </TableCell>
+                                  <TableCell className="text-right font-mono">Rs. {getValues(`items.${index}.grossValue`).toFixed(2)}</TableCell>
+                                  <TableCell className="text-right font-mono font-semibold">Rs. {getValues(`items.${index}.totalAmount`).toFixed(2)}</TableCell>
                                   <TableCell>
                                     <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button>
                                   </TableCell>
@@ -379,6 +398,17 @@ export default function CompanyInvoiceManagement() {
                               ))
                             )
                           }</TableBody>
+                           {fields.length > 0 && (
+                            <TableFooter>
+                                <TableRow className="bg-muted/50 font-bold">
+                                    <TableCell>Grand Total</TableCell>
+                                    <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
+                                    <TableCell className="text-right font-mono">Rs. {grandTotals.grossValue.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right font-mono">Rs. {grandTotals.totalAmount.toFixed(2)}</TableCell>
+                                    <TableCell></TableCell>
+                                </TableRow>
+                            </TableFooter>
+                          )}
                         </Table>
                       </div>
                       {errors.items && <p className="text-sm text-destructive mt-2">{errors.items.message || errors.items.root?.message}</p>}

@@ -101,6 +101,14 @@ export interface OrderItem {
   quantity: number;
 }
 
+export interface CompanyInvoiceItem {
+    productId: string;
+    productName: string;
+    cartonQuantity: number;
+    pricePerCarton: number;
+    grossValue: number;
+    totalAmount: number;
+}
 
 export interface ReturnedItem {
   productId: string;
