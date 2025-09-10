@@ -35,7 +35,7 @@ interface GroupedTransaction {
 
 const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'recordedById' | 'recordedByName' | 'balanceAfter' | 'companyName' | 'productName'> = {
     date: new Date().toISOString(),
-    type: 'Invoice',
+    type: 'Amount Received',
     amount: 0,
     actualAmountReceived: 0,
     newAmount: 0,
@@ -316,41 +316,39 @@ export default function SdLedgerGenerator() {
         doc.setFontSize(10);
         doc.text(`Initial Balance: Rs. ${initialBalance.toFixed(2)}`, 14, 40);
     
-        const body = ledgerData.flatMap(t => {
-            const mainRow = [
+        const body: any[] = [];
+        ledgerData.forEach(t => {
+            body.push([
                 t.date.toLocaleDateString(),
                 t.details,
                 t.debit > 0 ? t.debit.toFixed(2) : '-',
                 t.credit > 0 ? t.credit.toFixed(2) : '-',
                 t.balance.toFixed(2)
-            ];
+            ]);
     
             if (t.ledgerEntryObject) {
                 const e = t.ledgerEntryObject;
                 const detailData = [
-                    { label: "Company", value: e.companyName },
-                    { label: "Product", value: e.productName },
-                    { label: "New Amt", value: e.newAmount ? `Rs. ${e.newAmount.toFixed(2)}` : null },
-                    { label: "Trade Offer", value: (e.tradeOfferType !== 'Percentage' || e.tradeOfferValue) ? `${e.tradeOfferType} (${e.tradeOfferValue})` : null },
-                    { label: "Claim Adj.", value: e.claimAdjustment ? `Rs. ${e.claimAdjustment.toFixed(2)}` : null },
-                    { label: "Final Value", value: e.invoiceValue ? `Rs. ${e.invoiceValue.toFixed(2)}` : null },
-                    { label: "Actual Received", value: e.actualAmountReceived ? `Rs. ${e.actualAmountReceived.toFixed(2)}` : null },
-                    { label: "Slip No.", value: e.slipNo },
-                    { label: "Easypaisa ID", value: e.easypaisaId },
-                    { label: "Cheque No.", value: e.chequeNo },
-                    { label: "Bank Name", value: e.bankName },
+                    { label: "Type", value: e.type }, { label: "Company", value: e.companyName },
+                    { label: "Product", value: e.productName }, { label: "New Amt", value: e.newAmount ? `Rs. ${e.newAmount.toFixed(2)}` : null },
+                    { label: "T.O.", value: (e.tradeOfferType !== 'Percentage' || e.tradeOfferValue) ? `${e.tradeOfferType} (${e.tradeOfferValue})` : null }, { label: "Claim Adj.", value: e.claimAdjustment ? `Rs. ${e.claimAdjustment.toFixed(2)}` : null },
+                    { label: "Final Val", value: e.invoiceValue ? `Rs. ${e.invoiceValue.toFixed(2)}` : null }, { label: "Actual Rcvd", value: e.actualAmountReceived ? `Rs. ${e.actualAmountReceived.toFixed(2)}` : null },
+                    { label: "Slip No.", value: e.slipNo }, { label: "Easypaisa ID", value: e.easypaisaId },
+                    { label: "Cheque No.", value: e.chequeNo }, { label: "Bank", value: e.bankName },
                     { label: "Notes", value: e.notes },
                 ].filter(item => item.value);
     
                 if (detailData.length > 0) {
-                    const detailRows = detailData.map(item => [
-                        { content: `${item.label}: ${item.value}`, colSpan: 5, styles: { fillColor: [245, 245, 245], textColor: [80, 80, 80], fontStyle: 'italic', fontSize: 8, cellPadding: {top: 1, right: 2, bottom: 1, left: 10} } }
+                    // Create a sub-table like structure
+                    body.push([
+                        { 
+                            content: detailData.map(item => `${item.label}: ${item.value}`).join('\n'), 
+                            colSpan: 5, 
+                            styles: { fillColor: [245, 245, 245], textColor: [80, 80, 80], fontStyle: 'italic', fontSize: 8, cellPadding: {top: 2, right: 2, bottom: 2, left: 10} } 
+                        }
                     ]);
-                    return [mainRow, ...detailRows];
                 }
             }
-    
-            return [mainRow];
         });
     
         (doc as any).autoTable({
@@ -360,10 +358,8 @@ export default function SdLedgerGenerator() {
             headStyles: getHeadStyles(),
             theme: 'grid',
             columnStyles: {
-                0: { cellWidth: 25 },
-                1: { cellWidth: 'auto' },
-                2: { halign: 'right', cellWidth: 25 },
-                3: { halign: 'right', cellWidth: 25 },
+                0: { cellWidth: 25 }, 1: { cellWidth: 'auto' },
+                2: { halign: 'right', cellWidth: 25 }, 3: { halign: 'right', cellWidth: 25 },
                 4: { halign: 'right', cellWidth: 30 }
             }
         });
