@@ -60,7 +60,8 @@ import {
   Package,
   Plus,
   Minus,
-  FileText
+  FileText,
+  PackageSearch
 } from 'lucide-react';
 import type {
   Product,
