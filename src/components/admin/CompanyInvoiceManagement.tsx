@@ -24,8 +24,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
-  CardFooter
+  CardDescription
 } from '@/components/ui/card';
 import {
   Table,
@@ -68,7 +67,8 @@ import {
 import type {
   Product,
   Store,
-  Company
+  Company,
+  CompanyInvoiceItem
 } from '@/types';
 import {
   useToast
@@ -113,9 +113,9 @@ const companyInvoiceSchema = z.object({
 type CompanyInvoiceFormValues = z.infer<typeof companyInvoiceSchema>;
 
 export default function CompanyInvoiceManagement() {
-  const [products, setProducts] useState<Product[]>([]);
-  const [stores, setStores] useState<Store[]>([]);
-  const [companies, setCompanies] useState<Company[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -144,6 +144,7 @@ export default function CompanyInvoiceManagement() {
     getValues,
     reset,
     handleSubmit,
+    trigger,
     formState: {
       errors
     }
@@ -247,19 +248,7 @@ export default function CompanyInvoiceManagement() {
     setIsSubmitting(false);
   };
 
-  const handleSelectProduct = (product: Product) => {
-    append({
-      productId: product.id,
-      productName: product.name,
-      cartonQuantity: 1,
-      pricePerCarton: product.pricePerCarton,
-      grossValue: product.pricePerCarton,
-      totalAmount: product.pricePerCarton,
-    });
-    setIsProductSelectorOpen(false);
-  };
-
-  const updateItemTotals = useCallback((index: number) => {
+  const updateItemAndTriggerTotals = useCallback((index: number) => {
     const item = getValues(`items.${index}`);
     const product = products.find(p => p.id === item.productId);
     if (!product) return;
@@ -273,7 +262,21 @@ export default function CompanyInvoiceManagement() {
     setValue(`items.${index}.pricePerCarton`, pricePerCarton);
     setValue(`items.${index}.grossValue`, grossValue);
     setValue(`items.${index}.totalAmount`, totalAmount);
-  }, [getValues, setValue, products]);
+    trigger('items');
+  }, [getValues, setValue, products, trigger]);
+
+
+  const handleSelectProduct = (product: Product) => {
+    append({
+      productId: product.id,
+      productName: product.name,
+      cartonQuantity: 1,
+      pricePerCarton: product.pricePerCarton,
+      grossValue: product.pricePerCarton,
+      totalAmount: product.pricePerCarton,
+    });
+    setIsProductSelectorOpen(false);
+  };
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /><p className="ml-2">Loading...</p></div>;
@@ -378,14 +381,14 @@ export default function CompanyInvoiceManagement() {
                                         onClick={() => {
                                           const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0;
                                           setValue(`items.${index}.cartonQuantity`, Math.max(1, currentVal - 1));
-                                          updateItemTotals(index);
+                                          updateItemAndTriggerTotals(index);
                                         }}><Minus className="h-4 w-4" /></Button>
-                                      <Input type="number" min="1" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.cartonQuantity`)} onBlur={() => updateItemTotals(index)} />
+                                      <Input type="number" min="1" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.cartonQuantity`)} onBlur={() => updateItemAndTriggerTotals(index)} />
                                       <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0"
                                         onClick={() => {
                                           const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0;
                                           setValue(`items.${index}.cartonQuantity`, currentVal + 1);
-                                          updateItemTotals(index);
+                                          updateItemAndTriggerTotals(index);
                                         }}><Plus className="h-4 w-4" /></Button>
                                     </div>
                                   </TableCell>
