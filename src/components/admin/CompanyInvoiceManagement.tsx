@@ -330,6 +330,18 @@ export default function CompanyInvoiceManagement() {
 
 
   const handleSelectProduct = (product: Product) => {
+    const currentItems = getValues("items");
+    const isAlreadyAdded = currentItems.some(item => item.productId === product.id);
+
+    if (isAlreadyAdded) {
+      toast({
+        title: "Product Already Added",
+        description: `${product.name} is already in the invoice. You can adjust the quantity there.`,
+        variant: "destructive"
+      });
+      return; // Stop execution
+    }
+
     append({
       productId: product.id,
       productName: product.name,
