@@ -65,7 +65,8 @@ import {
   PackageSearch,
   Search,
   Download,
-  Printer
+  Printer,
+  RefreshCw
 } from 'lucide-react';
 import type {
   Product,
@@ -311,7 +312,7 @@ export default function CompanyInvoiceManagement() {
     setIsSubmitting(false);
   };
 
-  const updateItemAndTriggerTotals = useCallback((index: number, newCartonQuantity: number) => {
+ const updateItemAndTriggerTotals = useCallback((index: number, newCartonQuantity: number) => {
     const item = getValues(`items.${index}`);
     const product = products.find(p => p.id === item.productId);
     if (!product) return;
@@ -505,7 +506,14 @@ export default function CompanyInvoiceManagement() {
                           {fields.length > 0 && (
                             <TableFooter>
                                 <TableRow className="bg-muted/50 font-bold">
-                                    <TableCell>Grand Total</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            Grand Total
+                                            <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => trigger('items')}>
+                                                <RefreshCw className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
                                     <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
                                     <TableCell></TableCell>
                                     <TableCell className="text-right font-mono">Rs. {grandTotals.grossValue.toFixed(2)}</TableCell>
@@ -653,5 +661,3 @@ export default function CompanyInvoiceManagement() {
     </>
   );
 }
-
-    
