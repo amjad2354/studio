@@ -341,14 +341,13 @@ export default function ProductListTab() {
                 <TableHead>Assigned Store</TableHead>
                 <TableHead>Pcs/Carton</TableHead>
                 <TableHead className="text-right">Price/Carton</TableHead>
-                <TableHead className="text-right">Stock</TableHead>
+                <TableHead className="text-right">Stock (Cartons)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredProducts.map((product) => {
                 const stockInCartons = product.piecesPerCarton > 0 ? Math.floor(product.currentStock / product.piecesPerCarton) : 0;
-                const stockInPieces = product.piecesPerCarton > 0 ? product.currentStock % product.piecesPerCarton : product.currentStock;
                 return (
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
@@ -357,7 +356,7 @@ export default function ProductListTab() {
                       <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
                       <TableCell>{product.piecesPerCarton || '-'}</TableCell>
                       <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right">{`${stockInCartons} C / ${stockInPieces} P`}</TableCell>
+                      <TableCell className="text-right">{stockInCartons}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                           <Edit3 className="h-4 w-4" />

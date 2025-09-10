@@ -29,13 +29,9 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product must be selected."),
   productName: z.string(),
-  boxQuantity: z.coerce.number().int().min(0).default(0),
-  pieceQuantity: z.coerce.number().int().min(0).default(0),
-  discountType: z.enum(['none', 'fixed', 'per_box']).default('none'),
+  cartonQuantity: z.coerce.number().int().min(1, "At least one carton is required.").default(1),
+  discountType: z.enum(['none', 'fixed', 'per_carton']).default('none'),
   discountValue: z.coerce.number().min(0).default(0),
-}).refine(data => data.boxQuantity > 0 || data.pieceQuantity > 0, {
-  message: "At least one box or piece is required.",
-  path: ["boxQuantity"],
 });
 
 const newOrderSchema = z.object({
@@ -128,8 +124,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             amountPaid: orderData.amountPaid,
             taxStatus: orderData.taxStatus || 'exempted',
             items: orderData.items.map(item => ({
-              productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity,
-              pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
+              productId: item.productId, productName: item.productName, cartonQuantity: item.cartonQuantity,
+              discountType: item.discountType, discountValue: item.discountValue,
             }))
           });
         } else {
@@ -174,7 +170,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               form.reset({
                 sdId: orderData.sdId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid, taxStatus: orderData.taxStatus || 'exempted',
                 items: orderData.items.map(item => ({
-                  productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity, pieceQuantity: item.pieceQuantity, discountType: item.discountType, discountValue: item.discountValue,
+                  productId: item.productId, productName: item.productName, cartonQuantity: item.cartonQuantity, discountType: item.discountType, discountValue: item.discountValue,
                 }))
               });
             } else {
@@ -222,17 +218,17 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const processedItems = (items || []).map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
         if (!product) {
-            return { ...item, itemSubtotal: 0, itemDiscount: 0, taxAmount: 0, itemTotal: 0, pricePerBox: 0, pricePerPiece: 0 };
+            return { ...item, itemSubtotal: 0, itemDiscount: 0, taxAmount: 0, itemTotal: 0, pricePerCarton: 0, pricePerPiece: 0 };
         }
         
-        const itemSubtotal = (item.boxQuantity * product.pricePerBox) + (item.pieceQuantity * product.pricePerPiece);
+        const itemSubtotal = (item.cartonQuantity * product.pricePerCarton);
         
         let itemDiscount = 0;
         const discountValueNum = Number(item.discountValue) || 0;
 
         switch(item.discountType) {
             case 'fixed': itemDiscount = discountValueNum; break;
-            case 'per_box': itemDiscount = item.boxQuantity * discountValueNum; break;
+            case 'per_carton': itemDiscount = item.cartonQuantity * discountValueNum; break;
             default: itemDiscount = 0;
         }
 
@@ -246,7 +242,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         totalDiscount += itemDiscount;
         totalTax += taxAmount;
 
-        return { ...item, itemSubtotal, itemDiscount, taxAmount, itemTotal, pricePerBox: product.pricePerBox, pricePerPiece: product.pricePerPiece };
+        return { ...item, itemSubtotal, itemDiscount, taxAmount, itemTotal, pricePerCarton: product.pricePerCarton, pricePerPiece: product.pricePerPiece };
     });
 
     const totalAmount = subtotal - totalDiscount + totalTax;
@@ -273,7 +269,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   
   const handleSelectAndAppend = (product: Product) => {
     append({
-        productId: product.id, productName: product.name, boxQuantity: 1, pieceQuantity: 0,
+        productId: product.id, productName: product.name, cartonQuantity: 1,
         discountType: 'none', discountValue: 0,
     });
     setIsProductSelectorOpen(false);
@@ -308,7 +304,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const productRef = doc(db, "products", item.productId);
         if (!productData) throw new Error(`Product ${item.productName} not found.`);
         
-        const piecesRequested = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+        const piecesRequested = (item.cartonQuantity * productData.piecesPerCarton);
         if (productData.currentStock < piecesRequested) {
           throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} pieces.`);
         }
@@ -350,12 +346,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         storeId: storeForOrder, 
         date: new Date().toISOString(),
         items: summary.processedItems.map(i => ({
-          productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
-          pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
+          productId: i.productId, productName: i.productName, cartonQuantity: i.cartonQuantity,
+          pieceQuantity: 0, pricePerCarton: i.pricePerCarton, pricePerPiece: i.pricePerPiece,
           totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount, taxAmount: i.taxAmount,
           discountType: i.discountType, discountValue: i.discountValue,
-          quantity: (i.boxQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerBox || 1)) + i.pieceQuantity,
-          pricingUnit: 'piece',
+          quantity: (i.cartonQuantity * (availableProducts.find(p=>p.id===i.productId)?.piecesPerCarton || 1)),
+          pricingUnit: 'carton',
         } as OrderItemType)),
         paymentType: data.paymentType,
         taxStatus: data.taxStatus as TaxStatus,
@@ -408,7 +404,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       for (const item of originalOrder.items) {
         const productData = productDataMap.get(item.productId);
         if (productData) {
-          const piecesToRevert = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+          const piecesToRevert = (item.cartonQuantity * productData.piecesPerCarton);
           stockUpdates[item.productId] = (stockUpdates[item.productId] || productData.currentStock) + piecesToRevert;
         }
       }
@@ -419,7 +415,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         if (!productData) throw new Error(`Product ${item.productName} not found during update.`);
         
         const currentStock = stockUpdates[item.productId] || productData.currentStock;
-        const piecesToDeduct = (item.boxQuantity * productData.piecesPerBox) + item.pieceQuantity;
+        const piecesToDeduct = (item.cartonQuantity * productData.piecesPerCarton);
   
         if (currentStock < piecesToDeduct) {
           throw new Error(`Not enough stock for ${productData.name}. Available: ${currentStock} pieces.`);
@@ -433,12 +429,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       const updatedOrderData: Partial<Order> = {
         date: new Date().toISOString(),
         items: summary.processedItems.map(i => ({
-          productId: i.productId, productName: i.productName, boxQuantity: i.boxQuantity,
-          pieceQuantity: i.pieceQuantity, pricePerBox: i.pricePerBox, pricePerPiece: i.pricePerPiece,
+          productId: i.productId, productName: i.productName, cartonQuantity: i.cartonQuantity,
+          pieceQuantity: 0, pricePerCarton: i.pricePerCarton, pricePerPiece: i.pricePerPiece,
           totalPrice: i.itemTotal, itemSubtotal: i.itemSubtotal, itemDiscount: i.itemDiscount, taxAmount: i.taxAmount,
           discountType: i.discountType, discountValue: i.discountValue,
-          quantity: (i.boxQuantity * (allProducts.find(p => p.id === i.productId)?.piecesPerBox || 1)) + i.pieceQuantity,
-          pricingUnit: 'piece',
+          quantity: (i.cartonQuantity * (allProducts.find(p => p.id === i.productId)?.piecesPerCarton || 1)),
+          pricingUnit: 'carton',
         } as OrderItemType)),
         paymentType: data.paymentType,
         taxStatus: data.taxStatus as TaxStatus,
@@ -512,10 +508,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
     (doc as any).autoTable({
       startY: 65,
-      head: [['Item', 'Qty (Box/Pc)', 'Subtotal', 'Discount', 'Tax', 'Total']],
+      head: [['Item', 'Qty (Carton)', 'Subtotal', 'Discount', 'Tax', 'Total']],
       body: order.items.map(item => [
         item.productName,
-        `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
+        `${item.cartonQuantity || 0}`,
         `Rs. ${item.itemSubtotal.toFixed(2)}`,
         `- Rs. ${item.itemDiscount.toFixed(2)}`,
         `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
@@ -682,29 +678,25 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader><TableRow>
-                        <TableHead className="w-[20%]">Product</TableHead>
-                        <TableHead className="w-36 text-center">Box Qty</TableHead>
-                        <TableHead className="w-36 text-center">Piece Qty</TableHead>
-                        <TableHead className="w-[15%]">Discount</TableHead>
+                        <TableHead className="w-[25%]">Product</TableHead>
+                        <TableHead className="w-36 text-center">Carton Qty</TableHead>
+                        <TableHead className="w-[20%]">Discount</TableHead>
                         <TableHead className="w-36 text-center">Value</TableHead>
                         <TableHead className="text-right">Item Total (+Tax)</TableHead>
                         <TableHead>Action</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
                       {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={7} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={6} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in this order yet.</TableCell></TableRow>
                       ) : (
                         fields.map((field, index) => (
                           <TableRow key={field.id} className="align-top">
                             <TableCell className="font-medium">{watchedFormValues.items[index]?.productName}</TableCell>
                             <TableCell>
-                                <div className="flex items-center justify-center space-x-1"><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.boxQuantity`)) || 0; setValue(`items.${index}.boxQuantity`, Math.max(0, currentVal - 1)); }}><Minus className="h-4 w-4" /></Button><Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.boxQuantity`)} /><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.boxQuantity`)) || 0; setValue(`items.${index}.boxQuantity`, currentVal + 1); }}><Plus className="h-4 w-4" /></Button></div>
+                                <div className="flex items-center justify-center space-x-1"><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0; setValue(`items.${index}.cartonQuantity`, Math.max(0, currentVal - 1)); }}><Minus className="h-4 w-4" /></Button><Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.cartonQuantity`)} /><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0; setValue(`items.${index}.cartonQuantity`, currentVal + 1); }}><Plus className="h-4 w-4" /></Button></div>
                             </TableCell>
                             <TableCell>
-                               <div className="flex items-center justify-center space-x-1"><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0; setValue(`items.${index}.pieceQuantity`, Math.max(0, currentVal - 1)); }}><Minus className="h-4 w-4" /></Button><Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.pieceQuantity`)} /><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.pieceQuantity`)) || 0; setValue(`items.${index}.pieceQuantity`, currentVal + 1); }}><Plus className="h-4 w-4" /></Button></div>
-                            </TableCell>
-                            <TableCell>
-                                <Controller name={`items.${index}.discountType`} control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="fixed">Fixed (Rs.)</SelectItem><SelectItem value="per_box">Per Box (Rs.)</SelectItem></SelectContent></Select>)}/>
+                                <Controller name={`items.${index}.discountType`} control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="fixed">Fixed (Rs.)</SelectItem><SelectItem value="per_carton">Per Carton (Rs.)</SelectItem></SelectContent></Select>)}/>
                             </TableCell>
                             <TableCell>
                                 <div className="flex items-center justify-center space-x-1"><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.discountValue`)) || 0; setValue(`items.${index}.discountValue`, Math.max(0, currentVal - 1)); }} disabled={watchedFormValues.items[index].discountType === 'none'}><Minus className="h-4 w-4" /></Button><Input type="number" min="0" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.discountValue`)} disabled={watchedFormValues.items[index].discountType === 'none'} /><Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={() => { const currentVal = Number(getValues(`items.${index}.discountValue`)) || 0; setValue(`items.${index}.discountValue`, currentVal + 1); }} disabled={watchedFormValues.items[index].discountType === 'none'}><Plus className="h-4 w-4" /></Button></div>
@@ -785,17 +777,16 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         </div>
         <ScrollArea className="h-[60vh]">
           <Table>
-            <TableHeader><TableRow><TableHead>Product Name</TableHead><TableHead>Stock (Box/Piece)</TableHead><TableHead className="text-right">Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Product Name</TableHead><TableHead>Stock (Cartons)</TableHead><TableHead className="text-right">Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
             <TableBody>
               {filteredModalProducts.length > 0 ? filteredModalProducts.map(p => {
-                const stockInBoxes = p.piecesPerBox > 0 ? Math.floor(p.currentStock / p.piecesPerBox) : 0;
-                const stockInPieces = p.piecesPerBox > 0 ? p.currentStock % p.piecesPerBox : p.currentStock;
+                const stockInCartons = p.piecesPerCarton > 0 ? Math.floor(p.currentStock / p.piecesPerCarton) : 0;
                 const isOutOfStock = p.currentStock <= 0;
                 return (
                   <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}>
                     <TableCell className="font-medium">{p.name}</TableCell>
-                    <TableCell>{stockInBoxes}b, {stockInPieces}p</TableCell>
-                    <TableCell className="text-right">Rs. {p.pricePerBox} / {p.pricePerPiece}</TableCell>
+                    <TableCell>{stockInCartons}</TableCell>
+                    <TableCell className="text-right">Rs. {p.pricePerCarton}</TableCell>
                     <TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell>
                   </TableRow>
                 )
