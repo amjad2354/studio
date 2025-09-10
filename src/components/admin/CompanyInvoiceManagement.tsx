@@ -83,7 +83,8 @@ import {
   doc,
   runTransaction,
   query,
-  orderBy
+  orderBy,
+  addDoc
 } from 'firebase/firestore';
 import {
   db
@@ -117,6 +118,7 @@ const invoiceItemSchema = z.object({
 });
 
 const companyInvoiceSchema = z.object({
+  invoiceNumber: z.string().min(1, "Invoice number is required"),
   companyId: z.string().min(1, "Company is required"),
   storeId: z.string().min(1, "Store is required"),
   items: z.array(invoiceItemSchema).min(1, "At least one product is required"),
@@ -151,6 +153,7 @@ export default function CompanyInvoiceManagement() {
   const form = useForm<CompanyInvoiceFormValues>({
     resolver: zodResolver(companyInvoiceSchema),
     defaultValues: {
+      invoiceNumber: "",
       companyId: "",
       storeId: "",
       items: [],
@@ -254,15 +257,14 @@ export default function CompanyInvoiceManagement() {
         const selectedStore = stores.find(s => s.id === data.storeId);
         if (!selectedCompany || !selectedStore) throw new Error("Company or Store not found.");
 
-        const invoiceDocRef = doc(collection(db, "companyInvoices"));
         const newInvoice: Omit<CompanyInvoice, 'id'> = {
-            invoiceNumber: `INV-${invoiceDocRef.id.substring(0,6).toUpperCase()}`,
+            invoiceNumber: data.invoiceNumber,
             date: new Date().toISOString(),
             companyId: data.companyId,
             companyName: selectedCompany.name,
             storeId: data.storeId,
             storeName: selectedStore.name,
-            items: grandTotals.processedItems.map(i => ({
+            items: data.items.map(i => ({
                 productId: i.productId,
                 productName: i.productName,
                 cartonQuantity: i.cartonQuantity,
@@ -274,7 +276,8 @@ export default function CompanyInvoiceManagement() {
             recordedById: currentUser.uid,
             recordedByName: currentUser.displayName || 'Admin',
         };
-        transaction.set(invoiceDocRef, newInvoice);
+        
+        await addDoc(collection(db, "companyInvoices"), newInvoice);
 
         for (const item of data.items) {
           const productRef = doc(db, "products", item.productId);
@@ -367,7 +370,12 @@ export default function CompanyInvoiceManagement() {
               </DialogHeader>
               <form onSubmit={handleSubmit(onSubmit)}>
                 <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div>
+                      <Label htmlFor="invoiceNumber">Invoice Number</Label>
+                       <Input id="invoiceNumber" {...form.register("invoiceNumber")} placeholder="e.g., INV-12345" />
+                       {errors.invoiceNumber && <p className="text-sm text-destructive">{errors.invoiceNumber.message}</p>}
+                    </div>
                     <div>
                       <Label htmlFor="companyId">Company</Label>
                       <Controller name="companyId" control={control}
