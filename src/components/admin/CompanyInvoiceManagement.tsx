@@ -207,7 +207,7 @@ export default function CompanyInvoiceManagement() {
 
   const filteredProducts = useMemo(() => {
     return products
-      .filter(p => p.companyId === watchedCompanyId)
+      .filter(p => !watchedCompanyId || p.companyId === watchedCompanyId)
       .filter(p => p.name.toLowerCase().includes(productSearchTerm.toLowerCase()));
   }, [products, watchedCompanyId, productSearchTerm]);
 
@@ -259,9 +259,9 @@ export default function CompanyInvoiceManagement() {
     const grossValue = cartonQuantity * pricePerCarton;
     const totalAmount = grossValue; // Placeholder for future logic with discounts/taxes
 
-    setValue(`items.${index}.pricePerCarton`, pricePerCarton);
-    setValue(`items.${index}.grossValue`, grossValue);
-    setValue(`items.${index}.totalAmount`, totalAmount);
+    setValue(`items.${index}.pricePerCarton`, pricePerCarton, { shouldDirty: true });
+    setValue(`items.${index}.grossValue`, grossValue, { shouldDirty: true });
+    setValue(`items.${index}.totalAmount`, totalAmount, { shouldDirty: true });
     trigger('items');
   }, [getValues, setValue, products, trigger]);
 
@@ -351,7 +351,7 @@ export default function CompanyInvoiceManagement() {
                     <CardHeader>
                       <CardTitle className="text-lg flex items-center justify-between">
                         Invoice Items
-                        <Button type="button" size="sm" onClick={() => setIsProductSelectorOpen(true)} disabled={!watchedCompanyId}>
+                        <Button type="button" size="sm" onClick={() => setIsProductSelectorOpen(true)}>
                           <PlusCircle className="mr-2 h-4 w-4" /> Add Product
                         </Button>
                       </CardTitle>
@@ -406,7 +406,7 @@ export default function CompanyInvoiceManagement() {
                            {fields.length > 0 && (
                             <TableFooter>
                                 <TableRow className="bg-muted/50 font-bold">
-                                    <TableCell colSpan={2}>Grand Total</TableCell>
+                                    <TableCell>Grand Total</TableCell>
                                     <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
                                     <TableCell></TableCell>
                                     <TableCell className="text-right font-mono">Rs. {grandTotals.grossValue.toFixed(2)}</TableCell>
