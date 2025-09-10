@@ -62,13 +62,17 @@ import {
   Plus,
   Minus,
   FileText,
-  PackageSearch
+  PackageSearch,
+  Search,
+  Download,
+  Printer
 } from 'lucide-react';
 import type {
   Product,
   Store,
   Company,
-  CompanyInvoiceItem
+  CompanyInvoiceItem,
+  CompanyInvoice
 } from '@/types';
 import {
   useToast
@@ -77,7 +81,9 @@ import {
   collection,
   getDocs,
   doc,
-  runTransaction
+  runTransaction,
+  query,
+  orderBy
 } from 'firebase/firestore';
 import {
   db
@@ -94,6 +100,12 @@ import {
 import {
   ScrollArea
 } from '@/components/ui/scroll-area';
+import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import type { DateRange } from "react-day-picker";
+import { startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 const invoiceItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
@@ -116,11 +128,18 @@ export default function CompanyInvoiceManagement() {
   const [products, setProducts] = useState<Product[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [invoices, setInvoices] = useState<CompanyInvoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
   const [productSearchTerm, setProductSearchTerm] = useState('');
+  const [selectedInvoice, setSelectedInvoice] = useState<CompanyInvoice | null>(null);
+  const [isInvoiceDetailOpen, setIsInvoiceDetailOpen] = useState(false);
+
+  // Filters for invoice history
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+  const [filterCompanyId, setFilterCompanyId] = useState<string>('all');
 
   const {
     toast
@@ -174,10 +193,11 @@ export default function CompanyInvoiceManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [productSnapshot, storeSnapshot, companySnapshot] = await Promise.all([
+      const [productSnapshot, storeSnapshot, companySnapshot, invoicesSnapshot] = await Promise.all([
         getDocs(collection(db, "products")),
         getDocs(collection(db, "stores")),
-        getDocs(collection(db, "companies"))
+        getDocs(collection(db, "companies")),
+        getDocs(query(collection(db, "companyInvoices"), orderBy("date", "desc")))
       ]);
       setProducts(productSnapshot.docs.map(doc => ({
         id: doc.id,
@@ -191,6 +211,10 @@ export default function CompanyInvoiceManagement() {
         id: doc.id,
         ...doc.data()
       } as Company)));
+      setInvoices(invoicesSnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      } as CompanyInvoice)));
     } catch (error) {
       toast({
         title: "Error",
@@ -211,11 +235,47 @@ export default function CompanyInvoiceManagement() {
       .filter(p => p.name.toLowerCase().includes(productSearchTerm.toLowerCase()));
   }, [products, watchedCompanyId, productSearchTerm]);
 
+  const filteredInvoices = useMemo(() => {
+    return invoices.filter(invoice => {
+        const invoiceDate = new Date(invoice.date);
+        const matchesCompany = filterCompanyId === 'all' || invoice.companyId === filterCompanyId;
+        const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(invoiceDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
+        return matchesCompany && matchesDate;
+    });
+  }, [invoices, dateRange, filterCompanyId]);
+
 
   const onSubmit = async (data: CompanyInvoiceFormValues) => {
+    if (!currentUser) return;
     setIsSubmitting(true);
     try {
       await runTransaction(db, async (transaction) => {
+        const selectedCompany = companies.find(c => c.id === data.companyId);
+        const selectedStore = stores.find(s => s.id === data.storeId);
+        if (!selectedCompany || !selectedStore) throw new Error("Company or Store not found.");
+
+        const invoiceDocRef = doc(collection(db, "companyInvoices"));
+        const newInvoice: Omit<CompanyInvoice, 'id'> = {
+            invoiceNumber: `INV-${invoiceDocRef.id.substring(0,6).toUpperCase()}`,
+            date: new Date().toISOString(),
+            companyId: data.companyId,
+            companyName: selectedCompany.name,
+            storeId: data.storeId,
+            storeName: selectedStore.name,
+            items: grandTotals.processedItems.map(i => ({
+                productId: i.productId,
+                productName: i.productName,
+                cartonQuantity: i.cartonQuantity,
+                pricePerCarton: i.pricePerCarton,
+                grossValue: i.grossValue,
+                totalAmount: i.totalAmount,
+            })),
+            totalAmount: grandTotals.totalAmount,
+            recordedById: currentUser.uid,
+            recordedByName: currentUser.displayName || 'Admin',
+        };
+        transaction.set(invoiceDocRef, newInvoice);
+
         for (const item of data.items) {
           const productRef = doc(db, "products", item.productId);
           const productDoc = await transaction.get(productRef);
@@ -237,7 +297,7 @@ export default function CompanyInvoiceManagement() {
       });
       setIsDialogOpen(false);
       reset();
-      fetchData(); // Refresh product data to show updated stock
+      fetchData(); // Refresh product data and invoices
     } catch (error: any) {
       toast({
         title: "Error",
@@ -276,6 +336,11 @@ export default function CompanyInvoiceManagement() {
       totalAmount: product.pricePerCarton,
     });
     setIsProductSelectorOpen(false);
+  };
+  
+  const handleViewInvoice = (invoice: CompanyInvoice) => {
+    setSelectedInvoice(invoice);
+    setIsInvoiceDetailOpen(true);
   };
 
   if (isLoading) {
@@ -432,7 +497,56 @@ export default function CompanyInvoiceManagement() {
           </Dialog>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">History of company invoices will be shown here.</p>
+          <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Filter by Company</Label>
+                     <Select value={filterCompanyId} onValueChange={setFilterCompanyId}>
+                        <SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Companies</SelectItem>
+                            {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                        </SelectContent>
+                     </Select>
+                  </div>
+                   <div className="space-y-2">
+                    <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
+                  </div>
+              </div>
+              
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Invoice #</TableHead>
+                            <TableHead>Company</TableHead>
+                            <TableHead>Store</TableHead>
+                            <TableHead className="text-right">Total Amount</TableHead>
+                            <TableHead className="text-right">Action</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {filteredInvoices.length === 0 ? (
+                            <TableRow><TableCell colSpan={6} className="h-24 text-center">No invoices found for the selected filters.</TableCell></TableRow>
+                        ) : (
+                            filteredInvoices.map(invoice => (
+                                <TableRow key={invoice.id}>
+                                    <TableCell>{new Date(invoice.date).toLocaleDateString()}</TableCell>
+                                    <TableCell>{invoice.invoiceNumber}</TableCell>
+                                    <TableCell>{invoice.companyName}</TableCell>
+                                    <TableCell>{invoice.storeName}</TableCell>
+                                    <TableCell className="text-right font-semibold">Rs. {invoice.totalAmount.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">
+                                        <Button variant="outline" size="sm" onClick={() => handleViewInvoice(invoice)}>View Details</Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+              </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -454,6 +568,52 @@ export default function CompanyInvoiceManagement() {
               }</TableBody>
             </Table>
           </ScrollArea>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isInvoiceDetailOpen} onOpenChange={setIsInvoiceDetailOpen}>
+        <DialogContent className="max-w-2xl">
+            <DialogHeader>
+                <DialogTitle>Invoice Details</DialogTitle>
+                {selectedInvoice && (
+                    <DialogDescription>
+                        Invoice #{selectedInvoice.invoiceNumber} from {selectedInvoice.companyName}
+                    </DialogDescription>
+                )}
+            </DialogHeader>
+            {selectedInvoice && (
+                <div className="space-y-4">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Product</TableHead>
+                                <TableHead className="text-center">Cartons</TableHead>
+                                <TableHead className="text-right">Total Amount</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {selectedInvoice.items.map(item => (
+                                <TableRow key={item.productId}>
+                                    <TableCell>{item.productName}</TableCell>
+                                    <TableCell className="text-center">{item.cartonQuantity}</TableCell>
+                                    <TableCell className="text-right">Rs. {item.totalAmount.toFixed(2)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow className="font-bold">
+                                <TableCell colSpan={2} className="text-right">Grand Total</TableCell>
+                                <TableCell className="text-right">Rs. {selectedInvoice.totalAmount.toFixed(2)}</TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                </div>
+            )}
+             <DialogFooter>
+                <DialogClose asChild>
+                    <Button type="button" variant="outline">Close</Button>
+                </DialogClose>
+            </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

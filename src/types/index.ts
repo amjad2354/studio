@@ -1,4 +1,5 @@
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -108,6 +109,20 @@ export interface CompanyInvoiceItem {
     pricePerCarton: number;
     grossValue: number;
     totalAmount: number;
+}
+
+export interface CompanyInvoice {
+  id: string;
+  invoiceNumber: string;
+  date: string; // ISO String
+  companyId: string;
+  companyName: string;
+  storeId: string;
+  storeName: string;
+  items: CompanyInvoiceItem[];
+  totalAmount: number;
+  recordedById: string;
+  recordedByName: string;
 }
 
 export interface ReturnedItem {
