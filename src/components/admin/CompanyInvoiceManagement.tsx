@@ -393,9 +393,9 @@ export default function CompanyInvoiceManagement() {
                                         }}><Plus className="h-4 w-4" /></Button>
                                     </div>
                                   </TableCell>
-                                  <TableCell className="text-right font-mono">Rs. {getValues(`items.${index}.pricePerCarton`).toFixed(2)}</TableCell>
-                                  <TableCell className="text-right font-mono">Rs. {getValues(`items.${index}.grossValue`).toFixed(2)}</TableCell>
-                                  <TableCell className="text-right font-mono font-semibold">Rs. {getValues(`items.${index}.totalAmount`).toFixed(2)}</TableCell>
+                                  <TableCell className="text-right font-mono">Rs. {(getValues(`items.${index}.pricePerCarton`) || 0).toFixed(2)}</TableCell>
+                                  <TableCell className="text-right font-mono">Rs. {(getValues(`items.${index}.grossValue`) || 0).toFixed(2)}</TableCell>
+                                  <TableCell className="text-right font-mono font-semibold">Rs. {(getValues(`items.${index}.totalAmount`) || 0).toFixed(2)}</TableCell>
                                   <TableCell>
                                     <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button>
                                   </TableCell>
