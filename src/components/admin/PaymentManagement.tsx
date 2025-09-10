@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download } from 'lucide-react';
-import type { SubDistributor, Payment, Order, Voucher } from '@/types';
+import type { SubDistributor, Payment, Order, Voucher, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc } from 'firebase/firestore';
@@ -33,6 +33,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
   type: z.enum(['Company Payment', 'Other Expense']),
+  companyId: z.string().optional(),
   details: z.string().optional(),
   slipNo: z.string().optional(),
   payOrderNo: z.string().optional(),
@@ -42,9 +43,12 @@ const voucherSchema = z.object({
     if (data.type === 'Other Expense') {
         return !!data.details && data.details.length > 0;
     }
+    if (data.type === 'Company Payment') {
+        return !!data.companyId && data.companyId.length > 0;
+    }
     return true;
 }, {
-    message: "Details are required for 'Other Expense'.",
+    message: "Details are required for 'Other Expense', and a Company must be selected for 'Company Payment'.",
     path: ["details"],
 });
 
@@ -55,6 +59,7 @@ export default function PaymentManagement() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -70,7 +75,7 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '' },
+    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '' },
   });
   const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
@@ -79,16 +84,18 @@ export default function PaymentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap] = await Promise.all([
+      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'orders'), orderBy('date', 'desc'))),
-        getDocs(query(collection(db, 'vouchers'), orderBy('date', 'desc')))
+        getDocs(query(collection(db, 'vouchers'), orderBy('date', 'desc'))),
+        getDocs(query(collection(db, 'companies'), orderBy('name'))),
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
       setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
       setVouchers(vouchersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Voucher)));
+      setCompanies(companiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: 'Error', description: 'Failed to fetch financial data.', variant: 'destructive' });
@@ -145,9 +152,12 @@ export default function PaymentManagement() {
     if (!currentUser) return;
     setIsSubmitting(true);
     try {
+      const selectedCompany = companies.find(c => c.id === data.companyId);
       const voucherData: Omit<Voucher, 'id'> = {
         amount: data.amount,
         type: data.type,
+        companyId: data.companyId || '',
+        companyName: selectedCompany?.name || '',
         details: data.details || '',
         date: new Date().toISOString(),
         recordedById: currentUser.uid,
@@ -285,6 +295,16 @@ export default function PaymentManagement() {
                 
                 {voucherType === 'Company Payment' && (
                   <>
+                    <div className="space-y-1">
+                      <Label htmlFor="companyId">Company</Label>
+                      <Controller name="companyId" control={voucherControl} render={({ field }) => (
+                          <Select onValueChange={field.onChange} value={field.value}>
+                              <SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger>
+                              <SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                          </Select>
+                      )} />
+                      {voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}
+                    </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div>
                       <div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div>

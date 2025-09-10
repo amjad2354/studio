@@ -192,6 +192,8 @@ export interface Voucher {
   date: string; // ISO String
   amount: number;
   type: 'Company Payment' | 'Other Expense';
+  companyId?: string;
+  companyName?: string;
   details: string;
   recordedById: string;
   recordedByName: string;
