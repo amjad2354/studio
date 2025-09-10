@@ -93,11 +93,11 @@ export interface OrderItem {
   // new fields for detailed discount info
   itemSubtotal: number; 
   itemDiscount: number;
-  discountType: 'none' | 'fixed' | 'per_box';
+  discountType: 'none' | 'fixed' | 'per_carton';
   discountValue: number;
 
   // Legacy fields
-  pricingUnit?: 'box' | 'piece';
+  pricingUnit?: 'carton' | 'piece';
   quantity: number;
 }
 
@@ -187,7 +187,7 @@ export interface LedgerEntry {
   amount: number;
   actualAmountReceived?: number;
   newAmount?: number;
-  tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Box';
+  tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Carton';
   tradeOfferValue?: number;
   claimAdjustment?: number;
   invoiceValue?: number;

@@ -15,20 +15,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2 } from 'lucide-react';
 import type { Product, Store, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
   pricePerPiece: z.coerce.number().positive("Price must be a positive number"),
-  pricePerBox: z.coerce.number().positive("Price must be a positive number"),
-  stockInBoxes: z.coerce.number().int().min(0, "Stock cannot be negative"),
+  pricePerCarton: z.coerce.number().positive("Price must be a positive number"),
+  stockInCartons: z.coerce.number().int().min(0, "Stock cannot be negative"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
   unitOfMeasure: z.string().min(1, "Unit of Measure is required").optional(),
-  piecesPerBox: z.coerce.number().int().positive("Pieces per box must be a positive number"),
+  piecesPerCarton: z.coerce.number().int().positive("Pieces per carton must be a positive number"),
   assignedStoreId: z.string().min(1, "An assigned store is required"),
   companyId: z.string().min(1, "A company must be selected"),
 });
@@ -52,13 +52,13 @@ export default function ProductManagement() {
     defaultValues: {
       name: "",
       pricePerPiece: 0,
-      pricePerBox: 0,
-      stockInBoxes: 0,
+      pricePerCarton: 0,
+      stockInCartons: 0,
       description: "",
       category: "",
       sku: "",
       unitOfMeasure: "",
-      piecesPerBox: 1,
+      piecesPerCarton: 1,
       assignedStoreId: "",
       companyId: "",
     },
@@ -66,15 +66,15 @@ export default function ProductManagement() {
 
   const { watch, setValue } = form;
   const pricePerPiece = watch("pricePerPiece");
-  const piecesPerBox = watch("piecesPerBox");
+  const piecesPerCarton = watch("piecesPerCarton");
 
   useEffect(() => {
-    if (pricePerPiece > 0 && piecesPerBox > 0) {
-      setValue("pricePerBox", pricePerPiece * piecesPerBox);
+    if (pricePerPiece > 0 && piecesPerCarton > 0) {
+      setValue("pricePerCarton", pricePerPiece * piecesPerCarton);
     } else {
-      setValue("pricePerBox", 0);
+      setValue("pricePerCarton", 0);
     }
-  }, [pricePerPiece, piecesPerBox, setValue]);
+  }, [pricePerPiece, piecesPerCarton, setValue]);
 
 
   useEffect(() => {
@@ -130,13 +130,13 @@ export default function ProductManagement() {
       const productData: Omit<Product, 'id'> = {
         name: data.name,
         pricePerPiece: data.pricePerPiece,
-        pricePerBox: data.pricePerBox,
-        currentStock: data.stockInBoxes * data.piecesPerBox,
+        pricePerCarton: data.pricePerCarton,
+        currentStock: data.stockInCartons * data.piecesPerCarton,
         description: data.description || '',
         category: data.category || '',
         sku: data.sku || '',
         unitOfMeasure: data.unitOfMeasure || '',
-        piecesPerBox: data.piecesPerBox,
+        piecesPerCarton: data.piecesPerCarton,
         assignedStoreId: data.assignedStoreId,
         assignedStoreName: selectedStore.name,
         companyId: data.companyId,
@@ -175,13 +175,13 @@ export default function ProductManagement() {
     form.reset({
       name: product.name,
       pricePerPiece: product.pricePerPiece,
-      pricePerBox: product.pricePerBox,
-      stockInBoxes: Math.floor(product.currentStock / (product.piecesPerBox || 1)),
+      pricePerCarton: product.pricePerCarton,
+      stockInCartons: Math.floor(product.currentStock / (product.piecesPerCarton || 1)),
       description: product.description || "",
       category: product.category || "",
       sku: product.sku || "",
       unitOfMeasure: product.unitOfMeasure || "",
-      piecesPerBox: product.piecesPerBox || 1,
+      piecesPerCarton: product.piecesPerCarton || 1,
       assignedStoreId: product.assignedStoreId,
       companyId: product.companyId,
     });
@@ -208,13 +208,13 @@ export default function ProductManagement() {
     form.reset({
       name: "",
       pricePerPiece: 0,
-      pricePerBox: 0,
-      stockInBoxes: 0,
+      pricePerCarton: 0,
+      stockInCartons: 0,
       description: "",
       category: "",
       sku: "",
       unitOfMeasure: "",
-      piecesPerBox: 1,
+      piecesPerCarton: 1,
       assignedStoreId: stores.length > 0 ? stores[0].id : "",
       companyId: companies.length > 0 ? companies[0].id : ""
     });
@@ -301,14 +301,14 @@ export default function ProductManagement() {
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="piecesPerBox">Pieces Per Box</Label>
-                  <Input id="piecesPerBox" type="number" {...form.register("piecesPerBox")} placeholder="e.g., 12" />
-                  {form.formState.errors.piecesPerBox && <p className="text-sm text-destructive">{form.formState.errors.piecesPerBox.message}</p>}
+                  <Label htmlFor="piecesPerCarton">Pieces Per Carton</Label>
+                  <Input id="piecesPerCarton" type="number" {...form.register("piecesPerCarton")} placeholder="e.g., 12" />
+                  {form.formState.errors.piecesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.piecesPerCarton.message}</p>}
                 </div>
                  <div>
-                  <Label htmlFor="stockInBoxes">Stock (in Boxes)</Label>
-                  <Input id="stockInBoxes" type="number" {...form.register("stockInBoxes")} placeholder="e.g., 100" />
-                  {form.formState.errors.stockInBoxes && <p className="text-sm text-destructive">{form.formState.errors.stockInBoxes.message}</p>}
+                  <Label htmlFor="stockInCartons">Stock (in Cartons)</Label>
+                  <Input id="stockInCartons" type="number" {...form.register("stockInCartons")} placeholder="e.g., 100" />
+                  {form.formState.errors.stockInCartons && <p className="text-sm text-destructive">{form.formState.errors.stockInCartons.message}</p>}
                 </div>
               </div>
 
@@ -319,9 +319,9 @@ export default function ProductManagement() {
                   {form.formState.errors.pricePerPiece && <p className="text-sm text-destructive">{form.formState.errors.pricePerPiece.message}</p>}
                 </div>
                 <div>
-                  <Label htmlFor="pricePerBox">Price Per Box (Rs.)</Label>
-                  <Input id="pricePerBox" type="number" step="0.01" {...form.register("pricePerBox")} placeholder="e.g., 1800.00" readOnly className="bg-muted"/>
-                  {form.formState.errors.pricePerBox && <p className="text-sm text-destructive">{form.formState.errors.pricePerBox.message}</p>}
+                  <Label htmlFor="pricePerCarton">Price Per Carton (Rs.)</Label>
+                  <Input id="pricePerCarton" type="number" step="0.01" {...form.register("pricePerCarton")} placeholder="e.g., 1800.00" readOnly className="bg-muted"/>
+                  {form.formState.errors.pricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.pricePerCarton.message}</p>}
                 </div>
               </div>
               
@@ -373,10 +373,10 @@ export default function ProductManagement() {
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Assigned Store</TableHead>
-                <TableHead>Pieces/Box</TableHead>
+                <TableHead>Pieces/Carton</TableHead>
                 <TableHead className="text-right">Piece Price</TableHead>
-                <TableHead className="text-right">Box Price</TableHead>
-                <TableHead className="text-right">Stock (Boxes)</TableHead>
+                <TableHead className="text-right">Carton Price</TableHead>
+                <TableHead className="text-right">Stock (Cartons)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -387,10 +387,10 @@ export default function ProductManagement() {
                   <TableCell>{product.sku || '-'}</TableCell>
                   <TableCell>{product.companyName || '-'}</TableCell>
                   <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
-                  <TableCell>{product.piecesPerBox || '-'}</TableCell>
+                  <TableCell>{product.piecesPerCarton || '-'}</TableCell>
                   <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
-                  <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
-                  <TableCell className="text-right">{Math.floor(product.currentStock / (product.piecesPerBox || 1))}</TableCell>
+                  <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
+                  <TableCell className="text-right">{Math.floor(product.currentStock / (product.piecesPerCarton || 1))}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />

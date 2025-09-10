@@ -58,25 +58,25 @@ export default function LoadPassReportTab() {
   }, [orders, date]);
 
   const getLoadForOrder = useCallback((order: Order) => {
-    return order.items.reduce((totalBoxes, item) => {
-      if (item.pricingUnit === 'box') {
-        return totalBoxes + item.quantity;
+    return order.items.reduce((totalCartons, item) => {
+      if (item.pricingUnit === 'carton') {
+        return totalCartons + item.quantity;
       }
       // For pieces, we need product info
       const product = products.find(p => p.id === item.productId);
-      if (product && product.piecesPerBox > 0) {
-        return totalBoxes + (item.quantity / product.piecesPerBox);
+      if (product && product.piecesPerCarton > 0) {
+        return totalCartons + (item.quantity / product.piecesPerCarton);
       }
-      return totalBoxes; // Don't count pieces if product info is missing
+      return totalCartons; // Don't count pieces if product info is missing
     }, 0);
   }, [products]);
 
   const loadByOrderBooker = useMemo(() => {
     const orderBookerLoad: Record<string, { load: number, name: string }> = {};
     filteredOrders.forEach(order => {
-      const bookerId = order.orderBookerId;
+      const bookerId = order.tsoId;
       if (!orderBookerLoad[bookerId]) {
-        orderBookerLoad[bookerId] = { load: 0, name: order.orderBookerName || 'Unknown' };
+        orderBookerLoad[bookerId] = { load: 0, name: order.tsoName || 'Unknown' };
       }
       orderBookerLoad[bookerId].load += getLoadForOrder(order);
     });
@@ -103,7 +103,7 @@ export default function LoadPassReportTab() {
     
     (doc as any).autoTable({
         startY: 40,
-        head: [['Order Booker Name', 'Total Load (Boxes)']],
+        head: [['Order Booker Name', 'Total Load (Cartons)']],
         body: loadByOrderBooker.map(d => [d.name, d.load.toFixed(2)]),
         foot: [['Total', totalLoad.toFixed(2)]],
         footStyles: { fontStyle: 'bold' },
@@ -135,7 +135,7 @@ export default function LoadPassReportTab() {
             <CardTitle className="text-xl font-headline flex items-center">
               <Truck className="mr-2 h-5 w-5 text-primary" /> Load Pass Summary
             </CardTitle>
-            <CardDescription>Total load (in boxes) booked by order bookers.</CardDescription>
+            <CardDescription>Total load (in cartons) booked by order bookers.</CardDescription>
           </div>
           <Button onClick={handleDownloadPdf} size="sm" variant="outline"><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
         </div>
@@ -162,7 +162,7 @@ export default function LoadPassReportTab() {
             <TabsContent value="order-booker-wise" className="mt-4">
                  <div className="overflow-x-auto">
                     <Table>
-                        <TableHeader><TableRow><TableHead>Order Booker Name</TableHead><TableHead className="text-right">Total Load (Boxes)</TableHead></TableRow></TableHeader>
+                        <TableHeader><TableRow><TableHead>Order Booker Name</TableHead><TableHead className="text-right">Total Load (Cartons)</TableHead></TableRow></TableHeader>
                         <TableBody>
                             {loadByOrderBooker.length === 0 ? (
                                 <TableRow><TableCell colSpan={2} className="text-center h-24">No load data found for this period.</TableCell></TableRow>
@@ -185,7 +185,7 @@ export default function LoadPassReportTab() {
                     </CardHeader>
                     <CardContent>
                         <p className="text-4xl font-bold text-primary">{totalLoad.toFixed(2)}</p>
-                        <p className="text-muted-foreground">Boxes</p>
+                        <p className="text-muted-foreground">Cartons</p>
                     </CardContent>
                 </Card>
             </TabsContent>

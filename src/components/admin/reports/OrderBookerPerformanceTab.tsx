@@ -237,7 +237,7 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
               ) : (
                 performanceData.map(data => (
                   <React.Fragment key={data.bookerId}>
-                    <TableRow onClick={() => setExpandedRow(expandedRow === data.bookerId ? null : data.bookerId)} className="cursor-pointer hover:bg-muted/50">
+                    <TableRow onClick={() => setExpandedRow(expandedRow === data.bookerId ? null : data.bookerId)} className="cursor-pointer hover:bg-muted/50" key={data.bookerId}>
                       <TableCell className="font-medium">{data.bookerName}</TableCell>
                       <TableCell className="text-right">{data.totalOrders}</TableCell>
                       <TableCell className="text-right">{data.totalItemsBooked}</TableCell>
