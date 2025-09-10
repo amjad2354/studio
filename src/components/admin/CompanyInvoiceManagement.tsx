@@ -476,7 +476,7 @@ export default function CompanyInvoiceManagement() {
                               ))
                             )
                           }</TableBody>
-                           {fields.length > 0 && (
+                          {fields.length > 0 && (
                             <TableFooter>
                                 <TableRow className="bg-muted/50 font-bold">
                                     <TableCell>Grand Total</TableCell>
