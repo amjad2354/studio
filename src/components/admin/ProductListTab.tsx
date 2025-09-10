@@ -21,7 +21,6 @@ import { useAuth } from '@/hooks/useAuth';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
-  pricePerPiece: z.coerce.number().default(0),
   pricePerCarton: z.coerce.number().positive("Price must be a positive number"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
@@ -50,7 +49,6 @@ export default function ProductListTab() {
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: "",
-      pricePerPiece: 0,
       pricePerCarton: 0,
       description: "",
       category: "",
@@ -61,19 +59,6 @@ export default function ProductListTab() {
       companyId: "",
     },
   });
-
-  const { watch, setValue } = form;
-  const pricePerCarton = watch("pricePerCarton");
-  const piecesPerCarton = watch("piecesPerCarton");
-
-  useEffect(() => {
-    if (pricePerCarton > 0 && piecesPerCarton > 0) {
-      setValue("pricePerPiece", pricePerCarton / piecesPerCarton);
-    } else {
-      setValue("pricePerPiece", 0);
-    }
-  }, [pricePerCarton, piecesPerCarton, setValue]);
-
 
   const fetchData = async () => {
     if (!currentUser) return;
@@ -124,12 +109,14 @@ export default function ProductListTab() {
         setIsSubmitting(false);
         return;
     }
+    
+    const pricePerPiece = data.pricePerCarton / data.piecesPerCarton;
 
     try {
       if (editingProduct) {
          const productData: Omit<Product, 'id' | 'currentStock'> = {
             name: data.name,
-            pricePerPiece: data.pricePerPiece,
+            pricePerPiece: pricePerPiece,
             pricePerCarton: data.pricePerCarton,
             description: data.description || '',
             category: data.category || '',
@@ -147,7 +134,7 @@ export default function ProductListTab() {
       } else {
         const productData: Omit<Product, 'id'> = {
           name: data.name,
-          pricePerPiece: data.pricePerPiece,
+          pricePerPiece: pricePerPiece,
           pricePerCarton: data.pricePerCarton,
           currentStock: 0, // Initial stock is always 0
           description: data.description || '',
@@ -185,7 +172,6 @@ export default function ProductListTab() {
     setEditingProduct(product);
     form.reset({
       name: product.name,
-      pricePerPiece: product.pricePerPiece,
       pricePerCarton: product.pricePerCarton,
       description: product.description || "",
       category: product.category || "",
@@ -202,7 +188,6 @@ export default function ProductListTab() {
     setEditingProduct(null);
     form.reset({
       name: "",
-      pricePerPiece: 0,
       pricePerCarton: 0,
       description: "",
       category: "",
@@ -354,31 +339,33 @@ export default function ProductListTab() {
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Assigned Store</TableHead>
-                <TableHead>Pieces/Carton</TableHead>
-                <TableHead className="text-right">Piece Price</TableHead>
-                <TableHead className="text-right">Carton Price</TableHead>
-                <TableHead className="text-right">Stock (Pieces)</TableHead>
+                <TableHead>Pcs/Carton</TableHead>
+                <TableHead className="text-right">Price/Carton</TableHead>
+                <TableHead className="text-right">Stock</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredProducts.map((product) => (
-                <TableRow key={product.id}>
-                  <TableCell className="font-medium">{product.name}</TableCell>
-                  <TableCell>{product.sku || '-'}</TableCell>
-                  <TableCell>{product.companyName || '-'}</TableCell>
-                  <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
-                  <TableCell>{product.piecesPerCarton || '-'}</TableCell>
-                  <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
-                  <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
-                  <TableCell className="text-right">{product.currentStock}</TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
-                      <Edit3 className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {filteredProducts.map((product) => {
+                const stockInCartons = product.piecesPerCarton > 0 ? Math.floor(product.currentStock / product.piecesPerCarton) : 0;
+                const stockInPieces = product.piecesPerCarton > 0 ? product.currentStock % product.piecesPerCarton : product.currentStock;
+                return (
+                    <TableRow key={product.id}>
+                      <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell>{product.sku || '-'}</TableCell>
+                      <TableCell>{product.companyName || '-'}</TableCell>
+                      <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
+                      <TableCell>{product.piecesPerCarton || '-'}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">{`${stockInCartons} C / ${stockInPieces} P`}</TableCell>
+                      <TableCell className="text-right space-x-2">
+                        <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
+                          <Edit3 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </div>
