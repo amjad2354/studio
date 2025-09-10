@@ -42,7 +42,8 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
-  DialogClose
+  DialogClose,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -313,19 +314,23 @@ export default function CompanyInvoiceManagement() {
   };
 
  const updateItemAndTriggerTotals = useCallback((index: number, newCartonQuantity: number) => {
+    setValue(`items.${index}.cartonQuantity`, newCartonQuantity, { shouldDirty: true });
+
     const item = getValues(`items.${index}`);
     const product = products.find(p => p.id === item.productId);
-    if (!product) return;
-
+    if (!product) {
+      trigger('items');
+      return;
+    }
+    
     const pricePerCarton = product.pricePerCarton;
     const grossValue = newCartonQuantity * pricePerCarton;
     const totalAmount = grossValue; 
 
-    setValue(`items.${index}.cartonQuantity`, newCartonQuantity, { shouldDirty: true });
     setValue(`items.${index}.pricePerCarton`, pricePerCarton, { shouldDirty: true });
     setValue(`items.${index}.grossValue`, grossValue, { shouldDirty: true });
     setValue(`items.${index}.totalAmount`, totalAmount, { shouldDirty: true });
-    trigger('items'); 
+    trigger('items');
   }, [getValues, setValue, products, trigger]);
 
 
@@ -480,9 +485,11 @@ export default function CompanyInvoiceManagement() {
                                                   onChange={(e) => {
                                                       const value = parseInt(e.target.value, 10) || 0;
                                                       field.onChange(value);
+                                                  }}
+                                                  onBlur={(e) => {
+                                                      const value = parseInt(e.target.value, 10) || 0;
                                                       updateItemAndTriggerTotals(index, value);
                                                   }}
-                                                  onBlur={field.onBlur} 
                                               />
                                           )}
                                       />
