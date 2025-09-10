@@ -144,6 +144,8 @@ export default function CompanyInvoiceManagement() {
   // Filters for invoice history
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   const [filterCompanyId, setFilterCompanyId] = useState<string>('all');
+  const [filterStoreId, setFilterStoreId] = useState<string>('all');
+
 
   const {
     toast
@@ -242,10 +244,11 @@ export default function CompanyInvoiceManagement() {
     return invoices.filter(invoice => {
         const invoiceDate = new Date(invoice.date);
         const matchesCompany = filterCompanyId === 'all' || invoice.companyId === filterCompanyId;
+        const matchesStore = filterStoreId === 'all' || invoice.storeId === filterStoreId;
         const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(invoiceDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
-        return matchesCompany && matchesDate;
+        return matchesCompany && matchesStore && matchesDate;
     });
-  }, [invoices, dateRange, filterCompanyId]);
+  }, [invoices, dateRange, filterCompanyId, filterStoreId]);
 
 
   const onSubmit = async (data: CompanyInvoiceFormValues) => {
@@ -314,17 +317,16 @@ export default function CompanyInvoiceManagement() {
  const updateItemAndTriggerTotals = useCallback((index: number, newCartonQuantity: number) => {
     const item = getValues(`items.${index}`);
     const product = products.find(p => p.id === item.productId);
-    if (!product) {
-        trigger('items');
-        return;
-    }
-
-    const pricePerCarton = product.pricePerCarton;
-    const grossValue = newCartonQuantity * pricePerCarton;
+    
+    // Ensure all values are numbers before calculation
+    const currentQty = Number(newCartonQuantity) || 0;
+    const price = Number(product?.pricePerCarton) || 0;
+    
+    const grossValue = currentQty * price;
     const totalAmount = grossValue;
 
-    setValue(`items.${index}.cartonQuantity`, newCartonQuantity, { shouldDirty: true });
-    setValue(`items.${index}.pricePerCarton`, pricePerCarton, { shouldDirty: true });
+    setValue(`items.${index}.cartonQuantity`, currentQty, { shouldDirty: true });
+    setValue(`items.${index}.pricePerCarton`, price, { shouldDirty: true });
     setValue(`items.${index}.grossValue`, grossValue, { shouldDirty: true });
     setValue(`items.${index}.totalAmount`, totalAmount, { shouldDirty: true });
     trigger('items');
@@ -484,6 +486,7 @@ export default function CompanyInvoiceManagement() {
                                                       field.onChange(value);
                                                       updateItemAndTriggerTotals(index, value);
                                                   }}
+                                                  onBlur={() => trigger('items')}
                                               />
                                           )}
                                       />
@@ -541,7 +544,7 @@ export default function CompanyInvoiceManagement() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label>Filter by Company</Label>
                      <Select value={filterCompanyId} onValueChange={setFilterCompanyId}>
@@ -553,6 +556,16 @@ export default function CompanyInvoiceManagement() {
                      </Select>
                   </div>
                    <div className="space-y-2">
+                    <Label>Filter by Store</Label>
+                     <Select value={filterStoreId} onValueChange={setFilterStoreId}>
+                        <SelectTrigger><Landmark className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="All Stores"/></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Stores</SelectItem>
+                            {stores.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                        </SelectContent>
+                     </Select>
+                  </div>
+                   <div className="space-y-2 md:col-span-1">
                     <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
                   </div>
               </div>
@@ -564,7 +577,7 @@ export default function CompanyInvoiceManagement() {
                             <TableHead>Date</TableHead>
                             <TableHead>Invoice #</TableHead>
                             <TableHead>Company</TableHead>
-                            <TableHead>Store</TableHead>
+                            <TableHead className="text-center">Total Cartons</TableHead>
                             <TableHead className="text-right">Total Amount</TableHead>
                             <TableHead className="text-right">Action</TableHead>
                         </TableRow>
@@ -578,7 +591,7 @@ export default function CompanyInvoiceManagement() {
                                     <TableCell>{new Date(invoice.date).toLocaleDateString()}</TableCell>
                                     <TableCell>{invoice.invoiceNumber}</TableCell>
                                     <TableCell>{invoice.companyName}</TableCell>
-                                    <TableCell>{invoice.storeName}</TableCell>
+                                    <TableCell className="text-center">{invoice.items.reduce((acc, item) => acc + item.cartonQuantity, 0)}</TableCell>
                                     <TableCell className="text-right font-semibold">Rs. {invoice.totalAmount.toFixed(2)}</TableCell>
                                     <TableCell className="text-right">
                                         <Button variant="outline" size="sm" onClick={() => handleViewInvoice(invoice)}>View Details</Button>
@@ -620,7 +633,7 @@ export default function CompanyInvoiceManagement() {
                 <DialogTitle>Invoice Details</DialogTitle>
                 {selectedInvoice && (
                     <DialogDescription>
-                        Invoice #{selectedInvoice.invoiceNumber} from {selectedInvoice.companyName}
+                        Invoice #{selectedInvoice.invoiceNumber} from {selectedInvoice.companyName} to store {selectedInvoice.storeName}.
                     </DialogDescription>
                 )}
             </DialogHeader>
@@ -662,3 +675,5 @@ export default function CompanyInvoiceManagement() {
     </>
   );
 }
+
+    
