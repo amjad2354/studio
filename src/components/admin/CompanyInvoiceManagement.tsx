@@ -185,14 +185,12 @@ export default function CompanyInvoiceManagement() {
   const watchedCompanyId = watch("companyId");
   const watchedItems = watch("items");
 
-  const grandTotals = useMemo(() => {
-    return watchedItems.reduce((acc, item) => {
-      acc.cartonQuantity += Number(item.cartonQuantity) || 0;
-      acc.grossValue += Number(item.grossValue) || 0;
-      acc.totalAmount += Number(item.totalAmount) || 0;
-      return acc;
-    }, { cartonQuantity: 0, grossValue: 0, totalAmount: 0 });
-  }, [watchedItems]);
+  const grandTotals = watchedItems.reduce((acc, item) => {
+    acc.cartonQuantity += Number(item.cartonQuantity) || 0;
+    acc.grossValue += Number(item.grossValue) || 0;
+    acc.totalAmount += Number(item.totalAmount) || 0;
+    return acc;
+  }, { cartonQuantity: 0, grossValue: 0, totalAmount: 0 });
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -314,24 +312,23 @@ export default function CompanyInvoiceManagement() {
   };
 
  const updateItemAndTriggerTotals = useCallback((index: number, newCartonQuantity: number) => {
-    setValue(`items.${index}.cartonQuantity`, newCartonQuantity, { shouldDirty: true });
-
     const item = getValues(`items.${index}`);
     const product = products.find(p => p.id === item.productId);
     if (!product) {
-      trigger('items');
-      return;
+        trigger('items');
+        return;
     }
-    
+
     const pricePerCarton = product.pricePerCarton;
     const grossValue = newCartonQuantity * pricePerCarton;
-    const totalAmount = grossValue; 
+    const totalAmount = grossValue;
 
+    setValue(`items.${index}.cartonQuantity`, newCartonQuantity, { shouldDirty: true });
     setValue(`items.${index}.pricePerCarton`, pricePerCarton, { shouldDirty: true });
     setValue(`items.${index}.grossValue`, grossValue, { shouldDirty: true });
     setValue(`items.${index}.totalAmount`, totalAmount, { shouldDirty: true });
     trigger('items');
-  }, [getValues, setValue, products, trigger]);
+}, [getValues, setValue, products, trigger]);
 
 
   const handleSelectProduct = (product: Product) => {
@@ -481,13 +478,10 @@ export default function CompanyInvoiceManagement() {
                                                   type="number"
                                                   min="1"
                                                   className="h-10 text-center font-bold px-1 w-16"
-                                                  value={field.value}
+                                                  {...field}
                                                   onChange={(e) => {
                                                       const value = parseInt(e.target.value, 10) || 0;
                                                       field.onChange(value);
-                                                  }}
-                                                  onBlur={(e) => {
-                                                      const value = parseInt(e.target.value, 10) || 0;
                                                       updateItemAndTriggerTotals(index, value);
                                                   }}
                                               />
