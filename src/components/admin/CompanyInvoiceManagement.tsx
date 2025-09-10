@@ -311,21 +311,20 @@ export default function CompanyInvoiceManagement() {
     setIsSubmitting(false);
   };
 
-  const updateItemAndTriggerTotals = useCallback((index: number) => {
+  const updateItemAndTriggerTotals = useCallback((index: number, newCartonQuantity: number) => {
     const item = getValues(`items.${index}`);
     const product = products.find(p => p.id === item.productId);
     if (!product) return;
 
-    const cartonQuantity = Number(item.cartonQuantity) || 0;
     const pricePerCarton = product.pricePerCarton;
+    const grossValue = newCartonQuantity * pricePerCarton;
+    const totalAmount = grossValue; 
 
-    const grossValue = cartonQuantity * pricePerCarton;
-    const totalAmount = grossValue; // Placeholder for future logic with discounts/taxes
-
+    setValue(`items.${index}.cartonQuantity`, newCartonQuantity, { shouldDirty: true });
     setValue(`items.${index}.pricePerCarton`, pricePerCarton, { shouldDirty: true });
     setValue(`items.${index}.grossValue`, grossValue, { shouldDirty: true });
     setValue(`items.${index}.totalAmount`, totalAmount, { shouldDirty: true });
-    trigger('items');
+    trigger('items'); 
   }, [getValues, setValue, products, trigger]);
 
 
@@ -339,7 +338,7 @@ export default function CompanyInvoiceManagement() {
         description: `${product.name} is already in the invoice. You can adjust the quantity there.`,
         variant: "destructive"
       });
-      return; // Stop execution
+      return; 
     }
 
     append({
@@ -466,15 +465,30 @@ export default function CompanyInvoiceManagement() {
                                       <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0"
                                         onClick={() => {
                                           const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0;
-                                          setValue(`items.${index}.cartonQuantity`, Math.max(1, currentVal - 1));
-                                          updateItemAndTriggerTotals(index);
+                                          updateItemAndTriggerTotals(index, Math.max(1, currentVal - 1));
                                         }}><Minus className="h-4 w-4" /></Button>
-                                      <Input type="number" min="1" className="h-10 text-center font-bold px-1 w-16" {...form.register(`items.${index}.cartonQuantity`)} onBlur={() => updateItemAndTriggerTotals(index)} />
+                                       <Controller
+                                          name={`items.${index}.cartonQuantity`}
+                                          control={control}
+                                          render={({ field }) => (
+                                              <Input
+                                                  type="number"
+                                                  min="1"
+                                                  className="h-10 text-center font-bold px-1 w-16"
+                                                  value={field.value}
+                                                  onChange={(e) => {
+                                                      const value = parseInt(e.target.value, 10) || 0;
+                                                      field.onChange(value);
+                                                      updateItemAndTriggerTotals(index, value);
+                                                  }}
+                                                  onBlur={field.onBlur} 
+                                              />
+                                          )}
+                                      />
                                       <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0"
                                         onClick={() => {
                                           const currentVal = Number(getValues(`items.${index}.cartonQuantity`)) || 0;
-                                          setValue(`items.${index}.cartonQuantity`, currentVal + 1);
-                                          updateItemAndTriggerTotals(index);
+                                          updateItemAndTriggerTotals(index, currentVal + 1);
                                         }}><Plus className="h-4 w-4" /></Button>
                                     </div>
                                   </TableCell>
@@ -522,7 +536,7 @@ export default function CompanyInvoiceManagement() {
                   <div className="space-y-2">
                     <Label>Filter by Company</Label>
                      <Select value={filterCompanyId} onValueChange={setFilterCompanyId}>
-                        <SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
+                        <SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="All Companies"/></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Companies</SelectItem>
                             {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
