@@ -20,6 +20,7 @@ import { isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from
 import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { ScrollArea } from '../ui/scroll-area';
 
 interface MyOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -231,7 +232,9 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
           <DialogHeader>
             <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
           </DialogHeader>
-          {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+          <ScrollArea className="max-h-[70vh]">
+            {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+          </ScrollArea>
           <DialogFooter className="gap-2 sm:justify-end no-print">
             <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700">
                 <Download className="mr-2 h-4 w-4" /> Download PDF

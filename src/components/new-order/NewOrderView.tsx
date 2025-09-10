@@ -833,7 +833,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     <Dialog open={isBillDialogOpen} onOpenChange={(open) => { if(!open) setFinalizedOrderForBill(null); setIsBillDialogOpen(open); }}>
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Created Successfully</DialogTitle></DialogHeader>
-          {finalizedOrderForBill && <OrderBillView order={finalizedOrderForBill} />}
+          <ScrollArea className="max-h-[70vh]">
+            {finalizedOrderForBill && <OrderBillView order={finalizedOrderForBill} />}
+          </ScrollArea>
           <DialogFooter className="gap-2 sm:justify-end no-print">
             <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700"><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
             <Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90"><Printer className="mr-2 h-4 w-4" /> Print Bill</Button>

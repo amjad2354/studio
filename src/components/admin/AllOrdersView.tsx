@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { ScrollArea } from '../ui/scroll-area';
 
 interface AllOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -360,7 +361,9 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
           <DialogHeader>
             <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
           </DialogHeader>
-          {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+          <ScrollArea className="max-h-[70vh]">
+            {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+          </ScrollArea>
           <DialogFooter className="gap-2 sm:justify-end">
             <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700 no-print">
                 <Download className="mr-2 h-4 w-4" /> Download PDF
