@@ -363,6 +363,7 @@ export default function CompanyInvoiceManagement() {
                             <TableRow>
                               <TableHead className="w-[30%]">Product</TableHead>
                               <TableHead className="w-40 text-center">Carton Qty</TableHead>
+                              <TableHead className="text-right">Price / Carton</TableHead>
                               <TableHead className="text-right">Gross Value</TableHead>
                               <TableHead className="text-right">Total Amount</TableHead>
                               <TableHead>Action</TableHead>
@@ -370,7 +371,7 @@ export default function CompanyInvoiceManagement() {
                           </TableHeader>
                           <TableBody>{
                             fields.length === 0 ? (
-                              <TableRow><TableCell colSpan={5} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2" />No products added.</TableCell></TableRow>
+                              <TableRow><TableCell colSpan={6} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2" />No products added.</TableCell></TableRow>
                             ) : (
                               fields.map((field, index) => (
                                 <TableRow key={field.id} className="align-top">
@@ -392,6 +393,7 @@ export default function CompanyInvoiceManagement() {
                                         }}><Plus className="h-4 w-4" /></Button>
                                     </div>
                                   </TableCell>
+                                  <TableCell className="text-right font-mono">Rs. {getValues(`items.${index}.pricePerCarton`).toFixed(2)}</TableCell>
                                   <TableCell className="text-right font-mono">Rs. {getValues(`items.${index}.grossValue`).toFixed(2)}</TableCell>
                                   <TableCell className="text-right font-mono font-semibold">Rs. {getValues(`items.${index}.totalAmount`).toFixed(2)}</TableCell>
                                   <TableCell>
@@ -404,8 +406,9 @@ export default function CompanyInvoiceManagement() {
                            {fields.length > 0 && (
                             <TableFooter>
                                 <TableRow className="bg-muted/50 font-bold">
-                                    <TableCell>Grand Total</TableCell>
+                                    <TableCell colSpan={2}>Grand Total</TableCell>
                                     <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
+                                    <TableCell></TableCell>
                                     <TableCell className="text-right font-mono">Rs. {grandTotals.grossValue.toFixed(2)}</TableCell>
                                     <TableCell className="text-right font-mono">Rs. {grandTotals.totalAmount.toFixed(2)}</TableCell>
                                     <TableCell></TableCell>
