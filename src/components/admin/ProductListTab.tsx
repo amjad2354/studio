@@ -21,7 +21,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
-  pricePerPiece: z.coerce.number().positive("Price must be a positive number"),
+  pricePerPiece: z.coerce.number().default(0),
   pricePerCarton: z.coerce.number().positive("Price must be a positive number"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
@@ -63,16 +63,16 @@ export default function ProductListTab() {
   });
 
   const { watch, setValue } = form;
-  const pricePerPiece = watch("pricePerPiece");
+  const pricePerCarton = watch("pricePerCarton");
   const piecesPerCarton = watch("piecesPerCarton");
 
   useEffect(() => {
-    if (pricePerPiece > 0 && piecesPerCarton > 0) {
-      setValue("pricePerCarton", pricePerPiece * piecesPerCarton);
+    if (pricePerCarton > 0 && piecesPerCarton > 0) {
+      setValue("pricePerPiece", pricePerCarton / piecesPerCarton);
     } else {
-      setValue("pricePerCarton", 0);
+      setValue("pricePerPiece", 0);
     }
-  }, [pricePerPiece, piecesPerCarton, setValue]);
+  }, [pricePerCarton, piecesPerCarton, setValue]);
 
 
   const fetchData = async () => {
@@ -293,23 +293,17 @@ export default function ProductListTab() {
                 {form.formState.errors.assignedStoreId && <p className="text-sm text-destructive">{form.formState.errors.assignedStoreId.message}</p>}
               </div>
               
-              <div>
-                  <Label htmlFor="piecesPerCarton">Pieces Per Carton</Label>
-                  <Input id="piecesPerCarton" type="number" {...form.register("piecesPerCarton")} placeholder="e.g., 12" />
-                  {form.formState.errors.piecesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.piecesPerCarton.message}</p>}
-              </div>
-
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="pricePerPiece">Price Per Piece (Rs.)</Label>
-                  <Input id="pricePerPiece" type="number" step="0.01" {...form.register("pricePerPiece")} placeholder="e.g., 150.00" />
-                  {form.formState.errors.pricePerPiece && <p className="text-sm text-destructive">{form.formState.errors.pricePerPiece.message}</p>}
-                </div>
-                <div>
-                  <Label htmlFor="pricePerCarton">Price Per Carton (Rs.)</Label>
-                  <Input id="pricePerCarton" type="number" step="0.01" {...form.register("pricePerCarton")} placeholder="e.g., 1800.00" readOnly className="bg-muted"/>
-                  {form.formState.errors.pricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.pricePerCarton.message}</p>}
-                </div>
+                  <div>
+                      <Label htmlFor="piecesPerCarton">Pieces Per Carton</Label>
+                      <Input id="piecesPerCarton" type="number" {...form.register("piecesPerCarton")} placeholder="e.g., 12" />
+                      {form.formState.errors.piecesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.piecesPerCarton.message}</p>}
+                  </div>
+                  <div>
+                    <Label htmlFor="pricePerCarton">Price Per Carton (Rs.)</Label>
+                    <Input id="pricePerCarton" type="number" step="0.01" {...form.register("pricePerCarton")} placeholder="e.g., 1800.00" />
+                    {form.formState.errors.pricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.pricePerCarton.message}</p>}
+                  </div>
               </div>
               
               <div>
