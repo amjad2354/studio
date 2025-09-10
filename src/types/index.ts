@@ -29,14 +29,14 @@ export interface Product {
   id: string;
   name: string;
   pricePerPiece: number;
-  pricePerBox: number;
+  pricePerCarton: number;
   description?: string;
   icon?: string; 
   currentStock: number; 
   category?: string;
   sku?: string;
   unitOfMeasure?: string;
-  piecesPerBox: number;
+  piecesPerCarton: number;
   assignedStoreId: string; 
   assignedStoreName?: string;
   companyId: string;
@@ -83,9 +83,9 @@ export interface DeliveryManAssignment {
 export interface OrderItem {
   productId: string;
   productName: string;
-  boxQuantity: number;
+  cartonQuantity: number;
   pieceQuantity: number;
-  pricePerBox: number;
+  pricePerCarton: number;
   pricePerPiece: number;
   totalPrice: number; // This is the final price for the item after discount and including tax
   taxAmount: number; // Tax for this item

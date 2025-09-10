@@ -112,10 +112,10 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
 
     (doc as any).autoTable({
       startY: 65,
-      head: [['Item', 'Qty (Box/Pc)', 'Subtotal', 'Discount', 'Tax', 'Total']],
+      head: [['Item', 'Qty (Carton/Pc)', 'Subtotal', 'Discount', 'Tax', 'Total']],
       body: order.items.map(item => [
         item.productName,
-        `${item.boxQuantity || 0} / ${item.pieceQuantity || 0}`,
+        `${item.cartonQuantity || 0} / ${item.pieceQuantity || 0}`,
         `Rs. ${item.itemSubtotal.toFixed(2)}`,
         `- Rs. ${item.itemDiscount.toFixed(2)}`,
         `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,

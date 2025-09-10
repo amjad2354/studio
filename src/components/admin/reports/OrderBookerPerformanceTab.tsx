@@ -29,8 +29,8 @@ interface PerformanceData {
     bookerName: string;
     totalOrders: number;
     totalItemsBooked: number;
-    totalLoadInBoxes: number; 
-    totalLoadInBoxesInteger: number;
+    totalLoadInCartons: number; 
+    totalLoadInCartonsInteger: number;
     totalLoadInPieces: number; 
     totalBillingAmount: number;
     productLoads: Record<string, ProductLoadInfo>;
@@ -89,8 +89,8 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
             totalOrders: bookerOrders.length,
             totalBillingAmount: bookerOrders.reduce((sum, o) => sum + o.totalAmount, 0),
             totalItemsBooked: 0,
-            totalLoadInBoxes: 0,
-            totalLoadInBoxesInteger: 0,
+            totalLoadInCartons: 0,
+            totalLoadInCartonsInteger: 0,
             totalLoadInPieces: 0,
             productLoads: {},
         };
@@ -100,8 +100,8 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
         bookerOrders.forEach(order => {
             order.items.forEach(item => {
                 const product = products.find(p => p.id === item.productId);
-                if (product && product.piecesPerBox > 0) {
-                    const totalPiecesForItem = (Number(item.boxQuantity) || 0) * product.piecesPerBox + (Number(item.pieceQuantity) || 0);
+                if (product && product.piecesPerCarton > 0) {
+                    const totalPiecesForItem = (Number(item.cartonQuantity) || 0) * product.piecesPerCarton + (Number(item.pieceQuantity) || 0);
                     
                     perf.totalItemsBooked += totalPiecesForItem;
                     
@@ -113,12 +113,12 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
         
         productTotals.forEach((totalPieces, productId) => {
             const product = products.find(p => p.id === productId);
-            if (product && product.piecesPerBox > 0) {
+            if (product && product.piecesPerCarton > 0) {
                 perf.productLoads[productId] = { totalPieces: totalPieces };
                 
-                perf.totalLoadInBoxes += totalPieces / product.piecesPerBox;
-                perf.totalLoadInBoxesInteger += Math.floor(totalPieces / product.piecesPerBox);
-                perf.totalLoadInPieces += totalPieces % product.piecesPerBox;
+                perf.totalLoadInCartons += totalPieces / product.piecesPerCarton;
+                perf.totalLoadInCartonsInteger += Math.floor(totalPieces / product.piecesPerCarton);
+                perf.totalLoadInPieces += totalPieces % product.piecesPerCarton;
             }
         });
         
@@ -135,14 +135,14 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
     addReportHeader(doc, reportTitle);
     
     (doc as any).autoTable({
-        head: [['S.No.', 'Booker Name', 'Orders', 'Items (Pcs)', 'Product-wise Load', 'Load (Boxes)', 'Billing (Rs.)']],
+        head: [['S.No.', 'Booker Name', 'Orders', 'Items (Pcs)', 'Product-wise Load', 'Load (Cartons)', 'Billing (Rs.)']],
         body: performanceData.map((d, i) => [
             i + 1,
             d.bookerName,
             d.totalOrders,
             d.totalItemsBooked,
-            `${d.totalLoadInBoxesInteger} B, ${d.totalLoadInPieces} P`,
-            d.totalLoadInBoxes.toFixed(2),
+            `${d.totalLoadInCartonsInteger} C, ${d.totalLoadInPieces} P`,
+            d.totalLoadInCartons.toFixed(2),
             d.totalBillingAmount.toFixed(2)
         ]),
         startY: 35,
@@ -165,10 +165,10 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
 
             const productLoadBody = Object.entries(data.productLoads).map(([productId, loadData], index) => {
                 const product = products.find(p => p.id === productId);
-                if (!product || !product.piecesPerBox) return [] as any;
-                const boxes = Math.floor(loadData.totalPieces / product.piecesPerBox);
-                const pieces = loadData.totalPieces % product.piecesPerBox;
-                return [index + 1, product.name, boxes, pieces];
+                if (!product || !product.piecesPerCarton) return [] as any;
+                const cartons = Math.floor(loadData.totalPieces / product.piecesPerCarton);
+                const pieces = loadData.totalPieces % product.piecesPerCarton;
+                return [index + 1, product.name, cartons, pieces];
             }).filter(row => row.length > 0);
 
             if (productLoadBody.length > 0) {
@@ -182,7 +182,7 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
                 finalY = (doc as any).lastAutoTable.finalY;
 
                 (doc as any).autoTable({
-                    head: [['S.No.', 'Product', 'Boxes', 'Pieces']],
+                    head: [['S.No.', 'Product', 'Cartons', 'Pieces']],
                     body: productLoadBody,
                     startY: finalY,
                     headStyles: { ...getHeadStyles(), halign: 'center' },
@@ -227,7 +227,7 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
                 <TableHead className="text-right">Total Orders</TableHead>
                 <TableHead className="text-right">Total Items (Pcs)</TableHead>
                 <TableHead className="text-right">Product-wise Load</TableHead>
-                <TableHead className="text-right">Total Load (Boxes)</TableHead>
+                <TableHead className="text-right">Total Load (Cartons)</TableHead>
                 <TableHead className="text-right">Total Billing (Rs.)</TableHead>
               </TableRow>
             </TableHeader>
@@ -241,8 +241,8 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
                       <TableCell className="font-medium">{data.bookerName}</TableCell>
                       <TableCell className="text-right">{data.totalOrders}</TableCell>
                       <TableCell className="text-right">{data.totalItemsBooked}</TableCell>
-                      <TableCell className="text-right font-medium">{`${data.totalLoadInBoxesInteger} B, ${data.totalLoadInPieces} P`}</TableCell>
-                      <TableCell className="text-right">{data.totalLoadInBoxes.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-medium">{`${data.totalLoadInCartonsInteger} C, ${data.totalLoadInPieces} P`}</TableCell>
+                      <TableCell className="text-right">{data.totalLoadInCartons.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">{data.totalBillingAmount.toFixed(2)}</TableCell>
                     </TableRow>
                     {expandedRow === data.bookerId && (
@@ -255,7 +255,7 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
                                 <TableHeader>
                                   <TableRow>
                                     <TableHead>Product</TableHead>
-                                    <TableHead className="text-right">Boxes</TableHead>
+                                    <TableHead className="text-right">Cartons</TableHead>
                                     <TableHead className="text-right">Pieces</TableHead>
                                   </TableRow>
                                 </TableHeader>
@@ -267,13 +267,13 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
                                       return productA.localeCompare(productB);
                                     }).map(([productId, loadData]) => {
                                       const product = products.find(p => p.id === productId);
-                                      if (!product || !product.piecesPerBox) return null;
-                                      const boxes = Math.floor(loadData.totalPieces / product.piecesPerBox);
-                                      const pieces = loadData.totalPieces % product.piecesPerBox;
+                                      if (!product || !product.piecesPerCarton) return null;
+                                      const cartons = Math.floor(loadData.totalPieces / product.piecesPerCarton);
+                                      const pieces = loadData.totalPieces % product.piecesPerCarton;
                                       return (
                                         <TableRow key={productId} className="border-none">
                                           <TableCell>{product.name}</TableCell>
-                                          <TableCell className="text-right">{boxes}</TableCell>
+                                          <TableCell className="text-right">{cartons}</TableCell>
                                           <TableCell className="text-right">{pieces}</TableCell>
                                         </TableRow>
                                       );

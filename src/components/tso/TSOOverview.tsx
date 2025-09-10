@@ -19,8 +19,8 @@ interface PerformanceData {
     bookerName: string;
     totalOrders: number;
     totalItemsBooked: number;
-    totalLoadInBoxes: number; 
-    totalLoadInBoxesInteger: number;
+    totalLoadInCartons: number; 
+    totalLoadInCartonsInteger: number;
     totalLoadInPieces: number; 
     totalBillingAmount: number;
     productLoads: Record<string, { totalPieces: number }>;
@@ -119,8 +119,8 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
         totalOrders: filteredOrders.length,
         totalBillingAmount: filteredOrders.reduce((sum, o) => sum + o.totalAmount, 0),
         totalItemsBooked: 0,
-        totalLoadInBoxes: 0,
-        totalLoadInBoxesInteger: 0,
+        totalLoadInCartons: 0,
+        totalLoadInCartonsInteger: 0,
         totalLoadInPieces: 0,
         productLoads: {},
     };
@@ -130,8 +130,8 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
     filteredOrders.forEach(order => {
         order.items.forEach(item => {
             const product = allProducts.find(p => p.id === item.productId);
-            if (product && product.piecesPerBox > 0) {
-                const totalPiecesForItem = (Number(item.boxQuantity) || 0) * product.piecesPerBox + (Number(item.pieceQuantity) || 0);
+            if (product && product.piecesPerCarton > 0) {
+                const totalPiecesForItem = (Number(item.cartonQuantity) || 0) * product.piecesPerCarton + (Number(item.pieceQuantity) || 0);
                 perf.totalItemsBooked += totalPiecesForItem;
                 const currentPieces = productTotals.get(item.productId) || 0;
                 productTotals.set(item.productId, currentPieces + totalPiecesForItem);
@@ -141,11 +141,11 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
     
     productTotals.forEach((totalPieces, productId) => {
         const product = allProducts.find(p => p.id === productId);
-        if (product && product.piecesPerBox > 0) {
+        if (product && product.piecesPerCarton > 0) {
             perf.productLoads[productId] = { totalPieces: totalPieces };
-            perf.totalLoadInBoxes += totalPieces / product.piecesPerBox;
-            perf.totalLoadInBoxesInteger += Math.floor(totalPieces / product.piecesPerBox);
-            perf.totalLoadInPieces += totalPieces % product.piecesPerBox;
+            perf.totalLoadInCartons += totalPieces / product.piecesPerCarton;
+            perf.totalLoadInCartonsInteger += Math.floor(totalPieces / product.piecesPerCarton);
+            perf.totalLoadInPieces += totalPieces % product.piecesPerCarton;
         }
     });
 
@@ -204,7 +204,7 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                             <TableHead>Total Orders</TableHead>
                             <TableHead className="text-right">Total Items (Pcs)</TableHead>
                             <TableHead className="text-right">Product-wise Load</TableHead>
-                            <TableHead className="text-right">Total Load (Boxes)</TableHead>
+                            <TableHead className="text-right">Total Load (Cartons)</TableHead>
                             <TableHead className="text-right">Total Billing (Rs.)</TableHead>
                         </TableRow>
                         </TableHeader>
@@ -213,8 +213,8 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                             <TableRow onClick={() => setExpandedRow(expandedRow === performanceData.bookerId ? null : performanceData.bookerId)} className="cursor-pointer hover:bg-muted/50">
                                 <TableCell className="font-medium">{performanceData.totalOrders}</TableCell>
                                 <TableCell className="text-right">{performanceData.totalItemsBooked}</TableCell>
-                                <TableCell className="text-right font-medium">{`${performanceData.totalLoadInBoxesInteger} B, ${performanceData.totalLoadInPieces} P`}</TableCell>
-                                <TableCell className="text-right">{performanceData.totalLoadInBoxes.toFixed(2)}</TableCell>
+                                <TableCell className="text-right font-medium">{`${performanceData.totalLoadInCartonsInteger} C, ${performanceData.totalLoadInPieces} P`}</TableCell>
+                                <TableCell className="text-right">{performanceData.totalLoadInCartons.toFixed(2)}</TableCell>
                                 <TableCell className="text-right font-semibold">{performanceData.totalBillingAmount.toFixed(2)}</TableCell>
                             </TableRow>
                             {expandedRow === performanceData.bookerId && (
@@ -227,7 +227,7 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                                         <TableHeader>
                                         <TableRow>
                                             <TableHead>Product</TableHead>
-                                            <TableHead className="text-right">Boxes</TableHead>
+                                            <TableHead className="text-right">Cartons</TableHead>
                                             <TableHead className="text-right">Pieces</TableHead>
                                         </TableRow>
                                         </TableHeader>
@@ -239,13 +239,13 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                                             return productA.localeCompare(productB);
                                             }).map(([productId, loadData]) => {
                                             const product = allProducts.find(p => p.id === productId);
-                                            if (!product || !product.piecesPerBox) return null;
-                                            const boxes = Math.floor(loadData.totalPieces / product.piecesPerBox);
-                                            const pieces = loadData.totalPieces % product.piecesPerBox;
+                                            if (!product || !product.piecesPerCarton) return null;
+                                            const cartons = Math.floor(loadData.totalPieces / product.piecesPerCarton);
+                                            const pieces = loadData.totalPieces % product.piecesPerCarton;
                                             return (
                                                 <TableRow key={productId} className="border-none">
                                                 <TableCell>{product.name}</TableCell>
-                                                <TableCell className="text-right">{boxes}</TableCell>
+                                                <TableCell className="text-right">{cartons}</TableCell>
                                                 <TableCell className="text-right">{pieces}</TableCell>
                                                 </TableRow>
                                             );

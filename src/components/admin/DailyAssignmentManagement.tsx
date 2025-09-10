@@ -31,13 +31,13 @@ interface BillingData {
         amountPaid: number;
         outstanding: number;
         totalReturnValue: number;
-        returnedBoxes: number;
+        returnedCartons: number;
         returnedPieces: number;
         previousBalance: number;
     };
     productSummary: {
       productName: string;
-      totalBoxes: number;
+      totalCartons: number;
       totalPieces: number;
       productId: string;
     }[];
@@ -249,16 +249,16 @@ export default function DailyAssignmentManagement() {
             const product = products.find(p => p.id === ri.productId);
             const returnValue = (ri.returnedQuantity || 0) * (ri.unitPrice || 0);
             acc.totalReturnValue += returnValue;
-            if(product && product.piecesPerBox > 0){
-                acc.returnedBoxes += Math.floor((ri.returnedQuantity || 0) / product.piecesPerBox);
-                acc.returnedPieces += (ri.returnedQuantity || 0) % product.piecesPerBox;
+            if(product && product.piecesPerCarton > 0){
+                acc.returnedCartons += Math.floor((ri.returnedQuantity || 0) / product.piecesPerCarton);
+                acc.returnedPieces += (ri.returnedQuantity || 0) % product.piecesPerCarton;
             } else {
                 acc.returnedPieces += (ri.returnedQuantity || 0);
             }
           });
         }
         return acc;
-      }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedBoxes: 0, returnedPieces: 0, previousBalance: 0, totalReturnValue: 0 });
+      }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedPieces: 0, previousBalance: 0, totalReturnValue: 0 });
 
       const productLoad = new Map<string, { productName: string; totalPieces: number }>();
         
@@ -267,13 +267,13 @@ export default function DailyAssignmentManagement() {
           const product = products.find(p => p.id === item.productId);
           if (!product) return;
         
-          const piecesPerBox = Number(product.piecesPerBox) || 0;
-          if (piecesPerBox <= 0) return;
+          const piecesPerCarton = Number(product.piecesPerCarton) || 0;
+          if (piecesPerCarton <= 0) return;
             
-          const boxQty = Number(item.boxQuantity) || 0;
+          const cartonQty = Number(item.cartonQuantity) || 0;
           const pieceQty = Number(item.pieceQuantity) || 0;
         
-          const totalPiecesForItem = (boxQty * piecesPerBox) + pieceQty;
+          const totalPiecesForItem = (cartonQty * piecesPerCarton) + pieceQty;
         
           const existingLoad = productLoad.get(item.productId);
           if (existingLoad) {
@@ -289,14 +289,14 @@ export default function DailyAssignmentManagement() {
         
       const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
         const product = products.find(p => p.id === productId);
-        const piecesPerBox = Number(product?.piecesPerBox) || 1;
+        const piecesPerCarton = Number(product?.piecesPerCarton) || 1;
         const totalPieces = Number(load.totalPieces) || 0;
 
         return {
           productId,
           productName: load.productName,
-          totalBoxes: Math.floor(totalPieces / piecesPerBox),
-          totalPieces: totalPieces % piecesPerBox,
+          totalCartons: Math.floor(totalPieces / piecesPerCarton),
+          totalPieces: totalPieces % piecesPerCarton,
         };
       }).sort((a, b) => a.productName.localeCompare(b.productName));
 
@@ -340,9 +340,9 @@ export default function DailyAssignmentManagement() {
         ],
         [
             { content: 'Product' },
-            { content: 'B' },
+            { content: 'C' },
             { content: 'P' },
-            { content: 'B' },
+            { content: 'C' },
             { content: 'P' },
         ]
     ];
@@ -353,14 +353,14 @@ export default function DailyAssignmentManagement() {
 
         const returnInfo = (order.returnedItems || []).reduce((acc, item) => {
           const product = products.find(p => p.id === item.productId);
-          if (product && product.piecesPerBox > 0) {
-              acc.boxes += Math.floor((item.returnedQuantity || 0) / product.piecesPerBox);
-              acc.pieces += (item.returnedQuantity || 0) % product.piecesPerBox;
+          if (product && product.piecesPerCarton > 0) {
+              acc.cartons += Math.floor((item.returnedQuantity || 0) / product.piecesPerCarton);
+              acc.pieces += (item.returnedQuantity || 0) % product.piecesPerCarton;
           } else {
               acc.pieces += (item.returnedQuantity || 0);
           }
           return acc;
-        }, { boxes: 0, pieces: 0 });
+        }, { cartons: 0, pieces: 0 });
 
         if (order.items.length === 0) {
             body.push([
@@ -372,14 +372,14 @@ export default function DailyAssignmentManagement() {
                 { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}` },
                 { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, styles: { textColor: [220, 38, 38] } },
                 { content: '' },
-                { content: returnInfo.boxes > 0 ? returnInfo.boxes : '' }, 
+                { content: returnInfo.cartons > 0 ? returnInfo.cartons : '' }, 
                 { content: returnInfo.pieces > 0 ? returnInfo.pieces : '' },
             ]);
         } else {
             order.items.forEach((item, index) => {
                 const orderDetailsRow = [
                     item.productName,
-                    { content: item.boxQuantity || 0 },
+                    { content: item.cartonQuantity || 0 },
                     { content: item.pieceQuantity || 0 },
                 ];
 
@@ -393,7 +393,7 @@ export default function DailyAssignmentManagement() {
                         { content: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle' } },
                         { content: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, rowSpan: orderItemCount, styles: { valign: 'middle', textColor: [220, 38, 38] } },
                         { content: '', rowSpan: orderItemCount, styles: { valign: 'middle' } },
-                        { content: returnInfo.boxes > 0 ? returnInfo.boxes : '', rowSpan: orderItemCount, styles: { valign: 'middle' } }, 
+                        { content: returnInfo.cartons > 0 ? returnInfo.cartons : '', rowSpan: orderItemCount, styles: { valign: 'middle' } }, 
                         { content: returnInfo.pieces > 0 ? returnInfo.pieces : '', rowSpan: orderItemCount, styles: { valign: 'middle' } },
                     ]);
                 } else {
@@ -409,7 +409,7 @@ export default function DailyAssignmentManagement() {
         { content: `Rs. ${(dataForPdf.totals.totalAmount || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: `Rs. ${(dataForPdf.totals.outstanding || 0).toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], fillColor: [243, 244, 246] } },
         { content: '', styles: { fillColor: [243, 244, 246] } }, // Payment Received
-        { content: (dataForPdf.totals.returnedBoxes || 0) > 0 ? dataForPdf.totals.returnedBoxes : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
+        { content: (dataForPdf.totals.returnedCartons || 0) > 0 ? dataForPdf.totals.returnedCartons : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
         { content: (dataForPdf.totals.returnedPieces || 0) > 0 ? dataForPdf.totals.returnedPieces : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
     ]);
     
@@ -428,7 +428,7 @@ export default function DailyAssignmentManagement() {
             2: { cellWidth: 'auto' }, // Shop
             3: { cellWidth: 'auto' }, // Product
             9: { cellWidth: 'auto'}, // Payment Received
-            10: { cellWidth: 8 },    // B (Return)
+            10: { cellWidth: 8 },    // C (Return)
             11: { cellWidth: 8 },   // P (Return)
         }
     });
@@ -446,15 +446,15 @@ export default function DailyAssignmentManagement() {
     doc.text("Product-wise Summary", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
     finalY += 7;
 
-    const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]);
+    const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalPieces]);
     productSummaryBody.push([
         { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
-        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalCartons || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalPieces || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
     ]);
     
     (doc as any).autoTable({
-        head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
+        head: [['S.No.', 'Product Name', 'Total Cartons', 'Total Pieces']],
         body: productSummaryBody,
         startY: finalY,
         theme: 'striped',
@@ -493,8 +493,8 @@ export default function DailyAssignmentManagement() {
     relevantOrders.forEach(order => {
         order.items.forEach(item => {
             const product = products.find(p => p.id === item.productId);
-            if (product?.piecesPerBox > 0) {
-                const totalPiecesForItem = (item.boxQuantity * product.piecesPerBox) + item.pieceQuantity;
+            if (product?.piecesPerCarton > 0) {
+                const totalPiecesForItem = (item.cartonQuantity * product.piecesPerCarton) + item.pieceQuantity;
                 const existingLoad = productLoad.get(item.productId);
                 if (existingLoad) {
                     existingLoad.totalPieces += totalPiecesForItem;
@@ -507,11 +507,11 @@ export default function DailyAssignmentManagement() {
 
     const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
         const product = products.find(p => p.id === productId);
-        const piecesPerBox = product?.piecesPerBox || 1;
+        const piecesPerCarton = product?.piecesPerCarton || 1;
         return {
             productName: load.productName,
-            totalBoxes: Math.floor(load.totalPieces / piecesPerBox),
-            totalPieces: load.totalPieces % piecesPerBox,
+            totalCartons: Math.floor(load.totalPieces / piecesPerCarton),
+            totalPieces: load.totalPieces % piecesPerCarton,
         };
     }).sort((a, b) => a.productName.localeCompare(b.productName));
 
@@ -530,8 +530,8 @@ export default function DailyAssignmentManagement() {
     doc.text(`Vehicle #: ${deliveryMan?.vehicleNumber || 'N/A'}`, doc.internal.pageSize.getWidth() - 14, topMargin + 12, { align: 'right' });
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Product Name', 'Total Boxes', 'Total Pieces']],
-        body: productSummary.map((item, i) => [i + 1, item.productName, item.totalBoxes, item.totalPieces]),
+        head: [['S.No.', 'Product Name', 'Total Cartons', 'Total Pieces']],
+        body: productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalPieces]),
         startY: topMargin + 20,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
@@ -785,9 +785,9 @@ export default function DailyAssignmentManagement() {
                             </TableRow>
                             <TableRow>
                                 <TableHead className="text-center border-b-2 border-gray-400">Product</TableHead>
-                                <TableHead className="text-center border-b-2 border-gray-400">B</TableHead>
+                                <TableHead className="text-center border-b-2 border-gray-400">C</TableHead>
                                 <TableHead className="text-center border-b-2 border-gray-400">P</TableHead>
-                                <TableHead className="text-center border-b-2 border-gray-400">B</TableHead>
+                                <TableHead className="text-center border-b-2 border-gray-400">C</TableHead>
                                 <TableHead className="text-center border-b-2 border-gray-400">P</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -798,14 +798,14 @@ export default function DailyAssignmentManagement() {
                             const heavyBorderStyle = "1px solid #6b7280";
                             const returnInfo = (order.returnedItems || []).reduce((acc, item) => {
                                 const product = products.find(p => p.id === item.productId);
-                                if (product && product.piecesPerBox > 0) {
-                                    acc.boxes += Math.floor((item.returnedQuantity || 0) / product.piecesPerBox);
-                                    acc.pieces += (item.returnedQuantity || 0) % product.piecesPerBox;
+                                if (product && product.piecesPerCarton > 0) {
+                                    acc.cartons += Math.floor((item.returnedQuantity || 0) / product.piecesPerCarton);
+                                    acc.pieces += (item.returnedQuantity || 0) % product.piecesPerCarton;
                                 } else {
                                     acc.pieces += (item.returnedQuantity || 0);
                                 }
                                 return acc;
-                            }, { boxes: 0, pieces: 0 });
+                            }, { cartons: 0, pieces: 0 });
                             
                             return (
                                 <React.Fragment key={order.id}>
@@ -818,7 +818,7 @@ export default function DailyAssignmentManagement() {
                                       <TableCell className="text-center font-semibold" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
                                       <TableCell className="text-center text-red-600" style={{ verticalAlign: 'middle', borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                       <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}></TableCell>
-                                      <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{returnInfo.boxes > 0 ? returnInfo.boxes : ''}</TableCell>
+                                      <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db' }}>{returnInfo.cartons > 0 ? returnInfo.cartons : ''}</TableCell>
                                       <TableCell style={{ borderBottom: heavyBorderStyle, borderLeft: '1px solid #d1d5db', borderRight: '1px solid #d1d5db' }}>{returnInfo.pieces > 0 ? returnInfo.pieces : ''}</TableCell>
                                     </TableRow>
                                   )}
@@ -850,7 +850,7 @@ export default function DailyAssignmentManagement() {
                                             </>
                                           )}
                                           <TableCell style={firstItemCellStyle}>{item.productName}</TableCell>
-                                          <TableCell className="text-center" style={firstItemCellStyle}>{item.boxQuantity || 0}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{item.cartonQuantity || 0}</TableCell>
                                           <TableCell className="text-center" style={firstItemCellStyle}>{item.pieceQuantity || 0}</TableCell>
                                           {itemIndex === 0 && (
                                             <>
@@ -858,7 +858,7 @@ export default function DailyAssignmentManagement() {
                                               <TableCell rowSpan={order.items.length} className="text-center font-semibold" style={mergedCellStyle}>Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} className="text-center text-red-600" style={mergedCellStyle}>Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
                                               <TableCell rowSpan={order.items.length} style={mergedCellStyle}></TableCell>
-                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{returnInfo.boxes > 0 ? returnInfo.boxes : ''}</TableCell>
+                                              <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{returnInfo.cartons > 0 ? returnInfo.cartons : ''}</TableCell>
                                               <TableCell rowSpan={order.items.length} style={mergedCellStyle}>{returnInfo.pieces > 0 ? returnInfo.pieces : ''}</TableCell>
                                             </>
                                           )}
@@ -876,7 +876,7 @@ export default function DailyAssignmentManagement() {
                             <TableCell className="text-center font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
                             <TableCell className="border-x border-y-2 border-gray-400"></TableCell>
-                            <TableCell className="text-center border-x border-y-2 border-gray-400">{(reportData.data.totals.returnedBoxes || 0) > 0 ? reportData.data.totals.returnedBoxes : ''}</TableCell>
+                            <TableCell className="text-center border-x border-y-2 border-gray-400">{(reportData.data.totals.returnedCartons || 0) > 0 ? reportData.data.totals.returnedCartons : ''}</TableCell>
                             <TableCell className="text-center border-x border-y-2 border-gray-400">{(reportData.data.totals.returnedPieces || 0) > 0 ? reportData.data.totals.returnedPieces : ''}</TableCell>
                         </TableRow>
                        </TableFooter>
@@ -891,7 +891,7 @@ export default function DailyAssignmentManagement() {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="border-y-2 border-x border-gray-400">Product Name</TableHead>
-                            <TableHead className="text-center border-y-2 border-x border-gray-400">Total Boxes</TableHead>
+                            <TableHead className="text-center border-y-2 border-x border-gray-400">Total Cartons</TableHead>
                             <TableHead className="text-center border-y-2 border-x border-gray-400">Total Pieces</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -901,7 +901,7 @@ export default function DailyAssignmentManagement() {
                       ) : (reportData.data.productSummary || []).map((item, i) => (
                           <TableRow key={i}>
                               <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalBoxes}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons}</TableCell>
                               <TableCell className="text-center border-x border-b border-gray-400">{item.totalPieces}</TableCell>
                           </TableRow>
                       ))}
@@ -910,7 +910,7 @@ export default function DailyAssignmentManagement() {
                       <TableRow className="font-bold bg-gray-100">
                         <TableCell className="text-right border-y-2 border-x border-gray-400">Total</TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                          {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0)}
+                          {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalCartons || 0), 0)}
                         </TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
                            {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalPieces || 0), 0)}
