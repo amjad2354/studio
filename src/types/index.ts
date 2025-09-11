@@ -1,5 +1,4 @@
 
-
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -192,7 +191,7 @@ export interface Voucher {
   voucherId?: string;
   date: string; // ISO String
   amount: number;
-  type: 'Company Payment' | 'Other Expense' | 'Fuel Payment' | 'Employee Salary';
+  type: 'Company Payment' | 'Other Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill';
   recordedById: string;
   recordedByName: string;
   
@@ -223,6 +222,14 @@ export interface Voucher {
   deductionDetails?: string;
   netSalary?: number;
   salaryPaymentMethod?: string;
+
+  // Utility Bill Fields
+  utilityType?: string;
+  billDueDate?: string;
+  billPaymentDate?: string;
+  billSubmittingPerson?: string;
+  billPaymentMethod?: string;
+  transactionId?: string;
 
   // Other Expense Fields
   details?: string;
@@ -286,3 +293,5 @@ export type Transaction = {
   paymentObject?: Payment;
   returnObject?: {amount: number, orderId: string};
 };
+
+  

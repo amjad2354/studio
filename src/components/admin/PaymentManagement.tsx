@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter } from 'lucide-react';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap } from 'lucide-react';
 import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -38,7 +38,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Other Expense', 'Fuel Payment', 'Employee Salary']),
+  type: z.enum(['Company Payment', 'Other Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill']),
   companyId: z.string().optional(),
   details: z.string().optional(),
   slipNo: z.string().optional(),
@@ -61,12 +61,21 @@ const voucherSchema = z.object({
   deductions: z.coerce.number().optional(),
   deductionDetails: z.string().optional(),
   salaryPaymentMethod: z.string().optional(),
+  
+  // Utility Bill Fields
+  utilityType: z.string().optional(),
+  billDueDate: z.date().optional(),
+  billPaymentDate: z.date().optional(),
+  billSubmittingPerson: z.string().optional(),
+  billPaymentMethod: z.string().optional(),
+  transactionId: z.string().optional(),
 
 }).refine(data => {
     if (data.type === 'Other Expense') return !!data.details && data.details.length > 0;
     if (data.type === 'Company Payment') return !!data.companyId && data.companyId.length > 0;
     if (data.type === 'Fuel Payment') return !!data.employeeId && data.employeeId.length > 0 && !!data.fuelType;
     if (data.type === 'Employee Salary') return !!data.employeeId && !!data.payPeriodStartDate && !!data.payPeriodEndDate;
+    if (data.type === 'Utility Bill') return !!data.utilityType && !!data.billDueDate && !!data.billPaymentDate && !!data.billSubmittingPerson && !!data.billPaymentMethod;
     return true;
 }, {
     message: "Required fields are missing for the selected voucher type.",
@@ -109,7 +118,7 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, deductionDetails: '', salaryPaymentMethod: 'Bank Transfer' },
+    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, deductionDetails: '', salaryPaymentMethod: 'Bank Transfer', utilityType: '', billDueDate: new Date(), billPaymentDate: new Date(), billSubmittingPerson: '', billPaymentMethod: 'Online Transfer', transactionId: '' },
   });
   const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, reset: resetVoucherForm, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
@@ -258,6 +267,13 @@ export default function PaymentManagement() {
         netSalary: netSalary,
         salaryPaymentMethod: data.salaryPaymentMethod,
 
+        utilityType: data.utilityType,
+        billDueDate: data.billDueDate?.toISOString(),
+        billPaymentDate: data.billPaymentDate?.toISOString(),
+        billSubmittingPerson: data.billSubmittingPerson,
+        billPaymentMethod: data.billPaymentMethod,
+        transactionId: data.transactionId,
+
         details: data.details || '',
       };
 
@@ -293,6 +309,8 @@ export default function PaymentManagement() {
             redemptionDate: voucher.redemptionDate ? new Date(voucher.redemptionDate) : undefined,
             payPeriodStartDate: voucher.payPeriodStartDate ? new Date(voucher.payPeriodStartDate) : undefined,
             payPeriodEndDate: voucher.payPeriodEndDate ? new Date(voucher.payPeriodEndDate) : undefined,
+            billDueDate: voucher.billDueDate ? new Date(voucher.billDueDate) : undefined,
+            billPaymentDate: voucher.billPaymentDate ? new Date(voucher.billPaymentDate) : undefined,
         });
     } else {
         setEditingVoucher(null);
@@ -471,6 +489,13 @@ export default function PaymentManagement() {
         if(v.deductionDetails) details.push(["Deduction Reasons", v.deductionDetails]);
         details.push(["Net Salary Paid", `Rs. ${(v.netSalary || 0).toFixed(2)}`]);
         details.push(["Payment Method", v.salaryPaymentMethod || 'N/A']);
+    } else if (v.type === 'Utility Bill') {
+        details.push(["Utility Type", v.utilityType || 'N/A']);
+        details.push(["Due Date", v.billDueDate ? new Date(v.billDueDate).toLocaleDateString() : 'N/A']);
+        details.push(["Payment Date", v.billPaymentDate ? new Date(v.billPaymentDate).toLocaleDateString() : 'N/A']);
+        details.push(["Submitted By", v.billSubmittingPerson || 'N/A']);
+        details.push(["Payment Method", v.billPaymentMethod || 'N/A']);
+        if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
     } else { // Other Expense
         details.push(["Details", v.details || 'N/A']);
     }
@@ -530,6 +555,7 @@ export default function PaymentManagement() {
                 <SelectItem value="Other Expense">Other Expense</SelectItem>
                 <SelectItem value="Fuel Payment">Fuel Payment</SelectItem>
                 <SelectItem value="Employee Salary">Employee Salary</SelectItem>
+                <SelectItem value="Utility Bill">Utility Bill</SelectItem>
               </SelectContent>
             </Select>
             <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
@@ -538,7 +564,7 @@ export default function PaymentManagement() {
         <CardContent>
             {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
             <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : v.details))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
+            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : v.details)))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
         </CardContent>
       </Card>
 
@@ -577,9 +603,9 @@ export default function PaymentManagement() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>{editingVoucher ? 'Edit' : 'Create'} Expense Voucher</DialogTitle></DialogHeader>
           <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-            <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem></SelectContent></Select>)} />
+            <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem><SelectItem value="Utility Bill"><Zap className="mr-2 h-4 w-4 inline-block" />Utility Bill</SelectItem></SelectContent></Select>)} />
             
-            {voucherType !== 'Employee Salary' && <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>}
+            <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" disabled={voucherType === 'Employee Salary'}/>{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
             
             {voucherType === 'Company Payment' && (
               <>
@@ -624,6 +650,21 @@ export default function PaymentManagement() {
                     </div>
                     <div><Label>Payment Method</Label><Input {...registerVoucher("salaryPaymentMethod")} placeholder="e.g., Bank Transfer, Cheque"/></div>
                 </>
+            )}
+
+            {voucherType === 'Utility Bill' && (
+              <>
+                <div><Label>Utility Type</Label><Input {...registerVoucher('utilityType')} placeholder="e.g., Electricity, Gas, Water"/></div>
+                <div className="grid grid-cols-2 gap-4">
+                    <div><Label>Due Date</Label><Controller name="billDueDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                    <div><Label>Payment Date</Label><Controller name="billPaymentDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                </div>
+                <div><Label>Bill Submitting Person</Label><Input {...registerVoucher('billSubmittingPerson')}/></div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div><Label>Payment Method</Label><Input {...registerVoucher('billPaymentMethod')} placeholder="e.g., Online, Cash"/></div>
+                  <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>
+                </div>
+              </>
             )}
 
             {voucherType === 'Other Expense' && (
@@ -676,6 +717,16 @@ export default function PaymentManagement() {
                             <VoucherDetailRow label="Payment Method" value={viewingVoucher.salaryPaymentMethod} />
                         </>
                     )}
+                    {viewingVoucher.type === 'Utility Bill' && (
+                        <>
+                            <VoucherDetailRow label="Utility Type" value={viewingVoucher.utilityType} />
+                            <VoucherDetailRow label="Due Date" value={viewingVoucher.billDueDate ? new Date(viewingVoucher.billDueDate).toLocaleDateString() : 'N/A'} />
+                            <VoucherDetailRow label="Payment Date" value={viewingVoucher.billPaymentDate ? new Date(viewingVoucher.billPaymentDate).toLocaleDateString() : 'N/A'} />
+                            <VoucherDetailRow label="Submitted By" value={viewingVoucher.billSubmittingPerson} />
+                            <VoucherDetailRow label="Payment Method" value={viewingVoucher.billPaymentMethod} />
+                            <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
+                        </>
+                    )}
                     {viewingVoucher.type === 'Other Expense' && (
                         <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Details:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.details}</dd></div>
                     )}
@@ -710,4 +761,4 @@ export default function PaymentManagement() {
   );
 }
 
-    
+  
