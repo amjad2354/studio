@@ -15,17 +15,19 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2 } from 'lucide-react';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter } from 'lucide-react';
 import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc, where, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { startOfDay, endOfDay, isWithinInterval, format } from 'date-fns';
+import { startOfDay, endOfDay, isWithinInterval, format, startOfMonth, endOfMonth } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportFooter, addReportHeader, getHeadStyles } from '@/lib/pdfUtils';
 import { cn } from '@/lib/utils';
+import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import type { DateRange } from 'react-day-picker';
 
 const paymentSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
@@ -94,6 +96,10 @@ export default function PaymentManagement() {
   const [isVoucherFormOpen, setIsVoucherFormOpen] = useState(false);
   const [isVoucherViewOpen, setIsVoucherViewOpen] = useState(false);
   const [isVoucherDeleteOpen, setIsVoucherDeleteOpen] = useState(false);
+  
+  const [voucherDateRange, setVoucherDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+  const [voucherTypeFilter, setVoucherTypeFilter] = useState('all');
+  const [orderPaymentDateRange, setOrderPaymentDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
 
 
   const paymentForm = useForm<PaymentFormValues>({
@@ -340,13 +346,29 @@ export default function PaymentManagement() {
      (sd.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()))
   );
   
+  const filteredVouchers = useMemo(() => {
+    return vouchers.filter(v => {
+        const matchesType = voucherTypeFilter === 'all' || v.type === voucherTypeFilter;
+        const matchesDate = voucherDateRange?.from && voucherDateRange?.to ? isWithinInterval(new Date(v.date), { start: startOfDay(voucherDateRange.from), end: endOfDay(voucherDateRange.to) }) : true;
+        return matchesType && matchesDate;
+    });
+  }, [vouchers, voucherTypeFilter, voucherDateRange]);
+
+  const filteredOrderPayments = useMemo(() => {
+    return orders.filter(o => {
+      const matchesDate = orderPaymentDateRange?.from && orderPaymentDateRange?.to ? isWithinInterval(new Date(o.date), { start: startOfDay(orderPaymentDateRange.from), end: endOfDay(orderPaymentDateRange.to) }) : true;
+      return matchesDate;
+    });
+  }, [orders, orderPaymentDateRange]);
+
+  
   const handleDownloadVouchers = () => {
     const doc = new jsPDF();
     addReportHeader(doc, "Recent Vouchers / Expenses");
     
     (doc as any).autoTable({
         head: [['Date', 'Type', 'Details', 'Amount (Rs.)']],
-        body: vouchers.map(v => [
+        body: filteredVouchers.map(v => [
             new Date(v.date).toLocaleString(),
             v.type,
             v.details,
@@ -367,7 +389,7 @@ export default function PaymentManagement() {
 
     (doc as any).autoTable({
         head: [['Date', 'SD Name', 'Order ID', 'Order Total (Rs.)', 'Amount Paid (Rs.)']],
-        body: orders.map(o => [
+        body: filteredOrderPayments.map(o => [
             new Date(o.date).toLocaleString(),
             o.sdName,
             o.orderId,
@@ -491,13 +513,55 @@ export default function PaymentManagement() {
       </div>
 
       <Card>
-        <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle><CardDescription>A log of the most recent company payments and other expenses.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
-        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader><TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : v.details))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
+        <CardHeader>
+          <div className="flex justify-between items-start">
+            <div className="flex-1">
+                <CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle>
+                <CardDescription>A log of the most recent company payments and other expenses.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+            <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
+              <SelectTrigger><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Voucher Types</SelectItem>
+                <SelectItem value="Company Payment">Company Payment</SelectItem>
+                <SelectItem value="Other Expense">Other Expense</SelectItem>
+                <SelectItem value="Fuel Payment">Fuel Payment</SelectItem>
+                <SelectItem value="Employee Salary">Employee Salary</SelectItem>
+              </SelectContent>
+            </Select>
+            <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
+          </div>
+        </CardHeader>
+        <CardContent>
+            {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
+            <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : v.details))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
+        </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle><CardDescription>A log of the most recent payments collected as part of an order. Date-wise.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadOrderPayments}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
-        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader><TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
+        <CardHeader>
+           <div className="flex justify-between items-start">
+            <div className="flex-1">
+              <CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle>
+              <CardDescription>A log of the most recent payments collected as part of an order.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleDownloadOrderPayments}><Download className="mr-2 h-4 w-4"/>Download</Button>
+          </div>
+          <div className="pt-4">
+            <UnifiedDateFilter dateRange={orderPaymentDateRange} setDateRange={setOrderPaymentDateRange} />
+          </div>
+        </CardHeader>
+        <CardContent>
+          {filteredOrderPayments.length === 0 ? <p className="text-center text-muted-foreground py-4">No payments from orders found for the selected date range.</p> :
+          <Table>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
+            <TableBody>{filteredOrderPayments.map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
+          </Table>}
+        </CardContent>
       </Card>
 
       <Card>
@@ -645,3 +709,5 @@ export default function PaymentManagement() {
     </div>
   );
 }
+
+    
