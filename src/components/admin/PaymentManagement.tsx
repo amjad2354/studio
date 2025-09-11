@@ -18,7 +18,7 @@ import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDo
 import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, isWithinInterval, format } from 'date-fns';
 import jsPDF from 'jspdf';
