@@ -98,7 +98,16 @@ export default function PaymentManagement() {
   const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
   const selectedEmployeeId = watchVoucherType('employeeId');
-  const netSalary = watchVoucherType('basicSalary') || 0 + watchVoucherType('allowances') || 0 - watchVoucherType('deductions') || 0;
+  const watchedBasicSalary = watchVoucherType('basicSalary');
+  const watchedAllowances = watchVoucherType('allowances');
+  const watchedDeductions = watchVoucherType('deductions');
+  
+  const netSalary = useMemo(() => {
+    const basic = Number(watchedBasicSalary) || 0;
+    const allowances = Number(watchedAllowances) || 0;
+    const deductions = Number(watchedDeductions) || 0;
+    return (basic + allowances) - deductions;
+  }, [watchedBasicSalary, watchedAllowances, watchedDeductions]);
 
 
   const fetchData = useCallback(async () => {
