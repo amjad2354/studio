@@ -189,6 +189,7 @@ export interface Payment {
 
 export interface Voucher {
   id: string;
+  voucherId?: string;
   date: string; // ISO String
   amount: number;
   type: 'Company Payment' | 'Other Expense';

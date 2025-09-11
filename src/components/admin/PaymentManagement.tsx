@@ -153,7 +153,9 @@ export default function PaymentManagement() {
     setIsSubmitting(true);
     try {
       const selectedCompany = companies.find(c => c.id === data.companyId);
+      const voucherDocRef = doc(collection(db, "vouchers"));
       const voucherData: Omit<Voucher, 'id'> = {
+        voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
         amount: data.amount,
         type: data.type,
         companyId: data.companyId || '',
@@ -335,8 +337,8 @@ export default function PaymentManagement() {
         </CardHeader>
         <CardContent>
           <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.details}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
+            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
+            <TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.details}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>
         </CardContent>
       </Card>
