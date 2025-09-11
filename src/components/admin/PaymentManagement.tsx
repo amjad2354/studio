@@ -414,6 +414,56 @@ export default function PaymentManagement() {
         </div>
     );
   };
+  
+  const handleDownloadVoucherPdf = () => {
+    if (!viewingVoucher) return;
+    const v = viewingVoucher;
+    const doc = new jsPDF();
+    addReportHeader(doc, `${v.type} Voucher`);
+
+    const details = [
+        ["Voucher ID", v.voucherId],
+        ["Date", new Date(v.date).toLocaleString()],
+        ["Amount", `Rs. ${v.amount.toFixed(2)}`],
+        ["Recorded By", v.recordedByName],
+    ];
+
+    if (v.type === 'Company Payment') {
+        details.push(["Company", v.companyName || 'N/A']);
+        if(v.slipNo) details.push(["Slip No.", v.slipNo]);
+        if(v.payOrderNo) details.push(["Pay Order No.", v.payOrderNo]);
+        if(v.chequeNo) details.push(["Cheque No.", v.chequeNo]);
+        if(v.bankName) details.push(["Bank", v.bankName]);
+    } else if (v.type === 'Fuel Payment') {
+        details.push(["Employee", v.employeeName || 'N/A']);
+        details.push(["Vehicle", v.vehicleNumber || 'N/A']);
+        details.push(["Fuel Type", v.fuelType || 'N/A']);
+        details.push(["Value/Unit", v.valueUnit || 'N/A']);
+        details.push(["Redemption Date", v.redemptionDate ? new Date(v.redemptionDate).toLocaleDateString() : 'N/A']);
+        details.push(["Fuel Station", v.fuelStationName || 'N/A']);
+    } else if (v.type === 'Employee Salary') {
+        details.push(["Employee", v.employeeName || 'N/A']);
+        details.push(["Pay Period", `${v.payPeriodStartDate ? new Date(v.payPeriodStartDate).toLocaleDateString() : 'N/A'} - ${v.payPeriodEndDate ? new Date(v.payPeriodEndDate).toLocaleDateString() : 'N/A'}`]);
+        details.push(["Gross Salary", `Rs. ${((v.basicSalary || 0) + (v.allowances || 0)).toFixed(2)}`]);
+        details.push(["Deductions", `- Rs. ${(v.deductions || 0).toFixed(2)}`]);
+        if(v.deductionDetails) details.push(["Deduction Reasons", v.deductionDetails]);
+        details.push(["Net Salary Paid", `Rs. ${(v.netSalary || 0).toFixed(2)}`]);
+        details.push(["Payment Method", v.salaryPaymentMethod || 'N/A']);
+    } else { // Other Expense
+        details.push(["Details", v.details || 'N/A']);
+    }
+
+    (doc as any).autoTable({
+        startY: 35,
+        body: details,
+        theme: 'grid',
+        styles: { fontSize: 10 },
+        columnStyles: { 0: { fontStyle: 'bold' } },
+    });
+    
+    addReportFooter(doc);
+    doc.save(`Voucher_${v.voucherId}.pdf`);
+  };
 
   return (
     <div className="space-y-6">
@@ -567,7 +617,12 @@ export default function PaymentManagement() {
                     )}
                 </div>
             )}
-            <DialogFooter><DialogClose asChild><Button variant="outline">Close</Button></DialogClose></DialogFooter>
+            <DialogFooter className="gap-2 sm:justify-between">
+                <Button variant="outline" onClick={handleDownloadVoucherPdf} disabled={!viewingVoucher}><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
+                <DialogClose asChild>
+                    <Button type="button" variant="outline">Close</Button>
+                </DialogClose>
+            </DialogFooter>
         </DialogContent>
       </Dialog>
       
