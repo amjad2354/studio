@@ -145,6 +145,7 @@ export default function PaymentManagement() {
   const watchedOtherCharges = watchVoucherType('otherCharges');
   const watchedSalaryPaymentMethod = watchVoucherType('salaryPaymentMethod');
   const watchedMaintenancePaymentMethod = watchVoucherType('maintenancePaymentMethod');
+  const watchedUtilityPaymentMethod = watchVoucherType('billPaymentMethod');
   
   const netSalary = useMemo(() => {
     const basic = Number(watchedBasicSalary) || 0;
@@ -712,6 +713,7 @@ export default function PaymentManagement() {
                         <Controller name="salaryPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} />
                     </div>
                     {watchedSalaryPaymentMethod === 'Bank Transfer' && <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}
+                    {watchedSalaryPaymentMethod === 'Cheque' && <div className="grid grid-cols-2 gap-4"><div><Label>Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div><div><Label>Bank Name</Label><Input {...registerVoucher('bankName')}/></div></div>}
                 </>
             )}
 
@@ -723,10 +725,11 @@ export default function PaymentManagement() {
                     <div><Label>Payment Date</Label><Controller name="billPaymentDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                 </div>
                 <div><Label>Bill Submitting Person</Label><Input {...registerVoucher('billSubmittingPerson')}/></div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div><Label>Payment Method</Label><Input {...registerVoucher('billPaymentMethod')} placeholder="e.g., Online, Cash"/></div>
-                  <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>
+                <div><Label>Payment Method</Label>
+                    <Controller name="billPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} />
                 </div>
+                {watchedUtilityPaymentMethod === 'Bank Transfer' && <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}
+                {watchedUtilityPaymentMethod === 'Cheque' && <div className="grid grid-cols-2 gap-4"><div><Label>Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div><div><Label>Bank Name</Label><Input {...registerVoucher('bankName')}/></div></div>}
               </>
             )}
 
@@ -757,6 +760,7 @@ export default function PaymentManagement() {
                       <Controller name="maintenancePaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} />
                     </div>
                     {watchedMaintenancePaymentMethod === 'Bank Transfer' && <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}
+                    {watchedMaintenancePaymentMethod === 'Cheque' && <div className="grid grid-cols-2 gap-4"><div><Label>Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div><div><Label>Bank Name</Label><Input {...registerVoucher('bankName')}/></div></div>}
                 </>
             )}
             
@@ -809,6 +813,8 @@ export default function PaymentManagement() {
                             <VoucherDetailRow label="Net Salary Paid" value={`Rs. ${(viewingVoucher.netSalary || 0).toFixed(2)}`} />
                             <VoucherDetailRow label="Payment Method" value={viewingVoucher.salaryPaymentMethod} />
                              <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
+                             <VoucherDetailRow label="Cheque No." value={viewingVoucher.chequeNo} />
+                             <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
                         </>
                     )}
                     {viewingVoucher.type === 'Utility Bill' && (
@@ -819,6 +825,8 @@ export default function PaymentManagement() {
                             <VoucherDetailRow label="Submitted By" value={viewingVoucher.billSubmittingPerson} />
                             <VoucherDetailRow label="Payment Method" value={viewingVoucher.billPaymentMethod} />
                             <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
+                            <VoucherDetailRow label="Cheque No." value={viewingVoucher.chequeNo} />
+                            <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
                         </>
                     )}
                     {viewingVoucher.type === 'Maintenance' && (
@@ -833,7 +841,9 @@ export default function PaymentManagement() {
                             <VoucherDetailRow label="Other Charges" value={`Rs. ${(viewingVoucher.otherCharges || 0).toFixed(2)}`} />
                             <VoucherDetailRow label="Subtotal" value={`Rs. ${(viewingVoucher.subtotal || 0).toFixed(2)}`} />
                             <VoucherDetailRow label="Payment Method" value={viewingVoucher.maintenancePaymentMethod} />
-                             <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
+                            <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
+                            <VoucherDetailRow label="Cheque No." value={viewingVoucher.chequeNo} />
+                            <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
                             {viewingVoucher.serviceDescription && <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Service Description:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.serviceDescription}</dd></div>}
                         </>
                     )}

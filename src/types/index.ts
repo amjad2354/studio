@@ -195,13 +195,16 @@ export interface Voucher {
   recordedById: string;
   recordedByName: string;
   
+  // Common payment fields
+  chequeNo?: string;
+  bankName?: string;
+  transactionId?: string;
+
   // Company Payment Fields
   companyId?: string;
   companyName?: string;
   slipNo?: string;
   payOrderNo?: string;
-  chequeNo?: string;
-  bankName?: string;
   
   // Fuel Payment Fields
   valueUnit?: string;
@@ -229,7 +232,6 @@ export interface Voucher {
   billPaymentDate?: string;
   billSubmittingPerson?: string;
   billPaymentMethod?: string;
-  transactionId?: string;
 
   // Maintenance Fields
   serviceVendorName?: string;
