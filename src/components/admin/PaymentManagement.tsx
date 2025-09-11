@@ -56,6 +56,7 @@ const voucherSchema = z.object({
   basicSalary: z.coerce.number().optional(),
   allowances: z.coerce.number().optional(),
   deductions: z.coerce.number().optional(),
+  deductionDetails: z.string().optional(),
   salaryPaymentMethod: z.string().optional(),
 
 }).refine(data => {
@@ -93,7 +94,7 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, salaryPaymentMethod: 'Bank Transfer' },
+    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, deductionDetails: '', salaryPaymentMethod: 'Bank Transfer' },
   });
   const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
@@ -243,6 +244,7 @@ export default function PaymentManagement() {
         basicSalary: data.basicSalary,
         allowances: data.allowances,
         deductions: data.deductions,
+        deductionDetails: data.deductionDetails,
         netSalary: netSalary,
         salaryPaymentMethod: data.salaryPaymentMethod,
 
@@ -402,10 +404,13 @@ export default function PaymentManagement() {
                             <div><Label>Pay Period Start</Label><Controller name="payPeriodStartDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                             <div><Label>Pay Period End</Label><Controller name="payPeriodEndDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                         </div>
-                        <div className="grid grid-cols-3 gap-2">
-                            <div><Label>Basic Salary</Label><Input type="number" {...registerVoucher("basicSalary")} /></div>
-                            <div><Label>Allowances</Label><Input type="number" {...registerVoucher("allowances")} /></div>
-                            <div><Label>Deductions</Label><Input type="number" {...registerVoucher("deductions")} /></div>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div><Label>Basic Salary + Allowances</Label><Input type="number" {...registerVoucher("allowances")} placeholder="e.g., 50000"/></div>
+                            <div><Label>Deductions</Label><Input type="number" {...registerVoucher("deductions")} placeholder="e.g., 5000" /></div>
+                        </div>
+                        <div>
+                            <Label>Reasons for Deductions</Label>
+                            <Textarea {...registerVoucher("deductionDetails")} placeholder="e.g., Advance Loan, Leaves, Damage"/>
                         </div>
                         <div className="p-2 border rounded-md text-center">
                             <Label className="text-muted-foreground">Net Salary (Calculated)</Label>

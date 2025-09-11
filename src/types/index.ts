@@ -220,6 +220,7 @@ export interface Voucher {
   basicSalary?: number;
   allowances?: number;
   deductions?: number;
+  deductionDetails?: string;
   netSalary?: number;
   salaryPaymentMethod?: string;
 
