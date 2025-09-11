@@ -192,16 +192,30 @@ export interface Voucher {
   voucherId?: string;
   date: string; // ISO String
   amount: number;
-  type: 'Company Payment' | 'Other Expense';
-  companyId?: string;
-  companyName?: string;
-  details: string;
+  type: 'Company Payment' | 'Other Expense' | 'Fuel Payment';
   recordedById: string;
   recordedByName: string;
+  
+  // Company Payment Fields
+  companyId?: string;
+  companyName?: string;
   slipNo?: string;
   payOrderNo?: string;
   chequeNo?: string;
   bankName?: string;
+  
+  // Fuel Payment Fields
+  valueUnit?: string;
+  fuelType?: string;
+  employeeId?: string;
+  employeeName?: string;
+  vehicleNumber?: string;
+  redemptionDate?: string;
+  fuelStationName?: string;
+  odometerReading?: number;
+
+  // Other Expense Fields
+  details?: string;
 }
 
 export interface LedgerEntry {

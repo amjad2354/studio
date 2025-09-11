@@ -12,16 +12,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download } from 'lucide-react';
-import type { SubDistributor, Payment, Order, Voucher, Company } from '@/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User } from 'lucide-react';
+import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
+import { startOfDay, endOfDay, isWithinInterval, format } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportFooter, addReportHeader, getHeadStyles } from '@/lib/pdfUtils';
+import { cn } from '@/lib/utils';
 
 const paymentSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
@@ -32,23 +35,27 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Other Expense']),
+  type: z.enum(['Company Payment', 'Other Expense', 'Fuel Payment']),
   companyId: z.string().optional(),
   details: z.string().optional(),
   slipNo: z.string().optional(),
   payOrderNo: z.string().optional(),
   chequeNo: z.string().optional(),
   bankName: z.string().optional(),
+  
+  // Fuel Payment Fields
+  valueUnit: z.string().optional(),
+  fuelType: z.string().optional(),
+  employeeId: z.string().optional(),
+  redemptionDate: z.date().optional(),
+  fuelStationName: z.string().optional(),
 }).refine(data => {
-    if (data.type === 'Other Expense') {
-        return !!data.details && data.details.length > 0;
-    }
-    if (data.type === 'Company Payment') {
-        return !!data.companyId && data.companyId.length > 0;
-    }
+    if (data.type === 'Other Expense') return !!data.details && data.details.length > 0;
+    if (data.type === 'Company Payment') return !!data.companyId && data.companyId.length > 0;
+    if (data.type === 'Fuel Payment') return !!data.employeeId && data.employeeId.length > 0 && !!data.fuelType;
     return true;
 }, {
-    message: "Details are required for 'Other Expense', and a Company must be selected for 'Company Payment'.",
+    message: "Required fields are missing for the selected voucher type.",
     path: ["details"],
 });
 
@@ -60,6 +67,7 @@ export default function PaymentManagement() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -75,27 +83,30 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '' },
+    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '' },
   });
-  const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, formState: { errors: voucherErrors } } = voucherForm;
+  const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
+  const selectedEmployeeId = watchVoucherType('employeeId');
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap] = await Promise.all([
+      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap, deliveryMenSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'orders'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'vouchers'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'companies'), orderBy('name'))),
+        getDocs(collection(db, 'deliveryMen')),
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
       setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
       setVouchers(vouchersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Voucher)));
       setCompanies(companiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
+      setDeliveryMen(deliveryMenSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryMan)));
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: 'Error', description: 'Failed to fetch financial data.', variant: 'destructive' });
@@ -106,6 +117,12 @@ export default function PaymentManagement() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const selectedVehicleNumber = useMemo(() => {
+      if (!selectedEmployeeId) return '';
+      return deliveryMen.find(dm => dm.id === selectedEmployeeId)?.vehicleNumber || 'N/A';
+  }, [selectedEmployeeId, deliveryMen]);
+
 
   const handleOpenPaymentDialog = (sd: SubDistributor) => {
     setSelectedSd(sd);
@@ -153,21 +170,36 @@ export default function PaymentManagement() {
     setIsSubmitting(true);
     try {
       const selectedCompany = companies.find(c => c.id === data.companyId);
+      const selectedEmployee = deliveryMen.find(dm => dm.id === data.employeeId);
       const voucherDocRef = doc(collection(db, "vouchers"));
+      
       const voucherData: Omit<Voucher, 'id'> = {
         voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
         amount: data.amount,
         type: data.type,
-        companyId: data.companyId || '',
-        companyName: selectedCompany?.name || '',
-        details: data.details || '',
         date: new Date().toISOString(),
         recordedById: currentUser.uid,
         recordedByName: currentUser.displayName || 'Admin',
+        
+        // Company Payment Fields
+        companyId: data.companyId || '',
+        companyName: selectedCompany?.name || '',
         slipNo: data.slipNo,
         payOrderNo: data.payOrderNo,
         chequeNo: data.chequeNo,
         bankName: data.bankName,
+
+        // Fuel Payment Fields
+        valueUnit: data.valueUnit,
+        fuelType: data.fuelType,
+        employeeId: data.employeeId,
+        employeeName: selectedEmployee?.name,
+        vehicleNumber: selectedEmployee?.vehicleNumber,
+        redemptionDate: data.redemptionDate?.toISOString(),
+        fuelStationName: data.fuelStationName,
+        
+        // Other Expense Fields
+        details: data.details || '',
       };
       await addDoc(collection(db, "vouchers"), voucherData);
       toast({ title: 'Success', description: 'Expense voucher recorded.' });
@@ -292,33 +324,33 @@ export default function PaymentManagement() {
             <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
             <CardContent>
               <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4">
-                <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem></SelectContent></Select>)} />
+                <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem></SelectContent></Select>)} />
                 <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
                 
                 {voucherType === 'Company Payment' && (
                   <>
-                    <div className="space-y-1">
-                      <Label htmlFor="companyId">Company</Label>
-                      <Controller name="companyId" control={voucherControl} render={({ field }) => (
-                          <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger>
-                              <SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                          </Select>
-                      )} />
-                      {voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}
-                    </div>
+                    <div className="space-y-1"><Label htmlFor="companyId">Company</Label><Controller name="companyId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}</div>
+                    <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div><div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div></div>
+                    <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="chequeNo">Cheque No.</Label><Input id="chequeNo" {...registerVoucher("chequeNo")} /></div><div><Label htmlFor="bankName">Bank Name</Label><Input id="bankName" {...registerVoucher("bankName")} /></div></div>
+                  </>
+                )}
+                
+                {voucherType === 'Fuel Payment' && (
+                  <>
                     <div className="grid grid-cols-2 gap-4">
-                      <div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div>
-                      <div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div>
+                      <div><Label>Value Unit</Label><Input {...registerVoucher('valueUnit')} placeholder="e.g., Liters, PKR" /></div>
+                      <div><Label>Fuel Type</Label><Input {...registerVoucher('fuelType')} placeholder="e.g., Petrol, Diesel" /></div>
                     </div>
-                     <div className="grid grid-cols-2 gap-4">
-                        <div><Label htmlFor="chequeNo">Cheque No.</Label><Input id="chequeNo" {...registerVoucher("chequeNo")} /></div>
-                        <div><Label htmlFor="bankName">Bank Name</Label><Input id="bankName" {...registerVoucher("bankName")} /></div>
-                    </div>
+                    <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{deliveryMen.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name}</SelectItem>)}</SelectContent></Select>)} /></div>
+                    <div><Label>Vehicle Number</Label><Input value={selectedVehicleNumber} disabled /></div>
+                    <div><Label>Redemption Date</Label><Controller name="redemptionDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                    <div><Label>Fuel Station Name</Label><Input {...registerVoucher('fuelStationName')} /></div>
                   </>
                 )}
 
-                <div className="space-y-1"><Label htmlFor="details">Details / Notes</Label><Textarea id="details" {...registerVoucher("details")} placeholder="e.g., Paid monthly utility bill" />{voucherErrors.details && <p className="text-sm text-destructive">{voucherErrors.details.message}</p>}</div>
+                {voucherType === 'Other Expense' && (
+                    <div className="space-y-1"><Label htmlFor="details">Details / Notes</Label><Textarea id="details" {...registerVoucher("details")} placeholder="e.g., Paid monthly utility bill" />{voucherErrors.details && <p className="text-sm text-destructive">{voucherErrors.details.message}</p>}</div>
+                )}
                 <div className="flex justify-end"><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <FilePenLine className="mr-2 h-4 w-4"/>}Record Voucher</Button></div>
               </form>
             </CardContent>
@@ -326,57 +358,18 @@ export default function PaymentManagement() {
       </div>
 
       <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <div className="flex-1">
-                <CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle>
-                <CardDescription>A log of the most recent company payments and other expenses.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.details}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
-          </Table>
-        </CardContent>
+        <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle><CardDescription>A log of the most recent company payments and other expenses.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
+        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: v.details)}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-           <div className="flex justify-between items-center">
-            <div className="flex-1">
-              <CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle>
-              <CardDescription>A log of the most recent payments collected as part of an order. Date-wise.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleDownloadOrderPayments}><Download className="mr-2 h-4 w-4"/>Download</Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
-            <TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
-          </Table>
-        </CardContent>
+        <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle><CardDescription>A log of the most recent payments collected as part of an order. Date-wise.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadOrderPayments}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
+        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader><TableBody>{orders.slice(0, 10).map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-           <div className="flex justify-between items-center">
-            <div className="flex-1">
-              <CardTitle className="text-xl font-headline flex items-center"><ReceiptText className="mr-2 h-5 w-5" /> Recent Manual Payments</CardTitle>
-              <CardDescription>A log of the most recent payments recorded outside of orders.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleDownloadManualPayments}><Download className="mr-2 h-4 w-4"/>Download</Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.sdName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
-          </Table>
-        </CardContent>
+        <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><ReceiptText className="mr-2 h-5 w-5" /> Recent Manual Payments</CardTitle><CardDescription>A log of the most recent payments recorded outside of orders.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadManualPayments}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
+        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.sdName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
       </Card>
 
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
