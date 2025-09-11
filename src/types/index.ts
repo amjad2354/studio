@@ -191,7 +191,7 @@ export interface Voucher {
   voucherId?: string;
   date: string; // ISO String
   amount: number;
-  type: 'Company Payment' | 'Other Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance';
+  type: 'Company Payment' | 'Miscellaneous Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance';
   recordedById: string;
   recordedByName: string;
   
@@ -205,6 +205,12 @@ export interface Voucher {
   companyName?: string;
   slipNo?: string;
   payOrderNo?: string;
+  
+  // Miscellaneous Expense Fields
+  payeeName?: string;
+  purpose?: string;
+  description?: string;
+  miscPaymentMethod?: string;
   
   // Fuel Payment Fields
   valueUnit?: string;

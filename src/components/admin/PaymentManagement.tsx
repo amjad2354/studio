@@ -38,13 +38,21 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Other Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance']),
+  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance']),
   companyId: z.string().optional(),
+  
+  // Misc Expense Fields
+  payeeName: z.string().optional(),
+  purpose: z.string().optional(),
+  description: z.string().optional(),
+  miscPaymentMethod: z.string().optional(),
+
   details: z.string().optional(),
   slipNo: z.string().optional(),
   payOrderNo: z.string().optional(),
   chequeNo: z.string().optional(),
   bankName: z.string().optional(),
+  transactionId: z.string().optional(),
   
   // Fuel Payment Fields
   valueUnit: z.string().optional(),
@@ -68,7 +76,6 @@ const voucherSchema = z.object({
   billPaymentDate: z.date().optional(),
   billSubmittingPerson: z.string().optional(),
   billPaymentMethod: z.string().optional(),
-  transactionId: z.string().optional(),
   
   // Maintenance Fields
   serviceVendorName: z.string().optional(),
@@ -84,7 +91,7 @@ const voucherSchema = z.object({
 
 
 }).refine(data => {
-    if (data.type === 'Other Expense') return !!data.details && data.details.length > 0;
+    if (data.type === 'Miscellaneous Expense') return !!data.payeeName && !!data.purpose;
     if (data.type === 'Company Payment') return !!data.companyId && data.companyId.length > 0;
     if (data.type === 'Fuel Payment') return !!data.employeeId && data.employeeId.length > 0 && !!data.fuelType;
     if (data.type === 'Employee Salary') return !!data.employeeId && !!data.payPeriodStartDate && !!data.payPeriodEndDate;
@@ -132,7 +139,7 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, deductionDetails: '', salaryPaymentMethod: 'Bank Transfer', utilityType: '', billDueDate: new Date(), billPaymentDate: new Date(), billSubmittingPerson: '', billPaymentMethod: 'Online Transfer', transactionId: '', serviceVendorName: '', vendorContact: '', assetName: '', serviceDescription: '', vendorInvoiceNumber: '', invoiceDate: new Date(), partsCost: 0, laborCost: 0, otherCharges: 0, maintenancePaymentMethod: 'Bank Transfer' },
+    defaultValues: { amount: 0, type: 'Miscellaneous Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, deductionDetails: '', salaryPaymentMethod: 'Bank Transfer', utilityType: '', billDueDate: new Date(), billPaymentDate: new Date(), billSubmittingPerson: '', billPaymentMethod: 'Online Transfer', transactionId: '', serviceVendorName: '', vendorContact: '', assetName: '', serviceDescription: '', vendorInvoiceNumber: '', invoiceDate: new Date(), partsCost: 0, laborCost: 0, otherCharges: 0, maintenancePaymentMethod: 'Bank Transfer' },
   });
   const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, reset: resetVoucherForm, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
@@ -146,6 +153,7 @@ export default function PaymentManagement() {
   const watchedSalaryPaymentMethod = watchVoucherType('salaryPaymentMethod');
   const watchedMaintenancePaymentMethod = watchVoucherType('maintenancePaymentMethod');
   const watchedUtilityPaymentMethod = watchVoucherType('billPaymentMethod');
+  const watchedMiscPaymentMethod = watchVoucherType('miscPaymentMethod');
   
   const netSalary = useMemo(() => {
     const basic = Number(watchedBasicSalary) || 0;
@@ -278,6 +286,11 @@ export default function PaymentManagement() {
         payOrderNo: data.payOrderNo,
         chequeNo: data.chequeNo,
         bankName: data.bankName,
+
+        payeeName: data.payeeName,
+        purpose: data.purpose,
+        description: data.description,
+        miscPaymentMethod: data.miscPaymentMethod,
 
         valueUnit: data.valueUnit,
         fuelType: data.fuelType,
@@ -546,8 +559,11 @@ export default function PaymentManagement() {
         details.push(["Subtotal", `Rs. ${(v.subtotal || 0).toFixed(2)}`]);
         details.push(["Payment Method", v.maintenancePaymentMethod || 'N/A']);
         if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
-    } else { // Other Expense
-        details.push(["Details", v.details || 'N/A']);
+    } else { // Miscellaneous Expense
+        details.push(["Payee", v.payeeName || 'N/A']);
+        details.push(["Purpose", v.purpose || 'N/A']);
+        details.push(["Payment Method", v.miscPaymentMethod || 'N/A']);
+        details.push(["Details", v.description || 'N/A']);
     }
 
     (doc as any).autoTable({
@@ -611,7 +627,7 @@ export default function PaymentManagement() {
               <SelectContent>
                 <SelectItem value="all">All Voucher Types</SelectItem>
                 <SelectItem value="Company Payment">Company Payment</SelectItem>
-                <SelectItem value="Other Expense">Other Expense</SelectItem>
+                <SelectItem value="Miscellaneous Expense">Miscellaneous Expense</SelectItem>
                 <SelectItem value="Fuel Payment">Fuel Payment</SelectItem>
                 <SelectItem value="Employee Salary">Employee Salary</SelectItem>
                 <SelectItem value="Utility Bill">Utility Bill</SelectItem>
@@ -624,7 +640,7 @@ export default function PaymentManagement() {
         <CardContent>
             {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
             <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : v.details))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
+            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : (v.type === 'Miscellaneous Expense' ? v.purpose : v.details)))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
         </CardContent>
       </Card>
 
@@ -663,7 +679,7 @@ export default function PaymentManagement() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>{editingVoucher ? 'Edit' : 'Create'} Expense Voucher</DialogTitle></DialogHeader>
           <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-            <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem><SelectItem value="Utility Bill"><Zap className="mr-2 h-4 w-4 inline-block" />Utility Bill</SelectItem><SelectItem value="Maintenance"><Wrench className="mr-2 h-4 w-4 inline-block" />Maintenance</SelectItem></SelectContent></Select>)} />
+            <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Miscellaneous Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Miscellaneous Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem><SelectItem value="Utility Bill"><Zap className="mr-2 h-4 w-4 inline-block" />Utility Bill</SelectItem><SelectItem value="Maintenance"><Wrench className="mr-2 h-4 w-4 inline-block" />Maintenance</SelectItem></SelectContent></Select>)} />
             
             <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" disabled={voucherType === 'Employee Salary' || voucherType === 'Maintenance'}/>{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
             
@@ -672,6 +688,17 @@ export default function PaymentManagement() {
                 <div className="space-y-1"><Label htmlFor="companyId">Company</Label><Controller name="companyId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}</div>
                 <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div><div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div></div>
                 <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="chequeNo">Cheque No.</Label><Input id="chequeNo" {...registerVoucher("chequeNo")} /></div><div><Label htmlFor="bankName">Bank Name</Label><Input id="bankName" {...registerVoucher("bankName")} /></div></div>
+              </>
+            )}
+
+             {voucherType === 'Miscellaneous Expense' && (
+              <>
+                <div><Label>Payee Name</Label><Input {...registerVoucher("payeeName")} placeholder="e.g., John Doe, ABC Services"/></div>
+                <div><Label>Expense Type / Purpose</Label><Input {...registerVoucher("purpose")} placeholder="e.g., Travel Expense, Marketing"/></div>
+                <div><Label>Detailed Description</Label><Textarea {...registerVoucher("description")} placeholder="Add a detailed breakdown of costs or services"/></div>
+                <div><Label>Payment Method</Label><Controller name="miscPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select method..."/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} /></div>
+                {watchedMiscPaymentMethod === 'Bank Transfer' && <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}
+                {watchedMiscPaymentMethod === 'Cheque' && <div className="grid grid-cols-2 gap-4"><div><Label>Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div><div><Label>Bank Name</Label><Input {...registerVoucher('bankName')}/></div></div>}
               </>
             )}
             
@@ -700,18 +727,13 @@ export default function PaymentManagement() {
                         <div><Label>Allowances</Label><Input type="number" {...registerVoucher("allowances")} placeholder="e.g., 5000"/></div>
                     </div>
                     <div><Label>Deductions</Label><Input type="number" {...registerVoucher("deductions")} placeholder="e.g., 5000" /></div>
-                    <div>
-                        <Label>Reasons for Deductions</Label>
-                        <Textarea {...registerVoucher("deductionDetails")} placeholder="e.g., Advance Loan, Leaves, Damage"/>
-                    </div>
+                    <div><Label>Reasons for Deductions</Label><Textarea {...registerVoucher("deductionDetails")} placeholder="e.g., Advance Loan, Leaves, Damage"/></div>
                     <div className="p-2 border rounded-md text-center">
                         <Label className="text-muted-foreground">Net Salary (Calculated)</Label>
                         <p className="font-bold text-lg">Rs. {netSalary.toFixed(2)}</p>
                         <Input type="hidden" {...registerVoucher("amount")} value={netSalary} />
                     </div>
-                    <div><Label>Payment Method</Label>
-                        <Controller name="salaryPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} />
-                    </div>
+                    <div><Label>Payment Method</Label><Controller name="salaryPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} /></div>
                     {watchedSalaryPaymentMethod === 'Bank Transfer' && <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}
                     {watchedSalaryPaymentMethod === 'Cheque' && <div className="grid grid-cols-2 gap-4"><div><Label>Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div><div><Label>Bank Name</Label><Input {...registerVoucher('bankName')}/></div></div>}
                 </>
@@ -725,9 +747,7 @@ export default function PaymentManagement() {
                     <div><Label>Payment Date</Label><Controller name="billPaymentDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                 </div>
                 <div><Label>Bill Submitting Person</Label><Input {...registerVoucher('billSubmittingPerson')}/></div>
-                <div><Label>Payment Method</Label>
-                    <Controller name="billPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} />
-                </div>
+                <div><Label>Payment Method</Label><Controller name="billPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} /></div>
                 {watchedUtilityPaymentMethod === 'Bank Transfer' && <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}
                 {watchedUtilityPaymentMethod === 'Cheque' && <div className="grid grid-cols-2 gap-4"><div><Label>Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div><div><Label>Bank Name</Label><Input {...registerVoucher('bankName')}/></div></div>}
               </>
@@ -750,21 +770,18 @@ export default function PaymentManagement() {
                         <div><Label>Labor Cost</Label><Input type="number" {...registerVoucher("laborCost")} placeholder="0.00" /></div>
                     </div>
                     <div><Label>Other Charges</Label><Input type="number" {...registerVoucher("otherCharges")} placeholder="0.00" /></div>
-
                     <div className="p-2 border rounded-md text-center">
                         <Label className="text-muted-foreground">Subtotal (Calculated)</Label>
                         <p className="font-bold text-lg">Rs. {maintenanceSubtotal.toFixed(2)}</p>
                         <Input type="hidden" {...registerVoucher("amount")} value={maintenanceSubtotal} />
                     </div>
-                    <div><Label>Payment Method</Label>
-                      <Controller name="maintenancePaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} />
-                    </div>
+                    <div><Label>Payment Method</Label><Controller name="maintenancePaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} /></div>
                     {watchedMaintenancePaymentMethod === 'Bank Transfer' && <div><Label>Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}
                     {watchedMaintenancePaymentMethod === 'Cheque' && <div className="grid grid-cols-2 gap-4"><div><Label>Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div><div><Label>Bank Name</Label><Input {...registerVoucher('bankName')}/></div></div>}
                 </>
             )}
             
-            {voucherType === 'Other Expense' && (
+            {voucherType === 'Miscellaneous Expense' && (
                 <div className="space-y-1"><Label htmlFor="details">Details / Notes</Label><Textarea id="details" {...registerVoucher("details")} placeholder="e.g., Paid monthly utility bill" />{voucherErrors.details && <p className="text-sm text-destructive">{voucherErrors.details.message}</p>}</div>
             )}
              <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <FilePenLine className="mr-2 h-4 w-4"/>}{editingVoucher ? 'Update Voucher' : 'Record Voucher'}</Button></DialogFooter>
@@ -847,8 +864,16 @@ export default function PaymentManagement() {
                             {viewingVoucher.serviceDescription && <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Service Description:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.serviceDescription}</dd></div>}
                         </>
                     )}
-                    {viewingVoucher.type === 'Other Expense' && (
-                        <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Details:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.details}</dd></div>
+                    {viewingVoucher.type === 'Miscellaneous Expense' && (
+                      <>
+                        <VoucherDetailRow label="Payee" value={viewingVoucher.payeeName} />
+                        <VoucherDetailRow label="Purpose" value={viewingVoucher.purpose} />
+                        <VoucherDetailRow label="Payment Method" value={viewingVoucher.miscPaymentMethod} />
+                        {viewingVoucher.description && <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Description:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.description}</dd></div>}
+                        <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
+                        <VoucherDetailRow label="Cheque No." value={viewingVoucher.chequeNo} />
+                        <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
+                      </>
                     )}
                 </div>
             )}
