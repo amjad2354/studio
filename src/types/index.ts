@@ -29,7 +29,8 @@ export interface Product {
   id: string;
   name: string;
   pricePerPiece: number;
-  pricePerCarton: number;
+  pricePerCarton: number; // This will be treated as the Trade Price
+  retailPricePerCarton: number; // This is the new Retail Price
   description?: string;
   icon?: string; 
   currentStock: number; 

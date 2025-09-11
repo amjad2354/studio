@@ -21,7 +21,8 @@ import { useAuth } from '@/hooks/useAuth';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
-  pricePerCarton: z.coerce.number().positive("Price must be a positive number"),
+  pricePerCarton: z.coerce.number().positive("Trade price must be a positive number"),
+  retailPricePerCarton: z.coerce.number().positive("Retail price must be a positive number"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
@@ -50,6 +51,7 @@ export default function ProductListTab() {
     defaultValues: {
       name: "",
       pricePerCarton: 0,
+      retailPricePerCarton: 0,
       description: "",
       category: "",
       sku: "",
@@ -118,6 +120,7 @@ export default function ProductListTab() {
             name: data.name,
             pricePerPiece: pricePerPiece,
             pricePerCarton: data.pricePerCarton,
+            retailPricePerCarton: data.retailPricePerCarton,
             description: data.description || '',
             category: data.category || '',
             sku: data.sku || '',
@@ -136,6 +139,7 @@ export default function ProductListTab() {
           name: data.name,
           pricePerPiece: pricePerPiece,
           pricePerCarton: data.pricePerCarton,
+          retailPricePerCarton: data.retailPricePerCarton,
           currentStock: 0, // Initial stock is always 0
           description: data.description || '',
           category: data.category || '',
@@ -173,6 +177,7 @@ export default function ProductListTab() {
     form.reset({
       name: product.name,
       pricePerCarton: product.pricePerCarton,
+      retailPricePerCarton: product.retailPricePerCarton || 0,
       description: product.description || "",
       category: product.category || "",
       sku: product.sku || "",
@@ -189,6 +194,7 @@ export default function ProductListTab() {
     form.reset({
       name: "",
       pricePerCarton: 0,
+      retailPricePerCarton: 0,
       description: "",
       category: "",
       sku: "",
@@ -285,16 +291,22 @@ export default function ProductListTab() {
                       {form.formState.errors.piecesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.piecesPerCarton.message}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="pricePerCarton">Price Per Carton (Rs.)</Label>
+                    <Label htmlFor="pricePerCarton">Trade Price/Carton (Rs.)</Label>
                     <Input id="pricePerCarton" type="number" step="0.01" {...form.register("pricePerCarton")} placeholder="e.g., 1800.00" />
                     {form.formState.errors.pricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.pricePerCarton.message}</p>}
                   </div>
               </div>
-              
-              <div>
-                <Label htmlFor="unitOfMeasure">Unit of Measure (for display)</Label>
-                <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., piece, pack" />
-                {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
+               <div className="grid grid-cols-2 gap-4">
+                   <div>
+                    <Label htmlFor="retailPricePerCarton">Retail Price/Carton (Rs.)</Label>
+                    <Input id="retailPricePerCarton" type="number" step="0.01" {...form.register("retailPricePerCarton")} placeholder="e.g., 2000.00" />
+                    {form.formState.errors.retailPricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.retailPricePerCarton.message}</p>}
+                  </div>
+                  <div>
+                    <Label htmlFor="unitOfMeasure">Unit of Measure (display)</Label>
+                    <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., piece, pack" />
+                    {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
+                  </div>
               </div>
               
               <div>
@@ -338,9 +350,10 @@ export default function ProductListTab() {
                 <TableHead>Name</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
-                <TableHead>Assigned Store</TableHead>
+                <TableHead>Store</TableHead>
                 <TableHead>Pcs/Carton</TableHead>
-                <TableHead className="text-right">Price/Carton</TableHead>
+                <TableHead className="text-right">Trade Price/Carton</TableHead>
+                <TableHead className="text-right">Retail Price/Carton</TableHead>
                 <TableHead className="text-right">Stock (Cartons)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -356,6 +369,7 @@ export default function ProductListTab() {
                       <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
                       <TableCell>{product.piecesPerCarton || '-'}</TableCell>
                       <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.retailPricePerCarton || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">{stockInCartons}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
