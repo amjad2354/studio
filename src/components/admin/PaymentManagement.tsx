@@ -56,7 +56,6 @@ const voucherSchema = z.object({
   basicSalary: z.coerce.number().optional(),
   allowances: z.coerce.number().optional(),
   deductions: z.coerce.number().optional(),
-  deductionDetails: z.string().optional(),
   salaryPaymentMethod: z.string().optional(),
 
 }).refine(data => {
@@ -94,14 +93,13 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, deductionDetails: '', salaryPaymentMethod: 'Bank Transfer' },
+    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, salaryPaymentMethod: 'Bank Transfer' },
   });
   const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
   const selectedEmployeeId = watchVoucherType('employeeId');
-  const basicSalary = watchVoucherType('basicSalary') || 0;
-  const allowances = watchVoucherType('allowances') || 0;
-  const deductions = watchVoucherType('deductions') || 0;
+  const netSalary = watchVoucherType('basicSalary') || 0 + watchVoucherType('allowances') || 0 - watchVoucherType('deductions') || 0;
+
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -148,14 +146,12 @@ export default function PaymentManagement() {
       if (!selectedEmployeeId) return '';
       return employees.find(dm => dm.id === selectedEmployeeId)?.vehicleNumber || 'N/A';
   }, [selectedEmployeeId, employees]);
-  
-  const netSalary = useMemo(() => {
-    const calculatedNet = (basicSalary + allowances) - deductions;
+
+  useEffect(() => {
     if (voucherType === 'Employee Salary') {
-        setValue('amount', calculatedNet, { shouldValidate: true });
+        setValue('amount', netSalary, { shouldValidate: true });
     }
-    return calculatedNet;
-  }, [basicSalary, allowances, deductions, voucherType, setValue]);
+  }, [netSalary, voucherType, setValue]);
 
 
   const handleOpenPaymentDialog = (sd: SubDistributor) => {
@@ -238,7 +234,6 @@ export default function PaymentManagement() {
         basicSalary: data.basicSalary,
         allowances: data.allowances,
         deductions: data.deductions,
-        deductionDetails: data.deductionDetails,
         netSalary: netSalary,
         salaryPaymentMethod: data.salaryPaymentMethod,
 
@@ -402,10 +397,6 @@ export default function PaymentManagement() {
                             <div><Label>Basic Salary</Label><Input type="number" {...registerVoucher("basicSalary")} /></div>
                             <div><Label>Allowances</Label><Input type="number" {...registerVoucher("allowances")} /></div>
                             <div><Label>Deductions</Label><Input type="number" {...registerVoucher("deductions")} /></div>
-                        </div>
-                        <div>
-                          <Label>Reasons for Deductions</Label>
-                          <Textarea {...registerVoucher("deductionDetails")} placeholder="e.g., Advance loan, leaves, breakage..." />
                         </div>
                         <div className="p-2 border rounded-md text-center">
                             <Label className="text-muted-foreground">Net Salary (Calculated)</Label>
