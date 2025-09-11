@@ -59,20 +59,20 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
     addReportHeader(doc, 'Inventory Report');
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Product Name', 'SKU', 'Piece Price (Rs.)', 'Carton Price (Rs.)', 'Pcs/Carton', 'Stock (Cartons)', 'Stock (Pieces)']],
+        head: [['S.No.', 'Product Name', 'SKU', 'Box Price (Rs.)', 'Carton Price (Rs.)', 'Boxes/Carton', 'Stock (Cartons)', 'Stock (Boxes)']],
         body: filteredProducts.map((p, i) => {
-            const piecesPerCarton = p.piecesPerCarton || 1;
-            const stockInCartons = Math.floor(p.currentStock / piecesPerCarton);
-            const stockInPieces = p.currentStock % piecesPerCarton;
+            const boxesPerCarton = p.boxesPerCarton || 1;
+            const stockInCartons = Math.floor(p.currentStock / boxesPerCarton);
+            const stockInBoxes = p.currentStock % boxesPerCarton;
             return [
                 i + 1,
                 p.name,
                 p.sku || '-',
-                (p.pricePerPiece || 0).toFixed(2),
+                (p.pricePerBox || 0).toFixed(2),
                 (p.pricePerCarton || 0).toFixed(2),
-                p.piecesPerCarton || '-',
+                p.boxesPerCarton || '-',
                 stockInCartons,
-                stockInPieces
+                stockInBoxes
             ]
         }),
         startY: 35,
@@ -125,18 +125,18 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
                 <TableRow>
                   <TableHead>Product Name</TableHead>
                   <TableHead>SKU</TableHead>
-                  <TableHead className="text-right">Piece Price</TableHead>
+                  <TableHead className="text-right">Box Price</TableHead>
                   <TableHead className="text-right">Carton Price</TableHead>
-                  <TableHead className="text-right">Pieces/Carton</TableHead>
+                  <TableHead className="text-right">Boxes/Carton</TableHead>
                   <TableHead className="text-right">Stock (Cartons)</TableHead>
-                  <TableHead className="text-right">Stock (Pieces)</TableHead>
+                  <TableHead className="text-right">Stock (Boxes)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredProducts.map((product) => {
-                  const piecesPerCarton = product.piecesPerCarton || 1;
-                  const stockInCartons = Math.floor(product.currentStock / piecesPerCarton);
-                  const stockInPieces = product.currentStock % piecesPerCarton;
+                  const boxesPerCarton = product.boxesPerCarton || 1;
+                  const stockInCartons = Math.floor(product.currentStock / boxesPerCarton);
+                  const stockInBoxes = product.currentStock % boxesPerCarton;
                   const lowStockThresholdCartons = 5;
                   const mediumStockThresholdCartons = 10;
                   
@@ -148,14 +148,14 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.sku || '-'}</TableCell>
-                      <TableCell className="text-right">Rs. {(product.pricePerPiece || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right">{product.piecesPerCarton || '-'}</TableCell>
+                      <TableCell className="text-right">{product.boxesPerCarton || '-'}</TableCell>
                       <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
                         {stockInCartons}
                       </TableCell>
                       <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
-                        {stockInPieces}
+                        {stockInBoxes}
                       </TableCell>
                     </TableRow>
                   );

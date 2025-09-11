@@ -27,7 +27,7 @@ const productSchema = z.object({
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
   unitOfMeasure: z.string().min(1, "Unit of Measure is required").optional(),
-  piecesPerCarton: z.coerce.number().int().positive("Pieces per carton must be a positive number"),
+  boxesPerCarton: z.coerce.number().int().positive("Boxes per carton must be a positive number"),
   assignedStoreId: z.string().min(1, "An assigned store is required"),
   companyId: z.string().min(1, "A company must be selected"),
 });
@@ -56,7 +56,7 @@ export default function ProductListTab() {
       category: "",
       sku: "",
       unitOfMeasure: "",
-      piecesPerCarton: 1,
+      boxesPerCarton: 1,
       assignedStoreId: "",
       companyId: "",
     },
@@ -112,20 +112,20 @@ export default function ProductListTab() {
         return;
     }
     
-    const pricePerPiece = data.pricePerCarton / data.piecesPerCarton;
+    const pricePerBox = data.pricePerCarton / data.boxesPerCarton;
 
     try {
       if (editingProduct) {
          const productData: Omit<Product, 'id' | 'currentStock'> = {
             name: data.name,
-            pricePerPiece: pricePerPiece,
+            pricePerBox: pricePerBox,
             pricePerCarton: data.pricePerCarton,
             retailPricePerCarton: data.retailPricePerCarton,
             description: data.description || '',
             category: data.category || '',
             sku: data.sku || '',
             unitOfMeasure: data.unitOfMeasure || '',
-            piecesPerCarton: data.piecesPerCarton,
+            boxesPerCarton: data.boxesPerCarton,
             assignedStoreId: data.assignedStoreId,
             assignedStoreName: selectedStore.name,
             companyId: data.companyId,
@@ -137,7 +137,7 @@ export default function ProductListTab() {
       } else {
         const productData: Omit<Product, 'id'> = {
           name: data.name,
-          pricePerPiece: pricePerPiece,
+          pricePerBox: pricePerBox,
           pricePerCarton: data.pricePerCarton,
           retailPricePerCarton: data.retailPricePerCarton,
           currentStock: 0, // Initial stock is always 0
@@ -145,7 +145,7 @@ export default function ProductListTab() {
           category: data.category || '',
           sku: data.sku || '',
           unitOfMeasure: data.unitOfMeasure || '',
-          piecesPerCarton: data.piecesPerCarton,
+          boxesPerCarton: data.boxesPerCarton,
           assignedStoreId: data.assignedStoreId,
           assignedStoreName: selectedStore.name,
           companyId: data.companyId,
@@ -182,7 +182,7 @@ export default function ProductListTab() {
       category: product.category || "",
       sku: product.sku || "",
       unitOfMeasure: product.unitOfMeasure || "",
-      piecesPerCarton: product.piecesPerCarton || 1,
+      boxesPerCarton: product.boxesPerCarton || 1,
       assignedStoreId: product.assignedStoreId,
       companyId: product.companyId,
     });
@@ -199,7 +199,7 @@ export default function ProductListTab() {
       category: "",
       sku: "",
       unitOfMeasure: "",
-      piecesPerCarton: 1,
+      boxesPerCarton: 1,
       assignedStoreId: stores.length > 0 ? stores[0].id : "",
       companyId: companies.length > 0 ? companies[0].id : ""
     });
@@ -286,9 +286,9 @@ export default function ProductListTab() {
               
               <div className="grid grid-cols-2 gap-4">
                   <div>
-                      <Label htmlFor="piecesPerCarton">Pieces Per Carton</Label>
-                      <Input id="piecesPerCarton" type="number" {...form.register("piecesPerCarton")} placeholder="e.g., 12" />
-                      {form.formState.errors.piecesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.piecesPerCarton.message}</p>}
+                      <Label htmlFor="boxesPerCarton">Boxes Per Carton</Label>
+                      <Input id="boxesPerCarton" type="number" {...form.register("boxesPerCarton")} placeholder="e.g., 12" />
+                      {form.formState.errors.boxesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.boxesPerCarton.message}</p>}
                   </div>
                   <div>
                     <Label htmlFor="pricePerCarton">Trade Price/Carton (Rs.)</Label>
@@ -304,7 +304,7 @@ export default function ProductListTab() {
                   </div>
                   <div>
                     <Label htmlFor="unitOfMeasure">Unit of Measure (display)</Label>
-                    <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., piece, pack" />
+                    <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., box, pack" />
                     {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
                   </div>
               </div>
@@ -351,7 +351,7 @@ export default function ProductListTab() {
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Store</TableHead>
-                <TableHead>Pcs/Carton</TableHead>
+                <TableHead>Boxes/Carton</TableHead>
                 <TableHead className="text-right">Trade Price/Carton</TableHead>
                 <TableHead className="text-right">Retail Price/Carton</TableHead>
                 <TableHead className="text-right">Stock (Cartons)</TableHead>
@@ -360,14 +360,14 @@ export default function ProductListTab() {
             </TableHeader>
             <TableBody>
               {filteredProducts.map((product) => {
-                const stockInCartons = product.piecesPerCarton > 0 ? Math.floor(product.currentStock / product.piecesPerCarton) : 0;
+                const stockInCartons = product.boxesPerCarton > 0 ? Math.floor(product.currentStock / product.boxesPerCarton) : 0;
                 return (
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.sku || '-'}</TableCell>
                       <TableCell>{product.companyName || '-'}</TableCell>
                       <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
-                      <TableCell>{product.piecesPerCarton || '-'}</TableCell>
+                      <TableCell>{product.boxesPerCarton || '-'}</TableCell>
                       <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.retailPricePerCarton || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">{stockInCartons}</TableCell>

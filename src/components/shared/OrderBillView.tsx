@@ -44,7 +44,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
           <TableHeader>
             <TableRow className="bg-gray-100">
               <TableHead className="text-gray-800">Item</TableHead>
-              <TableHead className="text-center text-gray-800">Qty (Carton/Piece)</TableHead>
+              <TableHead className="text-center text-gray-800">Qty (Carton/Box)</TableHead>
               <TableHead className="text-right text-gray-800">Subtotal</TableHead>
               <TableHead className="text-right text-gray-800">Discount</TableHead>
               <TableHead className="text-right text-gray-800">Tax</TableHead>
@@ -55,7 +55,7 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
             {order.items.map((item, index) => (
               <TableRow key={`${item.productId}-${index}`} className="border-b-gray-200">
                 <TableCell className="font-medium">{item.productName}</TableCell>
-                <TableCell className="text-center">{item.cartonQuantity || 0} / {item.pieceQuantity || 0}</TableCell>
+                <TableCell className="text-center">{item.cartonQuantity || 0} / {item.boxQuantity || 0}</TableCell>
                 <TableCell className="text-right">Rs. {item.itemSubtotal.toFixed(2)}</TableCell>
                 <TableCell className="text-right text-red-500">- Rs. {item.itemDiscount.toFixed(2)}</TableCell>
                 <TableCell className="text-right text-blue-500">+ Rs. {(item.taxAmount || 0).toFixed(2)}</TableCell>

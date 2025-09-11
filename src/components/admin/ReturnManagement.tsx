@@ -129,7 +129,7 @@ export default function ReturnManagement() {
     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === orderItem.productId)?.returnedQuantity || 0;
     const productInfo = products.find(p => p.id === orderItem.productId);
     if (!productInfo) return 0;
-    const totalOrdered = (orderItem.boxQuantity || 0) * (productInfo.piecesPerBox || 1) + (orderItem.pieceQuantity || 0)
+    const totalOrdered = (orderItem.cartonQuantity || 0) * (productInfo.boxesPerCarton || 1) + (orderItem.boxQuantity || 0)
     return totalOrdered - previouslyReturned;
   };
   
@@ -209,7 +209,7 @@ export default function ReturnManagement() {
             const newStock = (productData.currentStock || 0) + returnedQuantity;
             transaction.update(docsToRead.products.get(productId), { currentStock: newStock });
 
-            const unitPrice = originalOrderItem.pricePerPiece || productData.pricePerPiece;
+            const unitPrice = originalOrderItem.pricePerBox || productData.pricePerBox;
             if (typeof unitPrice === 'undefined') {
                 throw new Error(`Price for product ${productData.name} is not available.`);
             }
@@ -249,7 +249,7 @@ export default function ReturnManagement() {
         return total + Object.entries(orderReturns).reduce((orderTotal, [productId, quantity]) => {
             const productInfo = products.find(p => p.id === productId);
             if (!productInfo) return orderTotal;
-            const unitPrice = productInfo.pricePerPiece || 0;
+            const unitPrice = productInfo.pricePerBox || 0;
             return orderTotal + (unitPrice * quantity);
         }, 0);
     }, 0);
@@ -338,9 +338,9 @@ export default function ReturnManagement() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Product</TableHead>
-                                    <TableHead className='text-center'>Ordered (Pieces)</TableHead>
+                                    <TableHead className='text-center'>Ordered (Boxes)</TableHead>
                                     <TableHead className='text-center'>Returned Previously</TableHead>
-                                    <TableHead className="w-40 text-center">Return Quantity (Pieces)</TableHead>
+                                    <TableHead className="w-40 text-center">Return Quantity (Boxes)</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -349,7 +349,7 @@ export default function ReturnManagement() {
                                     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === item.productId)?.returnedQuantity || 0;
                                     const productInfo = products.find(p=>p.id === item.productId);
                                     if (!productInfo) return null;
-                                    const totalOrdered = (item.boxQuantity || 0) * (productInfo.piecesPerBox || 1) + (item.pieceQuantity || 0);
+                                    const totalOrdered = (item.cartonQuantity || 0) * (productInfo.boxesPerCarton || 1) + (item.boxQuantity || 0);
 
                                     return(
                                         <TableRow key={item.productId}>

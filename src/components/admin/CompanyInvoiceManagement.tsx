@@ -289,8 +289,8 @@ export default function CompanyInvoiceManagement() {
             throw new Error(`Product "${item.productName}" not found.`);
           }
           const productData = productDoc.data() as Product;
-          const piecesPerCarton = productData.piecesPerCarton || 1;
-          const stockToAdd = item.cartonQuantity * piecesPerCarton;
+          const boxesPerCarton = productData.boxesPerCarton || 1;
+          const stockToAdd = item.cartonQuantity * boxesPerCarton;
           const newStock = productData.currentStock + stockToAdd;
           transaction.update(productRef, {
             currentStock: newStock

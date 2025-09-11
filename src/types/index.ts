@@ -28,7 +28,7 @@ export interface UserProfile {
 export interface Product {
   id: string;
   name: string;
-  pricePerPiece: number;
+  pricePerBox: number;
   pricePerCarton: number; // This will be treated as the Trade Price
   retailPricePerCarton: number; // This is the new Retail Price
   description?: string;
@@ -37,7 +37,7 @@ export interface Product {
   category?: string;
   sku?: string;
   unitOfMeasure?: string;
-  piecesPerCarton: number;
+  boxesPerCarton: number;
   assignedStoreId: string; 
   assignedStoreName?: string;
   companyId: string;
@@ -85,9 +85,9 @@ export interface OrderItem {
   productId: string;
   productName: string;
   cartonQuantity: number;
-  pieceQuantity: number;
+  boxQuantity: number;
   pricePerCarton: number;
-  pricePerPiece: number;
+  pricePerBox: number;
   totalPrice: number; // This is the final price for the item after discount and including tax
   taxAmount: number; // Tax for this item
   
@@ -98,7 +98,7 @@ export interface OrderItem {
   discountValue: number;
 
   // Legacy fields
-  pricingUnit?: 'carton' | 'piece';
+  pricingUnit?: 'carton' | 'box';
   quantity: number;
 }
 
