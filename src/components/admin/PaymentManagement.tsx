@@ -6,19 +6,20 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards } from 'lucide-react';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2 } from 'lucide-react';
 import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc, where } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc, where, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, isWithinInterval, format } from 'date-fns';
 import jsPDF from 'jspdf';
@@ -87,6 +88,14 @@ export default function PaymentManagement() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
 
+  const [editingVoucher, setEditingVoucher] = useState<Voucher | null>(null);
+  const [viewingVoucher, setViewingVoucher] = useState<Voucher | null>(null);
+  const [voucherToDelete, setVoucherToDelete] = useState<Voucher | null>(null);
+  const [isVoucherFormOpen, setIsVoucherFormOpen] = useState(false);
+  const [isVoucherViewOpen, setIsVoucherViewOpen] = useState(false);
+  const [isVoucherDeleteOpen, setIsVoucherDeleteOpen] = useState(false);
+
+
   const paymentForm = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema),
     defaultValues: { amount: 0, paymentMethod: 'Cash', notes: '' },
@@ -96,7 +105,7 @@ export default function PaymentManagement() {
     resolver: zodResolver(voucherSchema),
     defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, deductionDetails: '', salaryPaymentMethod: 'Bank Transfer' },
   });
-  const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, formState: { errors: voucherErrors } } = voucherForm;
+  const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, reset: resetVoucherForm, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
   const selectedEmployeeId = watchVoucherType('employeeId');
   const watchedBasicSalary = watchVoucherType('basicSalary');
@@ -211,17 +220,14 @@ export default function PaymentManagement() {
     try {
       const selectedCompany = companies.find(c => c.id === data.companyId);
       const selectedEmployee = employees.find(dm => dm.id === data.employeeId);
-      const voucherDocRef = doc(collection(db, "vouchers"));
       
-      const voucherData: Omit<Voucher, 'id'> = {
-        voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
+      const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
         amount: data.amount,
         type: data.type,
         date: new Date().toISOString(),
         recordedById: currentUser.uid,
         recordedByName: currentUser.displayName || 'Admin',
         
-        // Company Payment Fields
         companyId: data.companyId || '',
         companyName: selectedCompany?.name || '',
         slipNo: data.slipNo,
@@ -229,7 +235,6 @@ export default function PaymentManagement() {
         chequeNo: data.chequeNo,
         bankName: data.bankName,
 
-        // Fuel Payment Fields
         valueUnit: data.valueUnit,
         fuelType: data.fuelType,
         employeeId: data.employeeId,
@@ -238,7 +243,6 @@ export default function PaymentManagement() {
         redemptionDate: data.redemptionDate?.toISOString(),
         fuelStationName: data.fuelStationName,
         
-        // Salary Fields
         payPeriodStartDate: data.payPeriodStartDate?.toISOString(),
         payPeriodEndDate: data.payPeriodEndDate?.toISOString(),
         basicSalary: data.basicSalary,
@@ -248,18 +252,68 @@ export default function PaymentManagement() {
         netSalary: netSalary,
         salaryPaymentMethod: data.salaryPaymentMethod,
 
-        // Other Expense Fields
         details: data.details || '',
       };
-      await addDoc(collection(db, "vouchers"), voucherData);
-      toast({ title: 'Success', description: 'Expense voucher recorded.' });
+
+      if (editingVoucher) {
+        await updateDoc(doc(db, "vouchers", editingVoucher.id), { ...voucherData });
+        toast({ title: 'Success', description: 'Voucher updated successfully.' });
+      } else {
+        const voucherDocRef = doc(collection(db, "vouchers"));
+        const finalVoucherData = {
+            ...voucherData,
+            voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
+        };
+        await addDoc(collection(db, "vouchers"), finalVoucherData);
+        toast({ title: 'Success', description: 'Expense voucher recorded.' });
+      }
+
       fetchData();
-      voucherForm.reset();
+      resetVoucherForm();
+      setIsVoucherFormOpen(false);
+      setEditingVoucher(null);
+
     } catch (error: any) {
-      toast({ title: 'Error', description: `Failed to record voucher: ${error.message}`, variant: 'destructive' });
+      toast({ title: 'Error', description: `Failed to save voucher: ${error.message}`, variant: 'destructive' });
     }
     setIsSubmitting(false);
   }
+
+  const handleOpenVoucherForm = (voucher?: Voucher) => {
+    if (voucher) {
+        setEditingVoucher(voucher);
+        resetVoucherForm({
+            ...voucher,
+            redemptionDate: voucher.redemptionDate ? new Date(voucher.redemptionDate) : undefined,
+            payPeriodStartDate: voucher.payPeriodStartDate ? new Date(voucher.payPeriodStartDate) : undefined,
+            payPeriodEndDate: voucher.payPeriodEndDate ? new Date(voucher.payPeriodEndDate) : undefined,
+        });
+    } else {
+        setEditingVoucher(null);
+        resetVoucherForm();
+    }
+    setIsVoucherFormOpen(true);
+  };
+  
+  const handleViewVoucher = (voucher: Voucher) => {
+    setViewingVoucher(voucher);
+    setIsVoucherViewOpen(true);
+  };
+  
+  const handleDeleteVoucher = async () => {
+    if (!voucherToDelete) return;
+    setIsSubmitting(true);
+    try {
+        await deleteDoc(doc(db, "vouchers", voucherToDelete.id));
+        toast({ title: "Success", description: "Voucher deleted." });
+        fetchData();
+        setIsVoucherDeleteOpen(false);
+    } catch(error: any) {
+        toast({ title: "Error", description: `Could not delete voucher: ${error.message}`, variant: "destructive" });
+    }
+    setIsSubmitting(false);
+  };
+
 
   const summary = useMemo(() => {
     const todayStart = startOfDay(new Date());
@@ -350,6 +404,16 @@ export default function PaymentManagement() {
     addReportFooter(doc);
     doc.save(`manual_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };
+  
+  const VoucherDetailRow = ({ label, value }: { label: string, value?: string | number | null }) => {
+    if (!value && value !== 0) return null;
+    return (
+        <div className="grid grid-cols-2 text-sm py-1 border-b">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-medium text-right">{value}</dd>
+        </div>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -370,69 +434,15 @@ export default function PaymentManagement() {
         </Card>
          <Card>
             <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
-            <CardContent>
-              <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4">
-                <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem></SelectContent></Select>)} />
-                
-                {voucherType !== 'Employee Salary' && <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>}
-                
-                {voucherType === 'Company Payment' && (
-                  <>
-                    <div className="space-y-1"><Label htmlFor="companyId">Company</Label><Controller name="companyId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}</div>
-                    <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div><div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div></div>
-                    <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="chequeNo">Cheque No.</Label><Input id="chequeNo" {...registerVoucher("chequeNo")} /></div><div><Label htmlFor="bankName">Bank Name</Label><Input id="bankName" {...registerVoucher("bankName")} /></div></div>
-                  </>
-                )}
-                
-                {voucherType === 'Fuel Payment' && (
-                  <>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div><Label>Value Unit</Label><Input {...registerVoucher('valueUnit')} placeholder="e.g., Liters, PKR" /></div>
-                      <div><Label>Fuel Type</Label><Input {...registerVoucher('fuelType')} placeholder="e.g., Petrol, Diesel" /></div>
-                    </div>
-                    <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{employees.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name} ({dm.type})</SelectItem>)}</SelectContent></Select>)} /></div>
-                    <div><Label>Vehicle Number</Label><Input value={selectedVehicleNumber} disabled /></div>
-                    <div><Label>Redemption Date</Label><Controller name="redemptionDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
-                    <div><Label>Fuel Station Name</Label><Input {...registerVoucher('fuelStationName')} /></div>
-                  </>
-                )}
-                
-                {voucherType === 'Employee Salary' && (
-                    <>
-                        <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{employees.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name} ({dm.type})</SelectItem>)}</SelectContent></Select>)} /></div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div><Label>Pay Period Start</Label><Controller name="payPeriodStartDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
-                            <div><Label>Pay Period End</Label><Controller name="payPeriodEndDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                            <div><Label>Basic Salary + Allowances</Label><Input type="number" {...registerVoucher("allowances")} placeholder="e.g., 50000"/></div>
-                            <div><Label>Deductions</Label><Input type="number" {...registerVoucher("deductions")} placeholder="e.g., 5000" /></div>
-                        </div>
-                        <div>
-                            <Label>Reasons for Deductions</Label>
-                            <Textarea {...registerVoucher("deductionDetails")} placeholder="e.g., Advance Loan, Leaves, Damage"/>
-                        </div>
-                        <div className="p-2 border rounded-md text-center">
-                            <Label className="text-muted-foreground">Net Salary (Calculated)</Label>
-                            <p className="font-bold text-lg">Rs. {netSalary.toFixed(2)}</p>
-                            <Input type="hidden" {...registerVoucher("amount")} value={netSalary} />
-                        </div>
-                        <div><Label>Payment Method</Label><Input {...registerVoucher("salaryPaymentMethod")} placeholder="e.g., Bank Transfer, Cheque"/></div>
-                    </>
-                )}
-
-                {voucherType === 'Other Expense' && (
-                    <div className="space-y-1"><Label htmlFor="details">Details / Notes</Label><Textarea id="details" {...registerVoucher("details")} placeholder="e.g., Paid monthly utility bill" />{voucherErrors.details && <p className="text-sm text-destructive">{voucherErrors.details.message}</p>}</div>
-                )}
-                <div className="flex justify-end"><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <FilePenLine className="mr-2 h-4 w-4"/>}Record Voucher</Button></div>
-              </form>
+            <CardContent className="flex justify-center items-center h-full">
+              <Button onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create New Voucher</Button>
             </CardContent>
         </Card>
       </div>
 
       <Card>
         <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle><CardDescription>A log of the most recent company payments and other expenses.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
-        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : v.details))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
+        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader><TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : v.details))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
       </Card>
 
       <Card>
@@ -448,6 +458,135 @@ export default function PaymentManagement() {
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent><DialogHeader><DialogTitle>Record Payment for {selectedSd?.name}</DialogTitle></DialogHeader><form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4 py-2"><div><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...paymentForm.register("amount")} placeholder="0.00" />{paymentForm.formState.errors.amount && <p className="text-sm text-destructive">{paymentForm.formState.errors.amount.message}</p>}</div><div><Label htmlFor="paymentMethod">Payment Method</Label><Controller name="paymentMethod" control={paymentForm.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="paymentMethod"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Online">Online</SelectItem><SelectItem value="Cheque">Cheque</SelectItem></SelectContent></Select>)} /></div><div><Label htmlFor="notes">Notes (Optional)</Label><Textarea id="notes" {...paymentForm.register("notes")} placeholder="e.g., Cheque #12345" /></div><DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <DollarSign className="mr-2 h-4 w-4" />}Confirm Payment</Button></DialogFooter></form></DialogContent>
       </Dialog>
+      
+      <Dialog open={isVoucherFormOpen} onOpenChange={setIsVoucherFormOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader><DialogTitle>{editingVoucher ? 'Edit' : 'Create'} Expense Voucher</DialogTitle></DialogHeader>
+          <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
+            <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem></SelectContent></Select>)} />
+            
+            {voucherType !== 'Employee Salary' && <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>}
+            
+            {voucherType === 'Company Payment' && (
+              <>
+                <div className="space-y-1"><Label htmlFor="companyId">Company</Label><Controller name="companyId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}</div>
+                <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div><div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div></div>
+                <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="chequeNo">Cheque No.</Label><Input id="chequeNo" {...registerVoucher("chequeNo")} /></div><div><Label htmlFor="bankName">Bank Name</Label><Input id="bankName" {...registerVoucher("bankName")} /></div></div>
+              </>
+            )}
+            
+            {voucherType === 'Fuel Payment' && (
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <div><Label>Value Unit</Label><Input {...registerVoucher('valueUnit')} placeholder="e.g., Liters, PKR" /></div>
+                  <div><Label>Fuel Type</Label><Input {...registerVoucher('fuelType')} placeholder="e.g., Petrol, Diesel" /></div>
+                </div>
+                <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{employees.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name} ({dm.type})</SelectItem>)}</SelectContent></Select>)} /></div>
+                <div><Label>Vehicle Number</Label><Input value={selectedVehicleNumber} disabled /></div>
+                <div><Label>Redemption Date</Label><Controller name="redemptionDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                <div><Label>Fuel Station Name</Label><Input {...registerVoucher('fuelStationName')} /></div>
+              </>
+            )}
+            
+            {voucherType === 'Employee Salary' && (
+                <>
+                    <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{employees.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name} ({dm.type})</SelectItem>)}</SelectContent></Select>)} /></div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div><Label>Pay Period Start</Label><Controller name="payPeriodStartDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                        <div><Label>Pay Period End</Label><Controller name="payPeriodEndDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                        <div><Label>Basic Salary + Allowances</Label><Input type="number" {...registerVoucher("allowances")} placeholder="e.g., 50000"/></div>
+                        <div><Label>Deductions</Label><Input type="number" {...registerVoucher("deductions")} placeholder="e.g., 5000" /></div>
+                    </div>
+                    <div>
+                        <Label>Reasons for Deductions</Label>
+                        <Textarea {...registerVoucher("deductionDetails")} placeholder="e.g., Advance Loan, Leaves, Damage"/>
+                    </div>
+                    <div className="p-2 border rounded-md text-center">
+                        <Label className="text-muted-foreground">Net Salary (Calculated)</Label>
+                        <p className="font-bold text-lg">Rs. {netSalary.toFixed(2)}</p>
+                        <Input type="hidden" {...registerVoucher("amount")} value={netSalary} />
+                    </div>
+                    <div><Label>Payment Method</Label><Input {...registerVoucher("salaryPaymentMethod")} placeholder="e.g., Bank Transfer, Cheque"/></div>
+                </>
+            )}
+
+            {voucherType === 'Other Expense' && (
+                <div className="space-y-1"><Label htmlFor="details">Details / Notes</Label><Textarea id="details" {...registerVoucher("details")} placeholder="e.g., Paid monthly utility bill" />{voucherErrors.details && <p className="text-sm text-destructive">{voucherErrors.details.message}</p>}</div>
+            )}
+             <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <FilePenLine className="mr-2 h-4 w-4"/>}{editingVoucher ? 'Update Voucher' : 'Record Voucher'}</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isVoucherViewOpen} onOpenChange={setIsVoucherViewOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Voucher Details</DialogTitle>
+                <DialogDescription>Voucher ID: {viewingVoucher?.voucherId}</DialogDescription>
+            </DialogHeader>
+            {viewingVoucher && (
+                <div className="space-y-3">
+                    <VoucherDetailRow label="Date" value={new Date(viewingVoucher.date).toLocaleString()} />
+                    <VoucherDetailRow label="Type" value={viewingVoucher.type} />
+                    <VoucherDetailRow label="Amount" value={`Rs. ${viewingVoucher.amount.toFixed(2)}`} />
+                    <VoucherDetailRow label="Recorded By" value={viewingVoucher.recordedByName} />
+                    {viewingVoucher.type === 'Company Payment' && (
+                        <>
+                            <VoucherDetailRow label="Company" value={viewingVoucher.companyName} />
+                            <VoucherDetailRow label="Slip No." value={viewingVoucher.slipNo} />
+                            <VoucherDetailRow label="Pay Order No." value={viewingVoucher.payOrderNo} />
+                            <VoucherDetailRow label="Cheque No." value={viewingVoucher.chequeNo} />
+                            <VoucherDetailRow label="Bank" value={viewingVoucher.bankName} />
+                        </>
+                    )}
+                    {viewingVoucher.type === 'Fuel Payment' && (
+                         <>
+                            <VoucherDetailRow label="Employee" value={viewingVoucher.employeeName} />
+                            <VoucherDetailRow label="Vehicle" value={viewingVoucher.vehicleNumber} />
+                            <VoucherDetailRow label="Fuel Type" value={viewingVoucher.fuelType} />
+                            <VoucherDetailRow label="Value/Unit" value={viewingVoucher.valueUnit} />
+                            <VoucherDetailRow label="Redemption Date" value={viewingVoucher.redemptionDate ? new Date(viewingVoucher.redemptionDate).toLocaleDateString() : 'N/A'} />
+                            <VoucherDetailRow label="Fuel Station" value={viewingVoucher.fuelStationName} />
+                        </>
+                    )}
+                     {viewingVoucher.type === 'Employee Salary' && (
+                         <>
+                            <VoucherDetailRow label="Employee" value={viewingVoucher.employeeName} />
+                            <VoucherDetailRow label="Pay Period" value={`${viewingVoucher.payPeriodStartDate ? new Date(viewingVoucher.payPeriodStartDate).toLocaleDateString() : 'N/A'} - ${viewingVoucher.payPeriodEndDate ? new Date(viewingVoucher.payPeriodEndDate).toLocaleDateString() : 'N/A'}`} />
+                            <VoucherDetailRow label="Gross Salary" value={`Rs. ${((viewingVoucher.basicSalary || 0) + (viewingVoucher.allowances || 0)).toFixed(2)}`} />
+                            <VoucherDetailRow label="Deductions" value={`- Rs. ${(viewingVoucher.deductions || 0).toFixed(2)}`} />
+                            {viewingVoucher.deductionDetails && <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Deduction Reasons:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.deductionDetails}</dd></div>}
+                            <VoucherDetailRow label="Net Salary Paid" value={`Rs. ${(viewingVoucher.netSalary || 0).toFixed(2)}`} />
+                            <VoucherDetailRow label="Payment Method" value={viewingVoucher.salaryPaymentMethod} />
+                        </>
+                    )}
+                    {viewingVoucher.type === 'Other Expense' && (
+                        <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Details:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.details}</dd></div>
+                    )}
+                </div>
+            )}
+            <DialogFooter><DialogClose asChild><Button variant="outline">Close</Button></DialogClose></DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+       <AlertDialog open={isVoucherDeleteOpen} onOpenChange={setIsVoucherDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action will permanently delete voucher {voucherToDelete?.voucherId}. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteVoucher} className={cn(buttonVariants({ variant: "destructive" }))} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin" /> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
