@@ -14,8 +14,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User } from 'lucide-react';
-import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan } from '@/types';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards } from 'lucide-react';
+import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc } from 'firebase/firestore';
@@ -35,7 +35,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Other Expense', 'Fuel Payment']),
+  type: z.enum(['Company Payment', 'Other Expense', 'Fuel Payment', 'Employee Salary']),
   companyId: z.string().optional(),
   details: z.string().optional(),
   slipNo: z.string().optional(),
@@ -49,10 +49,20 @@ const voucherSchema = z.object({
   employeeId: z.string().optional(),
   redemptionDate: z.date().optional(),
   fuelStationName: z.string().optional(),
+  
+  // Salary Fields
+  payPeriodStartDate: z.date().optional(),
+  payPeriodEndDate: z.date().optional(),
+  basicSalary: z.coerce.number().optional(),
+  allowances: z.coerce.number().optional(),
+  deductions: z.coerce.number().optional(),
+  salaryPaymentMethod: z.string().optional(),
+
 }).refine(data => {
     if (data.type === 'Other Expense') return !!data.details && data.details.length > 0;
     if (data.type === 'Company Payment') return !!data.companyId && data.companyId.length > 0;
     if (data.type === 'Fuel Payment') return !!data.employeeId && data.employeeId.length > 0 && !!data.fuelType;
+    if (data.type === 'Employee Salary') return !!data.employeeId && !!data.payPeriodStartDate && !!data.payPeriodEndDate;
     return true;
 }, {
     message: "Required fields are missing for the selected voucher type.",
@@ -67,7 +77,7 @@ export default function PaymentManagement() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
+  const [employees, setEmployees] = useState<{id: string, name: string, type: 'TSO' | 'Delivery Man', vehicleNumber?: string}[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -83,30 +93,45 @@ export default function PaymentManagement() {
   
   const voucherForm = useForm<VoucherFormValues>({
     resolver: zodResolver(voucherSchema),
-    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '' },
+    defaultValues: { amount: 0, type: 'Other Expense', details: '', slipNo: '', payOrderNo: '', chequeNo: '', bankName: '', companyId: '', valueUnit: '', fuelType: '', employeeId: '', redemptionDate: new Date(), fuelStationName: '', payPeriodStartDate: new Date(), payPeriodEndDate: new Date(), basicSalary: 0, allowances: 0, deductions: 0, salaryPaymentMethod: 'Bank Transfer' },
   });
   const { watch: watchVoucherType, control: voucherControl, register: registerVoucher, handleSubmit: handleVoucherSubmit, setValue, formState: { errors: voucherErrors } } = voucherForm;
   const voucherType = watchVoucherType('type');
   const selectedEmployeeId = watchVoucherType('employeeId');
+  const basicSalary = watchVoucherType('basicSalary') || 0;
+  const allowances = watchVoucherType('allowances') || 0;
+  const deductions = watchVoucherType('deductions') || 0;
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap, deliveryMenSnap] = await Promise.all([
+      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap, deliveryMenSnap, tsoSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'orders'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'vouchers'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'companies'), orderBy('name'))),
         getDocs(collection(db, 'deliveryMen')),
+        getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
       setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
       setVouchers(vouchersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Voucher)));
       setCompanies(companiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
-      setDeliveryMen(deliveryMenSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryMan)));
+      
+      const deliveryMenList = deliveryMenSnap.docs.map(doc => {
+        const data = doc.data() as DeliveryMan;
+        return { id: doc.id, name: data.name, type: 'Delivery Man' as const, vehicleNumber: data.vehicleNumber };
+      });
+      const tsoList = tsoSnap.docs.map(doc => {
+        const data = doc.data() as UserProfile;
+        return { id: doc.id, name: data.displayName || 'Unnamed TSO', type: 'TSO' as const, vehicleNumber: '' };
+      });
+
+      setEmployees([...deliveryMenList, ...tsoList].sort((a,b) => a.name.localeCompare(b.name)));
+
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: 'Error', description: 'Failed to fetch financial data.', variant: 'destructive' });
@@ -120,8 +145,16 @@ export default function PaymentManagement() {
 
   const selectedVehicleNumber = useMemo(() => {
       if (!selectedEmployeeId) return '';
-      return deliveryMen.find(dm => dm.id === selectedEmployeeId)?.vehicleNumber || 'N/A';
-  }, [selectedEmployeeId, deliveryMen]);
+      return employees.find(dm => dm.id === selectedEmployeeId)?.vehicleNumber || 'N/A';
+  }, [selectedEmployeeId, employees]);
+  
+  const netSalary = useMemo(() => {
+    const calculatedNet = basicSalary + allowances - deductions;
+    if (voucherType === 'Employee Salary') {
+        setValue('amount', calculatedNet, { shouldValidate: true });
+    }
+    return calculatedNet;
+  }, [basicSalary, allowances, deductions, voucherType, setValue]);
 
 
   const handleOpenPaymentDialog = (sd: SubDistributor) => {
@@ -170,7 +203,7 @@ export default function PaymentManagement() {
     setIsSubmitting(true);
     try {
       const selectedCompany = companies.find(c => c.id === data.companyId);
-      const selectedEmployee = deliveryMen.find(dm => dm.id === data.employeeId);
+      const selectedEmployee = employees.find(dm => dm.id === data.employeeId);
       const voucherDocRef = doc(collection(db, "vouchers"));
       
       const voucherData: Omit<Voucher, 'id'> = {
@@ -198,6 +231,15 @@ export default function PaymentManagement() {
         redemptionDate: data.redemptionDate?.toISOString(),
         fuelStationName: data.fuelStationName,
         
+        // Salary Fields
+        payPeriodStartDate: data.payPeriodStartDate?.toISOString(),
+        payPeriodEndDate: data.payPeriodEndDate?.toISOString(),
+        basicSalary: data.basicSalary,
+        allowances: data.allowances,
+        deductions: data.deductions,
+        netSalary: netSalary,
+        salaryPaymentMethod: data.salaryPaymentMethod,
+
         // Other Expense Fields
         details: data.details || '',
       };
@@ -220,9 +262,7 @@ export default function PaymentManagement() {
     const totalCashIn = manualPaymentsToday.reduce((acc, p) => acc + (p.amount || 0), 0) + ordersToday.reduce((acc, o) => acc + (o.amountPaid || 0), 0);
 
     const vouchersToday = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }));
-    const companyPaymentsToday = vouchersToday.filter(v => v.type === 'Company Payment').reduce((acc, v) => acc + (v.amount || 0), 0);
-    const otherExpensesToday = vouchersToday.filter(v => v.type === 'Other Expense').reduce((acc, v) => acc + (v.amount || 0), 0);
-    const totalCashOut = companyPaymentsToday + otherExpensesToday;
+    const totalCashOut = vouchersToday.reduce((acc, v) => acc + (v.amount || 0), 0);
     
     return {
       totalOutstanding: sds.reduce((acc, sd) => acc + (sd.outstandingAmount || 0), 0),
@@ -324,8 +364,9 @@ export default function PaymentManagement() {
             <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
             <CardContent>
               <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4">
-                <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem></SelectContent></Select>)} />
-                <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
+                <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Other Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Other Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem></SelectContent></Select>)} />
+                
+                {voucherType !== 'Employee Salary' && <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>}
                 
                 {voucherType === 'Company Payment' && (
                   <>
@@ -341,11 +382,32 @@ export default function PaymentManagement() {
                       <div><Label>Value Unit</Label><Input {...registerVoucher('valueUnit')} placeholder="e.g., Liters, PKR" /></div>
                       <div><Label>Fuel Type</Label><Input {...registerVoucher('fuelType')} placeholder="e.g., Petrol, Diesel" /></div>
                     </div>
-                    <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{deliveryMen.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name}</SelectItem>)}</SelectContent></Select>)} /></div>
+                    <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{employees.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name} ({dm.type})</SelectItem>)}</SelectContent></Select>)} /></div>
                     <div><Label>Vehicle Number</Label><Input value={selectedVehicleNumber} disabled /></div>
                     <div><Label>Redemption Date</Label><Controller name="redemptionDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                     <div><Label>Fuel Station Name</Label><Input {...registerVoucher('fuelStationName')} /></div>
                   </>
+                )}
+                
+                {voucherType === 'Employee Salary' && (
+                    <>
+                        <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{employees.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name} ({dm.type})</SelectItem>)}</SelectContent></Select>)} /></div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div><Label>Pay Period Start</Label><Controller name="payPeriodStartDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                            <div><Label>Pay Period End</Label><Controller name="payPeriodEndDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                            <div><Label>Basic Salary</Label><Input type="number" {...registerVoucher("basicSalary")} /></div>
+                            <div><Label>Allowances</Label><Input type="number" {...registerVoucher("allowances")} /></div>
+                            <div><Label>Deductions</Label><Input type="number" {...registerVoucher("deductions")} /></div>
+                        </div>
+                        <div className="p-2 border rounded-md text-center">
+                            <Label className="text-muted-foreground">Net Salary (Calculated)</Label>
+                            <p className="font-bold text-lg">Rs. {netSalary.toFixed(2)}</p>
+                            <Input type="hidden" {...registerVoucher("amount")} value={netSalary} />
+                        </div>
+                        <div><Label>Payment Method</Label><Input {...registerVoucher("salaryPaymentMethod")} placeholder="e.g., Bank Transfer, Cheque"/></div>
+                    </>
                 )}
 
                 {voucherType === 'Other Expense' && (
@@ -359,7 +421,7 @@ export default function PaymentManagement() {
 
       <Card>
         <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle><CardDescription>A log of the most recent company payments and other expenses.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
-        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: v.details)}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
+        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{vouchers.slice(0, 10).map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : v.details))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
       </Card>
 
       <Card>

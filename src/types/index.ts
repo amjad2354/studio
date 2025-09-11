@@ -192,7 +192,7 @@ export interface Voucher {
   voucherId?: string;
   date: string; // ISO String
   amount: number;
-  type: 'Company Payment' | 'Other Expense' | 'Fuel Payment';
+  type: 'Company Payment' | 'Other Expense' | 'Fuel Payment' | 'Employee Salary';
   recordedById: string;
   recordedByName: string;
   
@@ -213,6 +213,15 @@ export interface Voucher {
   redemptionDate?: string;
   fuelStationName?: string;
   odometerReading?: number;
+  
+  // Salary Fields
+  payPeriodStartDate?: string;
+  payPeriodEndDate?: string;
+  basicSalary?: number;
+  allowances?: number;
+  deductions?: number;
+  netSalary?: number;
+  salaryPaymentMethod?: string;
 
   // Other Expense Fields
   details?: string;
