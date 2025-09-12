@@ -131,8 +131,8 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Total GST</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Gross Value</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Advance Tax</TableHead>
-              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Trade Offer/Box</TableHead>
-              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Trader Offer</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Trade Offer</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Trader Offer (Fixed)</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Net Amount</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Retail Price</TableHead>
             </TableRow>
@@ -153,7 +153,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.totalGst || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.grossValue || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.advanceTax || 0).toFixed(2)}</TableCell>
-                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.tradeOfferPerBox || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00'}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.tradeOfferFixed || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle font-bold">{(item.netAmount || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.retailPrice || 0).toFixed(2)}</TableCell>

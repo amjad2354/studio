@@ -90,7 +90,8 @@ export interface OrderItem {
   cartonQuantity: number;
   focQuantity: number;
   applyFurtherTax: boolean;
-  tradeOfferPerBox: number;
+  tradeOfferType: 'none' | 'fixed' | 'percentage';
+  tradeOfferValue: number;
   tradeOfferFixed: number;
 
   // Calculated fields stored with the order

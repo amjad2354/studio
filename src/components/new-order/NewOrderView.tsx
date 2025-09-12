@@ -33,8 +33,9 @@ const orderItemSchema = z.object({
   cartonQuantity: z.coerce.number().int().min(1, "At least one carton is required.").default(1),
   focQuantity: z.coerce.number().int().min(0).default(0),
   applyFurtherTax: z.boolean().default(false),
-  tradeOfferPerBox: z.coerce.number().min(0).default(0),
-  tradeOfferFixed: z.coerce.number().min(0).default(0),
+  tradeOfferType: z.enum(['none', 'fixed', 'percentage']).default('none'),
+  tradeOfferValue: z.coerce.number().min(0).default(0),
+  tradeOfferFixed: z.coerce.number().min(0).default(0), // Kept for compatibility if needed
 });
 
 const newOrderSchema = z.object({
@@ -130,7 +131,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               productId: item.productId, productName: item.productName, cartonQuantity: item.cartonQuantity,
               focQuantity: item.focQuantity || 0,
               applyFurtherTax: item.applyFurtherTax || false,
-              tradeOfferPerBox: item.tradeOfferPerBox || 0,
+              tradeOfferType: item.tradeOfferType || 'none',
+              tradeOfferValue: item.tradeOfferValue || 0,
               tradeOfferFixed: item.tradeOfferFixed || 0,
             }))
           });
@@ -179,7 +181,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                   productId: item.productId, productName: item.productName, cartonQuantity: item.cartonQuantity,
                   focQuantity: item.focQuantity || 0,
                   applyFurtherTax: item.applyFurtherTax || false,
-                  tradeOfferPerBox: item.tradeOfferPerBox || 0,
+                  tradeOfferType: item.tradeOfferType || 'none',
+                  tradeOfferValue: item.tradeOfferValue || 0,
                   tradeOfferFixed: item.tradeOfferFixed || 0,
                 }))
               });
@@ -224,6 +227,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const packSize = product.boxesPerCarton;
         const totalBoxes = item.cartonQuantity * packSize;
         const retailPricePerBox = product.retailPricePerCarton / packSize;
+        const tradePricePerBox = product.pricePerCarton / packSize;
 
         const distPriceExclGst = product.pricePerCarton * item.cartonQuantity;
         
@@ -235,8 +239,14 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
         const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
         const advanceTax = retailPricePerBox * taxRate * totalBoxes;
-
-        const tradeOfferValue = (item.tradeOfferPerBox * totalBoxes) + item.tradeOfferFixed;
+        
+        let tradeOfferValue = 0;
+        if (item.tradeOfferType === 'fixed') {
+            tradeOfferValue = item.tradeOfferValue * totalBoxes;
+        } else if (item.tradeOfferType === 'percentage') {
+            tradeOfferValue = (tradePricePerBox * (item.tradeOfferValue / 100)) * totalBoxes;
+        }
+        tradeOfferValue += item.tradeOfferFixed; // Add fixed amount
 
         const netAmount = grossValue + advanceTax - tradeOfferValue;
 
@@ -295,7 +305,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       cartonQuantity: 1,
       focQuantity: 0,
       applyFurtherTax: false,
-      tradeOfferPerBox: 0,
+      tradeOfferType: 'none',
+      tradeOfferValue: 0,
       tradeOfferFixed: 0,
     });
     setIsProductSelectorOpen(false);
@@ -560,7 +571,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
-                  <Table className="min-w-max">
+                  <Table className="min-w-[1600px]">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-48">SKU Description</TableHead>
@@ -574,8 +585,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <TableHead>Total GST</TableHead>
                         <TableHead>Gross Value</TableHead>
                         <TableHead>Advance Tax</TableHead>
-                        <TableHead>Trade Offer/Box</TableHead>
-                        <TableHead>Trader Offer</TableHead>
+                        <TableHead className="w-64">Trade Offer</TableHead>
+                        <TableHead>Trader Offer (Fixed)</TableHead>
                         <TableHead>Net Amount</TableHead>
                         <TableHead>Retail Price</TableHead>
                         <TableHead>Action</TableHead>
@@ -598,7 +609,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell>Rs. {item.totalGst.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.grossValue.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.advanceTax.toFixed(2)}</TableCell>
-                            <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferPerBox`)} className="w-24 text-center"/></TableCell>
+                            <TableCell>
+                                <div className="flex items-center gap-2">
+                                <Controller name={`items.${index}.tradeOfferType`} control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger className="w-[120px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="fixed">Fixed/Box</SelectItem><SelectItem value="percentage">%/Box</SelectItem></SelectContent></Select>)}/>
+                                <Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferValue`)} className="w-24 text-center" disabled={item.tradeOfferType === 'none'}/>
+                                </div>
+                            </TableCell>
                             <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferFixed`)} className="w-24 text-center"/></TableCell>
                             <TableCell className="font-bold">Rs. {item.netAmount.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.retailPrice.toFixed(2)}</TableCell>
@@ -643,5 +659,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
-    
