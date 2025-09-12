@@ -231,7 +231,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
         const distPriceExclGst = product.pricePerCarton * item.cartonQuantity;
         
-        const gst18 = retailPricePerBox * 0.15255 * totalBoxes;
+        const gst18 = (retailPricePerBox * 0.15255) * totalBoxes;
         const furtherTax4 = item.applyFurtherTax ? retailPricePerBox * 0.04 * totalBoxes : 0;
         const totalGst = gst18 + furtherTax4;
 
@@ -455,7 +455,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
     (doc as any).autoTable({
         startY: startY,
-        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
             index + 1,
             allProducts.find(p=>p.id === item.productId)?.sku || '',
@@ -713,3 +713,4 @@ const numberToWords = (num: number): string => {
 
     return `Rupees ${words} Only`;
 };
+
