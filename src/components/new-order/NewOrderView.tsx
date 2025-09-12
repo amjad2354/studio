@@ -241,12 +241,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const advanceTax = retailPricePerBox * taxRate * totalBoxes;
         
         let tradeOfferValue = 0;
+        const tradeOfferInputValue = Number(item.tradeOfferValue) || 0;
         if (item.tradeOfferType === 'fixed') {
-            tradeOfferValue = item.tradeOfferValue * totalBoxes;
+            tradeOfferValue = tradeOfferInputValue * totalBoxes;
         } else if (item.tradeOfferType === 'percentage') {
-            tradeOfferValue = (tradePricePerBox * (item.tradeOfferValue / 100)) * totalBoxes;
+            tradeOfferValue = (tradePricePerBox * (tradeOfferInputValue / 100)) * totalBoxes;
         }
-        tradeOfferValue += item.tradeOfferFixed; // Add fixed amount
+        tradeOfferValue += Number(item.tradeOfferFixed) || 0; // Add fixed amount
 
         const netAmount = grossValue + advanceTax - tradeOfferValue;
 
@@ -271,7 +272,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         acc.totalGst += item.totalGst;
         acc.grossValue += item.grossValue;
         acc.advanceTax += item.advanceTax;
-        acc.totalDiscount += item.tradeOfferValue;
+        acc.totalDiscount += item.tradeOfferValue || 0;
         acc.netAmount += item.netAmount;
         return acc;
     }, { subtotal: 0, totalGst: 0, grossValue: 0, advanceTax: 0, totalDiscount: 0, netAmount: 0 });
@@ -411,78 +412,98 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const handleDownloadPdf = () => {
      if (!finalizedOrderForBill) return;
     const order = finalizedOrderForBill;
-    const doc = new jsPDF({ compress: true });
+    const doc = new jsPDF({ compress: true, orientation: 'landscape' });
     
     addReportHeader(doc, 'Invoice');
     
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Bill To:', 14, 40);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.sdName || '', 14, 45);
+    doc.setFontSize(8);
+    let startY = 35;
+    const leftColX = 14;
+    const rightColX = doc.internal.pageSize.getWidth() - 14;
     
-    doc.setFont('helvetica', 'bold');
-    doc.text('Invoice #:', 140, 40);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`, 160, 40);
+    const headerData = {
+        left: [
+            `Sole Address: 03479142222`,
+            `Sole Cell #: 03155991902`,
+            `N.T.N No: 8479311`,
+            `Sales Tax #: 22778797201205`,
+            `CNIC: 8210276677709`,
+            `H/S: N000000021229- Al Shamas Trader Bagh`,
+            `SD Address: ${order.sdName}`
+        ],
+        right: [
+            `Town: ${order.sdName}`,
+            `Invoice #: ${order.orderId}`,
+            `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+            `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+            `SD Cell #: `
+        ]
+    };
 
-    doc.setFont('helvetica', 'bold');
-    doc.text('Date:', 140, 45);
-    doc.setFont('helvetica', 'normal');
-    doc.text(new Date(order.date).toLocaleString(), 150, 45);
+    headerData.left.forEach(line => {
+        doc.text(line, leftColX, startY);
+        startY += 4;
+    });
+
+    startY = 35;
+    headerData.right.forEach(line => {
+        doc.text(line, rightColX, startY, { align: 'right' });
+        startY += 4;
+    });
     
-    doc.setFont('helvetica', 'bold');
-    doc.text('TSO:', 140, 50);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.tsoName || '', 148, 50);
-
-    doc.setFont('helvetica', 'bold');
-    doc.text('Tax Status:', 140, 55);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.taxStatus.charAt(0).toUpperCase() + order.taxStatus.slice(1), 160, 55);
+    startY = Math.max(startY, 35 + headerData.left.length * 4) + 2;
 
     (doc as any).autoTable({
-      startY: 65,
-      head: [['Item', 'Qty (Carton)', 'Subtotal', 'Discount', 'Tax', 'Total']],
-      body: order.items.map(item => [
-        item.productName,
-        `${item.cartonQuantity || 0}`,
-        `Rs. ${item.itemSubtotal.toFixed(2)}`,
-        `- Rs. ${item.itemDiscount.toFixed(2)}`,
-        `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
-        `Rs. ${(item.totalPrice || 0).toFixed(2)}`
-      ]),
-      headStyles: getHeadStyles(),
-      theme: 'grid',
-      columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } }
+        startY: startY,
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        body: order.items.map((item, index) => [
+            index + 1,
+            allProducts.find(p=>p.id === item.productId)?.sku || '',
+            item.productName,
+            item.packSize || 0,
+            item.cartonQuantity || 0,
+            item.totalBoxes || 0,
+            item.focQuantity || 0,
+            (item.distPriceExclGst || 0).toFixed(2),
+            (item.gst18 || 0).toFixed(2),
+            (item.furtherTax4 || 0).toFixed(2),
+            (item.totalGst || 0).toFixed(2),
+            (item.grossValue || 0).toFixed(2),
+            (item.advanceTax || 0).toFixed(2),
+            item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            (item.tradeOfferFixed || 0).toFixed(2),
+            (item.netAmount || 0).toFixed(2),
+            (item.retailPrice || 0).toFixed(2),
+        ]),
+        foot: [[
+            { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
+            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
+            order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
+            '',
+            order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
+            '',
+            '',
+            order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
+            '',
+            order.items.reduce((sum, i) => sum + (i.tradeOfferFixed || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
+            ''
+        ]],
+        theme: 'grid',
+        headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
+        bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
+        footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center' },
+        didDrawPage: (data: any) => addReportFooter(doc),
+        columnStyles: { 2: { cellWidth: 30 } }
     });
 
-    let finalY = (doc as any).lastAutoTable.finalY + 10;
-    const rightAlignX = doc.internal.pageSize.getWidth() - 14;
-
-    const totals = [
-      { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
-      { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
-      { label: 'Total Tax', value: `+ Rs. ${(order.totalTaxAmount || 0).toFixed(2)}` },
-      { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
-      { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
-      { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
-    ];
-
-    doc.setFontSize(10);
-    totals.forEach(total => {
-        if (total.isBold) doc.setFont('helvetica', 'bold');
-        if (total.isRed) doc.setTextColor(220, 53, 69);
-        
-        doc.text(total.label, 140, finalY, { align: 'right' });
-        doc.text(total.value, rightAlignX, finalY, { align: 'right' });
-        
-        if (total.isBold) doc.setFont('helvetica', 'normal');
-        if (total.isRed) doc.setTextColor(0, 0, 0);
-        
-        finalY += 7;
-    });
-
+    let finalY = (doc as any).lastAutoTable.finalY + 5;
+    
+    doc.setFontSize(8);
+    doc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
+    
     addReportFooter(doc);
     doc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
