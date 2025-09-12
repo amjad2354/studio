@@ -585,7 +585,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <TableHead>Total GST</TableHead>
                         <TableHead>Gross Value</TableHead>
                         <TableHead>Advance Tax</TableHead>
-                        <TableHead className="w-64">Trade Offer</TableHead>
+                        <TableHead className="w-64">Trade Offer/Box</TableHead>
                         <TableHead>Trader Offer (Fixed)</TableHead>
                         <TableHead>Net Amount</TableHead>
                         <TableHead>Retail Price</TableHead>
