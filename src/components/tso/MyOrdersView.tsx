@@ -108,7 +108,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     doc.setFont('helvetica', 'bold');
     doc.text('Tax Status:', 140, 55);
     doc.setFont('helvetica', 'normal');
-    doc.text(order.taxStatus.charAt(0).toUpperCase() + order.taxStatus.slice(1), 160, 55);
+    doc.text((order.taxStatus || 'exempted').charAt(0).toUpperCase() + (order.taxStatus || 'exempted').slice(1), 160, 55);
 
     (doc as any).autoTable({
       startY: 65,
@@ -116,8 +116,8 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
       body: order.items.map(item => [
         item.productName,
         `${item.cartonQuantity || 0} / ${item.pieceQuantity || 0}`,
-        `Rs. ${item.itemSubtotal.toFixed(2)}`,
-        `- Rs. ${item.itemDiscount.toFixed(2)}`,
+        `Rs. ${(item.itemSubtotal || 0).toFixed(2)}`,
+        `- Rs. ${(item.itemDiscount || 0).toFixed(2)}`,
         `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
         `Rs. ${(item.totalPrice || 0).toFixed(2)}`
       ]),
@@ -134,7 +134,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
       { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
       { label: 'Total Tax', value: `+ Rs. ${(order.totalTaxAmount || 0).toFixed(2)}` },
       { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
-      { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
+      { label: `Amount Paid (${(order.paymentType || 'credit').replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
       { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
     ];
 
