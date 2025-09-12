@@ -18,7 +18,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
+import { isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay, format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
@@ -29,6 +29,39 @@ import { ScrollArea } from '../ui/scroll-area';
 interface AllOrdersViewProps {
   onEditOrder: (orderId: string) => void;
 }
+
+const numberToWords = (num: number): string => {
+    if (num === 0) return "Zero";
+
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const thousands = ['', 'Thousand', 'Million', 'Billion'];
+
+    const numToWords = (n: number): string => {
+        if (n < 10) return ones[n];
+        if (n < 20) return teens[n - 10];
+        if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + ones[n % 10] : '');
+        if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' ' + numToWords(n % 100) : '');
+        return '';
+    };
+
+    const numStr = Math.floor(num).toString();
+    const chunks = [];
+    for (let i = numStr.length; i > 0; i -= 3) {
+        chunks.push(numStr.substring(Math.max(0, i - 3), i));
+    }
+
+    if (chunks.length === 0) return '';
+    if (chunks.length > thousands.length) return 'Number is too large to convert.';
+
+    let words = chunks.map((chunk, i) => {
+        if (chunk === '000') return '';
+        return numToWords(parseInt(chunk)) + (i > 0 ? ' ' + thousands[i] : '');
+    }).filter(Boolean).reverse().join(' ');
+
+    return `Rupees ${words} Only`;
+};
 
 export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -160,26 +193,102 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   };
   
  const handleDownloadPdf = () => {
-    const billElement = document.getElementById(`bill-${selectedOrderBill?.id}`);
-    if (!billElement) return;
+     if (!selectedOrderBill) return;
+    const order = selectedOrderBill;
+    const doc = new jsPDF({ compress: true, orientation: 'landscape' });
+    
+    addReportHeader(doc, 'Invoice');
+    
+    doc.setFontSize(8);
+    let startY = 35;
+    const leftColX = 14;
+    const rightColX = doc.internal.pageSize.getWidth() - 14;
+    
+    const headerData = {
+        left: [
+            `Sole Address: 03479142222`,
+            `Sole Cell #: 03155991902`,
+            `N.T.N No: 8479311`,
+            `Sales Tax #: 22778797201205`,
+            `CNIC: 8210276677709`,
+            `H/S: N000000021229- Al Shamas Trader Bagh`,
+            `SD Address: ${order.sdName}`
+        ],
+        right: [
+            `Town: ${order.sdName}`,
+            `Invoice #: ${order.orderId}`,
+            `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+            `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+            `SD Cell #: `
+        ]
+    };
 
-    const pdf = new jsPDF({
-        orientation: 'p',
-        unit: 'px',
-        format: 'a4',
-        putOnlyUsedFonts: true,
-        floatPrecision: 16
+    headerData.left.forEach(line => {
+        doc.text(line, leftColX, startY);
+        startY += 4;
     });
 
-    pdf.html(billElement, {
-        callback: function (doc) {
-            doc.save(`Bill-${selectedOrderBill?.orderId}.pdf`);
-        },
-        x: 15,
-        y: 15,
-        width: 416, // A4 width in pixels at 72 DPI is approximately 595. We use a smaller width for better scaling.
-        windowWidth: billElement.scrollWidth
+    startY = 35;
+    headerData.right.forEach(line => {
+        doc.text(line, rightColX, startY, { align: 'right' });
+        startY += 4;
     });
+    
+    startY = Math.max(startY, 35 + headerData.left.length * 4) + 2;
+
+    (doc as any).autoTable({
+        startY: startY,
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        body: order.items.map((item, index) => [
+            index + 1,
+            products.find(p=>p.id === item.productId)?.sku || '',
+            item.productName,
+            item.packSize || 0,
+            item.cartonQuantity || 0,
+            item.totalBoxes || 0,
+            item.focQuantity || 0,
+            (item.distPriceExclGst || 0).toFixed(2),
+            (item.gst18 || 0).toFixed(2),
+            (item.furtherTax4 || 0).toFixed(2),
+            (item.totalGst || 0).toFixed(2),
+            (item.grossValue || 0).toFixed(2),
+            (item.advanceTax || 0).toFixed(2),
+            item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            (item.tradeOfferFixed || 0).toFixed(2),
+            (item.netAmount || 0).toFixed(2),
+            (item.retailPrice || 0).toFixed(2),
+        ]),
+        foot: [[
+            { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
+            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
+            order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
+            '',
+            order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
+            '',
+            '',
+            order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
+            '',
+            order.items.reduce((sum, i) => sum + (i.tradeOfferFixed || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
+            ''
+        ]],
+        theme: 'grid',
+        headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
+        bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
+        footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center' },
+        didDrawPage: (data: any) => addReportFooter(doc),
+        columnStyles: { 2: { cellWidth: 30 } }
+    });
+
+    let finalY = (doc as any).lastAutoTable.finalY + 5;
+    
+    doc.setFontSize(8);
+    doc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
+    
+    addReportFooter(doc);
+    doc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
