@@ -56,10 +56,10 @@ export default function OrderBillView({ order }: OrderBillViewProps) {
               <TableRow key={`${item.productId}-${index}`} className="border-b-gray-200">
                 <TableCell className="font-medium">{item.productName}</TableCell>
                 <TableCell className="text-center">{item.cartonQuantity || 0} / {item.boxQuantity || 0}</TableCell>
-                <TableCell className="text-right">Rs. {item.itemSubtotal.toFixed(2)}</TableCell>
-                <TableCell className="text-right text-red-500">- Rs. {item.itemDiscount.toFixed(2)}</TableCell>
+                <TableCell className="text-right">Rs. {(item.itemSubtotal || 0).toFixed(2)}</TableCell>
+                <TableCell className="text-right text-red-500">- Rs. {(item.itemDiscount || 0).toFixed(2)}</TableCell>
                 <TableCell className="text-right text-blue-500">+ Rs. {(item.taxAmount || 0).toFixed(2)}</TableCell>
-                <TableCell className="text-right font-semibold">Rs. {(item.totalPrice).toFixed(2)}</TableCell>
+                <TableCell className="text-right font-semibold">Rs. {(item.totalPrice || 0).toFixed(2)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
