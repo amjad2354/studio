@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { ShoppingBag, FileSearch, Printer, Loader2, Download, CreditCard, BadgeDollarSign, Edit } from 'lucide-react';
-import type { Order } from '@/types';
+import type { Order, Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/shared/OrderBillView';
@@ -28,6 +28,7 @@ interface MyOrdersViewProps {
 
 export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -47,12 +48,18 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         collection(db, "orders"),
         where("tsoId", "==", currentUser.uid)
       );
-      const ordersSnapshot = await getDocs(q);
-      const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+      const [ordersSnapshot, productsSnapshot] = await Promise.all([
+        getDocs(q),
+        getDocs(collection(db, "products"))
+      ]);
       
+      const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
       fetchedOrders.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
       setOrders(fetchedOrders);
+
+      const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+      setProducts(fetchedProducts);
+
     } catch (error) {
       console.error("Error fetching orders:", error);
       toast({ title: "Error", description: "Could not fetch your orders.", variant: "destructive" });
@@ -78,82 +85,26 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   };
   
   const handleDownloadPdf = () => {
-    if (!selectedOrderBill) return;
-    const order = selectedOrderBill;
-    const doc = new jsPDF({ compress: true });
-    
-    addReportHeader(doc, 'Invoice');
-    
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Bill To:', 14, 40);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.sdName || '', 14, 45);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.text('Invoice #:', 140, 40);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`, 160, 40);
+    const billElement = document.getElementById(`bill-${selectedOrderBill?.id}`);
+    if (!billElement) return;
 
-    doc.setFont('helvetica', 'bold');
-    doc.text('Date:', 140, 45);
-    doc.setFont('helvetica', 'normal');
-    doc.text(new Date(order.date).toLocaleString(), 150, 45);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.text('TSO:', 140, 50);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.tsoName || '', 148, 50);
-
-    doc.setFont('helvetica', 'bold');
-    doc.text('Tax Status:', 140, 55);
-    doc.setFont('helvetica', 'normal');
-    doc.text((order.taxStatus || 'exempted').charAt(0).toUpperCase() + (order.taxStatus || 'exempted').slice(1), 160, 55);
-
-    (doc as any).autoTable({
-      startY: 65,
-      head: [['Item', 'Qty (Carton/Pc)', 'Subtotal', 'Discount', 'Tax', 'Total']],
-      body: order.items.map(item => [
-        item.productName,
-        `${item.cartonQuantity || 0} / ${item.pieceQuantity || 0}`,
-        `Rs. ${(item.itemSubtotal || 0).toFixed(2)}`,
-        `- Rs. ${(item.itemDiscount || 0).toFixed(2)}`,
-        `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
-        `Rs. ${(item.totalPrice || 0).toFixed(2)}`
-      ]),
-      headStyles: getHeadStyles(),
-      theme: 'grid',
-      columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } }
+    const pdf = new jsPDF({
+        orientation: 'p',
+        unit: 'px',
+        format: 'a4',
+        putOnlyUsedFonts: true,
+        floatPrecision: 16
     });
 
-    let finalY = (doc as any).lastAutoTable.finalY + 10;
-    const rightAlignX = doc.internal.pageSize.getWidth() - 14;
-
-    const totals = [
-      { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
-      { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
-      { label: 'Total Tax', value: `+ Rs. ${(order.totalTaxAmount || 0).toFixed(2)}` },
-      { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
-      { label: `Amount Paid (${(order.paymentType || 'credit').replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
-      { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
-    ];
-
-    doc.setFontSize(10);
-    totals.forEach(total => {
-        if (total.isBold) doc.setFont('helvetica', 'bold');
-        if (total.isRed) doc.setTextColor(220, 53, 69);
-        
-        doc.text(total.label, 140, finalY, { align: 'right' });
-        doc.text(total.value, rightAlignX, finalY, { align: 'right' });
-        
-        if (total.isBold) doc.setFont('helvetica', 'normal');
-        if (total.isRed) doc.setTextColor(0, 0, 0);
-        
-        finalY += 7;
+    pdf.html(billElement, {
+        callback: function (doc) {
+            doc.save(`Bill-${selectedOrderBill?.orderId}.pdf`);
+        },
+        x: 15,
+        y: 15,
+        width: 416,
+        windowWidth: billElement.scrollWidth
     });
-
-    addReportFooter(doc);
-    doc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
@@ -228,12 +179,12 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
       </Card>
 
       <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
           </DialogHeader>
           <ScrollArea className="max-h-[70vh]">
-            {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+            {selectedOrderBill && <OrderBillView order={selectedOrderBill} products={products} />}
           </ScrollArea>
           <DialogFooter className="gap-2 sm:justify-end no-print">
             <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700">

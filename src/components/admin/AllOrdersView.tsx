@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -31,6 +32,7 @@ interface AllOrdersViewProps {
 
 export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [tso, setTso] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -53,16 +55,17 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     setIsLoading(true);
     try {
       const ordersQuery = query(collection(db, "orders"), orderBy("date", "desc"));
-      const ordersSnapshot = await getDocs(ordersQuery);
-      const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
-      setOrders(fetchedOrders);
-
-      const tsoQuery = query(collection(db, "users"), where("role", "==", "tso"));
-      const tsoSnapshot = await getDocs(tsoQuery);
-      setTso(tsoSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+      const [ordersSnapshot, tsoSnapshot, storesSnapshot, productsSnapshot] = await Promise.all([
+        getDocs(ordersQuery),
+        getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
+        getDocs(collection(db, "stores")),
+        getDocs(collection(db, "products"))
+      ]);
       
-      const storesSnapshot = await getDocs(collection(db, "stores"));
+      setOrders(ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
+      setTso(tsoSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
       setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
+      setProducts(productsSnapshot.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -133,7 +136,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 const productDoc = await transaction.get(productRef);
                 if (productDoc.exists()) {
                     const productData = productDoc.data() as Product;
-                    const quantityToRestore = (item.cartonQuantity * productData.piecesPerCarton) + item.pieceQuantity;
+                    const quantityToRestore = (item.cartonQuantity * productData.boxesPerCarton) + item.pieceQuantity;
                     const newStock = productData.currentStock + quantityToRestore;
                     transaction.update(productRef, { currentStock: newStock });
                 }
@@ -157,82 +160,26 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   };
   
  const handleDownloadPdf = () => {
-    if (!selectedOrderBill) return;
-    const order = selectedOrderBill;
-    const doc = new jsPDF({ compress: true });
-    
-    addReportHeader(doc, 'Invoice');
-    
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Bill To:', 14, 40);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.sdName || '', 14, 45);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.text('Invoice #:', 140, 40);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`, 160, 40);
+    const billElement = document.getElementById(`bill-${selectedOrderBill?.id}`);
+    if (!billElement) return;
 
-    doc.setFont('helvetica', 'bold');
-    doc.text('Date:', 140, 45);
-    doc.setFont('helvetica', 'normal');
-    doc.text(new Date(order.date).toLocaleString(), 150, 45);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.text('TSO:', 140, 50);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.tsoName || '', 148, 50);
-
-    doc.setFont('helvetica', 'bold');
-    doc.text('Tax Status:', 140, 55);
-    doc.setFont('helvetica', 'normal');
-    doc.text(order.taxStatus.charAt(0).toUpperCase() + order.taxStatus.slice(1), 160, 55);
-
-    (doc as any).autoTable({
-      startY: 65,
-      head: [['Item', 'Qty (Carton/Pc)', 'Subtotal', 'Discount', 'Tax', 'Total']],
-      body: order.items.map(item => [
-        item.productName,
-        `${item.cartonQuantity || 0} / ${item.pieceQuantity || 0}`,
-        `Rs. ${item.itemSubtotal.toFixed(2)}`,
-        `- Rs. ${item.itemDiscount.toFixed(2)}`,
-        `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
-        `Rs. ${(item.totalPrice || 0).toFixed(2)}`
-      ]),
-      headStyles: getHeadStyles(),
-      theme: 'grid',
-      columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } }
+    const pdf = new jsPDF({
+        orientation: 'p',
+        unit: 'px',
+        format: 'a4',
+        putOnlyUsedFonts: true,
+        floatPrecision: 16
     });
 
-    let finalY = (doc as any).lastAutoTable.finalY + 10;
-    const rightAlignX = doc.internal.pageSize.getWidth() - 14;
-
-    const totals = [
-      { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
-      { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
-      { label: 'Total Tax', value: `+ Rs. ${(order.totalTaxAmount || 0).toFixed(2)}` },
-      { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
-      { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
-      { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
-    ];
-
-    doc.setFontSize(10);
-    totals.forEach(total => {
-        if (total.isBold) doc.setFont('helvetica', 'bold');
-        if (total.isRed) doc.setTextColor(220, 53, 69);
-        
-        doc.text(total.label, 140, finalY, { align: 'right' });
-        doc.text(total.value, rightAlignX, finalY, { align: 'right' });
-        
-        if (total.isBold) doc.setFont('helvetica', 'normal');
-        if (total.isRed) doc.setTextColor(0, 0, 0);
-        
-        finalY += 7;
+    pdf.html(billElement, {
+        callback: function (doc) {
+            doc.save(`Bill-${selectedOrderBill?.orderId}.pdf`);
+        },
+        x: 15,
+        y: 15,
+        width: 416, // A4 width in pixels at 72 DPI is approximately 595. We use a smaller width for better scaling.
+        windowWidth: billElement.scrollWidth
     });
-
-    addReportFooter(doc);
-    doc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
@@ -357,12 +304,12 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     </Card>
 
     <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
           </DialogHeader>
           <ScrollArea className="max-h-[70vh]">
-            {selectedOrderBill && <OrderBillView order={selectedOrderBill} />}
+            {selectedOrderBill && <OrderBillView order={selectedOrderBill} products={products} />}
           </ScrollArea>
           <DialogFooter className="gap-2 sm:justify-end">
             <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700 no-print">

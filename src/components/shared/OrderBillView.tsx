@@ -1,101 +1,176 @@
-
 'use client';
-import type { Order } from '@/types';
+import type { Order, Product } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
+import { format } from 'date-fns';
 
 interface OrderBillViewProps {
   order: Order;
+  products?: Product[];
 }
 
-export default function OrderBillView({ order }: OrderBillViewProps) {
+// A simple placeholder for number to words conversion
+const numberToWords = (num: number): string => {
+    // This is a very basic implementation. For a full version, a library would be needed.
+    if (num === 0) return "Zero";
+    const roundedNum = Math.round(num);
+    return `Rupees ${roundedNum.toLocaleString('en-IN')} Only`;
+};
+
+
+export default function OrderBillView({ order, products = [] }: OrderBillViewProps) {
   if (!order) return null;
+  
+  const totals = order.items.reduce((acc, item) => {
+    acc.cartons += item.cartonQuantity || 0;
+    acc.totalBoxes += item.totalBoxes || 0;
+    acc.distPrice += item.distPriceExclGst || 0;
+    acc.totalGst += item.totalGst || 0;
+    acc.grossValue += item.grossValue || 0;
+    acc.advanceTax += item.advanceTax || 0;
+    acc.netAmount += item.netAmount || 0;
+    acc.tradeOfferFixed += item.tradeOfferFixed || 0;
+    return acc;
+  }, {
+    cartons: 0,
+    totalBoxes: 0,
+    distPrice: 0,
+    totalGst: 0,
+    grossValue: 0,
+    advanceTax: 0,
+    netAmount: 0,
+    tradeOfferFixed: 0,
+  });
 
   return (
-    <div id={`bill-${order.id}`} className="p-4 sm:p-6 bg-white text-black font-sans text-sm printable-area">
+    <div id={`bill-${order.id}`} className="p-4 bg-white text-black font-sans text-[10px] printable-area">
       <style type="text/css" media="print">
         {`
-          @page { size: auto; margin: 0mm; }
-          body { background-color: #FFFFFF; }
+          @page { size: A4; margin: 0; }
+          body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           .printable-area { margin: 20px; }
           .no-print { display: none; }
+          table { border-collapse: collapse; width: 100%; }
+          th, td { border: 1px solid #000; padding: 4px; }
+          th { background-color: #f2f2f2 !important; }
         `}
       </style>
-      <header className="text-center mb-4">
-        <h1 className="text-2xl font-bold uppercase tracking-wider">KM-Company</h1>
-        <p className="text-gray-600">Contact: 0341-3551934</p>
+      
+      <header className="text-center mb-2">
+         <p className="text-left text-xs">Printed Date & Time : {format(new Date(), 'dd-MM-yyyy HH:mm')}</p>
+        <h1 className="text-lg font-bold">KM Company Pvt Ltd-Rwp/ISB-Sole</h1>
       </header>
-      <Separator className="my-4 bg-gray-300" />
-      <div className="grid grid-cols-2 gap-4 mb-4">
+      
+      <div className="grid grid-cols-2 gap-x-4 text-xs">
         <div>
-          <h3 className="font-semibold text-gray-800">Bill To:</h3>
-          <p className="font-medium">{order.sdName}</p>
+            <p><strong>Sole Address:</strong> 03479142222</p>
+            <p><strong>Sole Cell #:</strong> 03155991902</p>
+            <p><strong>N.T.N No:</strong> 8479311</p>
+            <p><strong>Sales Tax #:</strong> 22778797201205</p>
+            <p><strong>CNIC:</strong> 8210276677709</p>
+            <p><strong>H/S:</strong> N000000021229- Al Shamas Trader Bagh</p>
+            <p><strong>SD Address:</strong> {order.sdName}</p>
         </div>
         <div className="text-right">
-          <p><strong className="text-gray-800">Invoice #:</strong> {order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`}/{new Date(order.date).getFullYear()}</p>
-          <p><strong className="text-gray-800">Date:</strong> {new Date(order.date).toLocaleString()}</p>
-          <p><strong className="text-gray-800">TSO:</strong> {order.tsoName}</p>
-          <p><strong className="text-gray-800">Tax Status:</strong> <span className="capitalize">{order.taxStatus}</span></p>
+            <p><strong>Town:</strong> {order.sdName}</p>
+            <p><strong>Invoice #:</strong> {order.orderId}</p>
+            <p><strong>Order Date/Day:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
+            <p><strong>Delivery Date:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
+            <p><strong>SD Cell #:</strong> {''}</p>
         </div>
       </div>
+
+       <div className="grid grid-cols-4 border-y border-black my-2 py-1 text-xs">
+          <p><strong>H.T.N NO:</strong> Not Available</p>
+          <p><strong>Sales Tax #:</strong> Not Available</p>
+          <p><strong>Customer Status:</strong> UnRegistered</p>
+          <p><strong>CNIC:</strong> 3740456819047</p>
+       </div>
       
-      <div className="mt-4">
-        <Table>
+      <div className="mt-2">
+        <Table className="border border-black">
           <TableHeader>
-            <TableRow className="bg-gray-100">
-              <TableHead className="text-gray-800">Item</TableHead>
-              <TableHead className="text-center text-gray-800">Qty (Carton/Box)</TableHead>
-              <TableHead className="text-right text-gray-800">Subtotal</TableHead>
-              <TableHead className="text-right text-gray-800">Discount</TableHead>
-              <TableHead className="text-right text-gray-800">Tax</TableHead>
-              <TableHead className="text-right text-gray-800">Total</TableHead>
+            <TableRow className="bg-gray-200 text-black">
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">S.No</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">SKU Code</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle w-24">SKU Description</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Pack Size</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Qty Cartons</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Total No Of Boxes</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">F.O.C Qty</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Dist. Price Excl Gst</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">GST 18%</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Further 4%</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Total GST</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Gross Value</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Advance Tax</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Trade Offer/Box</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Trader Offer</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Net Amount</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Retail Price</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {order.items.map((item, index) => (
-              <TableRow key={`${item.productId}-${index}`} className="border-b-gray-200">
-                <TableCell className="font-medium">{item.productName}</TableCell>
-                <TableCell className="text-center">{item.cartonQuantity || 0} / {item.boxQuantity || 0}</TableCell>
-                <TableCell className="text-right">Rs. {(item.itemSubtotal || 0).toFixed(2)}</TableCell>
-                <TableCell className="text-right text-red-500">- Rs. {(item.itemDiscount || 0).toFixed(2)}</TableCell>
-                <TableCell className="text-right text-blue-500">+ Rs. {(item.taxAmount || 0).toFixed(2)}</TableCell>
-                <TableCell className="text-right font-semibold">Rs. {(item.totalPrice || 0).toFixed(2)}</TableCell>
+              <TableRow key={`${item.productId}-${index}`} className="border-b-black">
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{index + 1}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{products.find(p=>p.id === item.productId)?.sku || ''}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.productName}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.packSize || 0}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.cartonQuantity || 0}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.totalBoxes || 0}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.focQuantity || 0}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.distPriceExclGst || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.gst18 || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.furtherTax4 || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.totalGst || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.grossValue || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.advanceTax || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.tradeOfferPerBox || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.tradeOfferFixed || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle font-bold">{(item.netAmount || 0).toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.retailPrice || 0).toFixed(2)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
           <TableFooter>
-            <TableRow>
-              <TableCell colSpan={5} className="text-right font-semibold text-gray-700">Subtotal</TableCell>
-              <TableCell className="text-right">Rs. {(order.subtotal || 0).toFixed(2)}</TableCell>
-            </TableRow>
-            {(order.discountAmount || 0) > 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-right font-semibold text-gray-700">Total Discount</TableCell>
-                <TableCell className="text-right text-red-600">- Rs. {(order.discountAmount || 0).toFixed(2)}</TableCell>
-              </TableRow>
-            )}
-             <TableRow>
-              <TableCell colSpan={5} className="text-right font-semibold text-gray-700">Total Tax</TableCell>
-              <TableCell className="text-right text-blue-600">+ Rs. {(order.totalTaxAmount || 0).toFixed(2)}</TableCell>
-            </TableRow>
-            <TableRow className="font-bold text-base bg-gray-100">
-              <TableCell colSpan={5} className="text-right text-gray-800">Grand Total</TableCell>
-              <TableCell className="text-right">Rs. {(order.totalAmount || 0).toFixed(2)}</TableCell>
-            </TableRow>
-             <TableRow>
-              <TableCell colSpan={5} className="text-right font-semibold text-gray-700">Amount Paid ({order.paymentType.replace('_', ' ')})</TableCell>
-              <TableCell className="text-right">Rs. {(order.amountPaid || 0).toFixed(2)}</TableCell>
-            </TableRow>
-             <TableRow>
-              <TableCell colSpan={5} className="text-right font-bold text-gray-700">Balance Due</TableCell>
-              <TableCell className="text-right text-red-600 font-bold">Rs. {(order.outstandingAmountForThisOrder || 0).toFixed(2)}</TableCell>
+            <TableRow className="font-bold bg-gray-200">
+                <TableCell colSpan={4} className="p-1 border border-black text-center text-[9px]">TOTAL Items</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px]">{totals.cartons}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px]">{totals.totalBoxes}</TableCell>
+                <TableCell className="p-1 border border-black text-[9px]"></TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px]">{totals.distPrice.toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-[9px]"></TableCell>
+                <TableCell className="p-1 border border-black text-[9px]"></TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px]">{totals.totalGst.toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px]">{totals.grossValue.toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px]">{totals.advanceTax.toFixed(2)}</TableCell>
+                 <TableCell className="p-1 border border-black text-[9px]"></TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px]">{totals.tradeOfferFixed.toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px]">{totals.netAmount.toFixed(2)}</TableCell>
+                <TableCell className="p-1 border border-black text-[9px]"></TableCell>
             </TableRow>
           </TableFooter>
         </Table>
       </div>
-      <footer className="mt-8 pt-4 border-t border-gray-300 text-center text-xs text-gray-500">
-        <p>Thank you for your business!</p>
-        <p>Generated by KM-Company</p>
+      
+      <footer className="mt-4 text-xs">
+        <div className="grid grid-cols-2 gap-4">
+            <div>
+                <p className="font-bold">Discount Details</p>
+                <div className="grid grid-cols-[auto_1fr] gap-x-2 border border-black p-1">
+                    <span>Trade Offer:</span><span className="text-right">0.00</span>
+                    <span>Special To/Disc:</span><span className="text-right">0.00</span>
+                </div>
+            </div>
+        </div>
+        <div className="mt-2">
+            <p><strong>Rupees in Words:</strong> {numberToWords(totals.netAmount)}</p>
+            <p className="mt-2"><strong>Bilty No Against Invoice:</strong> ________________</p>
+        </div>
+        <div className="mt-8">
+            <p><strong>Signature:</strong> ________________</p>
+        </div>
       </footer>
     </div>
   );
