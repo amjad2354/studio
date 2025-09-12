@@ -1,3 +1,4 @@
+
 'use client';
 import type { Order, Product } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -9,12 +10,43 @@ interface OrderBillViewProps {
   products?: Product[];
 }
 
-// A simple placeholder for number to words conversion
+// Updated numberToWords function
 const numberToWords = (num: number): string => {
-    // This is a very basic implementation. For a full version, a library would be needed.
     if (num === 0) return "Zero";
-    const roundedNum = Math.round(num);
-    return `Rupees ${roundedNum.toLocaleString('en-IN')} Only`;
+
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const thousands = ['', 'Thousand', 'Million', 'Billion'];
+
+    const numToWords = (n: number): string => {
+        if (n < 10) return ones[n];
+        if (n < 20) return teens[n - 10];
+        if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + ones[n % 10] : '');
+        if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' ' + numToWords(n % 100) : '');
+        return '';
+    };
+
+    const numStr = Math.floor(num).toString();
+    const chunks = [];
+    for (let i = numStr.length; i > 0; i -= 3) {
+        chunks.push(numStr.substring(Math.max(0, i - 3), i));
+    }
+
+    if (chunks.length === 0) return '';
+    if (chunks.length > thousands.length) return 'Number is too large to convert.';
+
+    let words = chunks.map((chunk, i) => {
+        if (chunk === '000') return '';
+        return numToWords(parseInt(chunk)) + (i > 0 ? ' ' + thousands[i] : '');
+    }).filter(Boolean).reverse().join(' ');
+    
+    const decimalPart = Math.round((num - Math.floor(num)) * 100);
+    if (decimalPart > 0) {
+        words += ' and ' + decimalPart + '/100';
+    }
+
+    return `Rupees ${words} Only`;
 };
 
 
@@ -81,7 +113,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
       </div>
 
        <div className="grid grid-cols-4 border-y border-black my-2 py-1 text-xs">
-          <p><strong>H.T.N NO:</strong> Not Available</p>
+          <p><strong>N.T.N NO:</strong> Not Available</p>
           <p><strong>Sales Tax #:</strong> Not Available</p>
           <p><strong>Customer Status:</strong> UnRegistered</p>
           <p><strong>CNIC:</strong> 3740456819047</p>
@@ -135,7 +167,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
           </TableBody>
           <TableFooter>
             <TableRow className="font-bold bg-gray-200">
-                <TableCell colSpan={4} className="p-1 border border-black text-center text-[9px]">TOTAL Items</TableCell>
+                <TableCell colSpan={4} className="p-1 border border-black text-center text-[9px]">Total Items</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px]">{totals.cartons}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px]">{totals.totalBoxes}</TableCell>
                 <TableCell className="p-1 border border-black text-[9px]"></TableCell>
