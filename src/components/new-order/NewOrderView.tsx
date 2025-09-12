@@ -219,11 +219,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const { items, taxStatus } = watchedFormValues;
     const processedItems = (items || []).map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
-        if (!product) return {
-            ...item, packSize: 0, totalBoxes: 0, distPriceExclGst: 0, gst18: 0,
-            furtherTax4: 0, totalGst: 0, grossValue: 0, advanceTax: 0,
-            tradeOfferValue: 0, netAmount: 0, retailPrice: 0
-        };
+        if (!product) return null;
 
         const packSize = product.boxesPerCarton;
         const totalBoxes = item.cartonQuantity * packSize;
@@ -306,23 +302,178 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   };
   
   const handleCreateOrder = async (data: NewOrderFormValues) => {
-    // This function needs to be updated with the new calculation logic
+    if (!currentUser) throw new Error("User not found.");
+
+    const sd = allSds.find(s => s.id === data.sdId);
+    if (!sd) throw new Error("Selected Sub Distributor not found.");
+
+    const storeForOrder = allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId;
+    if (!storeForOrder) throw new Error("Could not determine store for this order. Ensure products are assigned to stores.");
+
+    if (data.paymentType === 'full_payment' && (sd.walletBalance || 0) < summary.netAmount) {
+      throw new Error(`Insufficient wallet balance. Required: Rs. ${summary.netAmount.toFixed(2)}, Available: Rs. ${(sd.walletBalance || 0).toFixed(2)}`);
+    }
+
+    const orderToCreate = await runTransaction(db, async (transaction) => {
+      const productRefs = data.items.map(item => doc(db, "products", item.productId));
+      const sdRef = doc(db, "sds", sd.id);
+
+      const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+      const sdDoc = await transaction.get(sdRef);
+      if (!sdDoc.exists()) throw new Error("Sub Distributor not found in transaction.");
+      
+      const sdData = sdDoc.data() as SubDistributor;
+      const previousSDBalance = sdData.outstandingAmount || 0;
+      const previousWalletBalance = sdData.walletBalance || 0;
+
+      for (let i = 0; i < data.items.length; i++) {
+        const item = data.items[i];
+        const productDoc = productDocs[i];
+        if (!productDoc.exists()) throw new Error(`Product ${item.productName} not found.`);
+        const productData = productDoc.data() as Product;
+        const boxesToDeduct = item.cartonQuantity * productData.boxesPerCarton;
+        if (productData.currentStock < boxesToDeduct) {
+          throw new Error(`Not enough stock for ${productData.name}. Available: ${Math.floor(productData.currentStock / productData.boxesPerCarton)} cartons.`);
+        }
+        transaction.update(productRefs[i], { currentStock: productData.currentStock - boxesToDeduct });
+      }
+
+      let newOutstanding = previousSDBalance + summary.outstandingAmountForThisOrder;
+      let newWalletBalance = previousWalletBalance;
+      if (data.paymentType === 'full_payment') {
+        newWalletBalance -= summary.netAmount;
+      }
+
+      transaction.update(sdRef, { outstandingAmount: newOutstanding, walletBalance: newWalletBalance });
+      
+      const orderDocRef = doc(collection(db, "orders"));
+      const finalOrder: Omit<Order, 'id'> = {
+        orderId: `ORD-${orderDocRef.id.substring(0, 6).toUpperCase()}`,
+        tsoId: currentUser.uid,
+        tsoName: currentUser.displayName || '',
+        sdId: sd.id,
+        sdName: sd.name,
+        storeId: storeForOrder,
+        date: new Date().toISOString(),
+        items: summary.processedItems,
+        paymentType: data.paymentType,
+        taxStatus: data.taxStatus,
+        subtotal: summary.subtotal,
+        discountAmount: summary.totalDiscount,
+        totalTaxAmount: summary.totalGst + summary.advanceTax,
+        totalAmount: summary.netAmount,
+        amountPaid: Number(data.amountPaid) || 0,
+        outstandingAmountForThisOrder: summary.outstandingAmountForThisOrder,
+        previousSDBalance: previousSDBalance,
+        walletBalanceAfter: newWalletBalance,
+      };
+      transaction.set(orderDocRef, finalOrder);
+      return { id: orderDocRef.id, ...finalOrder };
+    });
+
+    toast({ title: "Success", description: `Order for ${sd.name} has been created.` });
+    setFinalizedOrderForBill(orderToCreate);
+    setIsBillDialogOpen(true);
+    form.reset();
   };
 
   const handleUpdateOrder = async (data: NewOrderFormValues) => {
-    // This function needs to be updated with the new calculation logic
+    // This function will need full implementation for reverting and reapplying logic
+    toast({title: "Update Placeholder", description: "Order update logic needs to be implemented."});
   };
 
 
   const onSubmit = async (data: NewOrderFormValues) => {
-    // For now, this is a placeholder. A full implementation would be more complex.
-    console.log("Form Submitted", data);
-    console.log("Calculated Summary", summary);
-    toast({title: "Submission Placeholder", description: "Order submission logic needs to be implemented."});
+    setIsSubmitting(true);
+    try {
+      if (isEditMode) {
+        await handleUpdateOrder(data);
+      } else {
+        await handleCreateOrder(data);
+      }
+    } catch (error: any) {
+      toast({ title: "Order Failed", description: error.message, variant: "destructive" });
+    }
+    setIsSubmitting(false);
   };
   
   const handleDownloadPdf = () => {
-     // This function needs to be updated to use the new summary fields
+     if (!finalizedOrderForBill) return;
+    const order = finalizedOrderForBill;
+    const doc = new jsPDF({ compress: true });
+    
+    addReportHeader(doc, 'Invoice');
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Bill To:', 14, 40);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.sdName || '', 14, 45);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('Invoice #:', 140, 40);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.orderId || `ORD-${order.id.substring(0, 6).toUpperCase()}`, 160, 40);
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Date:', 140, 45);
+    doc.setFont('helvetica', 'normal');
+    doc.text(new Date(order.date).toLocaleString(), 150, 45);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('TSO:', 140, 50);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.tsoName || '', 148, 50);
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Tax Status:', 140, 55);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.taxStatus.charAt(0).toUpperCase() + order.taxStatus.slice(1), 160, 55);
+
+    (doc as any).autoTable({
+      startY: 65,
+      head: [['Item', 'Qty (Carton)', 'Subtotal', 'Discount', 'Tax', 'Total']],
+      body: order.items.map(item => [
+        item.productName,
+        `${item.cartonQuantity || 0}`,
+        `Rs. ${item.itemSubtotal.toFixed(2)}`,
+        `- Rs. ${item.itemDiscount.toFixed(2)}`,
+        `+ Rs. ${(item.taxAmount || 0).toFixed(2)}`,
+        `Rs. ${(item.totalPrice || 0).toFixed(2)}`
+      ]),
+      headStyles: getHeadStyles(),
+      theme: 'grid',
+      columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } }
+    });
+
+    let finalY = (doc as any).lastAutoTable.finalY + 10;
+    const rightAlignX = doc.internal.pageSize.getWidth() - 14;
+
+    const totals = [
+      { label: 'Subtotal', value: `Rs. ${(order.subtotal || 0).toFixed(2)}` },
+      { label: 'Total Discount', value: `- Rs. ${(order.discountAmount || 0).toFixed(2)}` },
+      { label: 'Total Tax', value: `+ Rs. ${(order.totalTaxAmount || 0).toFixed(2)}` },
+      { label: 'Grand Total', value: `Rs. ${(order.totalAmount || 0).toFixed(2)}`, isBold: true },
+      { label: `Amount Paid (${order.paymentType.replace('_', ' ')})`, value: `Rs. ${(order.amountPaid || 0).toFixed(2)}` },
+      { label: 'Balance Due', value: `Rs. ${(order.outstandingAmountForThisOrder || 0).toFixed(2)}`, isBold: true, isRed: true }
+    ];
+
+    doc.setFontSize(10);
+    totals.forEach(total => {
+        if (total.isBold) doc.setFont('helvetica', 'bold');
+        if (total.isRed) doc.setTextColor(220, 53, 69);
+        
+        doc.text(total.label, 140, finalY, { align: 'right' });
+        doc.text(total.value, rightAlignX, finalY, { align: 'right' });
+        
+        if (total.isBold) doc.setFont('helvetica', 'normal');
+        if (total.isRed) doc.setTextColor(0, 0, 0);
+        
+        finalY += 7;
+    });
+
+    addReportFooter(doc);
+    doc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
 
   const filteredModalProducts = useMemo(() => 
@@ -450,7 +601,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferPerBox`)} className="w-24 text-center"/></TableCell>
                             <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferFixed`)} className="w-24 text-center"/></TableCell>
                             <TableCell className="font-bold">Rs. {item.netAmount.toFixed(2)}</TableCell>
-                            <TableCell>Rs. {(item.retailPrice || 0).toFixed(2)}</TableCell>
+                            <TableCell>Rs. {item.retailPrice.toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                           </TableRow>
                         ))
@@ -492,3 +643,5 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
+    
