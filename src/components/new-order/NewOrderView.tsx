@@ -231,9 +231,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
         const distPriceExclGst = product.pricePerCarton * item.cartonQuantity;
         
-        const gst18 = (retailPricePerBox * 0.15255) * totalBoxes;
+        const gst18 = retailPricePerBox * 0.15255;
         const furtherTax4 = item.applyFurtherTax ? retailPricePerBox * 0.04 * totalBoxes : 0;
-        const totalGst = gst18 + furtherTax4;
+        const totalGst = (gst18 * totalBoxes) + furtherTax4;
 
         const grossValue = distPriceExclGst + totalGst;
 
@@ -713,4 +713,3 @@ const numberToWords = (num: number): string => {
 
     return `Rupees ${words} Only`;
 };
-
