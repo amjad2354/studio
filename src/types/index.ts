@@ -84,22 +84,39 @@ export interface DeliveryManAssignment {
 export interface OrderItem {
   productId: string;
   productName: string;
+  
+  // Input fields
   cartonQuantity: number;
+  focQuantity: number;
+  applyFurtherTax: boolean;
+  tradeOfferPerBox: number;
+  tradeOfferFixed: number;
+
+  // Calculated fields stored with the order
+  packSize: number;
+  totalBoxes: number;
+  distPriceExclGst: number;
+  gst18: number;
+  furtherTax4: number;
+  totalGst: number;
+  grossValue: number;
+  advanceTax: number;
+  netAmount: number;
+  retailPrice: number;
+
+  // Legacy/Compatibility fields that might still be useful
   boxQuantity: number;
+  pieceQuantity: number;
   pricePerCarton: number;
   pricePerBox: number;
-  totalPrice: number; // This is the final price for the item after discount and including tax
-  taxAmount: number; // Tax for this item
-  
-  // new fields for detailed discount info
-  itemSubtotal: number; 
-  itemDiscount: number;
-  discountType: 'none' | 'fixed' | 'per_carton';
+  totalPrice: number; // This will now be equivalent to netAmount
+  taxAmount: number; // This will now be equivalent to totalGst
+  itemSubtotal: number; // This will now be equivalent to distPriceExclGst
+  itemDiscount: number; // Could represent total of trade offers
+  discountType: string;
   discountValue: number;
-
-  // Legacy fields
-  pricingUnit?: 'carton' | 'box';
   quantity: number;
+  pricingUnit?: 'carton' | 'box';
 }
 
 export interface CompanyInvoiceItem {
@@ -146,10 +163,10 @@ export interface Order {
   returnedItems?: ReturnedItem[];
   paymentType: string;
   taxStatus: TaxStatus;
-  subtotal: number;
-  discountAmount: number;
-  totalTaxAmount: number;
-  totalAmount: number; // Grand total including tax
+  subtotal: number; // Represents sum of Dist. Price Excl GST
+  discountAmount: number; // Represents sum of all trade offers
+  totalTaxAmount: number; // Represents sum of all taxes (GST + Advance)
+  totalAmount: number; // Grand total (Net Amount)
   amountPaid: number;
   outstandingAmountForThisOrder: number;
   previousSDBalance?: number;
