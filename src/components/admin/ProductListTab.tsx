@@ -347,7 +347,7 @@ export default function ProductListTab() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
+                <TableHead>SKU Description</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Store</TableHead>
