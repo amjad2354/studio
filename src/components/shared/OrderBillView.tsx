@@ -40,11 +40,6 @@ const numberToWords = (num: number): string => {
         if (chunk === '000') return '';
         return numToWords(parseInt(chunk)) + (i > 0 ? ' ' + thousands[i] : '');
     }).filter(Boolean).reverse().join(' ');
-    
-    const decimalPart = Math.round((num - Math.floor(num)) * 100);
-    if (decimalPart > 0) {
-        words += ' and ' + decimalPart + '/100';
-    }
 
     return `Rupees ${words} Only`;
 };
