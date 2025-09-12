@@ -219,7 +219,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const { items, taxStatus } = watchedFormValues;
     const processedItems = (items || []).map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
-        if (!product) return null;
+        if (!product) return {
+            ...item, packSize: 0, totalBoxes: 0, distPriceExclGst: 0, gst18: 0,
+            furtherTax4: 0, totalGst: 0, grossValue: 0, advanceTax: 0,
+            tradeOfferValue: 0, netAmount: 0, retailPrice: 0
+        };
 
         const packSize = product.boxesPerCarton;
         const totalBoxes = item.cartonQuantity * packSize;
@@ -446,7 +450,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferPerBox`)} className="w-24 text-center"/></TableCell>
                             <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferFixed`)} className="w-24 text-center"/></TableCell>
                             <TableCell className="font-bold">Rs. {item.netAmount.toFixed(2)}</TableCell>
-                            <TableCell>Rs. {item.retailPrice.toFixed(2)}</TableCell>
+                            <TableCell>Rs. {(item.retailPrice || 0).toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
                           </TableRow>
                         ))
