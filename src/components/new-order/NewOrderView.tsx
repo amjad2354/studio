@@ -680,3 +680,36 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
+const numberToWords = (num: number): string => {
+    if (num === 0) return "Zero";
+
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const thousands = ['', 'Thousand', 'Million', 'Billion'];
+
+    const numToWords = (n: number): string => {
+        if (n < 10) return ones[n];
+        if (n < 20) return teens[n - 10];
+        if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + ones[n % 10] : '');
+        if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' ' + numToWords(n % 100) : '');
+        return '';
+    };
+
+    const numStr = Math.floor(num).toString();
+    const chunks = [];
+    for (let i = numStr.length; i > 0; i -= 3) {
+        chunks.push(numStr.substring(Math.max(0, i - 3), i));
+    }
+
+    if (chunks.length === 0) return '';
+    if (chunks.length > thousands.length) return 'Number is too large to convert.';
+
+    let words = chunks.map((chunk, i) => {
+        if (chunk === '000') return '';
+        return numToWords(parseInt(chunk)) + (i > 0 ? ' ' + thousands[i] : '');
+    }).filter(Boolean).reverse().join(' ');
+
+    return `Rupees ${words} Only`;
+};
