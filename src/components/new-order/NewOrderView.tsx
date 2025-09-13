@@ -297,7 +297,20 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             advanceTax,
             tradeOfferValue,
             netAmount,
-            retailPrice: product.retailPricePerCarton
+            retailPrice: product.retailPricePerCarton,
+
+            // Legacy fields for compatibility
+            boxQuantity: 0,
+            pieceQuantity: 0,
+            pricePerCarton: product.pricePerCarton,
+            pricePerBox: product.pricePerBox,
+            totalPrice: netAmount,
+            taxAmount: totalGst + advanceTax,
+            itemSubtotal: distPriceExclGst,
+            itemDiscount: tradeOfferValue,
+            discountType: item.tradeOfferType,
+            discountValue: item.tradeOfferValue,
+            quantity: totalBoxes,
         };
     }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number })[];
 
