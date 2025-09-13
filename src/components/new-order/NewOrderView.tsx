@@ -730,13 +730,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             <DialogHeader>
                 <DialogTitle className="flex items-center gap-2"><CheckCircle className="text-green-500"/> Order Created Successfully!</DialogTitle>
                 <DialogDescription>
-                    Order #{finalizedOrderForBill?.orderId} for {finalizedOrderForBill?.sdName} has been processed. What would you like to do next?
+                    Order #{finalizedOrderForBill?.orderId} for {finalizedOrderForBill?.sdName} has been processed.
                 </DialogDescription>
             </DialogHeader>
             <DialogFooter className="gap-2 sm:justify-center">
-                <Button variant="outline" onClick={() => { setIsSuccessDialogOpen(false); setIsBillDialogOpen(true); }}>View Bill</Button>
+                <Button variant="outline" onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(undefined, 'view'); }}>Open My Orders</Button>
                 <Button onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(finalizedOrderForBill?.id, 'edit'); }}>Edit Bill</Button>
-                <Button onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(); }}>Close</Button>
+                <Button onClick={() => { setIsSuccessDialogOpen(false); setFinalizedOrderForBill(null); }}>Close</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
