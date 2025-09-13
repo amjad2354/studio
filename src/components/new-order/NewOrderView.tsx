@@ -266,9 +266,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         
         const gst18 = retailPricePerBox * 0.15255;
         const furtherTax4 = item.applyFurtherTax ? retailPricePerBox * 0.04 * totalBoxes : 0;
-        const totalGst = (gst18 * totalBoxes) + furtherTax4;
+        const totalGst = (gst18 * 1) + furtherTax4;
 
-        const grossValue = distPriceExclGst + totalGst;
+        const grossValue = distPriceExclGst + (gst18 * totalBoxes) + furtherTax4;
 
         const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
         const advanceTax = retailPricePerBox * taxRate * totalBoxes;
@@ -442,7 +442,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     setIsSubmitting(false);
   };
   
-  const handleDownloadPdf = () => {
+ const handleDownloadPdf = () => {
      if (!finalizedOrderForBill) return;
     const order = finalizedOrderForBill;
     const doc = new jsPDF({ compress: true, orientation: 'landscape' });
@@ -714,3 +714,4 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   );
 }
 
+    
