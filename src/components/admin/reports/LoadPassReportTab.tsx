@@ -64,8 +64,8 @@ export default function LoadPassReportTab() {
       }
       // For pieces, we need product info
       const product = products.find(p => p.id === item.productId);
-      if (product && product.piecesPerCarton > 0) {
-        return totalCartons + (item.quantity / product.piecesPerCarton);
+      if (product && product.boxesPerCarton > 0) {
+        return totalCartons + (item.quantity / product.boxesPerCarton);
       }
       return totalCartons; // Don't count pieces if product info is missing
     }, 0);
@@ -91,12 +91,10 @@ export default function LoadPassReportTab() {
     const doc = new jsPDF();
     
     doc.setFontSize(18);
-    doc.text('KM-Company', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    doc.setFontSize(10);
-    doc.text('Contact: 0341-3551934', doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
-
+    doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    
     doc.setFontSize(12);
-    doc.text('Load Pass Summary', doc.internal.pageSize.getWidth() / 2, 27, { align: 'center' });
+    doc.text('Load Pass Summary', doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
     
     doc.setFontSize(11);
     doc.text(`Date Range: ${date?.from ? format(date.from, "PPP") : ''} - ${date?.to ? format(date.to, "PPP") : ''}`, 14, 35);

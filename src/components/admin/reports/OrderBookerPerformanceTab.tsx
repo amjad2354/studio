@@ -100,8 +100,8 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
         bookerOrders.forEach(order => {
             order.items.forEach(item => {
                 const product = products.find(p => p.id === item.productId);
-                if (product && product.piecesPerCarton > 0) {
-                    const totalPiecesForItem = (Number(item.cartonQuantity) || 0) * product.piecesPerCarton + (Number(item.pieceQuantity) || 0);
+                if (product && product.boxesPerCarton > 0) {
+                    const totalPiecesForItem = (Number(item.cartonQuantity) || 0) * product.boxesPerCarton + (Number(item.pieceQuantity) || 0);
                     
                     perf.totalItemsBooked += totalPiecesForItem;
                     
@@ -113,12 +113,12 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
         
         productTotals.forEach((totalPieces, productId) => {
             const product = products.find(p => p.id === productId);
-            if (product && product.piecesPerCarton > 0) {
+            if (product && product.boxesPerCarton > 0) {
                 perf.productLoads[productId] = { totalPieces: totalPieces };
                 
-                perf.totalLoadInCartons += totalPieces / product.piecesPerCarton;
-                perf.totalLoadInCartonsInteger += Math.floor(totalPieces / product.piecesPerCarton);
-                perf.totalLoadInPieces += totalPieces % product.piecesPerCarton;
+                perf.totalLoadInCartons += totalPieces / product.boxesPerCarton;
+                perf.totalLoadInCartonsInteger += Math.floor(totalPieces / product.boxesPerCarton);
+                perf.totalLoadInPieces += totalPieces % product.boxesPerCarton;
             }
         });
         
@@ -165,9 +165,9 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
 
             const productLoadBody = Object.entries(data.productLoads).map(([productId, loadData], index) => {
                 const product = products.find(p => p.id === productId);
-                if (!product || !product.piecesPerCarton) return [] as any;
-                const cartons = Math.floor(loadData.totalPieces / product.piecesPerCarton);
-                const pieces = loadData.totalPieces % product.piecesPerCarton;
+                if (!product || !product.boxesPerCarton) return [] as any;
+                const cartons = Math.floor(loadData.totalPieces / product.boxesPerCarton);
+                const pieces = loadData.totalPieces % product.boxesPerCarton;
                 return [index + 1, product.name, cartons, pieces];
             }).filter(row => row.length > 0);
 
@@ -267,9 +267,9 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
                                       return productA.localeCompare(productB);
                                     }).map(([productId, loadData]) => {
                                       const product = products.find(p => p.id === productId);
-                                      if (!product || !product.piecesPerCarton) return null;
-                                      const cartons = Math.floor(loadData.totalPieces / product.piecesPerCarton);
-                                      const pieces = loadData.totalPieces % product.piecesPerCarton;
+                                      if (!product || !product.boxesPerCarton) return null;
+                                      const cartons = Math.floor(loadData.totalPieces / product.boxesPerCarton);
+                                      const pieces = loadData.totalPieces % product.boxesPerCarton;
                                       return (
                                         <TableRow key={productId} className="border-none">
                                           <TableCell>{product.name}</TableCell>

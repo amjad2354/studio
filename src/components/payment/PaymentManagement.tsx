@@ -222,7 +222,7 @@ export default function PaymentManagement() {
         head: [['Date', 'SD Name', 'Method', 'Recorded By', 'Amount (Rs.)']],
         body: payments.map(p => [
             new Date(p.date).toLocaleString(),
-            p.shopName,
+            p.sdName,
             p.paymentMethod,
             p.recordedByName,
             (p.amount || 0).toFixed(2)
@@ -308,7 +308,7 @@ export default function PaymentManagement() {
         <CardContent>
           <Table>
             <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
-            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.shopName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
+            <TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.sdName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>
         </CardContent>
       </Card>
