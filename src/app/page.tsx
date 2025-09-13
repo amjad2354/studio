@@ -25,9 +25,14 @@ export default function HomePage() {
     setActiveView('admin-edit-order');
   };
 
-  const handleAdminOrderProcessed = () => {
-    setAdminEditingOrderId(null);
-    setActiveView('orders');
+  const handleAdminOrderProcessed = (newOrderId?: string, action?: 'edit' | 'view') => {
+    if (action === 'edit' && newOrderId) {
+        setAdminEditingOrderId(newOrderId);
+        setActiveView('admin-edit-order');
+    } else {
+        setAdminEditingOrderId(null);
+        setActiveView('orders');
+    }
   };
 
   if (loading) {

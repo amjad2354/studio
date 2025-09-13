@@ -19,11 +19,14 @@ export default function TSODashboard({ activeView, setActiveView }: TSODashboard
     setActiveView('new-order');
   };
   
-  const handleOrderProcessed = () => {
-    setEditingOrderId(null); 
-    // After creating or updating, we can decide where to navigate.
-    // Navigating back to the orders list seems sensible.
-    setActiveView('my-orders');
+  const handleOrderProcessed = (newOrderId?: string, action?: 'edit' | 'view') => {
+    if (action === 'edit' && newOrderId) {
+        setEditingOrderId(newOrderId);
+        setActiveView('new-order');
+    } else {
+        setEditingOrderId(null); 
+        setActiveView('my-orders');
+    }
   }
 
   const renderActiveView = () => {

@@ -10,14 +10,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package, Building2, Wallet } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package, Building2, Wallet, CheckCircle } from 'lucide-react';
 import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile, Company, TaxStatus } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where, runTransaction, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay, isWithinInterval, format } from 'date-fns';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import OrderBillView from '@/components/shared/OrderBillView';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -51,7 +51,7 @@ type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 
 interface NewOrderViewProps {
   orderIdToEdit?: string | null;
-  onOrderProcessed: () => void;
+  onOrderProcessed: (newOrderId?: string, action?: 'edit' | 'view') => void;
   isAdminEdit?: boolean;
 }
 
@@ -103,6 +103,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   
   const [finalizedOrderForBill, setFinalizedOrderForBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+  const [isSuccessDialogOpen, setIsSuccessDialogOpen] = useState(false);
   
   const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
   const [productSearchTerm, setProductSearchTerm] = useState('');
@@ -432,7 +433,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
     toast({ title: "Success", description: `Order for ${sd.name} has been created.` });
     setFinalizedOrderForBill(orderToCreate);
-    setIsBillDialogOpen(true);
+    setIsSuccessDialogOpen(true);
     form.reset();
   };
 
@@ -723,7 +724,24 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     
     <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader><div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/><Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Filter by company"/></SelectTrigger><SelectContent><SelectItem value="all">All Companies</SelectItem>{allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><ScrollArea className="h-[60vh]"><Table><TableHeader><TableRow><TableHead>SKU Description</TableHead><TableHead>Stock (Cartons)</TableHead><TableHead className="text-right">Retail Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredModalProducts.length > 0 ? filteredModalProducts.map(p => { const stockInCartons = p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0; const isOutOfStock = p.currentStock <= 0; return ( <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{stockInCartons}</TableCell><TableCell className="text-right">Rs. {p.retailPricePerCarton}</TableCell><TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell></TableRow> ) }) : ( <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found.</TableCell></TableRow> )}</TableBody></Table></ScrollArea></DialogContent></Dialog>
     <Dialog open={isSdSelectorOpen} onOpenChange={setIsSdSelectorOpen}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle className='flex items-center'><ShoppingCart className='mr-2' /> Select a Sub Distributor</DialogTitle></DialogHeader><div className="p-4 border-b border-t"><Input placeholder="Search SDs in this area..." value={sdSearchTerm} onChange={(e) => setSdSearchTerm(e.target.value)}/></div><ScrollArea className="h-[60vh]"><div className="p-2 space-y-1">{filteredModalSds.length > 0 ? filteredModalSds.map(sd => ( <button key={sd.id} onClick={() => handleSelectSd(sd)} className="w-full text-left p-3 rounded-md hover:bg-muted transition-colors"><p className="font-semibold">{sd.name}</p><p className="text-sm text-muted-foreground">{sd.contactPerson}</p></button> )) : ( <p className="text-center text-muted-foreground p-4">No SDs found.</p> )}</div></ScrollArea></DialogContent></Dialog>
-    <Dialog open={isBillDialogOpen} onOpenChange={(open) => { if(!open) onOrderProcessed(); setFinalizedOrderForBill(null); setIsBillDialogOpen(open); }}><DialogContent className="max-w-4xl"><DialogHeader><DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Created Successfully</DialogTitle></DialogHeader><ScrollArea className="max-h-[70vh]">{finalizedOrderForBill && <OrderBillView order={finalizedOrderForBill} products={allProducts} />}</ScrollArea><DialogFooter className="gap-2 sm:justify-end no-print"><Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700"><Download className="mr-2 h-4 w-4" /> Download PDF</Button><Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90"><Printer className="mr-2 h-4 w-4" /> Print Bill</Button><DialogClose asChild><Button type="button" variant="outline">Close</Button></DialogClose></DialogFooter></DialogContent></Dialog>
+    
+    <Dialog open={isSuccessDialogOpen} onOpenChange={setIsSuccessDialogOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle className="flex items-center gap-2"><CheckCircle className="text-green-500"/> Order Created Successfully!</DialogTitle>
+                <DialogDescription>
+                    Order #{finalizedOrderForBill?.orderId} for {finalizedOrderForBill?.sdName} has been processed. What would you like to do next?
+                </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:justify-center">
+                <Button variant="outline" onClick={() => { setIsSuccessDialogOpen(false); setIsBillDialogOpen(true); }}>View Bill</Button>
+                <Button onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(finalizedOrderForBill?.id, 'edit'); }}>Edit Bill</Button>
+                <Button onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(); }}>Close</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    
+    <Dialog open={isBillDialogOpen} onOpenChange={(open) => { if(!open) onOrderProcessed(); setFinalizedOrderForBill(null); setIsBillDialogOpen(open); }}><DialogContent className="max-w-4xl"><DialogHeader><DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle></DialogHeader><ScrollArea className="max-h-[70vh]">{finalizedOrderForBill && <OrderBillView order={finalizedOrderForBill} products={allProducts} />}</ScrollArea><DialogFooter className="gap-2 sm:justify-end no-print"><Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700"><Download className="mr-2 h-4 w-4" /> Download PDF</Button><Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90"><Printer className="mr-2 h-4 w-4" /> Print Bill</Button><DialogClose asChild><Button type="button" variant="outline">Close</Button></DialogClose></DialogFooter></DialogContent></Dialog>
     </>
   );
 }
