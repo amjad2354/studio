@@ -25,7 +25,6 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '../ui/checkbox';
-import html2canvas from 'html2canvas';
 
 
 const orderItemSchema = z.object({
@@ -348,6 +347,18 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   }, [watchedFormValues.paymentType, summary.netAmount, setValue, sdForOrder]);
   
   const handleSelectAndAppend = (product: Product) => {
+    const currentItems = getValues("items");
+    const isAlreadyAdded = currentItems.some(item => item.productId === product.id);
+
+    if (isAlreadyAdded) {
+      toast({
+        title: "Product Already Added",
+        description: `${product.name} is already in the order. You can adjust the quantity there.`,
+        variant: "destructive"
+      });
+      return; 
+    }
+
     append({
       productId: product.id,
       productName: product.name,
@@ -736,7 +747,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             <DialogFooter className="gap-2 sm:justify-center">
                 <Button variant="outline" onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(undefined, 'view'); }}>Open My Orders</Button>
                 <Button onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(finalizedOrderForBill?.id, 'edit'); }}>Edit Bill</Button>
-                <Button onClick={() => { setIsSuccessDialogOpen(false); setFinalizedOrderForBill(null); }}>Close</Button>
+                <Button onClick={() => { setIsSuccessDialogOpen(false); onOrderProcessed(); }}>Close</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
