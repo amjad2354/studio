@@ -246,9 +246,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     finalY += 4;
     pdfDoc.text(`Special To/Disc:`, leftColX + 2, finalY);
     pdfDoc.text(`Rs. 0.00`, leftColX + 58, finalY, { align: 'right' });
-
-    // Reset Y for the next section
-    finalY = (pdfDoc as any).lastAutoTable.finalY + 8;
+    finalY += 4; // Add extra space to move down from the box
     
     // Footer section
     pdfDoc.setFontSize(8);
@@ -357,3 +355,4 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
