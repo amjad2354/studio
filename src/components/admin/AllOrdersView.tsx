@@ -192,13 +192,13 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     }
   };
   
- const handleDownloadPdf = async () => {
+  const handleDownloadPdf = async () => {
      if (!selectedOrderBill) return;
-
     const order = selectedOrderBill;
+    
     const sdDoc = await getDoc(doc(db, 'sds', order.sdId));
     const sdDetails = sdDoc.exists() ? sdDoc.data() as SubDistributor : null;
-    
+
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
     addReportHeader(pdfDoc, 'Invoice');
