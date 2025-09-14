@@ -290,7 +290,7 @@ export interface LedgerEntry {
 
   // Invoice-specific fields
   newAmount?: number;
-  tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Carton';
+  tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Carton' | 'Per Box';
   tradeOfferValue?: number;
   claimAdjustment?: number;
   invoiceValue?: number; // newAmount + claimAdjustment
@@ -301,6 +301,7 @@ export interface LedgerEntry {
   productPrice?: number;
 
   // Amount Received specific fields
+  actualAmountReceived?: number;
   paymentChannel?: 'Bank' | 'Mobile';
   receiverAccount?: 'EasyPaisa Account' | 'Jazz Cash' | 'Bank Acc#1' | 'Bank Acc#2' | 'Bank Acc#3';
   
@@ -313,6 +314,8 @@ export interface LedgerEntry {
   // Mobile Payment Details
   mobileService?: 'JazzCash' | 'Easypaisa' | 'SimSim' | 'OneLoad' | 'UPaisa (Ufone)' | '1Bill' | 'PayPak';
   transactionId?: string;
+  slipNo?: string;
+  easypaisaId?: string;
 }
 
 export interface ReceiverAccount {
