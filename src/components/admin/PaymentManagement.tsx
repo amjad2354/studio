@@ -400,21 +400,34 @@ export default function PaymentManagement() {
   const summary = useMemo(() => {
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
-    
-    const manualPaymentsToday = payments.filter(p => isWithinInterval(new Date(p.date), { start: todayStart, end: todayEnd }));
-    const ordersToday = orders.filter(o => isWithinInterval(new Date(o.date), { start: todayStart, end: todayEnd }));
-    const totalCashIn = manualPaymentsToday.reduce((acc, p) => acc + (p.amount || 0), 0) + ordersToday.reduce((acc, o) => acc + (o.amountPaid || 0), 0);
+    const monthStart = startOfMonth(new Date());
+    const monthEnd = endOfMonth(new Date());
 
-    const vouchersToday = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }));
-    const totalCashOut = vouchersToday.reduce((acc, v) => acc + (v.amount || 0), 0);
+    const dailyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }));
+    const monthlyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: monthStart, end: monthEnd }));
+
+    const dailyExpenses = dailyVouchers.reduce((acc, v) => acc + (v.amount || 0), 0);
+    const monthlyExpenses = monthlyVouchers.reduce((acc, v) => acc + (v.amount || 0), 0);
     
+    // Daily Income per account
+    const dailyIncomeByAccount: Record<string, number> = {};
+    const paymentsToday = payments.filter(p => isWithinInterval(new Date(p.date), {start: todayStart, end: todayEnd}));
+    
+    paymentsToday.forEach(p => {
+        const account = p.receiverAccount || 'Unknown';
+        dailyIncomeByAccount[account] = (dailyIncomeByAccount[account] || 0) + (p.amount || 0);
+    });
+
+    const totalDailyIncome = Object.values(dailyIncomeByAccount).reduce((sum, amount) => sum + amount, 0);
+
     return {
       totalOutstanding: sds.reduce((acc, sd) => acc + (sd.outstandingAmount || 0), 0),
-      totalCashIn,
-      totalCashOut,
-      netDifference: totalCashIn - totalCashOut
+      dailyIncomeByAccount,
+      totalDailyIncome,
+      dailyExpenses,
+      monthlyExpenses,
     };
-  }, [sds, payments, orders, vouchers]);
+  }, [sds, payments, vouchers]);
 
   const filteredSds = sds.filter(sd => 
     (sd.outstandingAmount || 0) > 0 &&
@@ -589,18 +602,50 @@ export default function PaymentManagement() {
     addReportFooter(doc);
     doc.save(`Voucher_${v.voucherId}.pdf`);
   };
+  
+  const AccountCard = ({ title, accountId, icon: Icon }: { title: string, accountId: string, icon: React.ElementType }) => {
+    const account = receiverAccounts.find(a => a.id === accountId);
+    const dailyIncome = summary.dailyIncomeByAccount[accountId] || 0;
+    return (
+        <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
+            <CardHeader className="pb-2">
+                <CardTitle className="text-base font-medium flex items-center"><Icon className="text-blue-500 mr-2"/>{title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p className="text-2xl font-bold text-blue-600">Rs. {(account?.balance || 0).toFixed(2)}</p>
+                <p className="text-sm text-green-600">Daily Income: Rs. {dailyIncome.toFixed(2)}</p>
+            </CardContent>
+        </Card>
+    );
+  };
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <AccountCard title="EasyPaisa Account" accountId="EasyPaisa Account" icon={Wallet} />
+            <AccountCard title="JazzCash" accountId="Jazz Cash" icon={Wallet} />
+            <AccountCard title="Bank-A - Bank Acc#1" accountId="Bank-A - Bank Acc#1" icon={Banknote} />
+            <AccountCard title="Bank-B - Bank Acc#2" accountId="Bank-B - Bank Acc#2" icon={Banknote} />
+            <AccountCard title="Bank-C - Bank Acc#3" accountId="Bank-C - Bank Acc#3" icon={Banknote} />
             <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
-            <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Wallet className="text-green-500 mr-2"/>EasyPaisa Balance</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-green-600">Rs. {(receiverAccounts.find(a => a.id === 'EasyPaisa Account')?.balance || 0).toFixed(2)}</p></CardContent></Card>
-            <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Wallet className="text-green-500 mr-2"/>JazzCash Balance</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-green-600">Rs. {(receiverAccounts.find(a => a.id === 'Jazz Cash')?.balance || 0).toFixed(2)}</p></CardContent></Card>
-            <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Banknote className="text-blue-500 mr-2"/>Bank-A - Bank Acc#1</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-blue-600">Rs. {(receiverAccounts.find(a => a.id === 'Bank-A - Bank Acc#1')?.balance || 0).toFixed(2)}</p></CardContent></Card>
-            <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Banknote className="text-blue-500 mr-2"/>Bank-B - Bank Acc#2</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-blue-600">Rs. {(receiverAccounts.find(a => a.id === 'Bank-B - Bank Acc#2')?.balance || 0).toFixed(2)}</p></CardContent></Card>
-            <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Banknote className="text-blue-500 mr-2"/>Bank-C - Bank Acc#3</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-blue-600">Rs. {(receiverAccounts.find(a => a.id === 'Bank-C - Bank Acc#3')?.balance || 0).toFixed(2)}</p></CardContent></Card>
+        </CardContent>
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
+             <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
+                <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
+                <CardContent>
+                    <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + acc.balance, 0)).toFixed(2)}</p>
+                    <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
+                </CardContent>
+            </Card>
+             <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800">
+                <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
+                <CardContent>
+                     <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
+                     <p className="text-sm text-orange-600">Daily Expense: Rs. {summary.dailyExpenses.toFixed(2)}</p>
+                </CardContent>
+            </Card>
         </CardContent>
       </Card>
       
