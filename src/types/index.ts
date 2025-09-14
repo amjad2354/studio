@@ -203,6 +203,7 @@ export interface Payment {
   notes?: string;
   recordedById: string; // Admin UID
   recordedByName: string;
+  receiverAccount?: string;
 }
 
 export interface Voucher {
@@ -214,6 +215,9 @@ export interface Voucher {
   recordedById: string;
   recordedByName: string;
   
+  paidFromAccountId?: string;
+  paidFromAccountName?: string;
+
   // Common payment fields
   chequeNo?: string;
   bankName?: string;
@@ -302,7 +306,7 @@ export interface LedgerEntry {
   // Amount Received specific fields
   actualAmountReceived?: number;
   paymentChannel?: 'Bank' | 'Mobile';
-  receiverAccount?: 'EasyPaisa Account' | 'Jazz Cash' | 'Bank Acc#1' | 'Bank Acc#2' | 'Bank Acc#3';
+  receiverAccount?: 'EasyPaisa Account' | 'Jazz Cash' | 'Bank-A - Bank Acc#1' | 'Bank-B - Bank Acc#2' | 'Bank-C - Bank Acc#3';
   
   // Bank Payment Details
   bankName?: string;
