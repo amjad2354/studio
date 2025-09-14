@@ -280,7 +280,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
         theme: 'grid',
         headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
         bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
-        footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center' },
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center' },
         didDrawPage: (data: any) => addReportFooter(pdfDoc),
         columnStyles: { 2: { cellWidth: 30 } }
     });

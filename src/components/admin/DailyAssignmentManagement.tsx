@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -404,13 +405,13 @@ export default function DailyAssignmentManagement() {
     });
     
     body.push([
-        { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
-        { content: `Rs. ${(dataForPdf.totals.previousBalance || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
-        { content: `Rs. ${(dataForPdf.totals.totalAmount || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
-        { content: `Rs. ${(dataForPdf.totals.outstanding || 0).toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], fillColor: [243, 244, 246] } },
-        { content: '', styles: { fillColor: [243, 244, 246] } }, // Payment Received
-        { content: (dataForPdf.totals.returnedCartons || 0) > 0 ? dataForPdf.totals.returnedCartons : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
-        { content: (dataForPdf.totals.returnedBoxes || 0) > 0 ? dataForPdf.totals.returnedBoxes : '', styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0,0,0] } },
+        { content: 'Grand Total', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] } },
+        { content: `Rs. ${(dataForPdf.totals.previousBalance || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] } },
+        { content: `Rs. ${(dataForPdf.totals.totalAmount || 0).toFixed(2)}`, styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] } },
+        { content: `Rs. ${(dataForPdf.totals.outstanding || 0).toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38], fillColor: [240, 240, 240] } },
+        { content: '', styles: { fillColor: [240, 240, 240] } }, // Payment Received
+        { content: (dataForPdf.totals.returnedCartons || 0) > 0 ? dataForPdf.totals.returnedCartons : '', styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] } },
+        { content: (dataForPdf.totals.returnedBoxes || 0) > 0 ? dataForPdf.totals.returnedBoxes : '', styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] } },
     ]);
     
     (doc as any).autoTable({
@@ -448,9 +449,9 @@ export default function DailyAssignmentManagement() {
 
     const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalBoxes]);
     productSummaryBody.push([
-        { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
-        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalCartons || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
-        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0), styles: { fontStyle: 'bold', fillColor: [243, 244, 246], textColor: [0, 0, 0] } },
+        { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalCartons || 0), 0), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
     ]);
     
     (doc as any).autoTable({

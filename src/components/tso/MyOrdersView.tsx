@@ -227,7 +227,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         theme: 'grid',
         headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1, lineWidth: 0.1, lineColor: [0,0,0] },
         bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
-        footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
         columnStyles: { 2: { cellWidth: 30 } }
     });
 
@@ -246,7 +246,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     finalY += 4;
     pdfDoc.text(`Special To/Disc:`, leftColX + 2, finalY);
     pdfDoc.text(`Rs. 0.00`, leftColX + 58, finalY, { align: 'right' });
-    finalY += 6; // Increased space after the box
+    finalY += 8; // Increased space after the box
     
     // Footer section
     pdfDoc.setFontSize(8);
@@ -355,5 +355,6 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
 
 

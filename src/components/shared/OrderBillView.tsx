@@ -1,4 +1,5 @@
 
+
 'use client';
 import type { Order, Product, SubDistributor } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -178,7 +179,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
             ))}
           </TableBody>
           <TableFooter>
-            <TableRow className="font-bold bg-gray-200">
+            <TableRow className="font-bold bg-gray-100">
                 <TableCell colSpan={4} className="p-1 border border-black text-center text-[9px]">Total Items</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px]">{totals.cartons}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px]">{totals.totalBoxes}</TableCell>

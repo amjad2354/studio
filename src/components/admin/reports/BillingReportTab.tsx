@@ -105,7 +105,7 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
         startY: 35,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
-        footStyles: { fontStyle: 'bold', fillColor: [227, 235, 244], halign: 'center' },
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
         },

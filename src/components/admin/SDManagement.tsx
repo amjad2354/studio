@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy, getCountFromServer } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy, getCountFromServer, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
@@ -430,7 +430,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         theme: 'grid',
         headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
         bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
-        footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center' },
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center' },
         didDrawPage: (data: any) => addReportFooter(pdfDoc),
         columnStyles: { 2: { cellWidth: 30 } }
     });
