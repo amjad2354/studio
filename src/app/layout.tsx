@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     shortcut: '/icon.svg',
   },
   manifest: '/manifest.webmanifest',
-  themeColor: '#6d9eeb', // Moved theme-color here
+  themeColor: '#6d9eeb',
 };
 
 export default function RootLayout({
