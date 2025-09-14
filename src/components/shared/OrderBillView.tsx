@@ -1,9 +1,12 @@
 
 'use client';
-import type { Order, Product } from '@/types';
+import type { Order, Product, SubDistributor } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
 import { format } from 'date-fns';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import React, { useState, useEffect } from 'react';
 
 interface OrderBillViewProps {
   order: Order;
@@ -46,6 +49,20 @@ const numberToWords = (num: number): string => {
 
 
 export default function OrderBillView({ order, products = [] }: OrderBillViewProps) {
+  const [sdDetails, setSdDetails] = useState<SubDistributor | null>(null);
+
+  useEffect(() => {
+    const fetchSdDetails = async () => {
+      if (order.sdId) {
+        const sdDoc = await getDoc(doc(db, 'sds', order.sdId));
+        if (sdDoc.exists()) {
+          setSdDetails({ id: sdDoc.id, ...sdDoc.data() } as SubDistributor);
+        }
+      }
+    };
+    fetchSdDetails();
+  }, [order.sdId]);
+
   if (!order) return null;
   
   const totals = order.items.reduce((acc, item) => {
@@ -83,27 +100,27 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
         `}
       </style>
       
-      <header className="text-center mb-2">
+      <header className="mb-2">
          <p className="text-left text-xs">Printed Date & Time : {format(new Date(), 'dd-MM-yyyy HH:mm')}</p>
-        <h1 className="text-lg font-bold">KM Company Pvt Ltd-Rwp/ISB-Sole</h1>
+        <h1 className="text-lg font-bold text-left">KM Company Pvt Ltd-Rwp/ISB-Sole</h1>
       </header>
       
       <div className="grid grid-cols-2 gap-x-4 text-xs">
         <div>
-            <p><strong>Sole Address:</strong> 03479142222</p>
-            <p><strong>Sole Cell #:</strong> 03155991902</p>
-            <p><strong>N.T.N No:</strong> 8479311</p>
-            <p><strong>Sales Tax #:</strong> 22778797201205</p>
-            <p><strong>CNIC:</strong> 8210276677709</p>
-            <p><strong>H/S:</strong> N000000021229- Al Shamas Trader Bagh</p>
-            <p><strong>SD Address:</strong> {order.sdName}</p>
+            <p><strong>Sole Address:</strong> 84794333</p>
+            <p><strong>Sole Cell #:</strong> 0315-5991902, 0333-5005112</p>
+            <p><strong>N.T.N No:</strong> 84794333</p>
+            <p><strong>Sales Tax #:</strong> 3277876301265</p>
+            <p><strong>CNIC:</strong> 82102-9887778-9</p>
+            <p><strong>M/S:</strong> {sdDetails?.id || order.sdId}-{order.sdName}</p>
+            <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
         </div>
-        <div className="text-right">
-            <p><strong>Town:</strong> {order.sdName}</p>
+        <div className="text-left">
+            <p><strong>Town:</strong> {sdDetails?.areaName || 'N/A'}</p>
             <p><strong>Invoice #:</strong> {order.orderId}</p>
             <p><strong>Order Date/Day:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
             <p><strong>Delivery Date:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
-            <p><strong>SD Cell #:</strong> {''}</p>
+            <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'}</p>
         </div>
       </div>
 

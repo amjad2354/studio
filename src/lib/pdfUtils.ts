@@ -4,10 +4,10 @@ import jsPDF from 'jspdf';
 export const addReportHeader = (doc: jsPDF, title: string) => {
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 15, { align: 'left' });
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
-    doc.text(title, doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
+    doc.text(title, 14, 22, { align: 'left' });
     doc.setFontSize(9);
     doc.setTextColor(100);
     doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 32);

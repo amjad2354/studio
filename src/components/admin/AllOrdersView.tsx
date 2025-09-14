@@ -192,51 +192,54 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     }
   };
   
- const handleDownloadPdf = () => {
+ const handleDownloadPdf = async () => {
      if (!selectedOrderBill) return;
+
     const order = selectedOrderBill;
-    const doc = new jsPDF({ compress: true, orientation: 'landscape' });
+    const sdDoc = await getDoc(doc(db, 'sds', order.sdId));
+    const sdDetails = sdDoc.exists() ? sdDoc.data() as SubDistributor : null;
     
-    addReportHeader(doc, 'Invoice');
+    const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    doc.setFontSize(8);
+    addReportHeader(pdfDoc, 'Invoice');
+    
+    pdfDoc.setFontSize(8);
     let startY = 35;
     const leftColX = 14;
-    const rightColX = doc.internal.pageSize.getWidth() - 14;
+    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
     
-    const headerData = {
-        left: [
-            `Sole Address: 03479142222`,
-            `Sole Cell #: 03155991902`,
-            `N.T.N No: 8479311`,
-            `Sales Tax #: 22778797201205`,
-            `CNIC: 8210276677709`,
-            `H/S: N000000021229- Al Shamas Trader Bagh`,
-            `SD Address: ${order.sdName}`
-        ],
-        right: [
-            `Town: ${order.sdName}`,
-            `Invoice #: ${order.orderId}`,
-            `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-            `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-            `SD Cell #: `
-        ]
-    };
+    const leftColumn = [
+        `Sole Address: 84794333`,
+        `Sole Cell #: 0315-5991902, 0333-5005112`,
+        `N.T.N No: 84794333`,
+        `Sales Tax #: 3277876301265`,
+        `CNIC: 82102-9887778-9`,
+        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
+        `SD Address: ${sdDetails?.location || 'N/A'}`
+    ];
 
-    headerData.left.forEach(line => {
-        doc.text(line, leftColX, startY);
+    const rightColumn = [
+        `Town: ${sdDetails?.areaName || 'N/A'}`,
+        `Invoice #: ${order.orderId}`,
+        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`
+    ];
+
+    leftColumn.forEach(line => {
+        pdfDoc.text(line, leftColX, startY);
         startY += 4;
     });
-
+    
     startY = 35;
-    headerData.right.forEach(line => {
-        doc.text(line, rightColX, startY, { align: 'right' });
+    rightColumn.forEach(line => {
+        pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
     
-    startY = Math.max(startY, 35 + headerData.left.length * 4) + 2;
+    startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 2;
 
-    (doc as any).autoTable({
+    (pdfDoc as any).autoTable({
         startY: startY,
         head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
@@ -278,17 +281,17 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
         headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
         bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
         footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center' },
-        didDrawPage: (data: any) => addReportFooter(doc),
+        didDrawPage: (data: any) => addReportFooter(pdfDoc),
         columnStyles: { 2: { cellWidth: 30 } }
     });
 
-    let finalY = (doc as any).lastAutoTable.finalY + 5;
+    let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
     
-    doc.setFontSize(8);
-    doc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
+    pdfDoc.setFontSize(8);
+    pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
     
-    addReportFooter(doc);
-    doc.save(`Bill-${order.orderId || order.id}.pdf`);
+    addReportFooter(pdfDoc);
+    pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {

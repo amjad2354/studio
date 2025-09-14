@@ -6,17 +6,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { ShoppingBag, FileSearch, Printer, Loader2, Download, CreditCard, BadgeDollarSign, Edit } from 'lucide-react';
-import type { Order, Product } from '@/types';
+import type { Order, Product, SubDistributor } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from "@/components/ui/badge";
 import OrderBillView from '@/components/shared/OrderBillView';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, getDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { useAuth } from '@/hooks/useAuth';
-import { isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
+import { isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay, format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
@@ -25,6 +25,40 @@ import { ScrollArea } from '../ui/scroll-area';
 interface MyOrdersViewProps {
   onEditOrder: (orderId: string) => void;
 }
+
+const numberToWords = (num: number): string => {
+    if (num === 0) return "Zero";
+
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const thousands = ['', 'Thousand', 'Million', 'Billion'];
+
+    const numToWords = (n: number): string => {
+        if (n < 10) return ones[n];
+        if (n < 20) return teens[n - 10];
+        if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + ones[n % 10] : '');
+        if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' ' + numToWords(n % 100) : '');
+        return '';
+    };
+
+    const numStr = Math.floor(num).toString();
+    const chunks = [];
+    for (let i = numStr.length; i > 0; i -= 3) {
+        chunks.push(numStr.substring(Math.max(0, i - 3), i));
+    }
+
+    if (chunks.length === 0) return '';
+    if (chunks.length > thousands.length) return 'Number is too large to convert.';
+
+    let words = chunks.map((chunk, i) => {
+        if (chunk === '000') return '';
+        return numToWords(parseInt(chunk)) + (i > 0 ? ' ' + thousands[i] : '');
+    }).filter(Boolean).reverse().join(' ');
+
+    return `Rupees ${words} Only`;
+};
+
 
 export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -84,27 +118,106 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     setIsBillDialogOpen(true);
   };
   
-  const handleDownloadPdf = () => {
-    const billElement = document.getElementById(`bill-${selectedOrderBill?.id}`);
-    if (!billElement) return;
+  const handleDownloadPdf = async () => {
+    if (!selectedOrderBill) return;
+    
+    const order = selectedOrderBill;
+    const sdDoc = await getDoc(doc(db, 'sds', order.sdId));
+    const sdDetails = sdDoc.exists() ? sdDoc.data() as SubDistributor : null;
+    
+    const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
+    
+    addReportHeader(pdfDoc, 'Invoice');
+    
+    pdfDoc.setFontSize(8);
+    let startY = 35;
+    const leftColX = 14;
+    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
+    
+    const leftColumn = [
+        `Sole Address: 84794333`,
+        `Sole Cell #: 0315-5991902, 0333-5005112`,
+        `N.T.N No: 84794333`,
+        `Sales Tax #: 3277876301265`,
+        `CNIC: 82102-9887778-9`,
+        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
+        `SD Address: ${sdDetails?.location || 'N/A'}`
+    ];
 
-    const pdf = new jsPDF({
-        orientation: 'p',
-        unit: 'px',
-        format: 'a4',
-        putOnlyUsedFonts: true,
-        floatPrecision: 16
+    const rightColumn = [
+        `Town: ${sdDetails?.areaName || 'N/A'}`,
+        `Invoice #: ${order.orderId}`,
+        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`
+    ];
+
+    leftColumn.forEach(line => {
+        pdfDoc.text(line, leftColX, startY);
+        startY += 4;
+    });
+    
+    startY = 35;
+    rightColumn.forEach(line => {
+        pdfDoc.text(line, rightColX, startY);
+        startY += 4;
+    });
+    
+    startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 2;
+
+    (pdfDoc as any).autoTable({
+        startY: startY,
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        body: order.items.map((item, index) => [
+            index + 1,
+            products.find(p=>p.id === item.productId)?.sku || '',
+            item.productName,
+            item.packSize || 0,
+            item.cartonQuantity || 0,
+            item.totalBoxes || 0,
+            item.focQuantity || 0,
+            (item.distPriceExclGst || 0).toFixed(2),
+            (item.gst18 || 0).toFixed(2),
+            (item.furtherTax4 || 0).toFixed(2),
+            (item.totalGst || 0).toFixed(2),
+            (item.grossValue || 0).toFixed(2),
+            (item.advanceTax || 0).toFixed(2),
+            item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            (item.tradeOfferFixed || 0).toFixed(2),
+            (item.netAmount || 0).toFixed(2),
+            (item.retailPrice || 0).toFixed(2),
+        ]),
+        foot: [[
+            { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
+            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
+            order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
+            '',
+            order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
+            '',
+            '',
+            order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
+            '',
+            order.items.reduce((sum, i) => sum + (i.tradeOfferFixed || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
+            ''
+        ]],
+        theme: 'grid',
+        headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
+        bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
+        footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center' },
+        didDrawPage: (data: any) => addReportFooter(pdfDoc),
+        columnStyles: { 2: { cellWidth: 30 } }
     });
 
-    pdf.html(billElement, {
-        callback: function (doc) {
-            doc.save(`Bill-${selectedOrderBill?.orderId}.pdf`);
-        },
-        x: 15,
-        y: 15,
-        width: 416,
-        windowWidth: billElement.scrollWidth
-    });
+    let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
+    
+    pdfDoc.setFontSize(8);
+    pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
+    
+    addReportFooter(pdfDoc);
+    pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
