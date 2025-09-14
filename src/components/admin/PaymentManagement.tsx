@@ -15,8 +15,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench } from 'lucide-react';
-import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile } from '@/types';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet } from 'lucide-react';
+import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile, ReceiverAccount } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc, where, updateDoc, deleteDoc } from 'firebase/firestore';
@@ -112,6 +112,7 @@ export default function PaymentManagement() {
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [employees, setEmployees] = useState<{id: string, name: string, type: 'TSO' | 'Delivery Man', vehicleNumber?: string}[]>([]);
+  const [receiverAccounts, setReceiverAccounts] = useState<ReceiverAccount[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -174,7 +175,7 @@ export default function PaymentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap, deliveryMenSnap, tsoSnap] = await Promise.all([
+      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap, deliveryMenSnap, tsoSnap, receiverAccountsSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'orders'), orderBy('date', 'desc'))),
@@ -182,12 +183,14 @@ export default function PaymentManagement() {
         getDocs(query(collection(db, 'companies'), orderBy('name'))),
         getDocs(collection(db, 'deliveryMen')),
         getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
+        getDocs(collection(db, 'receiverAccounts'))
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
       setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
       setVouchers(vouchersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Voucher)));
       setCompanies(companiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
+      setReceiverAccounts(receiverAccountsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as ReceiverAccount)));
       
       const deliveryMenList = deliveryMenSnap.docs.map(doc => {
         const data = doc.data() as DeliveryMan;
@@ -590,12 +593,14 @@ export default function PaymentManagement() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for today's financial activities and overall debt.</CardDescription></CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Cash In Today</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-green-600">Rs. {summary.totalCashIn.toFixed(2)}</p></CardContent></Card>
-            <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Cash Out Today</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-orange-600">Rs. {summary.totalCashOut.toFixed(2)}</p></CardContent></Card>
-            <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><ArrowRightLeft className="text-blue-500 mr-2"/>Net Difference Today</CardTitle></CardHeader><CardContent><p className={`text-3xl font-bold ${summary.netDifference >= 0 ? 'text-blue-600' : 'text-red-600'}`}>Rs. {summary.netDifference.toFixed(2)}</p></CardContent></Card>
+        <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+            <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Wallet className="text-green-500 mr-2"/>EasyPaisa Balance</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-green-600">Rs. {(receiverAccounts.find(a => a.id === 'EasyPaisa Account')?.balance || 0).toFixed(2)}</p></CardContent></Card>
+            <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Wallet className="text-green-500 mr-2"/>JazzCash Balance</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-green-600">Rs. {(receiverAccounts.find(a => a.id === 'Jazz Cash')?.balance || 0).toFixed(2)}</p></CardContent></Card>
+            <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Banknote className="text-blue-500 mr-2"/>Bank Acc #1</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-blue-600">Rs. {(receiverAccounts.find(a => a.id === 'Bank Acc#1')?.balance || 0).toFixed(2)}</p></CardContent></Card>
+            <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Banknote className="text-blue-500 mr-2"/>Bank Acc #2</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-blue-600">Rs. {(receiverAccounts.find(a => a.id === 'Bank Acc#2')?.balance || 0).toFixed(2)}</p></CardContent></Card>
+            <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><Banknote className="text-blue-500 mr-2"/>Bank Acc #3</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-blue-600">Rs. {(receiverAccounts.find(a => a.id === 'Bank Acc#3')?.balance || 0).toFixed(2)}</p></CardContent></Card>
         </CardContent>
       </Card>
       
@@ -905,5 +910,3 @@ export default function PaymentManagement() {
     </div>
   );
 }
-
-  

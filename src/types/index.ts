@@ -282,27 +282,44 @@ export interface LedgerEntry {
   sdName: string;
   date: string; // ISO
   type: 'Invoice' | 'Amount Received';
-  amount: number;
-  actualAmountReceived?: number;
+  amount: number; // Final amount credited or debited
+  notes: string;
+  recordedById: string;
+  recordedByName: string;
+  balanceAfter: number; // For reporting, might not be stored
+
+  // Invoice-specific fields
   newAmount?: number;
   tradeOfferType?: 'Percentage' | 'Fixed' | 'Per Carton';
   tradeOfferValue?: number;
   claimAdjustment?: number;
-  invoiceValue?: number;
+  invoiceValue?: number; // newAmount + claimAdjustment
   companyId?: string;
   companyName?: string;
   productId?: string;
   productName?: string;
   productPrice?: number;
-  notes: string;
-  recordedById: string;
-  recordedByName: string;
-  balanceAfter: number;
-  slipNo?: string;
-  easypaisaId?: string;
-  chequeNo?: string;
+
+  // Amount Received specific fields
+  paymentChannel?: 'Bank' | 'Mobile';
+  receiverAccount?: 'EasyPaisa Account' | 'Jazz Cash' | 'Bank Acc#1' | 'Bank Acc#2' | 'Bank Acc#3';
+  
+  // Bank Payment Details
   bankName?: string;
+  bankPaymentMethod?: 'Cheque' | 'Bank Draft' | 'Online Transfer';
+  chequeNo?: string;
+  dbNumber?: string; // DB for Bank Draft
+  
+  // Mobile Payment Details
+  mobileService?: 'JazzCash' | 'Easypaisa' | 'SimSim' | 'OneLoad' | 'UPaisa (Ufone)' | '1Bill' | 'PayPak';
+  transactionId?: string;
 }
+
+export interface ReceiverAccount {
+  id: string; // e.g., 'EasyPaisa Account', 'Bank Acc#1'
+  balance: number;
+}
+
 
 // For Reports
 export interface InventoryReportItem { 
