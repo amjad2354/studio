@@ -246,7 +246,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     finalY += 4;
     pdfDoc.text(`Special To/Disc:`, leftColX + 2, finalY);
     pdfDoc.text(`Rs. 0.00`, leftColX + 58, finalY, { align: 'right' });
-    finalY += 4; // Add extra space to move down from the box
+    finalY += 6; // Increased space after the box
     
     // Footer section
     pdfDoc.setFontSize(8);
@@ -355,4 +355,5 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
 
