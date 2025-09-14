@@ -6,6 +6,9 @@ import { AuthProvider } from '@/components/auth/AuthProvider';
 export const metadata: Metadata = {
   title: 'KM Company Pvt Ltd-Rwp/ISB-Sole',
   description: 'Manage your stock and sales effortlessly with KM-Company.',
+  icons: {
+    shortcut: '/icon.svg',
+  },
 };
 
 export default function RootLayout({
