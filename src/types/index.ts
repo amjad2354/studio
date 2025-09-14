@@ -1,5 +1,4 @@
 
-
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
