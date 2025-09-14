@@ -47,7 +47,7 @@ export const mobileServices = [
 export const receiverAccounts = [
     "EasyPaisa Account",
     "Jazz Cash",
-    "Bank Acc#1",
-    "Bank Acc#2",
-    "Bank Acc#3"
+    "Bank-A - Bank Acc#1",
+    "Bank-B - Bank Acc#2",
+    "Bank-C - Bank Acc#3"
 ];
