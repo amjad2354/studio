@@ -21,7 +21,6 @@ import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { ScrollArea } from '../ui/scroll-area';
-import html2canvas from 'html2canvas';
 
 interface MyOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -119,42 +118,106 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     setIsBillDialogOpen(true);
   };
   
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!selectedOrderBill) return;
-    const input = document.getElementById(`bill-${selectedOrderBill.id}`);
-    if (input) {
-      const elementsToHide = input.querySelectorAll('.no-print');
-      elementsToHide.forEach(el => (el as HTMLElement).style.display = 'none');
+    const order = selectedOrderBill;
+    
+    const sdDoc = await getDoc(doc(db, 'sds', order.sdId));
+    const sdDetails = sdDoc.exists() ? sdDoc.data() as SubDistributor : null;
 
-      html2canvas(input, { scale: 2, useCORS: true }).then((canvas) => {
-        elementsToHide.forEach(el => (el as HTMLElement).style.display = '');
-        const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const imgProps = pdf.getImageProperties(imgData);
-        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+    const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
+    
+    addReportHeader(pdfDoc, 'Invoice');
+    
+    pdfDoc.setFontSize(8);
+    let startY = 35;
+    const leftColX = 14;
+    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
+    
+    const leftColumn = [
+        `Sole Address: 84794333`,
+        `Sole Cell #: 0315-5991902, 0333-5005112`,
+        `N.T.N No: 84794333`,
+        `Sales Tax #: 3277876301265`,
+        `CNIC: 82102-9887778-9`,
+        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
+        `SD Address: ${sdDetails?.location || 'N/A'}`
+    ];
 
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+    const rightColumn = [
+        `Town: ${sdDetails?.areaName || 'N/A'}`,
+        `Invoice #: ${order.orderId}`,
+        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`
+    ];
 
-        const pageCount = pdf.internal.getNumberOfPages();
-        const date = new Date();
-        const footerText1 = `Generated on: ${date.toLocaleString()}`;
-        const footerText2 = "This is a system-generated document.";
+    leftColumn.forEach(line => {
+        pdfDoc.text(line, leftColX, startY);
+        startY += 4;
+    });
+    
+    startY = 35;
+    rightColumn.forEach(line => {
+        pdfDoc.text(line, rightColX, startY);
+        startY += 4;
+    });
+    
+    startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 2;
 
-        for (let i = 1; i <= pageCount; i++) {
-            pdf.setPage(i);
-            const pageSize = pdf.internal.pageSize;
-            const pgWidth = pageSize.getWidth();
-            const pgHeight = pageSize.getHeight();
-            pdf.setFontSize(8);
-            pdf.setTextColor(150);
-            pdf.text(footerText1, 14, pgHeight - 10);
-            pdf.text(footerText2, pgWidth / 2, pgHeight - 10, { align: 'center' });
-        }
+    (pdfDoc as any).autoTable({
+        startY: startY,
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        body: order.items.map((item, index) => [
+            index + 1,
+            products.find(p=>p.id === item.productId)?.sku || '',
+            item.productName,
+            item.packSize || 0,
+            item.cartonQuantity || 0,
+            item.totalBoxes || 0,
+            item.focQuantity || 0,
+            (item.distPriceExclGst || 0).toFixed(2),
+            (item.gst18 || 0).toFixed(2),
+            (item.furtherTax4 || 0).toFixed(2),
+            (item.totalGst || 0).toFixed(2),
+            (item.grossValue || 0).toFixed(2),
+            (item.advanceTax || 0).toFixed(2),
+            item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            (item.tradeOfferFixed || 0).toFixed(2),
+            (item.netAmount || 0).toFixed(2),
+            (item.retailPrice || 0).toFixed(2),
+        ]),
+        foot: [[
+            { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
+            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
+            order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
+            '',
+            order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
+            '',
+            '',
+            order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
+            '',
+            order.items.reduce((sum, i) => sum + (i.tradeOfferFixed || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
+            ''
+        ]],
+        theme: 'grid',
+        headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
+        bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
+        footStyles: { fontStyle: 'bold', fontSize: 6, cellPadding: 1, halign: 'center' },
+        didDrawPage: (data: any) => addReportFooter(pdfDoc),
+        columnStyles: { 2: { cellWidth: 30 } }
+    });
 
-        pdf.save(`Bill-${selectedOrderBill.orderId || selectedOrderBill.id}.pdf`);
-      });
-    }
+    let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
+    
+    pdfDoc.setFontSize(8);
+    pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
+    
+    addReportFooter(pdfDoc);
+    pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
