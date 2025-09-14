@@ -1,0 +1,17 @@
+{
+  "name": "KM Company Pvt Ltd-Rwp/ISB-Sole",
+  "short_name": "KM Company",
+  "description": "Manage your stock and sales effortlessly with KM-Company.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f0f2f5",
+  "theme_color": "#6d9eeb",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
