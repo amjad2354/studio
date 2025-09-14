@@ -29,6 +29,6 @@ export const addReportFooter = (doc: jsPDF) => {
 
 export const getHeadStyles = () => ({
     fontStyle: 'bold',
-    fillColor: [227, 235, 244],
+    fillColor: [255, 255, 255],
     textColor: [0, 0, 0],
 });
