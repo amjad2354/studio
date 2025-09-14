@@ -21,7 +21,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
-  pricePerCarton: z.coerce.number().positive("Trade price must be a positive number"),
+  pricePerCarton: z.coerce.number().positive("Invoice price must be a positive number"),
   retailPricePerCarton: z.coerce.number().positive("Retail price must be a positive number"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
@@ -291,7 +291,7 @@ export default function ProductListTab() {
                       {form.formState.errors.boxesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.boxesPerCarton.message}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="pricePerCarton">Trade Price/Carton (Rs.)</Label>
+                    <Label htmlFor="pricePerCarton">Invoice Price/Carton (Rs.)</Label>
                     <Input id="pricePerCarton" type="number" step="0.01" {...form.register("pricePerCarton")} placeholder="e.g., 1800.00" />
                     {form.formState.errors.pricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.pricePerCarton.message}</p>}
                   </div>
@@ -352,7 +352,7 @@ export default function ProductListTab() {
                 <TableHead>Company</TableHead>
                 <TableHead>Store</TableHead>
                 <TableHead>Boxes/Carton</TableHead>
-                <TableHead className="text-right">Trade Price/Carton</TableHead>
+                <TableHead className="text-right">Invoice Price/Carton</TableHead>
                 <TableHead className="text-right">Retail Price/Carton</TableHead>
                 <TableHead className="text-right">Stock (Cartons)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
