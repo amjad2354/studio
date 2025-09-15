@@ -16,6 +16,7 @@ import PaymentManagement from './PaymentManagement';
 import PerformanceManagement from './PerformanceManagement';
 import CompanyManagement from './CompanyManagement';
 import SdLedgerGenerator from './SdLedgerGenerator';
+import SystemInfo from './SystemInfo';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -57,6 +58,8 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <ReturnManagement />;
       case 'performance':
         return <PerformanceManagement />;
+      case 'info':
+        return <SystemInfo />;
       default:
         return <AdminOverview setActiveView={setActiveView} />; 
     }
