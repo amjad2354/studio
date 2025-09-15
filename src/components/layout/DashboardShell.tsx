@@ -15,6 +15,26 @@ interface DashboardShellProps {
   setActiveView: (view: string) => void;
 }
 
+const KaabaIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    {...props}
+  >
+    <path d="M4 14h15.24a1 1 0 0 1 .97.75l.58 2.5a1 1 0 0 1-.97 1.25H4a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1Z"/>
+    <path d="M5.24 14 8 2.5a1 1 0 0 1 1-.5h6a1 1 0 0 1 1 .5L18.76 14"/>
+    <path d="M12 2v20"/>
+  </svg>
+);
+
+
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
   { id: 'companies', label: 'Companies', icon: Building2, color: 'blue' },
@@ -52,7 +72,13 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
       <Sidebar variant="sidebar" collapsible="icon">
         <SidebarHeader className="p-4 flex justify-center">
           <div className="text-center p-2 rounded-lg shadow-neumorphic-out w-full">
-            <span className="font-bold text-xl text-foreground group-data-[collapsible=icon]:hidden">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ</span>
+            <div className="flex items-center justify-center gap-2 text-foreground group-data-[collapsible=icon]:hidden">
+                <KaabaIcon className="w-7 h-7 text-primary" />
+                <span className="font-bold text-xl">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ</span>
+            </div>
+            <div className="hidden group-data-[collapsible=icon]:flex items-center justify-center">
+                 <KaabaIcon className="w-8 h-8 text-primary" />
+            </div>
           </div>
         </SidebarHeader>
         <SidebarContent>
