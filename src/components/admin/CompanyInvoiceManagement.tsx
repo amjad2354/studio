@@ -105,7 +105,7 @@ import {
 } from '@/components/ui/scroll-area';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from "react-day-picker";
-import { startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
+import { startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, format } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
@@ -360,6 +360,38 @@ export default function CompanyInvoiceManagement() {
   const handleViewInvoice = (invoice: CompanyInvoice) => {
     setSelectedInvoice(invoice);
     setIsInvoiceDetailOpen(true);
+  };
+
+  const handleDownloadPdf = () => {
+    if (!selectedInvoice) return;
+    const doc = new jsPDF();
+    addReportHeader(doc, `Company Invoice: #${selectedInvoice.invoiceNumber}`);
+
+    doc.setFontSize(10);
+    doc.text(`Company: ${selectedInvoice.companyName}`, 14, 40);
+    doc.text(`Store: ${selectedInvoice.storeName}`, 14, 45);
+    doc.text(`Date: ${format(new Date(selectedInvoice.date), 'PPP')}`, 14, 50);
+
+    (doc as any).autoTable({
+        head: [['S.No', 'Product Name', 'Cartons', 'Price/Carton', 'Total Amount']],
+        body: selectedInvoice.items.map((item, index) => [
+            index + 1,
+            item.productName,
+            item.cartonQuantity,
+            `Rs. ${item.pricePerCarton.toFixed(2)}`,
+            `Rs. ${item.totalAmount.toFixed(2)}`,
+        ]),
+        foot: [[
+            { content: 'Grand Total', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: `Rs. ${selectedInvoice.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold' } }
+        ]],
+        startY: 55,
+        headStyles: getHeadStyles(),
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] }
+    });
+    
+    addReportFooter(doc);
+    doc.save(`CompanyInvoice_${selectedInvoice.invoiceNumber}.pdf`);
   };
 
   if (isLoading) {
@@ -665,7 +697,8 @@ export default function CompanyInvoiceManagement() {
                     </Table>
                 </div>
             )}
-             <DialogFooter>
+             <DialogFooter className="gap-2 sm:justify-between">
+                <Button variant="outline" onClick={handleDownloadPdf}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                 <DialogClose asChild>
                     <Button type="button" variant="outline">Close</Button>
                 </DialogClose>
@@ -675,5 +708,3 @@ export default function CompanyInvoiceManagement() {
     </>
   );
 }
-
-    
