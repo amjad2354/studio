@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PackageSearch, Loader2, Download, Search } from 'lucide-react';
 import type { Product } from '@/types';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, QueryConstraint } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -17,9 +17,10 @@ import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils'
 
 interface InventoryReportTabProps {
   storeId: string;
+  companyId?: string;
 }
 
-export default function InventoryReportTab({ storeId }: InventoryReportTabProps) {
+export default function InventoryReportTab({ storeId, companyId }: InventoryReportTabProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -32,10 +33,12 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const productsQuery = query(
-          collection(db, "products"),
-          where("assignedStoreId", "==", storeId)
-        );
+        const queryConstraints: QueryConstraint[] = [where("assignedStoreId", "==", storeId)];
+        if (companyId) {
+            queryConstraints.push(where("companyId", "==", companyId));
+        }
+
+        const productsQuery = query(collection(db, "products"), ...queryConstraints);
         const productsSnapshot = await getDocs(productsQuery);
         const fetchedProducts = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
         fetchedProducts.sort((a, b) => a.name.localeCompare(b.name));
@@ -47,7 +50,7 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
       setIsLoading(false);
     };
     fetchData();
-  }, [toast, currentUser, storeId]);
+  }, [toast, currentUser, storeId, companyId]);
 
   const filteredProducts = products.filter(product => {
     return product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -117,7 +120,7 @@ export default function InventoryReportTab({ storeId }: InventoryReportTabProps)
       </CardHeader>
       <CardContent>
         {filteredProducts.length === 0 ? (
-          <p className="text-muted-foreground text-center py-6">No products found for this store.</p>
+          <p className="text-muted-foreground text-center py-6">No products found for this store and company.</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>

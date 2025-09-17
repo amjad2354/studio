@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ShoppingBag, Loader2, Download, User, MapPin } from 'lucide-react';
-import type { Order, UserProfile, Area, SubDistributor } from '@/types';
+import type { Order, UserProfile, Area, SubDistributor, Product } from '@/types';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -21,10 +21,12 @@ import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils'
 interface OrderReportTabProps {
   storeId: string;
   dateRange?: DateRange;
+  companyId?: string;
 }
 
-export default function OrderReportTab({ storeId, dateRange }: OrderReportTabProps) {
+export default function OrderReportTab({ storeId, dateRange, companyId }: OrderReportTabProps) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [tsos, setTsos] = useState<UserProfile[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [sds, setSds] = useState<SubDistributor[]>([]);
@@ -48,11 +50,12 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
           where("storeId", "==", storeId)
         );
         
-        const [ordersSnapshot, usersSnapshot, areasSnapshot, sdsSnapshot] = await Promise.all([
+        const [ordersSnapshot, usersSnapshot, areasSnapshot, sdsSnapshot, productsSnapshot] = await Promise.all([
             getDocs(ordersQuery),
             getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
             getDocs(collection(db, "areas")),
-            getDocs(collection(db, "sds"))
+            getDocs(collection(db, "sds")),
+            getDocs(collection(db, "products"))
         ]);
 
         const fetchedOrders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
@@ -60,6 +63,7 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
         setTsos(usersSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
         setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
         setSds(sdsSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as SubDistributor)));
+        setProducts(productsSnapshot.docs.map(p => ({id: p.id, ...p.data()} as Product)));
 
       } catch (error) {
         console.error("Error fetching orders for report:", error);
@@ -71,6 +75,8 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
   }, [toast, currentUser, storeId]);
   
   const filteredOrders = useMemo(() => {
+    const companyProductIds = companyId ? products.filter(p => p.companyId === companyId).map(p => p.id) : null;
+
     return orders.filter(order => {
       const orderDate = new Date(order.date);
       const matchesSearch = (order.sdName || '').toLowerCase().includes(searchTerm.toLowerCase());
@@ -81,9 +87,11 @@ export default function OrderReportTab({ storeId, dateRange }: OrderReportTabPro
 
       const matchesDate = dateRange?.from && dateRange?.to ? isWithinInterval(orderDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true;
 
-      return matchesSearch && matchesTso && matchesArea && matchesDate;
+      const matchesCompany = !companyProductIds || order.items.some(item => companyProductIds.includes(item.productId));
+
+      return matchesSearch && matchesTso && matchesArea && matchesDate && matchesCompany;
     });
-  }, [orders, searchTerm, selectedTso, selectedArea, dateRange, sds]);
+  }, [orders, products, searchTerm, selectedTso, selectedArea, dateRange, sds, companyId]);
 
   const totalOrders = filteredOrders.length;
   const totalOrderValue = filteredOrders.reduce((sum, d) => sum + d.totalAmount, 0);

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info, BookOpen, Wallet } from 'lucide-react';
+import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info, BookOpen, Wallet, Building2 } from 'lucide-react';
 import InventoryReportTab from './reports/InventoryReportTab';
 import OrderReportTab from './reports/OrderReportTab';
 import PaymentReportTab from './reports/PaymentReportTab';
@@ -13,7 +13,7 @@ import SdLedgerTab from './reports/SdLedgerTab';
 import AccountLedgerReportTab from './reports/AccountLedgerReportTab';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Store } from '@/types';
+import type { Store, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '../ui/label';
 import { startOfMonth, endOfMonth } from 'date-fns';
@@ -22,28 +22,38 @@ import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 
 export default function AdminReportsView() {
   const [stores, setStores] = useState<Store[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState<string>('');
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   
   useEffect(() => {
-    const fetchStores = async () => {
+    const fetchData = async () => {
       setIsLoading(true);
       try {
-        const storesSnapshot = await getDocs(collection(db, "stores"));
+        const [storesSnapshot, companiesSnapshot] = await Promise.all([
+            getDocs(collection(db, "stores")),
+            getDocs(collection(db, "companies"))
+        ]);
         setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
+        setCompanies(companiesSnapshot.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
       } catch (error) {
-        toast({ title: "Error", description: "Could not fetch stores.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not fetch stores or companies.", variant: "destructive" });
       }
       setIsLoading(false);
     };
-    fetchStores();
+    fetchData();
   }, [toast]);
 
   const showStoreSelector = (activeTab: string) => {
     return ['inventory', 'orders', 'payments', 'billing'].includes(activeTab);
+  }
+  
+  const showCompanySelector = (activeTab: string) => {
+    return ['inventory', 'orders'].includes(activeTab);
   }
 
   const [activeTab, setActiveTab] = useState("inventory");
@@ -54,15 +64,15 @@ export default function AdminReportsView() {
         <CardTitle className="text-2xl font-headline flex items-center">
           <FileText className="mr-2 h-6 w-6 text-primary" /> System Reports
         </CardTitle>
-        <CardDescription>Analyze inventory, orders, and financial data for a specific store and period.</CardDescription>
-        <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <CardDescription>Analyze inventory, orders, and financial data based on your filters.</CardDescription>
+        <div className="pt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {showStoreSelector(activeTab) && (
               <div className="space-y-2">
                   <Label htmlFor="store-select">Select a Store</Label>
                   <Select onValueChange={setSelectedStoreId} value={selectedStoreId} disabled={isLoading}>
                       <SelectTrigger id="store-select">
                           <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
-                          <SelectValue placeholder={isLoading ? "Loading stores..." : "Choose a store"} />
+                          <SelectValue placeholder={isLoading ? "Loading..." : "Choose a store"} />
                       </SelectTrigger>
                       <SelectContent>
                           {stores.map(store => (
@@ -71,6 +81,23 @@ export default function AdminReportsView() {
                       </SelectContent>
                   </Select>
               </div>
+            )}
+            {showCompanySelector(activeTab) && (
+                <div className="space-y-2">
+                    <Label htmlFor="company-select">Filter by Company</Label>
+                    <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId} disabled={isLoading}>
+                        <SelectTrigger id="company-select">
+                            <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <SelectValue placeholder={isLoading ? "Loading..." : "All Companies"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                             <SelectItem value="">All Companies</SelectItem>
+                            {companies.map(company => (
+                                <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             )}
              <div className="space-y-2">
                 <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
@@ -89,10 +116,10 @@ export default function AdminReportsView() {
             </TabsList>
             
             <TabsContent value="inventory">
-              {!selectedStoreId ? <InfoBox /> : <InventoryReportTab storeId={selectedStoreId} />}
+              {!selectedStoreId ? <InfoBox /> : <InventoryReportTab storeId={selectedStoreId} companyId={selectedCompanyId} />}
             </TabsContent>
             <TabsContent value="orders">
-              {!selectedStoreId ? <InfoBox /> : <OrderReportTab storeId={selectedStoreId} dateRange={dateRange} />}
+              {!selectedStoreId ? <InfoBox /> : <OrderReportTab storeId={selectedStoreId} dateRange={dateRange} companyId={selectedCompanyId} />}
             </TabsContent>
             <TabsContent value="payments">
               {!selectedStoreId ? <InfoBox /> : <PaymentReportTab storeId={selectedStoreId} dateRange={dateRange} />}
