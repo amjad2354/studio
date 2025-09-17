@@ -24,7 +24,7 @@ export default function AdminReportsView() {
   const [stores, setStores] = useState<Store[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState<string>('');
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
@@ -91,7 +91,7 @@ export default function AdminReportsView() {
                             <SelectValue placeholder={isLoading ? "Loading..." : "All Companies"} />
                         </SelectTrigger>
                         <SelectContent>
-                             <SelectItem value="">All Companies</SelectItem>
+                             <SelectItem value="all">All Companies</SelectItem>
                             {companies.map(company => (
                                 <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
                             ))}
@@ -116,10 +116,10 @@ export default function AdminReportsView() {
             </TabsList>
             
             <TabsContent value="inventory">
-              {!selectedStoreId ? <InfoBox /> : <InventoryReportTab storeId={selectedStoreId} companyId={selectedCompanyId} />}
+              {!selectedStoreId ? <InfoBox /> : <InventoryReportTab storeId={selectedStoreId} companyId={selectedCompanyId === 'all' ? undefined : selectedCompanyId} />}
             </TabsContent>
             <TabsContent value="orders">
-              {!selectedStoreId ? <InfoBox /> : <OrderReportTab storeId={selectedStoreId} dateRange={dateRange} companyId={selectedCompanyId} />}
+              {!selectedStoreId ? <InfoBox /> : <OrderReportTab storeId={selectedStoreId} dateRange={dateRange} companyId={selectedCompanyId === 'all' ? undefined : selectedCompanyId} />}
             </TabsContent>
             <TabsContent value="payments">
               {!selectedStoreId ? <InfoBox /> : <PaymentReportTab storeId={selectedStoreId} dateRange={dateRange} />}
