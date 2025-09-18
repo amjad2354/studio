@@ -70,6 +70,8 @@ export default function ProductListTab() {
   
   const watchedPurchasePrice = form.watch("purchasePrice");
   const watchedSalePricePercentage = form.watch("salePricePercentage");
+  const watchedTradePrice = form.watch("tradePrice");
+  const watchedBoxesPerCarton = form.watch("boxesPerCarton");
 
   const calculatedSalePrice = useMemo(() => {
     const purchase = Number(watchedPurchasePrice) || 0;
@@ -79,6 +81,12 @@ export default function ProductListTab() {
     }
     return purchase;
   }, [watchedPurchasePrice, watchedSalePricePercentage]);
+
+  const calculatedPricePerCarton = useMemo(() => {
+    const tradePrice = Number(watchedTradePrice) || 0;
+    const boxesPerCarton = Number(watchedBoxesPerCarton) || 0;
+    return tradePrice * boxesPerCarton;
+  }, [watchedTradePrice, watchedBoxesPerCarton]);
 
   const fetchData = async () => {
     if (!currentUser) return;
@@ -352,6 +360,10 @@ export default function ProductListTab() {
                         {form.formState.errors.retailPrice && <p className="text-sm text-destructive">{form.formState.errors.retailPrice.message}</p>}
                     </div>
                    </div>
+                   <div>
+                        <Label>Price Per Carton (Calculated)</Label>
+                        <Input value={calculatedPricePerCarton.toFixed(2)} readOnly className="font-bold bg-background/50" />
+                    </div>
                 </div>
               </Card>
               
@@ -442,3 +454,5 @@ export default function ProductListTab() {
     </Card>
   );
 }
+
+    
