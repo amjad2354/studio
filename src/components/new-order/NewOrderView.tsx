@@ -280,7 +280,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const gst18PerBox = product.basePrice * 0.18;
         const furtherTax4PerBox = item.applyFurtherTax ? product.basePrice * 0.04 : 0;
         
-        const totalGst = (gst18PerBox + furtherTax4PerBox) * totalBoxes;
+        const totalGst = (gst18PerBox * totalBoxes) + (furtherTax4PerBox * totalBoxes);
         const grossValue = distPriceExclGst + totalGst;
 
         const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
@@ -302,9 +302,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             packSize,
             totalCartons: parseFloat(totalCartons.toFixed(2)),
             distPriceExclGst,
-            gst18: gst18PerBox, // Per box
-            furtherTax4: furtherTax4PerBox, // Per box
-            totalGst, // Total for the line
+            gst18: gst18PerBox, // This is now per box for display
+            furtherTax4: furtherTax4PerBox, // Per box for display
+            totalGst, // This is the total for the line item
             grossValue,
             advanceTax,
             netAmount,
@@ -322,8 +322,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             discountType: item.tradeOfferType,
             discountValue: item.tradeOfferValue,
             quantity: totalBoxes,
+            gst18PerBox,
+            furtherTax4PerBox,
         };
-    }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number; gst18: number; furtherTax4: number; })[];
+    }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number; gst18PerBox: number; furtherTax4PerBox: number; })[];
 
     const totals = processedItems.reduce((acc, item) => {
         acc.subtotal += item.distPriceExclGst;
@@ -435,7 +437,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         sdName: sd.name,
         storeId: storeForOrder,
         date: new Date().toISOString(),
-        items: summary.processedItems.map(item => ({...item, gst18PerBox: item.gst18, furtherTax4PerBox: item.furtherTax4})),
+        items: summary.processedItems,
         paymentType: data.paymentType,
         taxStatus: data.taxStatus,
         subtotal: summary.subtotal,
@@ -502,7 +504,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
     (pdfDoc as any).autoTable({
         startY: startY,
-        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price/Box']],
         body: order.items.map((item, index) => [
             index + 1,
             allProducts.find(p=>p.id === item.productId)?.sku || '',
@@ -650,7 +652,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <TableHead className="w-64">Trade Offer (Per Box)</TableHead>
                         <TableHead>Trader Offer (Fixed)</TableHead>
                         <TableHead>Net Amount</TableHead>
-                        <TableHead>Retail Price</TableHead>
+                        <TableHead>Retail Price/Box</TableHead>
                         <TableHead>Action</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -667,10 +669,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell>{item.totalCartons}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.focQuantity`)} className="w-20 text-center"/></TableCell>
                             <TableCell>Rs. {item.distPriceExclGst.toFixed(2)}</TableCell>
-                            <TableCell>Rs. {item.gst18.toFixed(2)}</TableCell>
+                            <TableCell>Rs. {item.gst18PerBox.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="flex items-center justify-center gap-2">
-                                Rs. {item.furtherTax4.toFixed(2)}
+                                Rs. {item.furtherTax4PerBox.toFixed(2)}
                                 <Controller
                                   name={`items.${index}.applyFurtherTax`}
                                   control={control}
