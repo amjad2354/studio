@@ -1,5 +1,6 @@
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -97,21 +98,22 @@ export interface DeliveryManAssignment {
 export interface OrderItem {
   productId: string;
   productName: string;
+  productType: 'TS' | 'Non-TS';
   
   // Input fields
-  cartonQuantity: number;
-  focQuantity: number;
-  applyFurtherTax: boolean;
+  boxQuantity: number; // Renamed from cartonQuantity
+  focQuantity: number; // Now in boxes
+  applyFurtherTax: boolean; // Retained for manual override if needed
   tradeOfferType: 'none' | 'fixed' | 'percentage';
   tradeOfferValue: number;
-  tradeOfferFixed: number;
+  tradeOfferFixed: number; // Now represents a fixed total amount for the item line
 
   // Calculated fields stored with the order
   packSize: number;
-  totalBoxes: number;
+  totalCartons: number; // Calculated from boxQuantity
   distPriceExclGst: number;
-  gst18: number;
-  furtherTax4: number;
+  gst18PerBox: number;
+  furtherTax4PerBox: number;
   totalGst: number;
   grossValue: number;
   advanceTax: number;
@@ -119,7 +121,7 @@ export interface OrderItem {
   retailPrice: number;
 
   // Legacy/Compatibility fields that might still be useful
-  boxQuantity: number;
+  cartonQuantity: number; // Will store calculated cartons
   pieceQuantity: number;
   pricePerCarton: number;
   pricePerBox: number;
@@ -131,6 +133,11 @@ export interface OrderItem {
   discountValue: number;
   quantity: number;
   pricingUnit?: 'carton' | 'box';
+  
+  // For UI display, not stored in DB necessarily
+  totalBoxes?: number; 
+  gst18?: number;
+  furtherTax4?: number;
 }
 
 export interface CompanyInvoiceItem {
