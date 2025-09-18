@@ -257,11 +257,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   useEffect(() => {
     if (sdForOrder) {
       const isNonStrn = sdForOrder.strnStatus === 'NON STRN';
-      watchedFormValues.items.forEach((_, index) => {
-        setValue(`items.${index}.applyFurtherTax`, isNonStrn);
+      const currentItems = getValues('items');
+      currentItems.forEach((_, index) => {
+        setValue(`items.${index}.applyFurtherTax`, isNonStrn, { shouldDirty: true });
       });
     }
-  }, [sdForOrder, watchedFormValues.items, setValue]);
+  }, [sdForOrder, getValues, setValue]);
   
   const summary = useMemo(() => {
     const { items, taxStatus } = watchedFormValues;
@@ -750,3 +751,4 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
