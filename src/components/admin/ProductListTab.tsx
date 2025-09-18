@@ -355,6 +355,7 @@ export default function ProductListTab() {
                 <TableHead className="text-right">Invoice Price/Carton</TableHead>
                 <TableHead className="text-right">Retail Price/Carton</TableHead>
                 <TableHead className="text-right">Stock (Cartons)</TableHead>
+                <TableHead className="text-right">Total Boxes (Stock)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -371,6 +372,7 @@ export default function ProductListTab() {
                       <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.retailPricePerCarton || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">{stockInCartons}</TableCell>
+                      <TableCell className="text-right font-semibold">{product.currentStock}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                           <Edit3 className="h-4 w-4" />
