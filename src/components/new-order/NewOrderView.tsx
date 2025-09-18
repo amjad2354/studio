@@ -30,7 +30,8 @@ import { Checkbox } from '../ui/checkbox';
 const orderItemSchema = z.object({
   productId: z.string().min(1, "Product must be selected."),
   productName: z.string(),
-  cartonQuantity: z.coerce.number().int().min(1, "At least one carton is required.").default(1),
+  productType: z.enum(['TS', 'Non-TS']).optional(),
+  boxQuantity: z.coerce.number().int().min(1, "At least one box is required.").default(1),
   focQuantity: z.coerce.number().int().min(0).default(0),
   applyFurtherTax: z.boolean().default(false),
   tradeOfferType: z.enum(['none', 'fixed', 'percentage']).default('none'),
@@ -162,7 +163,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             amountPaid: orderData.amountPaid,
             taxStatus: orderData.taxStatus || 'exempted',
             items: orderData.items.map(item => ({
-              productId: item.productId, productName: item.productName, cartonQuantity: item.cartonQuantity,
+              productId: item.productId, productName: item.productName, productType: item.productType, boxQuantity: item.boxQuantity,
               focQuantity: item.focQuantity || 0,
               applyFurtherTax: item.applyFurtherTax || false,
               tradeOfferType: item.tradeOfferType || 'none',
@@ -212,7 +213,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               form.reset({
                 sdId: orderData.sdId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid, taxStatus: orderData.taxStatus || 'exempted',
                 items: orderData.items.map(item => ({
-                  productId: item.productId, productName: item.productName, cartonQuantity: item.cartonQuantity,
+                  productId: item.productId, productName: item.productName, productType: item.productType, boxQuantity: item.boxQuantity,
                   focQuantity: item.focQuantity || 0,
                   applyFurtherTax: item.applyFurtherTax || false,
                   tradeOfferType: item.tradeOfferType || 'none',
@@ -252,34 +253,38 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
      );
   }, [availableSdsForArea, sdSearchTerm]);
 
+  const sdForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
+  
   const summary = useMemo(() => {
     const { items, taxStatus } = watchedFormValues;
+    const isNonStrn = sdForOrder?.strnStatus === 'NON STRN';
+
     const processedItems = (items || []).map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
         if (!product) return null;
-
-        const packSize = product.boxesPerCarton;
-        const totalBoxes = item.cartonQuantity * packSize;
-        const retailPricePerBox = product.retailPrice / packSize;
-        const tradePricePerBox = product.tradePrice / packSize;
-
-        const distPriceExclGst = product.tradePrice * item.cartonQuantity;
         
-        const gst18 = retailPricePerBox * 0.15255;
-        const furtherTax4 = item.applyFurtherTax ? retailPricePerBox * 0.04 * totalBoxes : 0;
-        const totalGst = (gst18 * totalBoxes) + furtherTax4;
+        const salePricePerBox = (product.purchasePrice || 0) + ((product.purchasePrice || 0) * (product.salePricePercentage / 100));
+        const packSize = product.boxesPerCarton;
+        const totalBoxes = item.boxQuantity;
+        const totalCartons = totalBoxes / packSize;
 
-        const grossValue = distPriceExclGst + (gst18 * totalBoxes) + furtherTax4;
+        const distPriceExclGst = salePricePerBox * totalBoxes;
+        
+        const gst18PerBox = product.basePrice * 0.18;
+        const furtherTax4PerBox = isNonStrn ? product.basePrice * 0.04 : 0;
+        
+        const totalGst = (gst18PerBox * totalBoxes) + (furtherTax4PerBox * totalBoxes);
+        const grossValue = distPriceExclGst + totalGst;
 
         const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
-        const advanceTax = retailPricePerBox * taxRate * totalBoxes;
+        const advanceTax = grossValue * taxRate;
         
         let tradeOfferValue = 0;
         const tradeOfferInputValue = Number(item.tradeOfferValue) || 0;
         if (item.tradeOfferType === 'fixed') {
             tradeOfferValue = tradeOfferInputValue * totalBoxes;
         } else if (item.tradeOfferType === 'percentage') {
-            tradeOfferValue = (tradePricePerBox * (tradeOfferInputValue / 100)) * totalBoxes;
+            tradeOfferValue = (product.tradePrice * (tradeOfferInputValue / 100)) * totalBoxes;
         }
         tradeOfferValue += Number(item.tradeOfferFixed) || 0; // Add fixed amount
 
@@ -288,22 +293,23 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         return {
             ...item,
             packSize,
-            totalBoxes,
+            totalCartons: parseFloat(totalCartons.toFixed(2)),
             distPriceExclGst,
-            gst18,
-            furtherTax4,
+            gst18PerBox,
+            furtherTax4PerBox,
             totalGst,
             grossValue,
             advanceTax,
-            tradeOfferValue,
             netAmount,
             retailPrice: product.retailPrice,
+            tradeOfferValue,
 
             // Legacy fields for compatibility
-            boxQuantity: 0,
+            cartonQuantity: totalCartons,
+            boxQuantity: totalBoxes,
             pieceQuantity: 0,
-            pricePerCarton: product.tradePrice,
-            pricePerBox: product.pricePerBox,
+            pricePerCarton: product.tradePrice, // This is TP per Carton
+            pricePerBox: product.pricePerBox, // This is TP per Box
             totalPrice: netAmount,
             taxAmount: totalGst + advanceTax,
             itemSubtotal: distPriceExclGst,
@@ -328,10 +334,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const outstandingAmountForThisOrder = totals.netAmount - amountPaidNum;
 
     return { ...totals, processedItems, outstandingAmountForThisOrder };
-}, [watchedFormValues, availableProducts]);
-
-
-  const sdForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
+}, [watchedFormValues, availableProducts, sdForOrder]);
 
   useEffect(() => {
     if (watchedFormValues.paymentType === 'full_payment') {
@@ -362,7 +365,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     append({
       productId: product.id,
       productName: product.name,
-      cartonQuantity: 1,
+      productType: product.productType,
+      boxQuantity: 1,
       focQuantity: 0,
       applyFurtherTax: false,
       tradeOfferType: 'none',
@@ -402,7 +406,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const productDoc = productDocs[i];
         if (!productDoc.exists()) throw new Error(`Product ${item.productName} not found.`);
         const productData = productDoc.data() as Product;
-        const boxesToDeduct = item.cartonQuantity * productData.boxesPerCarton;
+        const boxesToDeduct = item.boxQuantity;
         if (productData.currentStock < boxesToDeduct) {
           throw new Error(`Not enough stock for ${productData.name}. Available: ${Math.floor(productData.currentStock / productData.boxesPerCarton)} cartons.`);
         }
@@ -517,18 +521,18 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
     (pdfDoc as any).autoTable({
         startY: startY,
-        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
             index + 1,
             allProducts.find(p=>p.id === item.productId)?.sku || '',
             item.productName,
             item.packSize || 0,
-            item.cartonQuantity || 0,
-            item.totalBoxes || 0,
+            item.boxQuantity || 0,
+            item.totalCartons || 0,
             item.focQuantity || 0,
             (item.distPriceExclGst || 0).toFixed(2),
-            (item.gst18 || 0).toFixed(2),
-            (item.furtherTax4 || 0).toFixed(2),
+            ((item.gst18PerBox || 0) * item.boxQuantity).toFixed(2),
+            ((item.furtherTax4PerBox || 0) * item.boxQuantity).toFixed(2),
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
@@ -539,8 +543,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         ]),
         foot: [[
             { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
-            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
-            order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
+            order.items.reduce((sum, i) => sum + (i.boxQuantity || 0), 0),
+            order.items.reduce((sum, i) => sum + (i.totalCartons || 0), 0).toFixed(2),
             '',
             order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
             '',
@@ -658,9 +662,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-48">SKU Description</TableHead>
+                        <TableHead>Product Type</TableHead>
                         <TableHead>Pack Size</TableHead>
-                        <TableHead>Qty Cartons</TableHead>
-                        <TableHead>Total Boxes</TableHead>
+                        <TableHead>Qty Boxes</TableHead>
+                        <TableHead>Total Cartons</TableHead>
                         <TableHead>F.O.C Qty</TableHead>
                         <TableHead>Dist. Price Excl GST</TableHead>
                         <TableHead>GST 18%</TableHead>
@@ -677,18 +682,19 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     </TableHeader>
                     <TableBody>
                        {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={16} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in order.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={17} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in order.</TableCell></TableRow>
                       ) : (
                         summary.processedItems.map((item, index) => (
                           <TableRow key={fields[index].id}>
                             <TableCell>{item.productName}</TableCell>
+                            <TableCell>{item.productType}</TableCell>
                             <TableCell>{item.packSize}</TableCell>
-                            <TableCell><Input type="number" {...form.register(`items.${index}.cartonQuantity`)} className="w-20 text-center"/></TableCell>
-                            <TableCell>{item.totalBoxes}</TableCell>
+                            <TableCell><Input type="number" {...form.register(`items.${index}.boxQuantity`)} className="w-20 text-center"/></TableCell>
+                            <TableCell>{item.totalCartons}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.focQuantity`)} className="w-20 text-center"/></TableCell>
                             <TableCell>Rs. {item.distPriceExclGst.toFixed(2)}</TableCell>
-                            <TableCell>Rs. {item.gst18.toFixed(2)}</TableCell>
-                            <TableCell><Controller name={`items.${index}.applyFurtherTax`} control={control} render={({ field }) => (<Checkbox checked={field.value} onCheckedChange={field.onChange} />)} /> Rs. {item.furtherTax4.toFixed(2)}</TableCell>
+                            <TableCell>Rs. {(item.gst18PerBox * item.boxQuantity).toFixed(2)}</TableCell>
+                            <TableCell>Rs. {(item.furtherTax4PerBox * item.boxQuantity).toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.totalGst.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.grossValue.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.advanceTax.toFixed(2)}</TableCell>
