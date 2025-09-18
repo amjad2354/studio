@@ -114,6 +114,7 @@ const invoiceItemSchema = z.object({
   productId: z.string().min(1, "Product is required"),
   productName: z.string(),
   cartonQuantity: z.coerce.number().int().min(1, "Carton quantity must be at least 1").default(1),
+  totalBoxes: z.coerce.number().int().default(0),
   pricePerCarton: z.coerce.number().default(0),
   grossValue: z.coerce.number().default(0),
   totalAmount: z.coerce.number().default(0),
@@ -189,10 +190,11 @@ export default function CompanyInvoiceManagement() {
 
   const grandTotals = watchedItems.reduce((acc, item) => {
     acc.cartonQuantity += Number(item.cartonQuantity) || 0;
+    acc.totalBoxes += Number(item.totalBoxes) || 0;
     acc.grossValue += Number(item.grossValue) || 0;
     acc.totalAmount += Number(item.totalAmount) || 0;
     return acc;
-  }, { cartonQuantity: 0, grossValue: 0, totalAmount: 0 });
+  }, { cartonQuantity: 0, totalBoxes: 0, grossValue: 0, totalAmount: 0 });
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -274,8 +276,7 @@ export default function CompanyInvoiceManagement() {
             throw new Error(`Product "${item.productName}" not found.`);
           }
           const productData = productDoc.data() as Product;
-          const boxesPerCarton = productData.boxesPerCarton || 1;
-          const stockToAdd = item.cartonQuantity * boxesPerCarton;
+          const stockToAdd = item.totalBoxes;
           const newStock = productData.currentStock + stockToAdd;
           transaction.update(productRef, {
             currentStock: newStock
@@ -294,6 +295,7 @@ export default function CompanyInvoiceManagement() {
                 productId: i.productId,
                 productName: i.productName,
                 cartonQuantity: i.cartonQuantity,
+                totalBoxes: i.totalBoxes,
                 pricePerCarton: i.pricePerCarton,
                 grossValue: i.grossValue,
                 totalAmount: i.totalAmount,
@@ -325,15 +327,17 @@ export default function CompanyInvoiceManagement() {
  const updateItemAndTriggerTotals = useCallback((index: number, newCartonQuantity: number) => {
     const item = getValues(`items.${index}`);
     const product = products.find(p => p.id === item.productId);
+    if (!product) return;
     
-    // Ensure all values are numbers before calculation
     const currentQty = Number(newCartonQuantity) || 0;
     const price = Number(product?.pricePerCarton) || 0;
     
+    const totalBoxes = currentQty * (product.boxesPerCarton || 1);
     const grossValue = currentQty * price;
     const totalAmount = grossValue;
 
     setValue(`items.${index}.cartonQuantity`, currentQty, { shouldDirty: true });
+    setValue(`items.${index}.totalBoxes`, totalBoxes, { shouldDirty: true });
     setValue(`items.${index}.pricePerCarton`, price, { shouldDirty: true });
     setValue(`items.${index}.grossValue`, grossValue, { shouldDirty: true });
     setValue(`items.${index}.totalAmount`, totalAmount, { shouldDirty: true });
@@ -353,14 +357,18 @@ export default function CompanyInvoiceManagement() {
       });
       return; 
     }
+    
+    const initialQty = 1;
+    const totalBoxes = initialQty * (product.boxesPerCarton || 1);
 
     append({
       productId: product.id,
       productName: product.name,
-      cartonQuantity: 1,
+      cartonQuantity: initialQty,
+      totalBoxes: totalBoxes,
       pricePerCarton: product.pricePerCarton,
-      grossValue: product.pricePerCarton,
-      totalAmount: product.pricePerCarton,
+      grossValue: product.pricePerCarton * initialQty,
+      totalAmount: product.pricePerCarton * initialQty,
     });
     setIsProductSelectorOpen(false);
   };
@@ -492,8 +500,8 @@ export default function CompanyInvoiceManagement() {
                             <TableRow>
                               <TableHead className="w-[30%]">Product</TableHead>
                               <TableHead className="w-40 text-center">Carton Qty</TableHead>
+                              <TableHead className="text-right">Total Boxes</TableHead>
                               <TableHead className="text-right">Price / Carton</TableHead>
-                              <TableHead className="text-right">Gross Value</TableHead>
                               <TableHead className="text-right">Total Amount</TableHead>
                               <TableHead>Action</TableHead>
                             </TableRow>
@@ -537,8 +545,8 @@ export default function CompanyInvoiceManagement() {
                                         }}><Plus className="h-4 w-4" /></Button>
                                     </div>
                                   </TableCell>
+                                  <TableCell className="text-right font-mono">{(getValues(`items.${index}.totalBoxes`) || 0)}</TableCell>
                                   <TableCell className="text-right font-mono">Rs. {(getValues(`items.${index}.pricePerCarton`) || 0).toFixed(2)}</TableCell>
-                                  <TableCell className="text-right font-mono">Rs. {(getValues(`items.${index}.grossValue`) || 0).toFixed(2)}</TableCell>
                                   <TableCell className="text-right font-mono font-semibold">Rs. {(getValues(`items.${index}.totalAmount`) || 0).toFixed(2)}</TableCell>
                                   <TableCell>
                                     <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button>
@@ -559,8 +567,8 @@ export default function CompanyInvoiceManagement() {
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
+                                    <TableCell className="text-right font-mono">{grandTotals.totalBoxes}</TableCell>
                                     <TableCell></TableCell>
-                                    <TableCell className="text-right font-mono">Rs. {grandTotals.grossValue.toFixed(2)}</TableCell>
                                     <TableCell className="text-right font-mono">Rs. {grandTotals.totalAmount.toFixed(2)}</TableCell>
                                     <TableCell></TableCell>
                                 </TableRow>

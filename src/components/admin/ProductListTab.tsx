@@ -401,6 +401,7 @@ export default function ProductListTab() {
                 <TableHead className="text-right">SP/Box</TableHead>
                 <TableHead className="text-right">TP/Box</TableHead>
                 <TableHead className="text-right">RP/Box</TableHead>
+                <TableHead className="text-right">Stock (Cartons)</TableHead>
                 <TableHead className="text-right">Stock (Boxes)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -408,6 +409,9 @@ export default function ProductListTab() {
             <TableBody>
               {filteredProducts.map((product) => {
                  const salePrice = (product.purchasePrice || 0) + ((product.purchasePrice || 0) * ((product.salePricePercentage || 0) / 100));
+                 const stockInCartons = product.boxesPerCarton > 0 ? Math.floor(product.currentStock / product.boxesPerCarton) : 0;
+                 const stockInBoxes = product.boxesPerCarton > 0 ? product.currentStock % product.boxesPerCarton : product.currentStock;
+
                 return (
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
@@ -418,7 +422,8 @@ export default function ProductListTab() {
                       <TableCell className="text-right">Rs. {salePrice.toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.tradePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.retailPrice || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-semibold">{product.currentStock}</TableCell>
+                      <TableCell className="text-right font-semibold">{stockInCartons}</TableCell>
+                      <TableCell className="text-right font-semibold">{stockInBoxes}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                           <Edit3 className="h-4 w-4" />
