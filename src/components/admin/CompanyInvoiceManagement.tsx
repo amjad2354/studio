@@ -146,6 +146,8 @@ export default function CompanyInvoiceManagement() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   const [filterCompanyId, setFilterCompanyId] = useState<string>('all');
   const [filterStoreId, setFilterStoreId] = useState<string>('all');
+  
+  const [manualTotals, setManualTotals] = useState({ cartonQuantity: 0, totalBoxes: 0, grossValue: 0, totalAmount: 0 });
 
 
   const {
@@ -187,14 +189,27 @@ export default function CompanyInvoiceManagement() {
 
   const watchedCompanyId = watch("companyId");
   const watchedItems = watch("items");
+  
+  const calculateTotals = useCallback((items: CompanyInvoiceItem[]) => {
+    return items.reduce((acc, item) => {
+        acc.cartonQuantity += Number(item.cartonQuantity) || 0;
+        acc.totalBoxes += Number(item.totalBoxes) || 0;
+        acc.grossValue += Number(item.grossValue) || 0;
+        acc.totalAmount += Number(item.totalAmount) || 0;
+        return acc;
+    }, { cartonQuantity: 0, totalBoxes: 0, grossValue: 0, totalAmount: 0 });
+  }, []);
 
-  const grandTotals = useMemo(() => watchedItems.reduce((acc, item) => {
-    acc.cartonQuantity += Number(item.cartonQuantity) || 0;
-    acc.totalBoxes += Number(item.totalBoxes) || 0;
-    acc.grossValue += Number(item.grossValue) || 0;
-    acc.totalAmount += Number(item.totalAmount) || 0;
-    return acc;
-  }, { cartonQuantity: 0, totalBoxes: 0, grossValue: 0, totalAmount: 0 }), [watchedItems]);
+  useEffect(() => {
+    setManualTotals(calculateTotals(watchedItems));
+  }, [watchedItems, calculateTotals]);
+  
+  const handleRefreshTotals = () => {
+    const currentItems = getValues('items');
+    setManualTotals(calculateTotals(currentItems));
+    toast({ title: "Totals Refreshed", description: "The grand total has been recalculated." });
+  };
+
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -559,16 +574,16 @@ export default function CompanyInvoiceManagement() {
                                                 variant="ghost"
                                                 size="icon"
                                                 className="h-6 w-6"
-                                                onClick={() => trigger('items')}
+                                                onClick={handleRefreshTotals}
                                             >
                                                 <RefreshCw className="h-4 w-4" />
                                             </Button>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
-                                    <TableCell className="text-right font-mono">{grandTotals.totalBoxes}</TableCell>
+                                    <TableCell className="text-center">{manualTotals.cartonQuantity}</TableCell>
+                                    <TableCell className="text-right font-mono">{manualTotals.totalBoxes}</TableCell>
                                     <TableCell></TableCell>
-                                    <TableCell className="text-right font-mono">Rs. {grandTotals.totalAmount.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right font-mono">Rs. {manualTotals.totalAmount.toFixed(2)}</TableCell>
                                     <TableCell></TableCell>
                                 </TableRow>
                             </TableFooter>
@@ -723,5 +738,3 @@ export default function CompanyInvoiceManagement() {
     </>
   );
 }
-
-    
