@@ -130,13 +130,14 @@ export default function ProductListTab() {
         return;
     }
     
-    const pricePerBox = data.tradePrice / data.boxesPerCarton;
+    const pricePerCarton = data.tradePrice * data.boxesPerCarton;
 
     try {
       if (editingProduct) {
-         const productData: Omit<Product, 'id' | 'currentStock' | 'pricePerCarton'> = {
+         const productData: Omit<Product, 'id' | 'currentStock'> = {
             name: data.name,
-            pricePerBox: pricePerBox,
+            pricePerBox: data.tradePrice,
+            pricePerCarton: pricePerCarton,
             tradePrice: data.tradePrice,
             basePrice: data.basePrice,
             purchasePrice: data.purchasePrice,
@@ -156,9 +157,10 @@ export default function ProductListTab() {
         await updateDoc(productDocRef, productData as any);
         toast({ title: "Success", description: "Product updated successfully." });
       } else {
-        const productData: Omit<Product, 'id' | 'pricePerCarton'> = {
+        const productData: Omit<Product, 'id'> = {
           name: data.name,
-          pricePerBox: pricePerBox,
+          pricePerBox: data.tradePrice,
+          pricePerCarton: pricePerCarton,
           tradePrice: data.tradePrice,
           basePrice: data.basePrice,
           purchasePrice: data.purchasePrice,
@@ -317,12 +319,12 @@ export default function ProductListTab() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <Label htmlFor="purchasePrice">Purchase Price</Label>
+                        <Label htmlFor="purchasePrice">Purchase Price (per Box)</Label>
                         <Input id="purchasePrice" type="number" step="0.01" {...form.register("purchasePrice")} />
                         {form.formState.errors.purchasePrice && <p className="text-sm text-destructive">{form.formState.errors.purchasePrice.message}</p>}
                     </div>
                     <div>
-                        <Label htmlFor="basePrice">Base Price</Label>
+                        <Label htmlFor="basePrice">Base Price (per Box)</Label>
                         <Input id="basePrice" type="number" step="0.01" {...form.register("basePrice")} />
                         {form.formState.errors.basePrice && <p className="text-sm text-destructive">{form.formState.errors.basePrice.message}</p>}
                     </div>
@@ -334,18 +336,18 @@ export default function ProductListTab() {
                         {form.formState.errors.salePricePercentage && <p className="text-sm text-destructive">{form.formState.errors.salePricePercentage.message}</p>}
                     </div>
                     <div>
-                        <Label>Sale Price (Calculated)</Label>
+                        <Label>Sale Price (per Box)</Label>
                         <Input value={calculatedSalePrice.toFixed(2)} readOnly className="font-bold bg-background/50" />
                     </div>
                   </div>
                    <div className="grid grid-cols-2 gap-4">
                      <div>
-                        <Label htmlFor="tradePrice">Trade Price/Carton</Label>
+                        <Label htmlFor="tradePrice">Trade Price (per Box)</Label>
                         <Input id="tradePrice" type="number" step="0.01" {...form.register("tradePrice")} />
                         {form.formState.errors.tradePrice && <p className="text-sm text-destructive">{form.formState.errors.tradePrice.message}</p>}
                     </div>
                     <div>
-                        <Label htmlFor="retailPrice">Retail Price/Carton</Label>
+                        <Label htmlFor="retailPrice">Retail Price (per Box)</Label>
                         <Input id="retailPrice" type="number" step="0.01" {...form.register("retailPrice")} />
                         {form.formState.errors.retailPrice && <p className="text-sm text-destructive">{form.formState.errors.retailPrice.message}</p>}
                     </div>
@@ -394,10 +396,10 @@ export default function ProductListTab() {
                 <TableHead>SKU Description</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
-                <TableHead className="text-right">Purchase Price</TableHead>
-                <TableHead className="text-right">Sale Price</TableHead>
-                <TableHead className="text-right">Trade Price/Carton</TableHead>
-                <TableHead className="text-right">Retail Price/Carton</TableHead>
+                <TableHead className="text-right">Purchase Price (per Box)</TableHead>
+                <TableHead className="text-right">Sale Price (per Box)</TableHead>
+                <TableHead className="text-right">Trade Price (per Box)</TableHead>
+                <TableHead className="text-right">Retail Price (per Box)</TableHead>
                 <TableHead className="text-right">Stock (Boxes)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
