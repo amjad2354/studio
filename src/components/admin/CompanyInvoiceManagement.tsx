@@ -322,11 +322,11 @@ export default function CompanyInvoiceManagement() {
     if (!product) return;
     
     const currentQty = Number(newCartonQuantity) || 0;
-    const price = Number(product?.pricePerCarton) || 0;
+    const price = Number(product?.purchasePricePerCarton) || 0; // Use purchase price per carton
     
     const totalBoxes = currentQty * (product.boxesPerCarton || 1);
-    const grossValue = currentQty * price;
-    const totalAmount = grossValue;
+    const totalAmount = currentQty * price; // Correct total amount calculation
+    const grossValue = totalAmount; // For simplicity, gross can equal total in this context
 
     setValue(`items.${index}.cartonQuantity`, currentQty, { shouldDirty: true });
     setValue(`items.${index}.totalBoxes`, totalBoxes, { shouldDirty: true });
@@ -352,7 +352,7 @@ export default function CompanyInvoiceManagement() {
     
     const initialQty = 1;
     const totalBoxes = initialQty * (product.boxesPerCarton || 1);
-    const initialPrice = product.pricePerCarton || 0;
+    const initialPrice = product.purchasePricePerCarton || 0;
 
     append({
       productId: product.id,
@@ -494,7 +494,7 @@ export default function CompanyInvoiceManagement() {
                               <TableHead className="w-[30%]">Product</TableHead>
                               <TableHead className="w-40 text-center">Carton Qty</TableHead>
                               <TableHead className="text-right">Total Boxes</TableHead>
-                              <TableHead className="text-right">Price / Carton</TableHead>
+                              <TableHead className="text-right">PP / Carton</TableHead>
                               <TableHead className="text-right">Total Amount</TableHead>
                               <TableHead>Action</TableHead>
                             </TableRow>
