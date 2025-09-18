@@ -188,13 +188,13 @@ export default function CompanyInvoiceManagement() {
   const watchedCompanyId = watch("companyId");
   const watchedItems = watch("items");
 
-  const grandTotals = watchedItems.reduce((acc, item) => {
+  const grandTotals = useMemo(() => watchedItems.reduce((acc, item) => {
     acc.cartonQuantity += Number(item.cartonQuantity) || 0;
     acc.totalBoxes += Number(item.totalBoxes) || 0;
     acc.grossValue += Number(item.grossValue) || 0;
     acc.totalAmount += Number(item.totalAmount) || 0;
     return acc;
-  }, { cartonQuantity: 0, totalBoxes: 0, grossValue: 0, totalAmount: 0 });
+  }, { cartonQuantity: 0, totalBoxes: 0, grossValue: 0, totalAmount: 0 }), [watchedItems]);
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -262,11 +262,9 @@ export default function CompanyInvoiceManagement() {
         const selectedStore = stores.find(s => s.id === data.storeId);
         if (!selectedCompany || !selectedStore) throw new Error("Company or Store not found.");
 
-        // --- READ PHASE ---
         const productRefs = data.items.map(item => doc(db, "products", item.productId));
         const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
 
-        // --- WRITE PHASE ---
         for (let i = 0; i < data.items.length; i++) {
           const item = data.items[i];
           const productDoc = productDocs[i];
@@ -282,6 +280,8 @@ export default function CompanyInvoiceManagement() {
             currentStock: newStock
           });
         }
+        
+        const totalAmountForInvoice = data.items.reduce((sum, item) => sum + item.totalAmount, 0);
 
         const newInvoiceRef = doc(collection(db, "companyInvoices"));
         const newInvoice: Omit<CompanyInvoice, 'id'> = {
@@ -291,16 +291,8 @@ export default function CompanyInvoiceManagement() {
             companyName: selectedCompany.name,
             storeId: data.storeId,
             storeName: selectedStore.name,
-            items: data.items.map(i => ({
-                productId: i.productId,
-                productName: i.productName,
-                cartonQuantity: i.cartonQuantity,
-                totalBoxes: i.totalBoxes,
-                pricePerCarton: i.pricePerCarton,
-                grossValue: i.grossValue,
-                totalAmount: i.totalAmount,
-            })),
-            totalAmount: grandTotals.totalAmount,
+            items: data.items,
+            totalAmount: totalAmountForInvoice,
             recordedById: currentUser.uid,
             recordedByName: currentUser.displayName || 'Admin',
         };
@@ -360,15 +352,16 @@ export default function CompanyInvoiceManagement() {
     
     const initialQty = 1;
     const totalBoxes = initialQty * (product.boxesPerCarton || 1);
+    const initialPrice = product.pricePerCarton || 0;
 
     append({
       productId: product.id,
       productName: product.name,
       cartonQuantity: initialQty,
       totalBoxes: totalBoxes,
-      pricePerCarton: product.pricePerCarton,
-      grossValue: product.pricePerCarton * initialQty,
-      totalAmount: product.pricePerCarton * initialQty,
+      pricePerCarton: initialPrice,
+      grossValue: initialPrice * initialQty,
+      totalAmount: initialPrice * initialQty,
     });
     setIsProductSelectorOpen(false);
   };
