@@ -397,6 +397,7 @@ export default function ProductListTab() {
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead className="text-right">Purchase Price (per Box)</TableHead>
+                <TableHead className="text-right">Base Price (per Box)</TableHead>
                 <TableHead className="text-right">Sale Price (per Box)</TableHead>
                 <TableHead className="text-right">Trade Price (per Box)</TableHead>
                 <TableHead className="text-right">Retail Price (per Box)</TableHead>
@@ -413,6 +414,7 @@ export default function ProductListTab() {
                       <TableCell>{product.sku || '-'}</TableCell>
                       <TableCell>{product.companyName || '-'}</TableCell>
                       <TableCell className="text-right">Rs. {(product.purchasePrice || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.basePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {salePrice.toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.tradePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.retailPrice || 0).toFixed(2)}</TableCell>
