@@ -270,10 +270,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
         const distPriceExclGst = salePricePerBox * totalBoxes;
         
-        const gst18PerBox = product.basePrice * 0.18;
-        const furtherTax4PerBox = isNonStrn ? product.basePrice * 0.04 : 0;
+        const gst18 = (product.basePrice * 0.18) * totalBoxes;
+        const furtherTax4 = isNonStrn ? (product.basePrice * 0.04) * totalBoxes : 0;
         
-        const totalGst = (gst18PerBox * totalBoxes) + (furtherTax4PerBox * totalBoxes);
+        const totalGst = gst18 + furtherTax4;
         const grossValue = distPriceExclGst + totalGst;
 
         const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
@@ -295,8 +295,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             packSize,
             totalCartons: parseFloat(totalCartons.toFixed(2)),
             distPriceExclGst,
-            gst18PerBox,
-            furtherTax4PerBox,
+            gst18,
+            furtherTax4,
             totalGst,
             grossValue,
             advanceTax,
@@ -318,7 +318,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             discountValue: item.tradeOfferValue,
             quantity: totalBoxes,
         };
-    }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number })[];
+    }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number; gst18: number; furtherTax4: number; })[];
 
     const totals = processedItems.reduce((acc, item) => {
         acc.subtotal += item.distPriceExclGst;
@@ -430,7 +430,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         sdName: sd.name,
         storeId: storeForOrder,
         date: new Date().toISOString(),
-        items: summary.processedItems,
+        items: summary.processedItems.map(item => ({...item, gst18PerBox: item.gst18 / item.boxQuantity, furtherTax4PerBox: item.furtherTax4 / item.boxQuantity})),
         paymentType: data.paymentType,
         taxStatus: data.taxStatus,
         subtotal: summary.subtotal,
@@ -531,8 +531,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             item.totalCartons || 0,
             item.focQuantity || 0,
             (item.distPriceExclGst || 0).toFixed(2),
-            ((item.gst18PerBox || 0) * item.boxQuantity).toFixed(2),
-            ((item.furtherTax4PerBox || 0) * item.boxQuantity).toFixed(2),
+            (item.gst18 || 0).toFixed(2),
+            (item.furtherTax4 || 0).toFixed(2),
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
@@ -693,8 +693,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell>{item.totalCartons}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.focQuantity`)} className="w-20 text-center"/></TableCell>
                             <TableCell>Rs. {item.distPriceExclGst.toFixed(2)}</TableCell>
-                            <TableCell>Rs. {(item.gst18PerBox * item.boxQuantity).toFixed(2)}</TableCell>
-                            <TableCell>Rs. {(item.furtherTax4PerBox * item.boxQuantity).toFixed(2)}</TableCell>
+                            <TableCell>Rs. {item.gst18.toFixed(2)}</TableCell>
+                            <TableCell>Rs. {item.furtherTax4.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.totalGst.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.grossValue.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.advanceTax.toFixed(2)}</TableCell>
