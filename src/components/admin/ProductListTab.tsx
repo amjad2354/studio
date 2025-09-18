@@ -10,14 +10,15 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2 } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2, Info } from 'lucide-react';
 import type { Product, Store, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { ScrollArea } from '../ui/scroll-area';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
@@ -38,6 +39,42 @@ const productSchema = z.object({
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
+
+const tsProductsList = [
+    "Fruit juices and vegetable juices",
+    "Ice Cream.",
+    "Aerated waters or beverages.",
+    "Syrups and squashes.",
+    "Cigarettes",
+    "Toilet soap",
+    "Detergents",
+    "Shampoo",
+    "Toothpaste",
+    "Shaving cream",
+    "Perfumery and cosmetics",
+    "Tea",
+    "Powder drinks",
+    "Milky drinks",
+    "Toilet paper and tissue paper",
+    "Spices sold in retail packing bearing brand names and trade marks",
+    "Shoe polish and shoe cream",
+    "Fertilizers",
+    "Cement sold in retail packing",
+    "Mineral/bottled water",
+    "Household electrical goods, including air conditioners, refrigerators, deep freezers, televisions, recorders and players, electric bulbs, tube-lights, electric fans, electric irons, washing machines and telephone sets.",
+    "Household gas appliances, including cooking range, ovens, geysers and gas heaters.",
+    "Foam or spring mattresses and other foam products for household use.",
+    "Paints, distempers, enamels, pigments, colors, varnishes, gums, resins, dyes, glazes, thinners, blacks, cellulose lacquers and polishes sold in retail packing",
+    "Lubricating oils, brake fluids, transmission fluid, and other vehicular fluids sold in retail packing.",
+    "Storage batteries excluding those sold to automotive manufacturers or assemblers",
+    "Tyres and tubes excluding those sold to automotive manufacturers or assemblers",
+    "Motorcycles",
+    "Auto rickshaws",
+    "Biscuits in retail packing with brand name",
+    "Tiles",
+    "Auto-parts, in retail packing, excluding those sold to automotive manufacturers or assemblers"
+];
+
 
 export default function ProductListTab() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -307,7 +344,32 @@ export default function ProductListTab() {
               </div>
               
               <div>
-                <Label htmlFor="productType">Product Type</Label>
+                <div className="flex items-center gap-2 mb-2">
+                    <Label htmlFor="productType">Product Type</Label>
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button type="button" variant="ghost" size="icon" className="h-5 w-5">
+                                <Info className="h-4 w-4 text-muted-foreground" />
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Third Schedule (TS) Products List</DialogTitle>
+                                <DialogDescription>
+                                    This is a reference list of items that fall under the Third Schedule as per tax regulations.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <ScrollArea className="h-72 w-full rounded-md border p-4">
+                                <ul className="list-disc pl-5 space-y-2">
+                                    {tsProductsList.map((item, index) => <li key={index}>{item}</li>)}
+                                </ul>
+                            </ScrollArea>
+                            <DialogFooter>
+                                <DialogClose asChild><Button type="button">Close</Button></DialogClose>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+                </div>
                 <Select
                   value={form.watch("productType")}
                   onValueChange={(value) => form.setValue("productType", value as 'TS' | 'Non-TS', { shouldValidate: true })}
@@ -502,4 +564,5 @@ export default function ProductListTab() {
     
 
     
+
 
