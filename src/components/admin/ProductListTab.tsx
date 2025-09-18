@@ -72,7 +72,6 @@ export default function ProductListTab() {
   
   const watchedPurchasePricePerCarton = form.watch("purchasePricePerCarton");
   const watchedSalePricePercentage = form.watch("salePricePercentage");
-  const watchedTradePrice = form.watch("tradePrice");
   const watchedBoxesPerCarton = form.watch("boxesPerCarton");
 
   const calculatedPurchasePricePerBox = useMemo(() => {
@@ -95,13 +94,6 @@ export default function ProductListTab() {
     }
     return 0;
   }, [calculatedPurchasePricePerBox, watchedSalePricePercentage]);
-
-
-  const calculatedPricePerCarton = useMemo(() => {
-    const tradePrice = Number(watchedTradePrice) || 0;
-    const boxesPerCarton = Number(watchedBoxesPerCarton) || 0;
-    return tradePrice * boxesPerCarton;
-  }, [watchedTradePrice, watchedBoxesPerCarton]);
 
   const fetchData = async () => {
     if (!currentUser) return;
@@ -153,15 +145,13 @@ export default function ProductListTab() {
         return;
     }
     
-    const pricePerCarton = data.tradePrice * data.boxesPerCarton;
     const finalPurchasePrice = (data.purchasePricePerCarton / data.boxesPerCarton);
 
     try {
       if (editingProduct) {
-         const productData: Omit<Product, 'id' | 'currentStock'> = {
+         const productData: Omit<Product, 'id' | 'currentStock' | 'pricePerCarton'> & { pricePerCarton?: number } = {
             name: data.name,
             pricePerBox: data.tradePrice,
-            pricePerCarton: pricePerCarton,
             tradePrice: data.tradePrice,
             basePrice: data.basePrice,
             purchasePricePerCarton: data.purchasePricePerCarton,
@@ -178,6 +168,7 @@ export default function ProductListTab() {
             companyId: data.companyId,
             companyName: selectedCompany.name,
         };
+        productData.pricePerCarton = data.tradePrice * data.boxesPerCarton;
         const productDocRef = doc(db, "products", editingProduct.id);
         await updateDoc(productDocRef, productData as any);
         toast({ title: "Success", description: "Product updated successfully." });
@@ -185,7 +176,7 @@ export default function ProductListTab() {
         const productData: Omit<Product, 'id'> = {
           name: data.name,
           pricePerBox: data.tradePrice,
-          pricePerCarton: pricePerCarton,
+          pricePerCarton: data.tradePrice * data.boxesPerCarton,
           tradePrice: data.tradePrice,
           basePrice: data.basePrice,
           purchasePricePerCarton: data.purchasePricePerCarton,
@@ -384,10 +375,6 @@ export default function ProductListTab() {
                         <Label htmlFor="retailPrice">RP/Box</Label>
                         <Input id="retailPrice" type="number" step="0.01" {...form.register("retailPrice")} />
                         {form.formState.errors.retailPrice && <p className="text-sm text-destructive">{form.formState.errors.retailPrice.message}</p>}
-                    </div>
-                   <div>
-                        <Label>Price Per Carton (Calculated)</Label>
-                        <Input value={calculatedPricePerCarton.toFixed(2)} readOnly className="font-bold bg-background/50" />
                     </div>
                    </div>
                 </div>
