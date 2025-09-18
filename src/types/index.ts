@@ -69,6 +69,12 @@ export interface SubDistributor {
   sdType?: string;
   areaId?: string;
   areaName?: string;
+  ntnNumber?: string;
+  salesTaxNumber?: string;
+  customerStatus?: string;
+  cnic?: string;
+  strnStatus?: 'STRN' | 'NON STRN';
+  strnNumber?: string;
 }
 
 export interface Area {

@@ -36,6 +36,12 @@ const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'wal
   sdType: "",
   areaId: "",
   tsoId: "",
+  ntnNumber: "",
+  salesTaxNumber: "",
+  customerStatus: "",
+  cnic: "",
+  strnStatus: "NON STRN",
+  strnNumber: "",
 };
 
 const numberToWords = (num: number): string => {
@@ -227,7 +233,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     }));
   };
 
-  const handleSelectChange = (name: 'areaId', value: string) => {
+  const handleSelectChange = (name: 'areaId' | 'strnStatus', value: string) => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
@@ -261,6 +267,12 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
           walletBalance: formData.walletBalance || 0,
+          ntnNumber: formData.ntnNumber,
+          salesTaxNumber: formData.salesTaxNumber,
+          customerStatus: formData.customerStatus,
+          cnic: formData.cnic,
+          strnStatus: formData.strnStatus,
+          strnNumber: formData.strnStatus === 'STRN' ? formData.strnNumber : '',
         };
 
         const sdDocRef = doc(db, "sds", editingSd.id);
@@ -285,6 +297,12 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           tsoId: currentUser.uid,
           tsoName: currentUser.displayName || "Admin",
           walletBalance: formData.walletBalance || 0,
+          ntnNumber: formData.ntnNumber,
+          salesTaxNumber: formData.salesTaxNumber,
+          customerStatus: formData.customerStatus,
+          cnic: formData.cnic,
+          strnStatus: formData.strnStatus,
+          strnNumber: formData.strnStatus === 'STRN' ? formData.strnNumber : '',
         };
         const docRef = doc(db, "sds", newSdId);
         await addDoc(collection(db, "sds"), newSdData);
@@ -313,6 +331,12 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       areaId: sd.areaId || "",
       tsoId: sd.tsoId,
       walletBalance: sd.walletBalance || 0,
+      ntnNumber: sd.ntnNumber || "",
+      salesTaxNumber: sd.salesTaxNumber || "",
+      customerStatus: sd.customerStatus || "",
+      cnic: sd.cnic || "",
+      strnStatus: sd.strnStatus || "NON STRN",
+      strnNumber: sd.strnNumber || "",
     });
     setIsDialogOpen(true);
   };
@@ -491,7 +515,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                     <Label htmlFor="sdType">SD Type</Label>
                     <Input id="sdType" name="sdType" value={formData.sdType} onChange={handleInputChange} placeholder="e.g., General Store, Kiosk" />
                   </div>
-                  <div>
+                   <div>
                     <Label htmlFor="areaId">Assign Area</Label>
                     <Select 
                         value={formData.areaId || ""} 
@@ -506,6 +530,22 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
+                  <div><Label htmlFor="ntnNumber">NTN No.</Label><Input id="ntnNumber" name="ntnNumber" value={formData.ntnNumber} onChange={handleInputChange} /></div>
+                  <div><Label htmlFor="salesTaxNumber">Sales Tax No.</Label><Input id="salesTaxNumber" name="salesTaxNumber" value={formData.salesTaxNumber} onChange={handleInputChange} /></div>
+                  <div><Label htmlFor="customerStatus">Customer Status</Label><Input id="customerStatus" name="customerStatus" value={formData.customerStatus} onChange={handleInputChange} placeholder="e.g., Registered, Unregistered" /></div>
+                  <div className="grid grid-cols-2 gap-4 items-end">
+                    <div>
+                        <Label htmlFor="strnStatus">STRN Status</Label>
+                        <Select value={formData.strnStatus} onValueChange={(value) => handleSelectChange('strnStatus', value)}>
+                            <SelectTrigger id="strnStatus"><SelectValue /></SelectTrigger>
+                            <SelectContent><SelectItem value="STRN">STRN</SelectItem><SelectItem value="NON STRN">NON STRN</SelectItem></SelectContent>
+                        </Select>
+                    </div>
+                    {formData.strnStatus === 'STRN' && (
+                        <div><Label htmlFor="strnNumber">STRN No.</Label><Input id="strnNumber" name="strnNumber" value={formData.strnNumber} onChange={handleInputChange} /></div>
+                    )}
                   </div>
                   <div>
                     <Label htmlFor="outstandingAmount">Initial Outstanding Amount (Rs.)</Label>
@@ -552,11 +592,9 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
               <TableRow>
                 <TableHead>S.No.</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Location</TableHead>
                 <TableHead>Area</TableHead>
-                <TableHead>Contact Person</TableHead>
-                <TableHead>Contact Phone</TableHead>
-                <TableHead>SD Type</TableHead>
+                <TableHead>CNIC</TableHead>
+                <TableHead>NTN No.</TableHead>
                 <TableHead>Added By</TableHead>
                 <TableHead className="text-right">Wallet Balance</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
@@ -568,11 +606,9 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                 <TableRow key={sd.id}>
                   <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{sd.name}</TableCell>
-                  <TableCell>{sd.location}</TableCell>
                   <TableCell>{sd.areaName || '-'}</TableCell>
-                  <TableCell>{sd.contactPerson || '-'}</TableCell>
-                  <TableCell>{sd.contactPhone || '-'}</TableCell>
-                  <TableCell>{sd.sdType || '-'}</TableCell>
+                  <TableCell>{sd.cnic || '-'}</TableCell>
+                  <TableCell>{sd.ntnNumber || '-'}</TableCell>
                   <TableCell>{sd.tsoName || 'N/A'}</TableCell>
                   <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">
@@ -622,3 +658,4 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
 
     
+
