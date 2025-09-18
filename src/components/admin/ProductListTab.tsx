@@ -432,7 +432,8 @@ export default function ProductListTab() {
                 <TableHead className="text-right">RP/Box</TableHead>
                 <TableHead className="text-right">Stock (Cartons)</TableHead>
                 <TableHead className="text-right">Stock (Boxes)</TableHead>
-                <TableHead className="text-right">Total Stock Value</TableHead>
+                <TableHead className="text-right">Total Purchase Value</TableHead>
+                <TableHead className="text-right">Total Sale Value</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -440,7 +441,8 @@ export default function ProductListTab() {
               {filteredProducts.map((product) => {
                  const salePrice = (product.purchasePrice || 0) + ((product.purchasePrice || 0) * ((product.salePricePercentage || 0) / 100));
                  const stockInCartons = product.boxesPerCarton > 0 ? Math.floor(product.currentStock / product.boxesPerCarton) : 0;
-                 const totalStockValue = (product.currentStock || 0) * (product.purchasePrice || 0);
+                 const totalPurchaseValue = (product.currentStock || 0) * (product.purchasePrice || 0);
+                 const totalSaleValue = (product.currentStock || 0) * salePrice;
                  
                 return (
                     <TableRow key={product.id}>
@@ -454,7 +456,8 @@ export default function ProductListTab() {
                       <TableCell className="text-right">Rs. {(product.retailPrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">{stockInCartons}</TableCell>
                       <TableCell className="text-right font-semibold">{product.currentStock}</TableCell>
-                      <TableCell className="text-right font-bold">Rs. {totalStockValue.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-bold">Rs. {totalPurchaseValue.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-bold text-green-600">Rs. {totalSaleValue.toFixed(2)}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                           <Edit3 className="h-4 w-4" />
@@ -474,3 +477,4 @@ export default function ProductListTab() {
     
 
     
+
