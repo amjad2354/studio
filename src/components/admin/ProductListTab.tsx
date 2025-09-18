@@ -364,13 +364,17 @@ export default function ProductListTab() {
                         <Label>SP/Box</Label>
                         <Input value={calculatedSalePrice.toFixed(2)} readOnly className="font-bold bg-background/50" />
                     </div>
+                    <div>
+                        <Label>Sale Price/Carton</Label>
+                        <Input value={(calculatedSalePrice * watchedBoxesPerCarton).toFixed(2)} readOnly className="font-bold bg-background/50" />
+                    </div>
+                   </div>
+                   <div className="grid grid-cols-2 gap-4">
                      <div>
                         <Label htmlFor="tradePrice">TP/Box</Label>
                         <Input id="tradePrice" type="number" step="0.01" {...form.register("tradePrice")} />
                         {form.formState.errors.tradePrice && <p className="text-sm text-destructive">{form.formState.errors.tradePrice.message}</p>}
                     </div>
-                   </div>
-                   <div className="grid grid-cols-2 gap-4">
                     <div>
                         <Label htmlFor="retailPrice">RP/Box</Label>
                         <Input id="retailPrice" type="number" step="0.01" {...form.register("retailPrice")} />
