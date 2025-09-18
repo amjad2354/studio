@@ -554,6 +554,15 @@ export default function CompanyInvoiceManagement() {
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             Grand Total
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-6 w-6"
+                                                onClick={() => trigger('items')}
+                                            >
+                                                <RefreshCw className="h-4 w-4" />
+                                            </Button>
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
@@ -714,3 +723,5 @@ export default function CompanyInvoiceManagement() {
     </>
   );
 }
+
+    
