@@ -23,7 +23,8 @@ const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
   tradePrice: z.coerce.number().positive("Trade price must be a positive number"),
   basePrice: z.coerce.number().positive("Base price must be a positive number"),
-  purchasePrice: z.coerce.number().positive("Purchase price must be a positive number"),
+  purchasePricePerCarton: z.coerce.number().positive("Purchase price per carton must be a positive number"),
+  purchasePrice: z.coerce.number().optional(), // This will be calculated
   salePricePercentage: z.coerce.number().min(0, "Percentage must be non-negative"),
   retailPrice: z.coerce.number().positive("Retail price must be a positive number"),
   description: z.string().optional(),
@@ -55,6 +56,7 @@ export default function ProductListTab() {
       name: "",
       tradePrice: 0,
       basePrice: 0,
+      purchasePricePerCarton: 0,
       purchasePrice: 0,
       salePricePercentage: 0,
       retailPrice: 0,
@@ -68,19 +70,32 @@ export default function ProductListTab() {
     },
   });
   
-  const watchedPurchasePrice = form.watch("purchasePrice");
+  const watchedPurchasePricePerCarton = form.watch("purchasePricePerCarton");
   const watchedSalePricePercentage = form.watch("salePricePercentage");
   const watchedTradePrice = form.watch("tradePrice");
   const watchedBoxesPerCarton = form.watch("boxesPerCarton");
 
+  const calculatedPurchasePricePerBox = useMemo(() => {
+    const cartonPrice = Number(watchedPurchasePricePerCarton) || 0;
+    const boxes = Number(watchedBoxesPerCarton) || 1;
+    if (cartonPrice > 0 && boxes > 0) {
+      const pricePerBox = cartonPrice / boxes;
+      form.setValue("purchasePrice", pricePerBox);
+      return pricePerBox;
+    }
+    form.setValue("purchasePrice", 0);
+    return 0;
+  }, [watchedPurchasePricePerCarton, watchedBoxesPerCarton, form]);
+
   const calculatedSalePrice = useMemo(() => {
-    const purchase = Number(watchedPurchasePrice) || 0;
+    const purchase = Number(calculatedPurchasePricePerBox) || 0;
     const percentage = Number(watchedSalePricePercentage) || 0;
-    if (purchase > 0 && percentage > 0) {
+    if (purchase > 0) {
       return purchase + (purchase * (percentage / 100));
     }
-    return purchase;
-  }, [watchedPurchasePrice, watchedSalePricePercentage]);
+    return 0;
+  }, [calculatedPurchasePricePerBox, watchedSalePricePercentage]);
+
 
   const calculatedPricePerCarton = useMemo(() => {
     const tradePrice = Number(watchedTradePrice) || 0;
@@ -139,6 +154,7 @@ export default function ProductListTab() {
     }
     
     const pricePerCarton = data.tradePrice * data.boxesPerCarton;
+    const finalPurchasePrice = (data.purchasePricePerCarton / data.boxesPerCarton);
 
     try {
       if (editingProduct) {
@@ -148,7 +164,8 @@ export default function ProductListTab() {
             pricePerCarton: pricePerCarton,
             tradePrice: data.tradePrice,
             basePrice: data.basePrice,
-            purchasePrice: data.purchasePrice,
+            purchasePricePerCarton: data.purchasePricePerCarton,
+            purchasePrice: finalPurchasePrice,
             salePricePercentage: data.salePricePercentage,
             retailPrice: data.retailPrice,
             description: data.description || '',
@@ -171,7 +188,8 @@ export default function ProductListTab() {
           pricePerCarton: pricePerCarton,
           tradePrice: data.tradePrice,
           basePrice: data.basePrice,
-          purchasePrice: data.purchasePrice,
+          purchasePricePerCarton: data.purchasePricePerCarton,
+          purchasePrice: finalPurchasePrice,
           salePricePercentage: data.salePricePercentage,
           retailPrice: data.retailPrice,
           currentStock: 0, // Initial stock is always 0
@@ -212,6 +230,7 @@ export default function ProductListTab() {
       name: product.name,
       tradePrice: product.tradePrice || 0,
       basePrice: product.basePrice || 0,
+      purchasePricePerCarton: product.purchasePricePerCarton || 0,
       purchasePrice: product.purchasePrice || 0,
       salePricePercentage: product.salePricePercentage || 0,
       retailPrice: product.retailPrice || 0,
@@ -326,44 +345,51 @@ export default function ProductListTab() {
               <Card className="p-4 bg-muted/50">
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <Label htmlFor="purchasePrice">PP/Box</Label>
-                        <Input id="purchasePrice" type="number" step="0.01" {...form.register("purchasePrice")} />
-                        {form.formState.errors.purchasePrice && <p className="text-sm text-destructive">{form.formState.errors.purchasePrice.message}</p>}
-                    </div>
+                      <div>
+                        <Label htmlFor="purchasePricePerCarton">Purchase Price / Carton</Label>
+                        <Input id="purchasePricePerCarton" type="number" step="0.01" {...form.register("purchasePricePerCarton")} />
+                        {form.formState.errors.purchasePricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.purchasePricePerCarton.message}</p>}
+                      </div>
+                      <div>
+                          <Label htmlFor="purchasePrice">PP/Box</Label>
+                          <Input id="purchasePrice" value={calculatedPurchasePricePerBox.toFixed(2)} readOnly className="font-bold bg-background/50" />
+                          {form.formState.errors.purchasePrice && <p className="text-sm text-destructive">{form.formState.errors.purchasePrice.message}</p>}
+                      </div>
+                  </div>
+                   <div className="grid grid-cols-2 gap-4">
                     <div>
                         <Label htmlFor="basePrice">BP/Box</Label>
                         <Input id="basePrice" type="number" step="0.01" {...form.register("basePrice")} />
                         {form.formState.errors.basePrice && <p className="text-sm text-destructive">{form.formState.errors.basePrice.message}</p>}
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
+                     <div>
                         <Label htmlFor="salePricePercentage">Add % for Sale Price</Label>
                         <Input id="salePricePercentage" type="number" step="0.01" {...form.register("salePricePercentage")} placeholder="e.g., 10 for 10%" />
                         {form.formState.errors.salePricePercentage && <p className="text-sm text-destructive">{form.formState.errors.salePricePercentage.message}</p>}
                     </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
                     <div>
                         <Label>SP/Box</Label>
                         <Input value={calculatedSalePrice.toFixed(2)} readOnly className="font-bold bg-background/50" />
                     </div>
-                  </div>
-                   <div className="grid grid-cols-2 gap-4">
                      <div>
                         <Label htmlFor="tradePrice">TP/Box</Label>
                         <Input id="tradePrice" type="number" step="0.01" {...form.register("tradePrice")} />
                         {form.formState.errors.tradePrice && <p className="text-sm text-destructive">{form.formState.errors.tradePrice.message}</p>}
                     </div>
+                   </div>
+                   <div className="grid grid-cols-2 gap-4">
                     <div>
                         <Label htmlFor="retailPrice">RP/Box</Label>
                         <Input id="retailPrice" type="number" step="0.01" {...form.register("retailPrice")} />
                         {form.formState.errors.retailPrice && <p className="text-sm text-destructive">{form.formState.errors.retailPrice.message}</p>}
                     </div>
-                   </div>
                    <div>
                         <Label>Price Per Carton (Calculated)</Label>
                         <Input value={calculatedPricePerCarton.toFixed(2)} readOnly className="font-bold bg-background/50" />
                     </div>
+                   </div>
                 </div>
               </Card>
               
@@ -454,5 +480,4 @@ export default function ProductListTab() {
     </Card>
   );
 }
-
     

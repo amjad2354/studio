@@ -32,6 +32,7 @@ export interface Product {
   name: string;
   tradePrice: number;
   basePrice: number;
+  purchasePricePerCarton?: number;
   purchasePrice: number;
   salePricePercentage: number;
   retailPrice: number;
@@ -129,6 +130,7 @@ export interface CompanyInvoiceItem {
     productId: string;
     productName: string;
     cartonQuantity: number;
+    totalBoxes: number;
     pricePerCarton: number;
     grossValue: number;
     totalAmount: number;
