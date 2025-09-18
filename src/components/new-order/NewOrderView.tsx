@@ -36,7 +36,7 @@ const orderItemSchema = z.object({
   applyFurtherTax: z.boolean().default(false),
   tradeOfferType: z.enum(['none', 'fixed', 'percentage']).default('none'),
   tradeOfferValue: z.coerce.number().min(0).default(0),
-  tradeOfferFixed: z.coerce.number().min(0).default(0), // Kept for compatibility if needed
+  tradeOfferFixed: z.coerce.number().min(0).default(0),
 });
 
 const newOrderSchema = z.object({
@@ -138,7 +138,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     setIsLoading(true);
     try {
       if (isAdminEdit && orderIdToEdit) {
-        // Admin is editing, fetch all necessary data
         const [productsSnap, sdsSnap, usersSnap, orderSnap, areasSnap, companiesSnap] = await Promise.all([
           getDocs(collection(db, "products")),
           getDocs(collection(db, "sds")),
@@ -255,9 +254,17 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
   const sdForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
   
+  useEffect(() => {
+    if (sdForOrder) {
+      const isNonStrn = sdForOrder.strnStatus === 'NON STRN';
+      watchedFormValues.items.forEach((_, index) => {
+        setValue(`items.${index}.applyFurtherTax`, isNonStrn);
+      });
+    }
+  }, [sdForOrder, watchedFormValues.items, setValue]);
+  
   const summary = useMemo(() => {
     const { items, taxStatus } = watchedFormValues;
-    const isNonStrn = sdForOrder?.strnStatus === 'NON STRN';
 
     const processedItems = (items || []).map(item => {
         const product = availableProducts.find(p => p.id === item.productId);
@@ -271,7 +278,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const distPriceExclGst = salePricePerBox * totalBoxes;
         
         const gst18 = (product.basePrice * 0.18) * totalBoxes;
-        const furtherTax4 = isNonStrn ? (product.basePrice * 0.04) * totalBoxes : 0;
+        const furtherTax4 = item.applyFurtherTax ? (product.basePrice * 0.04) * totalBoxes : 0;
         
         const totalGst = gst18 + furtherTax4;
         const grossValue = distPriceExclGst + totalGst;
@@ -286,7 +293,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         } else if (item.tradeOfferType === 'percentage') {
             tradeOfferValue = (product.tradePrice * (tradeOfferInputValue / 100)) * totalBoxes;
         }
-        tradeOfferValue += Number(item.tradeOfferFixed) || 0; // Add fixed amount
+        tradeOfferValue += Number(item.tradeOfferFixed) || 0;
 
         const netAmount = grossValue + advanceTax - tradeOfferValue;
 
@@ -303,13 +310,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             netAmount,
             retailPrice: product.retailPrice,
             tradeOfferValue,
-
-            // Legacy fields for compatibility
             cartonQuantity: totalCartons,
             boxQuantity: totalBoxes,
             pieceQuantity: 0,
-            pricePerCarton: product.tradePrice, // This is TP per Carton
-            pricePerBox: product.pricePerBox, // This is TP per Box
+            pricePerCarton: product.tradePrice,
+            pricePerBox: product.pricePerBox,
             totalPrice: netAmount,
             taxAmount: totalGst + advanceTax,
             itemSubtotal: distPriceExclGst,
@@ -368,7 +373,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       productType: product.productType,
       boxQuantity: 1,
       focQuantity: 0,
-      applyFurtherTax: false,
+      applyFurtherTax: sdForOrder?.strnStatus === 'NON STRN',
       tradeOfferType: 'none',
       tradeOfferValue: 0,
       tradeOfferFixed: 0,
@@ -453,7 +458,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   };
 
   const handleUpdateOrder = async (data: NewOrderFormValues) => {
-    // This function will need full implementation for reverting and reapplying logic
     toast({title: "Update Placeholder", description: "Order update logic needs to be implemented."});
   };
 
@@ -488,35 +492,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const leftColX = 14;
     const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
     
-    const leftColumn = [
-        `Sole Address: 84794333`,
-        `Sole Cell #: 0315-5991902, 0333-5005112`,
-        `N.T.N No: 84794333`,
-        `Sales Tax #: 3277876301265`,
-        `CNIC: 82102-9887778-9`,
-        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
-        `SD Address: ${sdDetails?.location || 'N/A'}`
-    ];
+    const leftColumn = [ `Sole Address: 84794333`, `Sole Cell #: 0315-5991902, 0333-5005112`, `N.T.N No: 84794333`, `Sales Tax #: 3277876301265`, `CNIC: 82102-9887778-9`, `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`, `SD Address: ${sdDetails?.location || 'N/A'}` ];
+    const rightColumn = [ `Town: ${sdDetails?.areaName || 'N/A'}`, `Invoice #: ${order.orderId}`, `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}` ];
 
-    const rightColumn = [
-        `Town: ${sdDetails?.areaName || 'N/A'}`,
-        `Invoice #: ${order.orderId}`,
-        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`
-    ];
-
-    leftColumn.forEach(line => {
-        pdfDoc.text(line, leftColX, startY);
-        startY += 4;
-    });
-    
+    leftColumn.forEach(line => { pdfDoc.text(line, leftColX, startY); startY += 4; });
     startY = 35;
-    rightColumn.forEach(line => {
-        pdfDoc.text(line, rightColX, startY);
-        startY += 4;
-    });
-    
+    rightColumn.forEach(line => { pdfDoc.text(line, rightColX, startY); startY += 4; });
     startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 2;
 
     (pdfDoc as any).autoTable({
@@ -547,8 +528,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             order.items.reduce((sum, i) => sum + (i.totalCartons || 0), 0).toFixed(2),
             '',
             order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
-            '',
-            '',
+            '', '',
             order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
@@ -566,10 +546,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     });
 
     let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
-    
     pdfDoc.setFontSize(8);
     pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
-    
     addReportFooter(pdfDoc);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
@@ -617,11 +595,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 name="taxStatus"
                 control={control}
                 render={({ field }) => (
-                  <RadioGroup
-                    onValueChange={field.onChange}
-                    value={field.value}
-                    className="flex space-x-4"
-                  >
+                  <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4">
                     <div className="flex items-center space-x-2"><RadioGroupItem value="filer" id="filer" /><Label htmlFor="filer">Filer</Label></div>
                     <div className="flex items-center space-x-2"><RadioGroupItem value="non-filer" id="non-filer" /><Label htmlFor="non-filer">Non-Filer</Label></div>
                     <div className="flex items-center space-x-2"><RadioGroupItem value="exempted" id="exempted" /><Label htmlFor="exempted">Exempted</Label></div>
@@ -694,7 +668,16 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell><Input type="number" {...form.register(`items.${index}.focQuantity`)} className="w-20 text-center"/></TableCell>
                             <TableCell>Rs. {item.distPriceExclGst.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.gst18.toFixed(2)}</TableCell>
-                            <TableCell>Rs. {item.furtherTax4.toFixed(2)}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center justify-center gap-2">
+                                Rs. {item.furtherTax4.toFixed(2)}
+                                <Controller
+                                  name={`items.${index}.applyFurtherTax`}
+                                  control={control}
+                                  render={({ field }) => ( <Checkbox checked={field.value} onCheckedChange={field.onChange} /> )}
+                                />
+                              </div>
+                            </TableCell>
                             <TableCell>Rs. {item.totalGst.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.grossValue.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.advanceTax.toFixed(2)}</TableCell>
