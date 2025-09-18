@@ -277,10 +277,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
         const distPriceExclGst = salePricePerBox * totalBoxes;
         
-        const gst18 = (product.basePrice * 0.18) * totalBoxes;
-        const furtherTax4 = item.applyFurtherTax ? (product.basePrice * 0.04) * totalBoxes : 0;
+        const gst18PerBox = product.basePrice * 0.18;
+        const furtherTax4PerBox = item.applyFurtherTax ? product.basePrice * 0.04 : 0;
         
-        const totalGst = gst18 + furtherTax4;
+        const totalGst = (gst18PerBox + furtherTax4PerBox) * totalBoxes;
         const grossValue = distPriceExclGst + totalGst;
 
         const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
@@ -302,9 +302,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             packSize,
             totalCartons: parseFloat(totalCartons.toFixed(2)),
             distPriceExclGst,
-            gst18,
-            furtherTax4,
-            totalGst,
+            gst18: gst18PerBox, // Per box
+            furtherTax4: furtherTax4PerBox, // Per box
+            totalGst, // Total for the line
             grossValue,
             advanceTax,
             netAmount,
@@ -435,7 +435,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         sdName: sd.name,
         storeId: storeForOrder,
         date: new Date().toISOString(),
-        items: summary.processedItems.map(item => ({...item, gst18PerBox: item.gst18 / item.boxQuantity, furtherTax4PerBox: item.furtherTax4 / item.boxQuantity})),
+        items: summary.processedItems.map(item => ({...item, gst18PerBox: item.gst18, furtherTax4PerBox: item.furtherTax4})),
         paymentType: data.paymentType,
         taxStatus: data.taxStatus,
         subtotal: summary.subtotal,
@@ -512,8 +512,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             item.totalCartons || 0,
             item.focQuantity || 0,
             (item.distPriceExclGst || 0).toFixed(2),
-            (item.gst18 || 0).toFixed(2),
-            (item.furtherTax4 || 0).toFixed(2),
+            (item.gst18PerBox * item.boxQuantity).toFixed(2), // Total GST 18%
+            (item.furtherTax4PerBox * item.boxQuantity).toFixed(2), // Total Further 4%
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
