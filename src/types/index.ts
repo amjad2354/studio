@@ -4,10 +4,11 @@ export type UserRole = 'admin' | 'tso';
 export interface Company {
   id: string;
   name: string;
-  type: string;
-  spokesPerson: string;
+  category: string;
+  managerContact: string;
   contactNumber: string;
-  email: string;
+  headOfficeEmail: string;
+  managerEmail?: string;
 }
 
 export interface UserProfile {

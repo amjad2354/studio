@@ -16,10 +16,11 @@ import { useAuth } from '@/hooks/useAuth';
 
 const initialFormData: Omit<Company, 'id'> = {
     name: "",
-    type: "",
-    spokesPerson: "",
+    category: "",
+    managerContact: "",
     contactNumber: "",
-    email: ""
+    headOfficeEmail: "",
+    managerEmail: ""
 };
 
 export default function CompanyManagement() {
@@ -53,7 +54,7 @@ export default function CompanyManagement() {
 
   const filteredCompanies = companies.filter(company =>
     company.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    company.type.toLowerCase().includes(searchTerm.toLowerCase())
+    company.category.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,8 +63,8 @@ export default function CompanyManagement() {
   };
 
   const handleSubmit = async () => {
-    if (!formData.name || !formData.type || !formData.spokesPerson || !formData.contactNumber) {
-      toast({ title: "Validation Error", description: "All fields except email are required.", variant: "destructive" });
+    if (!formData.name || !formData.category || !formData.managerContact || !formData.contactNumber) {
+      toast({ title: "Validation Error", description: "All fields except emails are required.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
@@ -92,10 +93,11 @@ export default function CompanyManagement() {
     setEditingCompany(company);
     setFormData({ 
         name: company.name, 
-        type: company.type, 
-        spokesPerson: company.spokesPerson, 
+        category: company.category, 
+        managerContact: company.managerContact, 
         contactNumber: company.contactNumber, 
-        email: company.email 
+        headOfficeEmail: company.headOfficeEmail,
+        managerEmail: company.managerEmail,
     });
     setIsDialogOpen(true);
   };
@@ -143,10 +145,11 @@ export default function CompanyManagement() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div><Label htmlFor="name">Company Name</Label><Input id="name" name="name" value={formData.name} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="type">Company Type</Label><Input id="type" name="type" value={formData.type} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="spokesPerson">Spokes Person</Label><Input id="spokesPerson" name="spokesPerson" value={formData.spokesPerson} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="category">Company Category</Label><Input id="category" name="category" value={formData.category} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="managerContact">Manager Contact</Label><Input id="managerContact" name="managerContact" value={formData.managerContact} onChange={handleInputChange} /></div>
               <div><Label htmlFor="contactNumber">Contact Number</Label><Input id="contactNumber" name="contactNumber" value={formData.contactNumber} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="email">Email Address (Optional)</Label><Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="headOfficeEmail">Head Office E-mail</Label><Input id="headOfficeEmail" name="headOfficeEmail" type="email" value={formData.headOfficeEmail} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="managerEmail">Manager E-mail</Label><Input id="managerEmail" name="managerEmail" type="email" value={formData.managerEmail} onChange={handleInputChange} /></div>
             </div>
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
@@ -162,7 +165,7 @@ export default function CompanyManagement() {
           <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                  placeholder="Search by name or type..."
+                  placeholder="Search by name or category..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 w-full md:w-1/3"
@@ -180,10 +183,11 @@ export default function CompanyManagement() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Spokes Person</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Manager Contact</TableHead>
                 <TableHead>Contact</TableHead>
-                <TableHead>Email</TableHead>
+                <TableHead>Head Office E-mail</TableHead>
+                <TableHead>Manager E-mail</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -191,10 +195,11 @@ export default function CompanyManagement() {
               {filteredCompanies.map((company) => (
                 <TableRow key={company.id}>
                   <TableCell className="font-medium">{company.name}</TableCell>
-                  <TableCell>{company.type}</TableCell>
-                  <TableCell>{company.spokesPerson}</TableCell>
+                  <TableCell>{company.category}</TableCell>
+                  <TableCell>{company.managerContact}</TableCell>
                   <TableCell>{company.contactNumber}</TableCell>
-                  <TableCell>{company.email}</TableCell>
+                  <TableCell>{company.headOfficeEmail}</TableCell>
+                  <TableCell>{company.managerEmail}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button size="icon" onClick={() => handleEdit(company)} aria-label="Edit company" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
