@@ -322,17 +322,17 @@ export default function CompanyInvoiceManagement() {
     if (!product) return;
     
     const currentQty = Number(newCartonQuantity) || 0;
-    const price = Number(product?.purchasePricePerCarton) || 0; // Use purchase price per carton
+    const price = Number(product?.purchasePricePerCarton) || 0;
     
     const totalBoxes = currentQty * (product.boxesPerCarton || 1);
-    const totalAmount = currentQty * price; // Correct total amount calculation
-    const grossValue = totalAmount; // For simplicity, gross can equal total in this context
+    const totalAmount = currentQty * price;
+    const grossValue = totalAmount;
 
-    setValue(`items.${index}.cartonQuantity`, currentQty, { shouldDirty: true });
-    setValue(`items.${index}.totalBoxes`, totalBoxes, { shouldDirty: true });
-    setValue(`items.${index}.pricePerCarton`, price, { shouldDirty: true });
-    setValue(`items.${index}.grossValue`, grossValue, { shouldDirty: true });
-    setValue(`items.${index}.totalAmount`, totalAmount, { shouldDirty: true });
+    setValue(`items.${index}.cartonQuantity`, currentQty);
+    setValue(`items.${index}.totalBoxes`, totalBoxes);
+    setValue(`items.${index}.pricePerCarton`, price);
+    setValue(`items.${index}.grossValue`, grossValue);
+    setValue(`items.${index}.totalAmount`, totalAmount);
     trigger('items');
 }, [getValues, setValue, products, trigger]);
 
@@ -363,6 +363,7 @@ export default function CompanyInvoiceManagement() {
       grossValue: initialPrice * initialQty,
       totalAmount: initialPrice * initialQty,
     });
+    trigger('items');
     setIsProductSelectorOpen(false);
   };
   
@@ -527,7 +528,6 @@ export default function CompanyInvoiceManagement() {
                                                       field.onChange(value);
                                                       updateItemAndTriggerTotals(index, value);
                                                   }}
-                                                  onBlur={() => trigger('items')}
                                               />
                                           )}
                                       />
@@ -554,9 +554,6 @@ export default function CompanyInvoiceManagement() {
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             Grand Total
-                                            <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => trigger('items')}>
-                                                <RefreshCw className="h-4 w-4" />
-                                            </Button>
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-center">{grandTotals.cartonQuantity}</TableCell>
