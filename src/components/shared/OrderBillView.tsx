@@ -113,7 +113,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
             <p><strong>N.T.N No:</strong> 84794333</p>
             <p><strong>Sales Tax #:</strong> 3277876301265</p>
             <p><strong>CNIC:</strong> 82102-9887778-9</p>
-            <p><strong>M/S:</strong> {sdDetails?.id || order.sdId}-{order.sdName}</p>
+            <p><strong>M/S:</strong> {sdDetails?.id || order.sdId}-${order.sdName}</p>
             <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
         </div>
         <div className="text-left">
@@ -204,7 +204,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
             <div>
                 <p className="font-bold">Discount Details</p>
                 <div className="grid grid-cols-[auto_1fr] gap-x-2 border border-black p-1">
-                    <span>Trade Offer:</span><span className="text-right">0.00</span>
+                    <span>Trade Offer:</span><span className="text-right">Rs. {order.discountAmount.toFixed(2)}</span>
                     <span>Special To/Disc:</span><span className="text-right">0.00</span>
                 </div>
             </div>

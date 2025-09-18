@@ -1,4 +1,5 @@
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -29,11 +30,14 @@ export interface UserProfile {
 export interface Product {
   id: string;
   name: string;
+  tradePrice: number;
+  basePrice: number;
+  purchasePrice: number;
+  salePricePercentage: number;
+  retailPrice: number;
+  pricePerCarton: number; // Stays for compatibility/legacy if needed
   pricePerBox: number;
-  pricePerCarton: number; // This will be treated as the Trade Price
-  retailPricePerCarton: number; // This is the new Retail Price
   description?: string;
-  icon?: string; 
   currentStock: number; 
   category?: string;
   sku?: string;

@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -21,8 +21,11 @@ import { useAuth } from '@/hooks/useAuth';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
-  pricePerCarton: z.coerce.number().positive("Invoice price must be a positive number"),
-  retailPricePerCarton: z.coerce.number().positive("Retail price must be a positive number"),
+  tradePrice: z.coerce.number().positive("Trade price must be a positive number"),
+  basePrice: z.coerce.number().positive("Base price must be a positive number"),
+  purchasePrice: z.coerce.number().positive("Purchase price must be a positive number"),
+  salePricePercentage: z.coerce.number().min(0, "Percentage must be non-negative"),
+  retailPrice: z.coerce.number().positive("Retail price must be a positive number"),
   description: z.string().optional(),
   category: z.string().min(1, "Category is required").optional(),
   sku: z.string().min(1, "SKU is required").optional(),
@@ -50,8 +53,11 @@ export default function ProductListTab() {
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: "",
-      pricePerCarton: 0,
-      retailPricePerCarton: 0,
+      tradePrice: 0,
+      basePrice: 0,
+      purchasePrice: 0,
+      salePricePercentage: 0,
+      retailPrice: 0,
       description: "",
       category: "",
       sku: "",
@@ -61,6 +67,18 @@ export default function ProductListTab() {
       companyId: "",
     },
   });
+  
+  const watchedPurchasePrice = form.watch("purchasePrice");
+  const watchedSalePricePercentage = form.watch("salePricePercentage");
+
+  const calculatedSalePrice = useMemo(() => {
+    const purchase = Number(watchedPurchasePrice) || 0;
+    const percentage = Number(watchedSalePricePercentage) || 0;
+    if (purchase > 0 && percentage > 0) {
+      return purchase + (purchase * (percentage / 100));
+    }
+    return purchase;
+  }, [watchedPurchasePrice, watchedSalePricePercentage]);
 
   const fetchData = async () => {
     if (!currentUser) return;
@@ -112,15 +130,18 @@ export default function ProductListTab() {
         return;
     }
     
-    const pricePerBox = data.pricePerCarton / data.boxesPerCarton;
+    const pricePerBox = data.tradePrice / data.boxesPerCarton;
 
     try {
       if (editingProduct) {
-         const productData: Omit<Product, 'id' | 'currentStock'> = {
+         const productData: Omit<Product, 'id' | 'currentStock' | 'pricePerCarton'> = {
             name: data.name,
             pricePerBox: pricePerBox,
-            pricePerCarton: data.pricePerCarton,
-            retailPricePerCarton: data.retailPricePerCarton,
+            tradePrice: data.tradePrice,
+            basePrice: data.basePrice,
+            purchasePrice: data.purchasePrice,
+            salePricePercentage: data.salePricePercentage,
+            retailPrice: data.retailPrice,
             description: data.description || '',
             category: data.category || '',
             sku: data.sku || '',
@@ -135,11 +156,14 @@ export default function ProductListTab() {
         await updateDoc(productDocRef, productData as any);
         toast({ title: "Success", description: "Product updated successfully." });
       } else {
-        const productData: Omit<Product, 'id'> = {
+        const productData: Omit<Product, 'id' | 'pricePerCarton'> = {
           name: data.name,
           pricePerBox: pricePerBox,
-          pricePerCarton: data.pricePerCarton,
-          retailPricePerCarton: data.retailPricePerCarton,
+          tradePrice: data.tradePrice,
+          basePrice: data.basePrice,
+          purchasePrice: data.purchasePrice,
+          salePricePercentage: data.salePricePercentage,
+          retailPrice: data.retailPrice,
           currentStock: 0, // Initial stock is always 0
           description: data.description || '',
           category: data.category || '',
@@ -176,8 +200,11 @@ export default function ProductListTab() {
     setEditingProduct(product);
     form.reset({
       name: product.name,
-      pricePerCarton: product.pricePerCarton,
-      retailPricePerCarton: product.retailPricePerCarton || 0,
+      tradePrice: product.tradePrice || 0,
+      basePrice: product.basePrice || 0,
+      purchasePrice: product.purchasePrice || 0,
+      salePricePercentage: product.salePricePercentage || 0,
+      retailPrice: product.retailPrice || 0,
       description: product.description || "",
       category: product.category || "",
       sku: product.sku || "",
@@ -191,18 +218,7 @@ export default function ProductListTab() {
 
   const openAddDialog = () => {
     setEditingProduct(null);
-    form.reset({
-      name: "",
-      pricePerCarton: 0,
-      retailPricePerCarton: 0,
-      description: "",
-      category: "",
-      sku: "",
-      unitOfMeasure: "",
-      boxesPerCarton: 1,
-      assignedStoreId: stores.length > 0 ? stores[0].id : "",
-      companyId: companies.length > 0 ? companies[0].id : ""
-    });
+    form.reset();
     setIsDialogOpen(true);
   };
 
@@ -291,23 +307,51 @@ export default function ProductListTab() {
                       {form.formState.errors.boxesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.boxesPerCarton.message}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="pricePerCarton">Invoice Price/Carton (Rs.)</Label>
-                    <Input id="pricePerCarton" type="number" step="0.01" {...form.register("pricePerCarton")} placeholder="e.g., 1800.00" />
-                    {form.formState.errors.pricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.pricePerCarton.message}</p>}
-                  </div>
-              </div>
-               <div className="grid grid-cols-2 gap-4">
-                   <div>
-                    <Label htmlFor="retailPricePerCarton">Retail Price/Carton (Rs.)</Label>
-                    <Input id="retailPricePerCarton" type="number" step="0.01" {...form.register("retailPricePerCarton")} placeholder="e.g., 2000.00" />
-                    {form.formState.errors.retailPricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.retailPricePerCarton.message}</p>}
-                  </div>
-                  <div>
-                    <Label htmlFor="unitOfMeasure">Unit of Measure (display)</Label>
+                    <Label htmlFor="unitOfMeasure">Unit of Measure</Label>
                     <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., box, pack" />
                     {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
                   </div>
               </div>
+
+              <Card className="p-4 bg-muted/50">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                        <Label htmlFor="purchasePrice">Purchase Price</Label>
+                        <Input id="purchasePrice" type="number" step="0.01" {...form.register("purchasePrice")} />
+                        {form.formState.errors.purchasePrice && <p className="text-sm text-destructive">{form.formState.errors.purchasePrice.message}</p>}
+                    </div>
+                    <div>
+                        <Label htmlFor="basePrice">Base Price</Label>
+                        <Input id="basePrice" type="number" step="0.01" {...form.register("basePrice")} />
+                        {form.formState.errors.basePrice && <p className="text-sm text-destructive">{form.formState.errors.basePrice.message}</p>}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                        <Label htmlFor="salePricePercentage">Add % for Sale Price</Label>
+                        <Input id="salePricePercentage" type="number" step="0.01" {...form.register("salePricePercentage")} placeholder="e.g., 10 for 10%" />
+                        {form.formState.errors.salePricePercentage && <p className="text-sm text-destructive">{form.formState.errors.salePricePercentage.message}</p>}
+                    </div>
+                    <div>
+                        <Label>Sale Price (Calculated)</Label>
+                        <Input value={calculatedSalePrice.toFixed(2)} readOnly className="font-bold bg-background/50" />
+                    </div>
+                  </div>
+                   <div className="grid grid-cols-2 gap-4">
+                     <div>
+                        <Label htmlFor="tradePrice">Trade Price/Carton</Label>
+                        <Input id="tradePrice" type="number" step="0.01" {...form.register("tradePrice")} />
+                        {form.formState.errors.tradePrice && <p className="text-sm text-destructive">{form.formState.errors.tradePrice.message}</p>}
+                    </div>
+                    <div>
+                        <Label htmlFor="retailPrice">Retail Price/Carton</Label>
+                        <Input id="retailPrice" type="number" step="0.01" {...form.register("retailPrice")} />
+                        {form.formState.errors.retailPrice && <p className="text-sm text-destructive">{form.formState.errors.retailPrice.message}</p>}
+                    </div>
+                   </div>
+                </div>
+              </Card>
               
               <div>
                 <Label htmlFor="description">Description (Optional)</Label>
@@ -350,28 +394,26 @@ export default function ProductListTab() {
                 <TableHead>SKU Description</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
-                <TableHead>Store</TableHead>
-                <TableHead>Boxes/Carton</TableHead>
-                <TableHead className="text-right">Invoice Price/Carton</TableHead>
+                <TableHead className="text-right">Purchase Price</TableHead>
+                <TableHead className="text-right">Sale Price</TableHead>
+                <TableHead className="text-right">Trade Price/Carton</TableHead>
                 <TableHead className="text-right">Retail Price/Carton</TableHead>
-                <TableHead className="text-right">Stock (Cartons)</TableHead>
-                <TableHead className="text-right">Total Boxes (Stock)</TableHead>
+                <TableHead className="text-right">Stock (Boxes)</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredProducts.map((product) => {
-                const stockInCartons = product.boxesPerCarton > 0 ? Math.floor(product.currentStock / product.boxesPerCarton) : 0;
+                 const salePrice = (product.purchasePrice || 0) + ((product.purchasePrice || 0) * ((product.salePricePercentage || 0) / 100));
                 return (
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.sku || '-'}</TableCell>
                       <TableCell>{product.companyName || '-'}</TableCell>
-                      <TableCell>{product.assignedStoreName || product.assignedStoreId}</TableCell>
-                      <TableCell>{product.boxesPerCarton || '-'}</TableCell>
-                      <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right">Rs. {(product.retailPricePerCarton || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right">{stockInCartons}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.purchasePrice || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {salePrice.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.tradePrice || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.retailPrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">{product.currentStock}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
