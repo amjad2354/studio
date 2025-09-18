@@ -260,6 +260,29 @@ export default function CompanyInvoiceManagement() {
         const selectedStore = stores.find(s => s.id === data.storeId);
         if (!selectedCompany || !selectedStore) throw new Error("Company or Store not found.");
 
+        // --- READ PHASE ---
+        const productRefs = data.items.map(item => doc(db, "products", item.productId));
+        const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+
+        // --- WRITE PHASE ---
+        for (let i = 0; i < data.items.length; i++) {
+          const item = data.items[i];
+          const productDoc = productDocs[i];
+          const productRef = productRefs[i];
+
+          if (!productDoc.exists()) {
+            throw new Error(`Product "${item.productName}" not found.`);
+          }
+          const productData = productDoc.data() as Product;
+          const boxesPerCarton = productData.boxesPerCarton || 1;
+          const stockToAdd = item.cartonQuantity * boxesPerCarton;
+          const newStock = productData.currentStock + stockToAdd;
+          transaction.update(productRef, {
+            currentStock: newStock
+          });
+        }
+
+        const newInvoiceRef = doc(collection(db, "companyInvoices"));
         const newInvoice: Omit<CompanyInvoice, 'id'> = {
             invoiceNumber: data.invoiceNumber,
             date: new Date().toISOString(),
@@ -279,24 +302,9 @@ export default function CompanyInvoiceManagement() {
             recordedById: currentUser.uid,
             recordedByName: currentUser.displayName || 'Admin',
         };
-        
-        await addDoc(collection(db, "companyInvoices"), newInvoice);
-
-        for (const item of data.items) {
-          const productRef = doc(db, "products", item.productId);
-          const productDoc = await transaction.get(productRef);
-          if (!productDoc.exists()) {
-            throw new Error(`Product "${item.productName}" not found.`);
-          }
-          const productData = productDoc.data() as Product;
-          const boxesPerCarton = productData.boxesPerCarton || 1;
-          const stockToAdd = item.cartonQuantity * boxesPerCarton;
-          const newStock = productData.currentStock + stockToAdd;
-          transaction.update(productRef, {
-            currentStock: newStock
-          });
-        }
+        transaction.set(newInvoiceRef, newInvoice);
       });
+
       toast({
         title: "Success",
         description: "Stock has been updated successfully from the company invoice."
