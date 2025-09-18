@@ -669,10 +669,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell>{item.totalCartons}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.focQuantity`)} className="w-20 text-center"/></TableCell>
                             <TableCell>Rs. {item.distPriceExclGst.toFixed(2)}</TableCell>
-                            <TableCell>Rs. {item.gst18PerBox.toFixed(2)}</TableCell>
+                            <TableCell>Rs. {item.gst18.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="flex items-center justify-center gap-2">
-                                Rs. {item.furtherTax4PerBox.toFixed(2)}
+                                Rs. {item.furtherTax4.toFixed(2)}
                                 <Controller
                                   name={`items.${index}.applyFurtherTax`}
                                   control={control}
