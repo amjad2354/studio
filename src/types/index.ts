@@ -48,6 +48,7 @@ export interface Product {
   assignedStoreName?: string;
   companyId: string;
   companyName: string;
+  productType?: 'TS' | 'Non-TS';
 }
 
 export interface Store {

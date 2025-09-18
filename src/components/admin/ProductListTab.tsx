@@ -34,6 +34,7 @@ const productSchema = z.object({
   boxesPerCarton: z.coerce.number().int().positive("Boxes per carton must be a positive number"),
   assignedStoreId: z.string().min(1, "An assigned store is required"),
   companyId: z.string().min(1, "A company must be selected"),
+  productType: z.enum(['TS', 'Non-TS'], { required_error: "Product type is required" }),
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
@@ -67,6 +68,7 @@ export default function ProductListTab() {
       boxesPerCarton: 1,
       assignedStoreId: "",
       companyId: "",
+      productType: "Non-TS",
     },
   });
   
@@ -167,6 +169,7 @@ export default function ProductListTab() {
             assignedStoreName: selectedStore.name,
             companyId: data.companyId,
             companyName: selectedCompany.name,
+            productType: data.productType,
         };
         productData.pricePerCarton = data.tradePrice * data.boxesPerCarton;
         const productDocRef = doc(db, "products", editingProduct.id);
@@ -193,6 +196,7 @@ export default function ProductListTab() {
           assignedStoreName: selectedStore.name,
           companyId: data.companyId,
           companyName: selectedCompany.name,
+          productType: data.productType,
         };
         const q = query(collection(db, "products"), where("sku", "==", productData.sku));
         const existingSku = await getDocs(q);
@@ -232,6 +236,7 @@ export default function ProductListTab() {
       boxesPerCarton: product.boxesPerCarton || 1,
       assignedStoreId: product.assignedStoreId,
       companyId: product.companyId,
+      productType: product.productType || "Non-TS",
     });
     setIsDialogOpen(true);
   };
@@ -299,6 +304,24 @@ export default function ProductListTab() {
                   </SelectContent>
                 </Select>
                 {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
+              </div>
+              
+              <div>
+                <Label htmlFor="productType">Product Type</Label>
+                <Select
+                  value={form.watch("productType")}
+                  onValueChange={(value) => form.setValue("productType", value as 'TS' | 'Non-TS', { shouldValidate: true })}
+                >
+                  <SelectTrigger id="productType">
+                     <Package className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <SelectValue placeholder="Select a product type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="TS">TS Product</SelectItem>
+                    <SelectItem value="Non-TS">Non-TS Product</SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.formState.errors.productType && <p className="text-sm text-destructive">{form.formState.errors.productType.message}</p>}
               </div>
 
               <div>
@@ -425,6 +448,7 @@ export default function ProductListTab() {
                 <TableHead>SKU Description</TableHead>
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead className="text-right">PP/Box</TableHead>
                 <TableHead className="text-right">BP/Box</TableHead>
                 <TableHead className="text-right">SP/Box</TableHead>
@@ -449,6 +473,7 @@ export default function ProductListTab() {
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.sku || '-'}</TableCell>
                       <TableCell>{product.companyName || '-'}</TableCell>
+                      <TableCell>{product.productType || 'Non-TS'}</TableCell>
                       <TableCell className="text-right">Rs. {(product.purchasePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.basePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {salePrice.toFixed(2)}</TableCell>
