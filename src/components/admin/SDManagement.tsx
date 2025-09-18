@@ -595,6 +595,9 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                 <TableHead>Area</TableHead>
                 <TableHead>CNIC</TableHead>
                 <TableHead>NTN No.</TableHead>
+                <TableHead>Sales Tax No.</TableHead>
+                <TableHead>Customer Status</TableHead>
+                <TableHead>STRN Status</TableHead>
                 <TableHead>Added By</TableHead>
                 <TableHead className="text-right">Wallet Balance</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
@@ -609,6 +612,9 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <TableCell>{sd.areaName || '-'}</TableCell>
                   <TableCell>{sd.cnic || '-'}</TableCell>
                   <TableCell>{sd.ntnNumber || '-'}</TableCell>
+                  <TableCell>{sd.salesTaxNumber || '-'}</TableCell>
+                  <TableCell>{sd.customerStatus || '-'}</TableCell>
+                  <TableCell>{sd.strnStatus === 'STRN' ? `STRN (${sd.strnNumber || 'N/A'})` : 'NON STRN'}</TableCell>
                   <TableCell>{sd.tsoName || 'N/A'}</TableCell>
                   <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
                   <TableCell className="text-right">
@@ -658,4 +664,5 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
 
     
+
 
