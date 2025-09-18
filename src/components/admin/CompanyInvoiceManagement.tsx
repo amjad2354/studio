@@ -328,11 +328,11 @@ export default function CompanyInvoiceManagement() {
     const totalAmount = currentQty * price;
     const grossValue = totalAmount;
 
-    setValue(`items.${index}.cartonQuantity`, currentQty);
-    setValue(`items.${index}.totalBoxes`, totalBoxes);
-    setValue(`items.${index}.pricePerCarton`, price);
-    setValue(`items.${index}.grossValue`, grossValue);
-    setValue(`items.${index}.totalAmount`, totalAmount);
+    setValue(`items.${index}.cartonQuantity`, currentQty, { shouldValidate: true });
+    setValue(`items.${index}.totalBoxes`, totalBoxes, { shouldValidate: true });
+    setValue(`items.${index}.pricePerCarton`, price, { shouldValidate: true });
+    setValue(`items.${index}.grossValue`, grossValue, { shouldValidate: true });
+    setValue(`items.${index}.totalAmount`, totalAmount, { shouldValidate: true });
     trigger('items');
 }, [getValues, setValue, products, trigger]);
 
