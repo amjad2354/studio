@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, BarChart, Download, FileText, AlertCircle, Info } from 'lucide-react';
@@ -216,16 +216,16 @@ export default function SalesSummary() {
             ) : (
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <Card><CardHeader><CardTitle>Total Sold</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{summaryData.totalSold.cartons} <span className="text-sm font-normal">Cartons</span></p><p className="text-lg">{summaryData.totalSold.boxes} <span className="text-sm font-normal">Boxes</span></p></CardContent></Card>
-                        <Card><CardHeader><CardTitle>Total GST Collected</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalGst.total.toFixed(2)}</p><p className="text-sm">18%: {summaryData.totalGst.gst18.toFixed(2)} | 4%: {summaryData.totalGst.further4.toFixed(2)}</p></CardContent></Card>
-                        <Card><CardHeader><CardTitle>Total Advance Tax</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalAdvanceTax.total.toFixed(2)}</p><p className="text-sm">Filer: {summaryData.totalAdvanceTax.filer.toFixed(2)} | Non-Filer: {summaryData.totalAdvanceTax.nonFiler.toFixed(2)}</p></CardContent></Card>
-                        <Card><CardHeader><CardTitle>Total Profit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-green-600">Rs. {summaryData.profitSummary.totalProfit.toFixed(2)}</p><p className="text-sm">Net difference of sale and purchase price</p></CardContent></Card>
+                        <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-100 dark:border-blue-900/20"><CardHeader><CardTitle>Total Sold</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{summaryData.totalSold.cartons} <span className="text-sm font-normal">Cartons</span></p><p className="text-lg">{summaryData.totalSold.boxes} <span className="text-sm font-normal">Boxes</span></p></CardContent></Card>
+                        <Card className="bg-purple-50 dark:bg-purple-900/20 border-purple-100 dark:border-purple-900/20"><CardHeader><CardTitle>Total GST Collected</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalGst.total.toFixed(2)}</p><p className="text-sm">18%: {summaryData.totalGst.gst18.toFixed(2)} | 4%: {summaryData.totalGst.further4.toFixed(2)}</p></CardContent></Card>
+                        <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-100 dark:border-orange-900/20"><CardHeader><CardTitle>Total Advance Tax</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalAdvanceTax.total.toFixed(2)}</p><p className="text-sm">Filer: {summaryData.totalAdvanceTax.filer.toFixed(2)} | Non-Filer: {summaryData.totalAdvanceTax.nonFiler.toFixed(2)}</p></CardContent></Card>
+                        <Card className="bg-green-50 dark:bg-green-900/20 border-green-100 dark:border-green-900/20"><CardHeader><CardTitle>Total Profit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-green-600">Rs. {summaryData.profitSummary.totalProfit.toFixed(2)}</p><p className="text-sm">Net difference of sale and purchase price</p></CardContent></Card>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <Card><CardHeader><CardTitle>Dist. Price (Excl. GST)</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalDistPriceExclGst.toFixed(2)}</p></CardContent></Card>
-                        <Card><CardHeader><CardTitle>Trade Offer Deduction</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalTradeOfferAmount.toFixed(2)}</p></CardContent></Card>
-                        <Card><CardHeader><CardTitle>TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.ts.toFixed(2)}</p></CardContent></Card>
-                        <Card><CardHeader><CardTitle>Non-TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.nonTs.toFixed(2)}</p></CardContent></Card>
+                        <Card className="bg-indigo-50 dark:bg-indigo-900/20 border-indigo-100 dark:border-indigo-900/20"><CardHeader><CardTitle>Dist. Price (Excl. GST)</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalDistPriceExclGst.toFixed(2)}</p></CardContent></Card>
+                        <Card className="bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-900/20"><CardHeader><CardTitle>Trade Offer Deduction</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalTradeOfferAmount.toFixed(2)}</p></CardContent></Card>
+                        <Card className="bg-cyan-50 dark:bg-cyan-900/20 border-cyan-100 dark:border-cyan-900/20"><CardHeader><CardTitle>TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.ts.toFixed(2)}</p></CardContent></Card>
+                        <Card className="bg-pink-50 dark:bg-pink-900/20 border-pink-100 dark:border-pink-900/20"><CardHeader><CardTitle>Non-TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.nonTs.toFixed(2)}</p></CardContent></Card>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
