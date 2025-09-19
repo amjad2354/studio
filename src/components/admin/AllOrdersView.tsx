@@ -329,7 +329,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
-  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
+  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'outline' => {
     switch (paymentType) {
         case 'credit': return 'destructive';
         case 'full_payment': return 'default';

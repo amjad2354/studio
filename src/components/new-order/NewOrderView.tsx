@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -312,8 +313,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             packSize,
             totalCartons: parseFloat(totalCartons.toFixed(2)),
             distPriceExclGst,
-            gst18: gst18PerBox,
-            furtherTax4: furtherTax4PerBox,
+            gst18: gst18PerBox * totalBoxes,
+            furtherTax4: furtherTax4PerBox * totalBoxes,
             totalGst,
             grossValue,
             advanceTax,

@@ -254,7 +254,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
-  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
+  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'outline' => {
     switch (paymentType) {
         case 'credit': return 'destructive';
         case 'full_payment': return 'default';
@@ -349,6 +349,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
 
 
 
