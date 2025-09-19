@@ -377,17 +377,17 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     
     // -- Header --
     pdfDoc.setFontSize(8);
-    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 15);
+    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 10);
     pdfDoc.setFontSize(14);
     pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 22);
+    pdfDoc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 17);
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
     pdfDoc.setFont('helvetica', 'normal');
     const leftColX = 14;
     const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
-    let startY = 30;
+    let startY = 25;
 
     // Left Column
     const leftColumn = [
@@ -403,7 +403,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     });
 
     // Right Column
-    startY = 30;
+    startY = 25;
     const rightColumn = [
         `M/S: ${order.sdId}-${order.sdName}`,
         `SD Address: ${sdDetails?.location || 'N/A'}`,
@@ -429,7 +429,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     });
 
     // -- SD Tax Info Section --
-    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = 25 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -445,7 +445,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         currentX += 60;
     });
     tableStartY += 10;
-
+    
     // -- Main Items Table --
     (pdfDoc as any).autoTable({
         startY: tableStartY,
@@ -515,7 +515,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 8);
     pdfDoc.text(`Signature: ________________`, leftColX, finalY + 20);
     
-    addReportFooter(pdfDoc);
+    addReportFooter(pdfDoc, 10);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
