@@ -1,4 +1,5 @@
 
+
 'use client';
 import type { Order, Product, SubDistributor } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -205,12 +206,16 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
       </div>
       
       <footer className="mt-4 text-xs">
-        <div className="grid grid-cols-2 gap-4">
-            <div>
-                <p className="font-bold">Discount Details</p>
-                <div className="grid grid-cols-[auto_1fr] gap-x-2 border border-black p-1">
-                    <span>Trade Offer:</span><span className="text-right">Rs. {order.discountAmount.toFixed(2)}</span>
-                    <span>Special To/Disc:</span><span className="text-right">0.00</span>
+        <div className="w-1/2">
+            <p className="font-bold">Discount Details</p>
+            <div className="border border-black p-1">
+                <div className="flex justify-between">
+                    <span>Trade Offer:</span>
+                    <span>{(order.discountAmount || 0).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span>Special To/Disc:</span>
+                    <span>0.00</span>
                 </div>
             </div>
         </div>

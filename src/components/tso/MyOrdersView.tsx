@@ -245,6 +245,22 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
 
     let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
     
+    // -- Discount Details Section --
+    pdfDoc.setFontSize(8);
+    pdfDoc.setFont('helvetica', 'bold');
+    pdfDoc.text("Discount Details", leftColX, finalY);
+    pdfDoc.setFont('helvetica', 'normal');
+    pdfDoc.setDrawColor(0);
+    pdfDoc.rect(leftColX, finalY + 1, 80, 8); // Box around details
+    
+    pdfDoc.text("Trade Offer:", leftColX + 2, finalY + 4);
+    pdfDoc.text(`${(order.discountAmount || 0).toFixed(2)}`, leftColX + 78, finalY + 4, { align: 'right' });
+    
+    pdfDoc.text("Special To/Disc:", leftColX + 2, finalY + 7);
+    pdfDoc.text("0.00", leftColX + 78, finalY + 7, { align: 'right' });
+    
+    finalY += 12;
+
     // -- Footer --
     pdfDoc.setFontSize(8);
     pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
