@@ -362,7 +362,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   }, [watchedFormValues.paymentType, summary.netAmount, setValue, sdForOrder]);
   
   const handleSelectAndAppend = (product: Product) => {
-    const isNonStrn = sdForOrder?.strnStatus === 'NON STRN';
+    const currentSd = allSds.find(s => s.id === getValues('sdId'));
+    const isNonStrn = currentSd?.strnStatus === 'NON STRN';
     const currentItems = getValues("items");
     const isAlreadyAdded = currentItems.some(item => item.productId === product.id);
 
