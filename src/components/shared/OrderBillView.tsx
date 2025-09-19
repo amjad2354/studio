@@ -1,5 +1,4 @@
 
-
 'use client';
 import type { Order, Product, SubDistributor } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -114,19 +113,21 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
             <p><strong>Sales Tax #:</strong> 3277876301265</p>
             <p><strong>CNIC:</strong> 82102-9887778-9</p>
         </div>
-        <div className="text-left">
-            <p><strong>M/S:</strong> {sdDetails?.id || order.sdId}-{order.sdName}</p>
-            <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
-            <p><strong>Town:</strong> {sdDetails?.areaName || 'N/A'}</p>
-            <p><strong>STRN Status:</strong> {sdDetails?.strnStatus || 'N/A'}</p>
-            <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'}</p>
+        <div className="text-left flex flex-col">
+            <div className="flex-grow">
+                <p><strong>M/S:</strong> {sdDetails?.id || order.sdId}-{order.sdName}</p>
+                <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
+                <p><strong>Town:</strong> {sdDetails?.areaName || 'N/A'}</p>
+                <p><strong>STRN Status:</strong> {sdDetails?.strnStatus || 'N/A'}</p>
+                <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'}</p>
+            </div>
+             <div className="mt-4 space-y-1">
+                <div className="h-2"></div> {/* Spacer */}
+                <p><strong>Invoice #:</strong> {order.orderId}</p>
+                <p><strong>Order Date/Day:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
+                <p><strong>Delivery Date:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
+            </div>
         </div>
-      </div>
-      
-      <div className="mt-4 space-y-1 text-xs">
-        <p><strong>Invoice #:</strong> {order.orderId}</p>
-        <p><strong>Order Date/Day:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
-        <p><strong>Delivery Date:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
       </div>
       
       <div className="mt-2">

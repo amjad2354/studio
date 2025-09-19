@@ -118,7 +118,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     setIsBillDialogOpen(true);
   };
   
- const handleDownloadPdf = async () => {
+  const handleDownloadPdf = async () => {
     if (!selectedOrderBill) return;
     const order = selectedOrderBill;
     
@@ -127,65 +127,59 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    // Header
-    pdfDoc.setFontSize(10);
-    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 15);
-    pdfDoc.setFontSize(18);
-    pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 22);
-
-    // Two-column details section
-    pdfDoc.setFontSize(8);
-    pdfDoc.setFont('helvetica', 'normal');
-    let startY = 30;
-    const leftColX = 14;
-    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
+    addReportHeader(pdfDoc, 'Invoice');
     
+    pdfDoc.setFontSize(8);
+    let startY = 35;
+    const leftColX = 14;
+    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2 + 10;
+    
+    // Left Column - Company Details
     const leftColumn = [
         `Sole Address: 84794333`,
         `Sole Cell #: 0315-5991902, 0333-5005112`,
         `N.T.N No: 84794333`,
         `Sales Tax #: 3277876301265`,
         `CNIC: 82102-9887778-9`,
-        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
-        `SD Address: ${sdDetails?.location || 'N/A'}`
     ];
-
-    const rightColumn = [
-        `Town: ${sdDetails?.areaName || 'N/A'}`,
-        `Invoice #: ${order.orderId}`,
-        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`
-    ];
-
+    
     leftColumn.forEach(line => {
         pdfDoc.text(line, leftColX, startY);
         startY += 4;
     });
-    
-    startY = 30; // Reset for right column
+
+    // Right Column - SD Details
+    startY = 35;
+    const rightColumn = [
+        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
+        `SD Address: ${sdDetails?.location || 'N/A'}`,
+        `Town: ${sdDetails?.areaName || 'N/A'}`,
+        `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
+    ];
+
     rightColumn.forEach(line => {
         pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
-
-    startY = 30 + Math.max(leftColumn.length, rightColumn.length) * 4 + 2;
     
-    // Sub-header info
-    pdfDoc.rect(leftColX, startY, pdfDoc.internal.pageSize.getWidth() - 28, 5); // A simple border
-    const ntnText = `N.T.N NO: Not Available`;
-    const salesTaxText = `Sales Tax #: Not Available`;
-    const customerStatusText = `Customer Status: UnRegistered`;
-    const cnicText = `CNIC: 3740456819047`;
-    pdfDoc.text(ntnText, leftColX + 2, startY + 3.5);
-    pdfDoc.text(salesTaxText, leftColX + 50, startY + 3.5);
-    pdfDoc.text(customerStatusText, leftColX + 100, startY + 3.5);
-    pdfDoc.text(cnicText, leftColX + 150, startY + 3.5);
-    
-    startY += 8;
+    startY +=8; // Two-line space
 
-    // Main Table
+    const invoiceDetails = [
+        `Invoice #: ${order.orderId}`,
+        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+    ];
+    
+    invoiceDetails.forEach(line => {
+        pdfDoc.text(line, rightColX, startY);
+        startY += 4;
+    });
+
+
+    // Spacer
+    startY = 35 + Math.max(leftColumn.length, (rightColumn.length + invoiceDetails.length + 2)) * 4 + 4;
+
     (pdfDoc as any).autoTable({
         startY: startY,
         head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
@@ -233,29 +227,9 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
 
     let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
     
-    // Discount Details
-    pdfDoc.setFontSize(8);
-    pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('Discount Details', leftColX, finalY);
-    finalY += 1;
-    pdfDoc.rect(leftColX, finalY, 60, 10); // Draw a box for the details
-    finalY += 4;
-    pdfDoc.setFont('helvetica', 'normal');
-    pdfDoc.text(`Trade Offer:`, leftColX + 2, finalY);
-    pdfDoc.text(`Rs. ${(order.discountAmount || 0).toFixed(2)}`, leftColX + 58, finalY, { align: 'right' });
-    finalY += 4;
-    pdfDoc.text(`Special To/Disc:`, leftColX + 2, finalY);
-    pdfDoc.text(`Rs. 0.00`, leftColX + 58, finalY, { align: 'right' });
-    finalY += 8; // Increased space after the box
-    
-    // Footer section
     pdfDoc.setFontSize(8);
     pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
-    finalY += 5;
-    pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY);
-    finalY += 8;
-    pdfDoc.text(`Signature: ________________`, leftColX, finalY);
-
+    
     addReportFooter(pdfDoc);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
@@ -355,6 +329,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
 
 
 

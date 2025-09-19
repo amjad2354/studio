@@ -513,15 +513,54 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     pdfDoc.setFontSize(8);
     let startY = 35;
     const leftColX = 14;
-    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
+    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2 + 10;
     
-    const leftColumn = [ `Sole Address: 84794333`, `Sole Cell #: 0315-5991902, 0333-5005112`, `N.T.N No: 84794333`, `Sales Tax #: 3277876301265`, `CNIC: 82102-9887778-9`, `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`, `SD Address: ${sdDetails?.location || 'N/A'}` ];
-    const rightColumn = [ `Town: ${sdDetails?.areaName || 'N/A'}`, `Invoice #: ${order.orderId}`, `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}` ];
+    // Left Column - Company Details
+    const leftColumn = [
+        `Sole Address: 84794333`,
+        `Sole Cell #: 0315-5991902, 0333-5005112`,
+        `N.T.N No: 84794333`,
+        `Sales Tax #: 3277876301265`,
+        `CNIC: 82102-9887778-9`,
+    ];
+    
+    leftColumn.forEach(line => {
+        pdfDoc.text(line, leftColX, startY);
+        startY += 4;
+    });
 
-    leftColumn.forEach(line => { pdfDoc.text(line, leftColX, startY); startY += 4; });
+    // Right Column - SD Details
     startY = 35;
-    rightColumn.forEach(line => { pdfDoc.text(line, rightColX, startY); startY += 4; });
-    startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 2;
+    const rightColumn = [
+        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
+        `SD Address: ${sdDetails?.location || 'N/A'}`,
+        `Town: ${sdDetails?.areaName || 'N/A'}`,
+        `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
+    ];
+
+    rightColumn.forEach(line => {
+        pdfDoc.text(line, rightColX, startY);
+        startY += 4;
+    });
+    
+    startY +=8; // Two-line space
+
+    const invoiceDetails = [
+        `Invoice #: ${order.orderId}`,
+        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+    ];
+    
+    invoiceDetails.forEach(line => {
+        pdfDoc.text(line, rightColX, startY);
+        startY += 4;
+    });
+
+
+    // Spacer
+    startY = 35 + Math.max(leftColumn.length, (rightColumn.length + invoiceDetails.length + 2)) * 4 + 4;
+
 
     (pdfDoc as any).autoTable({
         startY: startY,

@@ -410,16 +410,23 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
+    
+    startY +=8; // Two-line space
+
+    const invoiceDetails = [
+        `Invoice #: ${order.orderId}`,
+        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+    ];
+    
+    invoiceDetails.forEach(line => {
+        pdfDoc.text(line, rightColX, startY);
+        startY += 4;
+    });
+
 
     // Spacer
-    startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 4;
-
-    // Order Details - Centered under the two columns
-    pdfDoc.text(`Invoice #: ${order.orderId}`, leftColX, startY);
-    pdfDoc.text(`Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, leftColX, startY + 4);
-    pdfDoc.text(`Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, leftColX, startY + 8);
-    
-    startY += 12;
+    startY = 35 + Math.max(leftColumn.length, (rightColumn.length + invoiceDetails.length + 2)) * 4 + 4;
 
     (pdfDoc as any).autoTable({
         startY: startY,
@@ -672,6 +679,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
 
     
+
 
 
 
