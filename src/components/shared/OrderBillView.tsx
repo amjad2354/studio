@@ -146,8 +146,8 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">SKU Code</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle w-24">SKU Description</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Pack Size</TableHead>
-              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Qty Cartons</TableHead>
-              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Total No Of Boxes</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Qty Boxes</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Total Cartons</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">F.O.C Qty</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Dist. Price Excl Gst</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">GST 18%</TableHead>
@@ -168,8 +168,8 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{products.find(p=>p.id === item.productId)?.sku || ''}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.productName}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.packSize || 0}</TableCell>
-                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.cartonQuantity || 0}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.totalBoxes || 0}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.cartonQuantity || 0}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.focQuantity || 0}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.distPriceExclGst || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.gst18 || 0).toFixed(2)}</TableCell>
@@ -187,8 +187,8 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
           <TableFooter>
             <TableRow className="font-bold bg-gray-100">
                 <TableCell colSpan={4} className="p-1 border border-black text-center text-[9px]">Total Items</TableCell>
-                <TableCell className="p-1 border border-black text-center text-[9px]">{totals.cartons}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px]">{totals.totalBoxes}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px]">{totals.cartons}</TableCell>
                 <TableCell className="p-1 border border-black text-[9px]"></TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px]">{totals.distPrice.toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-[9px]"></TableCell>

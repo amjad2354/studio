@@ -275,14 +275,14 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     // -- Main Items Table --
     (pdfDoc as any).autoTable({
         startY: tableStartY,
-        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total No Of Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
             index + 1,
             products.find(p=>p.id === item.productId)?.sku || '',
             item.productName,
             item.packSize || 0,
-            item.cartonQuantity || 0,
             item.totalBoxes || 0,
+            item.cartonQuantity || 0,
             item.focQuantity || 0,
             (item.distPriceExclGst || 0).toFixed(2),
             (item.gst18 || 0).toFixed(2),
@@ -297,8 +297,8 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
         ]),
         foot: [[
             { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
-            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
             order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
+            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
             '',
             order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
             '', '',
