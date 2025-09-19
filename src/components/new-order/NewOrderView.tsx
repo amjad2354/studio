@@ -131,6 +131,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   
   const watchedFormValues = watch();
   const watchedSdId = watch('sdId');
+  const watchedItems = watch('items');
 
   const fetchAndPrepareData = useCallback(async () => {
     if (!currentUser) {
@@ -259,14 +260,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   useEffect(() => {
     if (sdForOrder) {
       const isNonStrn = sdForOrder.strnStatus === 'NON STRN';
-      const currentItems = getValues('items');
-      const updatedItems = currentItems.map(item => ({
-        ...item,
-        applyFurtherTax: isNonStrn
-      }));
-      setValue('items', updatedItems, { shouldDirty: true });
+      watchedItems.forEach((_, index) => {
+          setValue(`items.${index}.applyFurtherTax`, isNonStrn, { shouldDirty: true });
+      });
     }
-  }, [sdForOrder, setValue, getValues]);
+  }, [sdForOrder, setValue, watchedItems.length]); // Re-run when SD or number of items changes
   
   const summary = useMemo(() => {
     const { items, taxStatus } = watchedFormValues;
@@ -792,3 +790,5 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
+    
