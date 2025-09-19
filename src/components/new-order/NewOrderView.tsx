@@ -311,6 +311,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         return {
             ...item,
             packSize,
+            totalBoxes,
             totalCartons: parseFloat(totalCartons.toFixed(2)),
             distPriceExclGst,
             gst18: gst18PerBox * totalBoxes,
@@ -321,8 +322,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             netAmount,
             retailPrice: product.retailPrice,
             tradeOfferValue,
-            cartonQuantity: totalCartons,
-            boxQuantity: totalBoxes,
+            cartonQuantity: parseFloat(totalCartons.toFixed(2)),
+            boxQuantity: item.boxQuantity,
             pieceQuantity: 0,
             pricePerCarton: product.tradePrice,
             pricePerBox: product.pricePerBox,
@@ -335,7 +336,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             quantity: totalBoxes,
             gst18PerBox,
             furtherTax4PerBox,
-            totalBoxes: item.boxQuantity,
         };
     }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number; gst18PerBox: number; furtherTax4PerBox: number; })[];
 
