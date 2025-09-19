@@ -335,6 +335,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             quantity: totalBoxes,
             gst18PerBox,
             furtherTax4PerBox,
+            totalBoxes: item.boxQuantity,
         };
     }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number; gst18PerBox: number; furtherTax4PerBox: number; })[];
 
