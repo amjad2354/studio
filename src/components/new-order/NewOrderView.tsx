@@ -129,6 +129,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchedFormValues = watch();
+  const watchedSdId = watch('sdId');
 
   const fetchAndPrepareData = useCallback(async () => {
     if (!currentUser) {
@@ -252,7 +253,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
      );
   }, [availableSdsForArea, sdSearchTerm]);
 
-  const sdForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
+  const sdForOrder = useMemo(() => allSds.find(s => s.id === watchedSdId), [allSds, watchedSdId]);
   
   useEffect(() => {
     if (sdForOrder) {
@@ -274,7 +275,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const salePricePerBox = (product.purchasePrice || 0) + ((product.purchasePrice || 0) * (product.salePricePercentage / 100));
         const packSize = product.boxesPerCarton;
         const totalBoxes = item.boxQuantity;
-        const totalCartons = totalBoxes / packSize;
+        const totalCartons = packSize > 0 ? totalBoxes / packSize : 0;
 
         const distPriceExclGst = salePricePerBox * totalBoxes;
         
@@ -303,9 +304,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             packSize,
             totalCartons: parseFloat(totalCartons.toFixed(2)),
             distPriceExclGst,
-            gst18: gst18PerBox, // This is now per box for display
-            furtherTax4: furtherTax4PerBox, // Per box for display
-            totalGst, // This is the total for the line item
+            gst18: gst18PerBox,
+            furtherTax4: furtherTax4PerBox,
+            totalGst,
             grossValue,
             advanceTax,
             netAmount,
@@ -358,6 +359,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   }, [watchedFormValues.paymentType, summary.netAmount, setValue, sdForOrder]);
   
   const handleSelectAndAppend = (product: Product) => {
+    const isNonStrn = sdForOrder?.strnStatus === 'NON STRN';
     const currentItems = getValues("items");
     const isAlreadyAdded = currentItems.some(item => item.productId === product.id);
 
@@ -376,7 +378,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       productType: product.productType,
       boxQuantity: 1,
       focQuantity: 0,
-      applyFurtherTax: sdForOrder?.strnStatus === 'NON STRN',
+      applyFurtherTax: isNonStrn,
       tradeOfferType: 'none',
       tradeOfferValue: 0,
       tradeOfferFixed: 0,
@@ -512,11 +514,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             item.productName,
             item.packSize || 0,
             item.boxQuantity || 0,
-            item.totalCartons || 0,
+            (item.totalCartons || 0).toFixed(2),
             item.focQuantity || 0,
             (item.distPriceExclGst || 0).toFixed(2),
-            (item.gst18PerBox * item.boxQuantity).toFixed(2), // Total GST 18%
-            (item.furtherTax4PerBox * item.boxQuantity).toFixed(2), // Total Further 4%
+            (item.gst18PerBox * (item.boxQuantity || 0)).toFixed(2), // Total GST 18%
+            (item.furtherTax4PerBox * (item.boxQuantity || 0)).toFixed(2), // Total Further 4%
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
@@ -751,4 +753,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
