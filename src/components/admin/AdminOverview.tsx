@@ -10,6 +10,7 @@ import type { PendingSignup, Store } from '@/types';
 import PendingApprovals from './PendingApprovals';
 import { useAuth } from '@/hooks/useAuth';
 import { ColoredIcon } from '@/components/shared/ColoredIcon';
+import { cn } from '@/lib/utils';
 
 interface OverviewStats {
   companies: number;
@@ -28,22 +29,46 @@ interface AdminOverviewProps {
   setActiveView: (view: string) => void;
 }
 
-const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => (
-    <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
-      <CardContent className="flex items-center gap-4 p-6">
-        <ColoredIcon icon={icon} color={color} />
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          {value !== undefined ? (
-            <p className="text-2xl font-bold">{value}</p>
-          ) : (
-            <div className="h-7" />
-          )}
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        </div>
-      </CardContent>
-    </Card>
-);
+const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
+    
+    const colorClasses: Record<string, string> = {
+        purple: 'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/20',
+        blue: 'bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/20',
+        teal: 'bg-teal-50 dark:bg-teal-900/10 border-teal-100 dark:border-teal-900/20',
+        green: 'bg-green-50 dark:bg-green-900/10 border-green-100 dark:border-green-900/20',
+        orange: 'bg-orange-50 dark:bg-orange-900/10 border-orange-100 dark:border-orange-900/20',
+        indigo: 'bg-indigo-50 dark:bg-indigo-900/10 border-indigo-100 dark:border-indigo-900/20',
+        red: 'bg-red-50 dark:bg-red-900/10 border-red-100 dark:border-red-900/20',
+        cyan: 'bg-cyan-50 dark:bg-cyan-900/10 border-cyan-100 dark:border-cyan-900/20',
+        pink: 'bg-pink-50 dark:bg-pink-900/10 border-pink-100 dark:border-pink-900/20',
+        yellow: 'bg-yellow-50 dark:bg-yellow-900/10 border-yellow-100 dark:border-yellow-900/20',
+        lime: 'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
+        'blue-gray': 'bg-slate-50 dark:bg-slate-900/10 border-slate-100 dark:border-slate-900/20',
+    };
+
+    return (
+        <Card 
+            className={cn(
+                "shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer",
+                colorClasses[color] || 'bg-card'
+            )} 
+            onClick={onClick}
+        >
+          <CardContent className="flex items-center gap-4 p-6">
+            <ColoredIcon icon={icon} color={color as any} />
+            <div>
+              <p className="text-sm font-medium text-muted-foreground">{title}</p>
+              {value !== undefined ? (
+                <p className="text-2xl font-bold">{value}</p>
+              ) : (
+                <div className="h-7" />
+              )}
+              {description && <p className="text-xs text-muted-foreground">{description}</p>}
+            </div>
+          </CardContent>
+        </Card>
+    );
+};
 
 export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   const [stats, setStats] = useState<OverviewStats>({
