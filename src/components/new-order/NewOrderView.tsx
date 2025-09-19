@@ -368,6 +368,14 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   
   const handleSelectAndAppend = (product: Product) => {
     const currentSdId = getValues('sdId');
+    if (!currentSdId) {
+        toast({
+            title: "Please select a Sub Distributor first",
+            variant: "destructive"
+        });
+        return;
+    }
+
     const currentSd = allSds.find(s => s.id === currentSdId);
     const isNonStrn = currentSd?.strnStatus === 'NON STRN';
     const currentItems = getValues("items");
@@ -527,8 +535,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             (item.totalCartons || 0).toFixed(2),
             item.focQuantity || 0,
             (item.distPriceExclGst || 0).toFixed(2),
-            (item.gst18PerBox * (item.boxQuantity || 0)).toFixed(2), // Total GST 18%
-            (item.furtherTax4PerBox * (item.boxQuantity || 0)).toFixed(2), // Total Further 4%
+            (item.gst18PerBox).toFixed(2), // GST 18% per box
+            (item.furtherTax4PerBox).toFixed(2), // Further 4% per box
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
@@ -797,5 +805,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
-    
