@@ -1,0 +1,243 @@
+
+"use client";
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Loader2, BarChart, Download, FileText, AlertCircle, Info } from 'lucide-react';
+import type { Order, Product, Company } from '@/types';
+import { collection, getDocs, query, where, documentId } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { startOfMonth, endOfMonth } from 'date-fns';
+import type { DateRange } from "react-day-picker";
+import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import { ScrollArea } from '@/components/ui/scroll-area';
+
+interface SummaryData {
+    totalSold: { cartons: number; boxes: number; };
+    companyWiseNetSale: { name: string; netSale: number; }[];
+    productWiseNetSale: { name: string; netSale: number; boxesSold: number; }[];
+    totalGst: { gst18: number; further4: number; total: number; };
+    totalDistPriceExclGst: number;
+    totalAdvanceTax: { filer: number; nonFiler: number; total: number; };
+    taxExemptedOrders: Order[];
+    totalTradeOfferAmount: number;
+    tsNonTsSale: { ts: number; nonTs: number; };
+    profitSummary: { productWise: { name: string; profit: number; }[]; orderWise: { id: string; profit: number; }[]; totalProfit: number; };
+}
+
+export default function SalesSummary() {
+    const { toast } = useToast();
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+    const [summaryData, setSummaryData] = useState<SummaryData | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const calculateSummary = useCallback(async (orders: Order[], products: Product[], companies: Company[]) => {
+        if (orders.length === 0) {
+            setSummaryData({
+                totalSold: { cartons: 0, boxes: 0 },
+                companyWiseNetSale: [], productWiseNetSale: [],
+                totalGst: { gst18: 0, further4: 0, total: 0 },
+                totalDistPriceExclGst: 0,
+                totalAdvanceTax: { filer: 0, nonFiler: 0, total: 0 },
+                taxExemptedOrders: [], totalTradeOfferAmount: 0,
+                tsNonTsSale: { ts: 0, nonTs: 0 },
+                profitSummary: { productWise: [], orderWise: [], totalProfit: 0 }
+            });
+            return;
+        }
+
+        const productMap = new Map(products.map(p => [p.id, p]));
+        let totalSoldCartons = 0, totalSoldBoxes = 0;
+        const companySales: Record<string, number> = {};
+        const productSales: Record<string, { netSale: number; boxesSold: number; profit: number; }> = {};
+        let totalGst18 = 0, totalGst4 = 0, totalDistPrice = 0;
+        let totalFilerTax = 0, totalNonFilerTax = 0;
+        const taxExemptedOrders: Order[] = [];
+        let totalTradeOffer = 0;
+        let tsSale = 0, nonTsSale = 0;
+        const orderProfits: { id: string, profit: number }[] = [];
+        let totalProfit = 0;
+
+        for (const order of orders) {
+            let orderProfit = 0;
+            if (order.taxStatus === 'exempted') taxExemptedOrders.push(order);
+
+            for (const item of order.items) {
+                const product = productMap.get(item.productId);
+                if (!product) continue;
+
+                totalSoldCartons += item.cartonQuantity || 0;
+                totalSoldBoxes += item.totalBoxes || 0;
+                
+                const companyId = product.companyId;
+                companySales[companyId] = (companySales[companyId] || 0) + item.netAmount;
+                
+                if (!productSales[product.id]) productSales[product.id] = { netSale: 0, boxesSold: 0, profit: 0 };
+                productSales[product.id].netSale += item.netAmount;
+                productSales[product.id].boxesSold += item.totalBoxes || 0;
+                
+                const purchasePriceForItems = (product.purchasePrice || 0) * (item.totalBoxes || 0);
+                const itemProfit = item.netAmount - purchasePriceForItems;
+                productSales[product.id].profit += itemProfit;
+                orderProfit += itemProfit;
+                
+                totalGst18 += item.gst18 || 0;
+                totalGst4 += item.furtherTax4 || 0;
+                totalDistPrice += item.distPriceExclGst || 0;
+                
+                if (order.taxStatus === 'filer') totalFilerTax += item.advanceTax || 0;
+                if (order.taxStatus === 'non-filer') totalNonFilerTax += item.advanceTax || 0;
+                
+                totalTradeOffer += (item.tradeOfferFixed || 0) + (item.tradeOfferValue || 0);
+                
+                if (product.productType === 'TS') tsSale += item.netAmount;
+                else nonTsSale += item.netAmount;
+            }
+            orderProfits.push({ id: order.orderId || order.id, profit: orderProfit });
+            totalProfit += orderProfit;
+        }
+
+        const companyMap = new Map(companies.map(c => [c.id, c.name]));
+
+        setSummaryData({
+            totalSold: { cartons: Math.floor(totalSoldCartons), boxes: Math.floor(totalSoldBoxes) },
+            companyWiseNetSale: Object.entries(companySales).map(([id, sale]) => ({ name: companyMap.get(id) || 'Unknown', netSale: sale })),
+            productWiseNetSale: Object.entries(productSales).map(([id, data]) => ({ name: productMap.get(id)?.name || 'Unknown', netSale: data.netSale, boxesSold: data.boxesSold })),
+            totalGst: { gst18: totalGst18, further4: totalGst4, total: totalGst18 + totalGst4 },
+            totalDistPriceExclGst: totalDistPrice,
+            totalAdvanceTax: { filer: totalFilerTax, nonFiler: totalNonFilerTax, total: totalFilerTax + totalNonFilerTax },
+            taxExemptedOrders,
+            totalTradeOfferAmount: totalTradeOffer,
+            tsNonTsSale: { ts: tsSale, nonTs: nonTsSale },
+            profitSummary: {
+                productWise: Object.entries(productSales).map(([id, data]) => ({ name: productMap.get(id)?.name || 'Unknown', profit: data.profit })),
+                orderWise: orderProfits,
+                totalProfit
+            }
+        });
+    }, []);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            if (!dateRange?.from) {
+                setError("Please select a valid date range.");
+                return;
+            }
+            setIsLoading(true);
+            setError(null);
+            setSummaryData(null);
+
+            try {
+                const q = query(collection(db, 'orders'),
+                    where('date', '>=', dateRange.from.toISOString()),
+                    where('date', '<=', (dateRange.to || dateRange.from).toISOString())
+                );
+                const ordersSnapshot = await getDocs(q);
+                const orders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+
+                if (orders.length === 0) {
+                    await calculateSummary([], [], []);
+                    setIsLoading(false);
+                    return;
+                }
+                
+                const productIds = [...new Set(orders.flatMap(o => o.items.map(i => i.productId)))];
+
+                if(productIds.length === 0) {
+                   await calculateSummary(orders, [], []);
+                   setIsLoading(false);
+                   return;
+                }
+
+                const productsQuery = query(collection(db, 'products'), where(documentId(), 'in', productIds));
+                const productsSnapshot = await getDocs(productsQuery);
+                const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+                
+                const companyIds = [...new Set(products.map(p => p.companyId))];
+                 if(companyIds.length === 0) {
+                   await calculateSummary(orders, products, []);
+                   setIsLoading(false);
+                   return;
+                }
+
+                const companiesQuery = query(collection(db, 'companies'), where(documentId(), 'in', companyIds));
+                const companiesSnapshot = await getDocs(companiesQuery);
+                const companies = companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
+                
+                await calculateSummary(orders, products, companies);
+            } catch (err) {
+                console.error("Error fetching sales summary data:", err);
+                setError("Could not fetch sales summary data. Please try again.");
+                toast({ title: "Error", description: "Failed to fetch sales summary data.", variant: "destructive" });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchData();
+    }, [dateRange, toast, calculateSummary]);
+    
+    const renderTable = (title: string, data: { name: string; value: number | string; details?: string }[]) => (
+        <Card>
+            <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+            <CardContent>
+                 <ScrollArea className="h-64">
+                    <Table>
+                        <TableBody>
+                            {data.map((row, i) => (
+                                <TableRow key={i}><TableCell className="font-medium">{row.name}</TableCell><TableCell className="text-right">{row.value}</TableCell></TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </ScrollArea>
+            </CardContent>
+        </Card>
+    );
+
+    return (
+        <div className="space-y-6">
+            <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="text-2xl font-headline flex items-center"><BarChart className="mr-2 h-6 w-6 text-primary"/> Sales Summary</CardTitle>
+                    <CardDescription>An overview of sales performance for the selected period.</CardDescription>
+                    <div className="pt-4 max-w-sm">
+                        <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
+                    </div>
+                </CardHeader>
+            </Card>
+
+            {isLoading ? (
+                 <div className="flex items-center justify-center p-10"><Loader2 className="h-10 w-10 animate-spin text-primary"/><p className="ml-3 text-lg">Calculating summary...</p></div>
+            ) : error ? (
+                 <Card className="border-destructive"><CardHeader><CardTitle className="flex items-center text-destructive"><AlertCircle className="mr-2"/>Error</CardTitle><CardDescription>{error}</CardDescription></CardHeader></Card>
+            ) : !summaryData ? (
+                 <Card><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected period.</CardDescription></CardHeader></Card>
+            ) : (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <Card><CardHeader><CardTitle>Total Sold</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{summaryData.totalSold.cartons} <span className="text-sm font-normal">Cartons</span></p><p className="text-lg">{summaryData.totalSold.boxes} <span className="text-sm font-normal">Boxes</span></p></CardContent></Card>
+                        <Card><CardHeader><CardTitle>Total GST Collected</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalGst.total.toFixed(2)}</p><p className="text-sm">18%: {summaryData.totalGst.gst18.toFixed(2)} | 4%: {summaryData.totalGst.further4.toFixed(2)}</p></CardContent></Card>
+                        <Card><CardHeader><CardTitle>Total Advance Tax</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalAdvanceTax.total.toFixed(2)}</p><p className="text-sm">Filer: {summaryData.totalAdvanceTax.filer.toFixed(2)} | Non-Filer: {summaryData.totalAdvanceTax.nonFiler.toFixed(2)}</p></CardContent></Card>
+                        <Card><CardHeader><CardTitle>Total Profit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-green-600">Rs. {summaryData.profitSummary.totalProfit.toFixed(2)}</p><p className="text-sm">Net difference of sale and purchase price</p></CardContent></Card>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <Card><CardHeader><CardTitle>Dist. Price (Excl. GST)</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalDistPriceExclGst.toFixed(2)}</p></CardContent></Card>
+                        <Card><CardHeader><CardTitle>Trade Offer Deduction</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalTradeOfferAmount.toFixed(2)}</p></CardContent></Card>
+                        <Card><CardHeader><CardTitle>TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.ts.toFixed(2)}</p></CardContent></Card>
+                        <Card><CardHeader><CardTitle>Non-TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.nonTs.toFixed(2)}</p></CardContent></Card>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {renderTable("Company Wise Net Sale", summaryData.companyWiseNetSale.map(c => ({ name: c.name, value: `Rs. ${c.netSale.toFixed(2)}` })))}
+                        {renderTable("Product Wise Net Sale", summaryData.productWiseNetSale.map(p => ({ name: p.name, value: `Rs. ${p.netSale.toFixed(2)}`, details: `${p.boxesSold} boxes` })))}
+                    </div>
+                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {renderTable("Product Wise Profit", summaryData.profitSummary.productWise.map(p => ({ name: p.name, value: `Rs. ${p.profit.toFixed(2)}` })))}
+                        {renderTable("Tax Exempted Orders", summaryData.taxExemptedOrders.map(o => ({ name: o.orderId || o.id, value: `Rs. ${o.totalAmount.toFixed(2)}`, details: o.sdName })))}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
