@@ -178,10 +178,30 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
 
 
     // Spacer
-    startY = 35 + Math.max(leftColumn.length, (rightColumn.length + invoiceDetails.length + 2)) * 4 + 4;
+    let tableStartY = 35 + Math.max(leftColumn.length, (rightColumn.length + invoiceDetails.length + 2)) * 4 + 4;
+
+    // New Section for SD Tax Details
+    pdfDoc.setLineWidth(0.5);
+    pdfDoc.line(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - leftColX, tableStartY - 2); // Top border
+    
+    const sdTaxInfo = [
+        `N.T.N NO: ${sdDetails?.ntnNumber || 'N/A'}`,
+        `Sales Tax #: ${sdDetails?.salesTaxNumber || 'N/A'}`,
+        `Customer Status: ${sdDetails?.customerStatus || 'N/A'}`,
+        `CNIC: ${sdDetails?.cnic || 'N/A'}`,
+    ];
+    
+    let currentX = leftColX;
+    sdTaxInfo.forEach(line => {
+        pdfDoc.text(line, currentX, tableStartY + 2);
+        currentX += 50; // Adjust spacing as needed
+    });
+    
+    pdfDoc.line(leftColX, tableStartY + 6, pdfDoc.internal.pageSize.getWidth() - leftColX, tableStartY + 6); // Bottom border
+    tableStartY += 10;
 
     (pdfDoc as any).autoTable({
-        startY: startY,
+        startY: tableStartY,
         head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
             index + 1,
@@ -329,6 +349,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
 
 
 
