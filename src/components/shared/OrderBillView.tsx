@@ -91,7 +91,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
     <div id={`bill-${order.id}`} className="p-4 bg-white text-black font-sans text-[10px] printable-area">
       <style type="text/css" media="print">
         {`
-          @page { size: A4; margin: 0; }
+          @page { size: A4 landscape; margin: 0; }
           body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           .printable-area { margin: 20px; }
           .no-print { display: none; }
@@ -106,31 +106,28 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
         <h1 className="text-lg font-bold text-left">KM Company Pvt Ltd-Rwp/ISB-Sole</h1>
       </header>
       
-      <div className="grid grid-cols-2 gap-x-4 text-xs">
+      <div className="grid grid-cols-2 gap-x-8 text-xs">
         <div>
             <p><strong>Sole Address:</strong> 84794333</p>
             <p><strong>Sole Cell #:</strong> 0315-5991902, 0333-5005112</p>
             <p><strong>N.T.N No:</strong> 84794333</p>
             <p><strong>Sales Tax #:</strong> 3277876301265</p>
             <p><strong>CNIC:</strong> 82102-9887778-9</p>
-            <p><strong>M/S:</strong> {sdDetails?.id || order.sdId}-${order.sdName}</p>
-            <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
         </div>
         <div className="text-left">
+            <p><strong>M/S:</strong> {sdDetails?.id || order.sdId}-{order.sdName}</p>
+            <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
             <p><strong>Town:</strong> {sdDetails?.areaName || 'N/A'}</p>
-            <p><strong>Invoice #:</strong> {order.orderId}</p>
-            <p><strong>Order Date/Day:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
-            <p><strong>Delivery Date:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
+            <p><strong>STRN Status:</strong> {sdDetails?.strnStatus || 'N/A'}</p>
             <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'}</p>
         </div>
       </div>
-
-       <div className="grid grid-cols-4 border-y border-black my-2 py-1 text-xs">
-          <p><strong>N.T.N NO:</strong> {sdDetails?.ntnNumber || 'Not Available'}</p>
-          <p><strong>Sales Tax #:</strong> {sdDetails?.salesTaxNumber || 'Not Available'}</p>
-          <p><strong>Customer Status:</strong> {sdDetails?.customerStatus || 'Unregistered'}</p>
-          <p><strong>CNIC:</strong> {sdDetails?.cnic || 'Not Available'}</p>
-       </div>
+      
+      <div className="mt-4 space-y-1 text-xs">
+        <p><strong>Invoice #:</strong> {order.orderId}</p>
+        <p><strong>Order Date/Day:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
+        <p><strong>Delivery Date:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
+      </div>
       
       <div className="mt-2">
         <Table className="border border-black">

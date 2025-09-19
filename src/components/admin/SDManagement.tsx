@@ -380,38 +380,46 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     pdfDoc.setFontSize(8);
     let startY = 35;
     const leftColX = 14;
-    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
+    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2 + 10;
     
+    // Left Column - Company Details
     const leftColumn = [
         `Sole Address: 84794333`,
         `Sole Cell #: 0315-5991902, 0333-5005112`,
         `N.T.N No: 84794333`,
         `Sales Tax #: 3277876301265`,
         `CNIC: 82102-9887778-9`,
-        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
-        `SD Address: ${sdDetails?.location || 'N/A'}`
     ];
-
-    const rightColumn = [
-        `Town: ${sdDetails?.areaName || 'N/A'}`,
-        `Invoice #: ${order.orderId}`,
-        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`
-    ];
-
+    
     leftColumn.forEach(line => {
         pdfDoc.text(line, leftColX, startY);
         startY += 4;
     });
-    
+
+    // Right Column - SD Details
     startY = 35;
+    const rightColumn = [
+        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
+        `SD Address: ${sdDetails?.location || 'N/A'}`,
+        `Town: ${sdDetails?.areaName || 'N/A'}`,
+        `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
+    ];
+
     rightColumn.forEach(line => {
         pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
+
+    // Spacer
+    startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 4;
+
+    // Order Details - Centered under the two columns
+    pdfDoc.text(`Invoice #: ${order.orderId}`, leftColX, startY);
+    pdfDoc.text(`Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, leftColX, startY + 4);
+    pdfDoc.text(`Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`, leftColX, startY + 8);
     
-    startY = 35 + Math.max(leftColumn.length, rightColumn.length) * 4 + 2;
+    startY += 12;
 
     (pdfDoc as any).autoTable({
         startY: startY,
@@ -664,5 +672,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
 
     
+
 
 
