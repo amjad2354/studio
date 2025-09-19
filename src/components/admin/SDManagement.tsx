@@ -375,14 +375,21 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    addReportHeader(pdfDoc, 'Invoice');
-    
+    // -- Header --
     pdfDoc.setFontSize(8);
-    let startY = 35;
+    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 15);
+    pdfDoc.setFontSize(14);
+    pdfDoc.setFont('helvetica', 'bold');
+    pdfDoc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 22);
+
+    // -- Two Column Info --
+    pdfDoc.setFontSize(8);
+    pdfDoc.setFont('helvetica', 'normal');
     const leftColX = 14;
-    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2 + 10;
-    
-    // Left Column - Company Details
+    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
+    let startY = 30;
+
+    // Left Column
     const leftColumn = [
         `Sole Address: 84794333`,
         `Sole Cell #: 0315-5991902, 0333-5005112`,
@@ -390,47 +397,41 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         `Sales Tax #: 3277876301265`,
         `CNIC: 82102-9887778-9`,
     ];
-    
     leftColumn.forEach(line => {
         pdfDoc.text(line, leftColX, startY);
         startY += 4;
     });
 
-    // Right Column - SD Details
-    startY = 35;
+    // Right Column
+    startY = 30;
     const rightColumn = [
-        `M/S: ${sdDetails?.id || order.sdId}-${order.sdName}`,
+        `M/S: ${order.sdId}-${order.sdName}`,
         `SD Address: ${sdDetails?.location || 'N/A'}`,
         `Town: ${sdDetails?.areaName || 'N/A'}`,
         `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
         `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
     ];
-
     rightColumn.forEach(line => {
         pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
     
-    startY +=8; // Two-line space
-
+    // Invoice details in right column, after a space
+    startY += 8; // Two-line space
     const invoiceDetails = [
         `Invoice #: ${order.orderId}`,
         `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
         `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
     ];
-    
     invoiceDetails.forEach(line => {
         pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
 
-
-    // Spacer
-    let tableStartY = 35 + Math.max(leftColumn.length, (rightColumn.length + invoiceDetails.length + 2)) * 4 + 4;
-
-    // New Section for SD Tax Details
-    pdfDoc.setLineWidth(0.5);
-    pdfDoc.line(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - leftColX, tableStartY - 2); // Top border
+    // -- SD Tax Info Section --
+    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    pdfDoc.setDrawColor(0);
+    pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
     const sdTaxInfo = [
         `N.T.N NO: ${sdDetails?.ntnNumber || 'N/A'}`,
@@ -438,19 +439,17 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         `Customer Status: ${sdDetails?.customerStatus || 'N/A'}`,
         `CNIC: ${sdDetails?.cnic || 'N/A'}`,
     ];
-    
-    let currentX = leftColX;
+    let currentX = leftColX + 2;
     sdTaxInfo.forEach(line => {
-        pdfDoc.text(line, currentX, tableStartY + 2);
-        currentX += 50; // Adjust spacing as needed
+        pdfDoc.text(line, currentX, tableStartY + 2.5);
+        currentX += 60;
     });
-    
-    pdfDoc.line(leftColX, tableStartY + 6, pdfDoc.internal.pageSize.getWidth() - leftColX, tableStartY + 6); // Bottom border
     tableStartY += 10;
 
+    // -- Main Items Table --
     (pdfDoc as any).autoTable({
         startY: tableStartY,
-        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Cartons', 'Total No Of Boxes', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
             index + 1,
             products.find(p=>p.id === item.productId)?.sku || '',
@@ -476,8 +475,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
             order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
             '',
             order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
-            '',
-            '',
+            '', '',
             order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
@@ -487,17 +485,19 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
             ''
         ]],
         theme: 'grid',
-        headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1 },
-        bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center' },
-        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center' },
-        didDrawPage: (data: any) => addReportFooter(pdfDoc),
+        headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1, lineWidth: 0.1, lineColor: [0,0,0] },
+        bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
         columnStyles: { 2: { cellWidth: 30 } }
     });
 
     let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
     
+    // -- Footer --
     pdfDoc.setFontSize(8);
     pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
+    pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 8);
+    pdfDoc.text(`Signature: ________________`, leftColX, finalY + 20);
     
     addReportFooter(pdfDoc);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
@@ -676,11 +676,13 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </Card>
 
     <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
         </DialogHeader>
-        {selectedOrderBill && <OrderBillView order={selectedOrderBill} products={products} />}
+        <ScrollArea className="max-h-[70vh]">
+          {selectedOrderBill && <OrderBillView order={selectedOrderBill} products={products} />}
+        </ScrollArea>
         <DialogFooter className="gap-2 sm:justify-end no-print">
           <Button onClick={handleDownloadPdf} className="bg-green-600 hover:bg-green-700">
               <Download className="mr-2 h-4 w-4" /> Download PDF
@@ -695,13 +697,3 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
-
-
-
-    
-
-
-
-
-
-
