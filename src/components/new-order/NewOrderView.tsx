@@ -49,6 +49,7 @@ const newOrderSchema = z.object({
 });
 
 type NewOrderFormValues = z.infer<typeof newOrderSchema>;
+type OrderItemFormValues = z.infer<typeof orderItemSchema>;
 
 interface NewOrderViewProps {
   orderIdToEdit?: string | null;
@@ -127,7 +128,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     },
   });
   const { control, watch, setValue, getValues, handleSubmit, formState: { errors } } = form;
-  const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
   
   const watchedFormValues = watch();
   const watchedSdId = watch('sdId');
@@ -260,11 +261,14 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   useEffect(() => {
     if (sdForOrder) {
       const isNonStrn = sdForOrder.strnStatus === 'NON STRN';
-      watchedItems.forEach((_, index) => {
-          setValue(`items.${index}.applyFurtherTax`, isNonStrn, { shouldDirty: true });
-      });
+      const currentItems = getValues('items');
+      const updatedItems = currentItems.map(item => ({
+        ...item,
+        applyFurtherTax: isNonStrn
+      }));
+      setValue('items', updatedItems, { shouldDirty: true });
     }
-  }, [sdForOrder, setValue, watchedItems.length]); // Re-run when SD or number of items changes
+  }, [sdForOrder, setValue, getValues]);
   
   const summary = useMemo(() => {
     const { items, taxStatus } = watchedFormValues;
@@ -790,5 +794,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
-    
