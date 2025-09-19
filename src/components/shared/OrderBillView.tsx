@@ -126,10 +126,10 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
       </div>
 
        <div className="grid grid-cols-4 border-y border-black my-2 py-1 text-xs">
-          <p><strong>N.T.N NO:</strong> Not Available</p>
-          <p><strong>Sales Tax #:</strong> Not Available</p>
-          <p><strong>Customer Status:</strong> UnRegistered</p>
-          <p><strong>CNIC:</strong> 3740456819047</p>
+          <p><strong>N.T.N NO:</strong> {sdDetails?.ntnNumber || 'Not Available'}</p>
+          <p><strong>Sales Tax #:</strong> {sdDetails?.salesTaxNumber || 'Not Available'}</p>
+          <p><strong>Customer Status:</strong> {sdDetails?.customerStatus || 'Unregistered'}</p>
+          <p><strong>CNIC:</strong> {sdDetails?.cnic || 'Not Available'}</p>
        </div>
       
       <div className="mt-2">
