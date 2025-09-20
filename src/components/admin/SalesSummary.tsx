@@ -207,24 +207,25 @@ export default function SalesSummary() {
         
         const addSummaryData = (yPos: number) => {
             doc.setFontSize(10);
-            doc.text([
+            const summaryLines = [
                 `Total Sold: ${summaryData.totalSold.cartons} Cartons, ${summaryData.totalSold.boxes} Boxes`,
                 `Total GST Collected: Rs. ${summaryData.totalGst.total.toFixed(2)}`,
                 `Total Advance Tax: Rs. ${summaryData.totalAdvanceTax.total.toFixed(2)}`,
                 `Total Profit: Rs. ${summaryData.profitSummary.totalProfit.toFixed(2)}`,
-            ], 14, yPos);
-            return yPos + 20;
+            ];
+            doc.text(summaryLines, 14, yPos, { lineHeightFactor: 1.5 });
+            return yPos + (summaryLines.length * 10);
         };
         
         let finalY = 15;
 
         if (section === 'all') {
             addReportHeader(doc, `Overall Sales Summary - ${dateTitle}`);
-            finalY = addSummaryData(40);
+            finalY = addSummaryData(45);
         }
 
         if (section === 'all' || section === 'company') {
-            addReportHeader(doc, `Company Wise Net Sale - ${dateTitle}`);
+            if (section !== 'all') addReportHeader(doc, `Company Wise Net Sale - ${dateTitle}`);
             (doc as any).autoTable({
                 head: [['Company Name', 'Net Sale (Rs.)']],
                 body: summaryData.companyWiseNetSale.map(c => [c.name, c.netSale.toFixed(2)]),
