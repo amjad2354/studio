@@ -206,7 +206,7 @@ export default function TargetManagement() {
                 targetsWithProgress.map(t => (
                   <TableRow key={t.id}>
                     <TableCell>
-                      <p className="font-medium">{t.sdNames.join(', ')}</p>
+                      <p className="font-medium">{(t.sdNames || []).join(', ')}</p>
                     </TableCell>
                     <TableCell>{t.companyName}</TableCell>
                     <TableCell>{format(t.startDate, 'PP')} - {format(t.endDate, 'PP')}</TableCell>
