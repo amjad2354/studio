@@ -112,7 +112,7 @@ export default function TargetManagement() {
     if (target) {
       setEditingTarget(target);
       form.reset({
-        sdIds: target.sdIds,
+        sdIds: target.sdIds || [], // Ensure sdIds is always an array
         companyId: target.companyId,
         targetAmount: target.targetAmount,
         dateRange: { from: target.startDate, to: target.endDate },
@@ -172,7 +172,7 @@ export default function TargetManagement() {
     }
   };
 
-  const selectedSdNames = form.watch('sdIds').map(id => sds.find(sd => sd.id === id)?.name).filter(Boolean);
+  const selectedSdNames = (form.watch('sdIds') || []).map(id => sds.find(sd => sd.id === id)?.name).filter(Boolean);
 
   return (
     <>
