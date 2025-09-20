@@ -8,7 +8,7 @@ import type { Order, Product, Company } from '@/types';
 import { collection, getDocs, query, where, documentId } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { startOfMonth, endOfMonth } from 'date-fns';
+import { startOfMonth, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -131,9 +131,12 @@ export default function SalesSummary() {
             setSummaryData(null);
 
             try {
+                const startDate = startOfDay(dateRange.from);
+                const endDate = endOfDay(dateRange.to || dateRange.from);
+
                 const q = query(collection(db, 'orders'),
-                    where('date', '>=', dateRange.from.toISOString()),
-                    where('date', '<=', (dateRange.to || dateRange.from).toISOString())
+                    where('date', '>=', startDate.toISOString()),
+                    where('date', '<=', endDate.toISOString())
                 );
                 const ordersSnapshot = await getDocs(q);
                 const orders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
@@ -146,7 +149,7 @@ export default function SalesSummary() {
                 
                 const productIds = [...new Set(orders.flatMap(o => o.items.map(i => i.productId)))];
 
-                if(productIds.length === 0) {
+                if (productIds.length === 0) {
                    await calculateSummary(orders, [], []);
                    setIsLoading(false);
                    return;
@@ -157,7 +160,7 @@ export default function SalesSummary() {
                 const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
                 
                 const companyIds = [...new Set(products.map(p => p.companyId))];
-                 if(companyIds.length === 0) {
+                if (companyIds.length === 0) {
                    await calculateSummary(orders, products, []);
                    setIsLoading(false);
                    return;
@@ -225,8 +228,8 @@ export default function SalesSummary() {
                  <div className="flex items-center justify-center p-10"><Loader2 className="h-10 w-10 animate-spin text-primary"/><p className="ml-3 text-lg">Calculating summary...</p></div>
             ) : error ? (
                  <Card className="border-destructive"><CardHeader><CardTitle className="flex items-center text-destructive"><AlertCircle className="mr-2"/>Error</CardTitle><CardDescription>{error}</CardDescription></CardHeader></Card>
-            ) : !summaryData ? (
-                 <Card><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected period.</CardDescription></CardHeader></Card>
+            ) : !summaryData || summaryData.totalSold.boxes === 0 ? (
+                 <Card className={colorClasses.blue}><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected period.</CardDescription></CardHeader></Card>
             ) : (
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
