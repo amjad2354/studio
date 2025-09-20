@@ -13,6 +13,11 @@ import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { format } from 'date-fns';
 
 interface SummaryData {
     totalSold: { cartons: number; boxes: number; };
@@ -91,7 +96,7 @@ export default function SalesSummary() {
                 if (order.taxStatus === 'filer') totalFilerTax += item.advanceTax || 0;
                 if (order.taxStatus === 'non-filer') totalNonFilerTax += item.advanceTax || 0;
                 
-                totalTradeOffer += (item.tradeOfferFixed || 0) + (item.tradeOfferValue || 0);
+                totalTradeOffer += (item.tradeOfferFixed || 0) + ((item.distPriceExclGst || 0) * ((item.tradeOfferValue || 0) / 100));
                 
                 if (product.productType === 'TS') tsSale += item.netAmount;
                 else nonTsSale += item.netAmount;
@@ -195,9 +200,85 @@ export default function SalesSummary() {
         lime: 'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
     };
 
-    const renderTable = (title: string, data: { name: string; value: number | string; details?: string }[], color: string) => (
+    const handleDownloadPdf = (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
+        if (!summaryData) return;
+        const doc = new jsPDF();
+        const dateTitle = dateRange?.from ? `${format(dateRange.from, 'PP')}${dateRange.to ? ' to ' + format(dateRange.to, 'PP') : ''}` : 'All Time';
+        
+        const addSummaryData = (yPos: number) => {
+            doc.setFontSize(10);
+            doc.text([
+                `Total Sold: ${summaryData.totalSold.cartons} Cartons, ${summaryData.totalSold.boxes} Boxes`,
+                `Total GST Collected: Rs. ${summaryData.totalGst.total.toFixed(2)}`,
+                `Total Advance Tax: Rs. ${summaryData.totalAdvanceTax.total.toFixed(2)}`,
+                `Total Profit: Rs. ${summaryData.profitSummary.totalProfit.toFixed(2)}`,
+            ], 14, yPos);
+            return yPos + 20;
+        };
+        
+        let finalY = 15;
+
+        if (section === 'all') {
+            addReportHeader(doc, `Overall Sales Summary - ${dateTitle}`);
+            finalY = addSummaryData(40);
+        }
+
+        if (section === 'all' || section === 'company') {
+            addReportHeader(doc, `Company Wise Net Sale - ${dateTitle}`);
+            (doc as any).autoTable({
+                head: [['Company Name', 'Net Sale (Rs.)']],
+                body: summaryData.companyWiseNetSale.map(c => [c.name, c.netSale.toFixed(2)]),
+                startY: finalY + 5,
+                headStyles: getHeadStyles(),
+            });
+            finalY = (doc as any).lastAutoTable.finalY;
+        }
+
+        if (section === 'all' || section === 'product') {
+            if (section !== 'all') addReportHeader(doc, `Product Wise Net Sale - ${dateTitle}`);
+            (doc as any).autoTable({
+                head: [['Product Name', 'Boxes Sold', 'Net Sale (Rs.)']],
+                body: summaryData.productWiseNetSale.map(p => [p.name, p.boxesSold, p.netSale.toFixed(2)]),
+                startY: finalY + 10,
+                headStyles: getHeadStyles(),
+            });
+            finalY = (doc as any).lastAutoTable.finalY;
+        }
+
+        if (section === 'all' || section === 'profit') {
+            if (section !== 'all') addReportHeader(doc, `Product Wise Profit - ${dateTitle}`);
+            (doc as any).autoTable({
+                head: [['Product Name', 'Profit (Rs.)']],
+                body: summaryData.profitSummary.productWise.map(p => [p.name, p.profit.toFixed(2)]),
+                startY: finalY + 10,
+                headStyles: getHeadStyles(),
+            });
+             finalY = (doc as any).lastAutoTable.finalY;
+        }
+
+        if (section === 'all' || section === 'exempted') {
+            if (section !== 'all') addReportHeader(doc, `Tax Exempted Orders - ${dateTitle}`);
+            (doc as any).autoTable({
+                head: [['Order ID', 'SD Name', 'Total Amount (Rs.)']],
+                body: summaryData.taxExemptedOrders.map(o => [o.orderId, o.sdName, o.totalAmount.toFixed(2)]),
+                startY: finalY + 10,
+                headStyles: getHeadStyles(),
+            });
+        }
+        
+        addReportFooter(doc);
+        doc.save(`Sales_Summary_${section}_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+    };
+
+
+    const renderTable = (title: string, data: { name: string; value: number | string; details?: string }[], color: string, onDownload: () => void) => (
         <Card className={cn(colorClasses[color] || 'bg-card')}>
-            <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>{title}</CardTitle>
+                <Button variant="outline" size="sm" onClick={onDownload} disabled={data.length === 0}>
+                    <Download className="mr-2 h-4 w-4" /> Download
+                </Button>
+            </CardHeader>
             <CardContent>
                  <ScrollArea className="h-64">
                     <Table>
@@ -216,8 +297,15 @@ export default function SalesSummary() {
         <div className="space-y-6">
             <Card className="shadow-lg">
                 <CardHeader>
-                    <CardTitle className="text-2xl font-headline flex items-center"><BarChart className="mr-2 h-6 w-6 text-primary"/> Sales Summary</CardTitle>
-                    <CardDescription>An overview of sales performance for the selected period.</CardDescription>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle className="text-2xl font-headline flex items-center"><BarChart className="mr-2 h-6 w-6 text-primary"/> Sales Summary</CardTitle>
+                            <CardDescription>An overview of sales performance for the selected period.</CardDescription>
+                        </div>
+                        <Button onClick={() => handleDownloadPdf('all')} variant="outline" disabled={!summaryData || isLoading}>
+                            <Download className="mr-2 h-4 w-4"/> Download Overall Summary
+                        </Button>
+                    </div>
                     <div className="pt-4 max-w-sm">
                         <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
                     </div>
@@ -246,12 +334,12 @@ export default function SalesSummary() {
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {renderTable("Company Wise Net Sale", summaryData.companyWiseNetSale.map(c => ({ name: c.name, value: `Rs. ${c.netSale.toFixed(2)}` })), "teal")}
-                        {renderTable("Product Wise Net Sale", summaryData.productWiseNetSale.map(p => ({ name: p.name, value: `Rs. ${p.netSale.toFixed(2)}`, details: `${p.boxesSold} boxes` })), "lime")}
+                        {renderTable("Company Wise Net Sale", summaryData.companyWiseNetSale.map(c => ({ name: c.name, value: `Rs. ${c.netSale.toFixed(2)}` })), "teal", () => handleDownloadPdf('company'))}
+                        {renderTable("Product Wise Net Sale", summaryData.productWiseNetSale.map(p => ({ name: p.name, value: `Rs. ${p.netSale.toFixed(2)}`, details: `${p.boxesSold} boxes` })), "lime", () => handleDownloadPdf('product'))}
                     </div>
                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {renderTable("Product Wise Profit", summaryData.profitSummary.productWise.map(p => ({ name: p.name, value: `Rs. ${p.profit.toFixed(2)}` })), "green")}
-                        {renderTable("Tax Exempted Orders", summaryData.taxExemptedOrders.map(o => ({ name: o.orderId || o.id, value: `Rs. ${o.totalAmount.toFixed(2)}`, details: o.sdName })), "orange")}
+                        {renderTable("Product Wise Profit", summaryData.profitSummary.productWise.map(p => ({ name: p.name, value: `Rs. ${p.profit.toFixed(2)}` })), "green", () => handleDownloadPdf('profit'))}
+                        {renderTable("Tax Exempted Orders", summaryData.taxExemptedOrders.map(o => ({ name: o.orderId || o.id, value: `Rs. ${o.totalAmount.toFixed(2)}`, details: o.sdName })), "orange", () => handleDownloadPdf('exempted'))}
                     </div>
                 </div>
             )}
