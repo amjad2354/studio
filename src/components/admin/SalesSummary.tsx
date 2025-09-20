@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, BarChart, Download, FileText, AlertCircle, Info } from 'lucide-react';
@@ -8,7 +8,7 @@ import type { Order, Product, Company } from '@/types';
 import { collection, getDocs, query, where, documentId } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { startOfMonth, endOfMonth, startOfDay, endOfDay } from 'date-fns';
+import { startOfMonth, endOfMonth, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -153,13 +153,12 @@ export default function SalesSummary() {
                 }
                 
                 const productIds = [...new Set(orders.flatMap(o => o.items.map(i => i.productId)))];
-
                 if (productIds.length === 0) {
                    await calculateSummary(orders, [], []);
                    setIsLoading(false);
                    return;
                 }
-
+                
                 const productsQuery = query(collection(db, 'products'), where(documentId(), 'in', productIds));
                 const productsSnapshot = await getDocs(productsQuery);
                 const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
@@ -170,7 +169,7 @@ export default function SalesSummary() {
                    setIsLoading(false);
                    return;
                 }
-
+                
                 const companiesQuery = query(collection(db, 'companies'), where(documentId(), 'in', companyIds));
                 const companiesSnapshot = await getDocs(companiesQuery);
                 const companies = companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
@@ -203,7 +202,6 @@ export default function SalesSummary() {
     const handleDownloadPdf = (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
         if (!summaryData) return;
         const doc = new jsPDF();
-        const dateTitle = dateRange?.from ? `${format(dateRange.from, 'PP')}${dateRange.to ? ' to ' + format(dateRange.to, 'PP') : ''}` : 'All Time';
         
         const addSummaryData = (yPos: number) => {
             doc.setFontSize(10);
@@ -214,29 +212,38 @@ export default function SalesSummary() {
                 `Total Profit: Rs. ${summaryData.profitSummary.totalProfit.toFixed(2)}`,
             ];
             doc.text(summaryLines, 14, yPos, { lineHeightFactor: 1.5 });
-            return yPos + (summaryLines.length * 10);
+            return yPos + (summaryLines.length * 7); // Adjusted spacing
         };
         
-        let finalY = 15;
+        let finalY = 40;
+        let reportTitle = '';
+
+        switch(section) {
+            case 'all': reportTitle = 'Overall Sales Summary'; break;
+            case 'company': reportTitle = 'Company Wise Net Sale'; break;
+            case 'product': reportTitle = 'Product Wise Net Sale'; break;
+            case 'profit': reportTitle = 'Product Wise Profit'; break;
+            case 'exempted': reportTitle = 'Tax Exempted Orders'; break;
+        }
+        
+        addReportHeader(doc, reportTitle, dateRange);
 
         if (section === 'all') {
-            addReportHeader(doc, `Overall Sales Summary - ${dateTitle}`);
             finalY = addSummaryData(45);
         }
 
         if (section === 'all' || section === 'company') {
-            if (section !== 'all') addReportHeader(doc, `Company Wise Net Sale - ${dateTitle}`);
             (doc as any).autoTable({
                 head: [['Company Name', 'Net Sale (Rs.)']],
                 body: summaryData.companyWiseNetSale.map(c => [c.name, c.netSale.toFixed(2)]),
                 startY: finalY + 5,
                 headStyles: getHeadStyles(),
+                columnStyles: { 0: { cellWidth: 'auto' } }
             });
             finalY = (doc as any).lastAutoTable.finalY;
         }
 
         if (section === 'all' || section === 'product') {
-            if (section !== 'all') addReportHeader(doc, `Product Wise Net Sale - ${dateTitle}`);
             (doc as any).autoTable({
                 head: [['Product Name', 'Boxes Sold', 'Net Sale (Rs.)']],
                 body: summaryData.productWiseNetSale.map(p => [p.name, p.boxesSold, p.netSale.toFixed(2)]),
@@ -247,7 +254,6 @@ export default function SalesSummary() {
         }
 
         if (section === 'all' || section === 'profit') {
-            if (section !== 'all') addReportHeader(doc, `Product Wise Profit - ${dateTitle}`);
             (doc as any).autoTable({
                 head: [['Product Name', 'Profit (Rs.)']],
                 body: summaryData.profitSummary.productWise.map(p => [p.name, p.profit.toFixed(2)]),
@@ -258,7 +264,6 @@ export default function SalesSummary() {
         }
 
         if (section === 'all' || section === 'exempted') {
-            if (section !== 'all') addReportHeader(doc, `Tax Exempted Orders - ${dateTitle}`);
             (doc as any).autoTable({
                 head: [['Order ID', 'SD Name', 'Total Amount (Rs.)']],
                 body: summaryData.taxExemptedOrders.map(o => [o.orderId, o.sdName, o.totalAmount.toFixed(2)]),
