@@ -519,28 +519,6 @@ export default function PaymentManagement() {
     doc.save(`order_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
   };
   
-  const handleDownloadManualPayments = () => {
-    const doc = new jsPDF();
-    addReportHeader(doc, "Recent Manual Payments");
-
-    (doc as any).autoTable({
-        head: [['Date', 'SD Name', 'Method', 'Recorded By', 'Amount (Rs.)']],
-        body: payments.map(p => [
-            new Date(p.date).toLocaleString(),
-            p.sdName,
-            p.paymentMethod,
-            p.recordedByName,
-            (p.amount || 0).toFixed(2)
-        ]),
-        startY: 32,
-        headStyles: { ...getHeadStyles(), halign: 'center' },
-        bodyStyles: { halign: 'center' },
-        didDrawPage: () => addReportFooter(doc)
-    });
-    addReportFooter(doc);
-    doc.save(`manual_payments_report_${new Date().toISOString().split('T')[0]}.pdf`);
-  };
-  
   const VoucherDetailRow = ({ label, value }: { label: string, value?: string | number | null }) => {
     if (!value && value !== 0) return null;
     return (
@@ -741,11 +719,6 @@ export default function PaymentManagement() {
             <TableBody>{filteredOrderPayments.map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
           </Table>}
         </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader><div className="flex justify-between items-center"><div className="flex-1"><CardTitle className="text-xl font-headline flex items-center"><ReceiptText className="mr-2 h-5 w-5" /> Recent Manual Payments</CardTitle><CardDescription>A log of the most recent payments recorded outside of orders.</CardDescription></div><Button variant="outline" size="sm" onClick={handleDownloadManualPayments}><Download className="mr-2 h-4 w-4"/>Download</Button></div></CardHeader>
-        <CardContent><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Method</TableHead><TableHead>Recorded By</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader><TableBody>{payments.slice(0, 10).map(p => (<TableRow key={p.id}><TableCell>{new Date(p.date).toLocaleString()}</TableCell><TableCell>{p.sdName}</TableCell><TableCell>{p.paymentMethod}</TableCell><TableCell>{p.recordedByName}</TableCell><TableCell className="text-right font-medium">Rs. {(p.amount || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table></CardContent>
       </Card>
 
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
