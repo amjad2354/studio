@@ -188,17 +188,43 @@ export default function TargetManagement() {
             `${format(t.startDate, 'PP')} - ${format(t.endDate, 'PP')}`,
             t.targetAmount.toLocaleString(),
             t.achievedAmount.toLocaleString(),
-            `${Math.round(t.progress)}%`
+            { progress: t.progress }
         ]),
         startY: 35,
         headStyles: getHeadStyles(),
-        columnStyles: { 0: { cellWidth: 50 }, 2: { cellWidth: 50 } },
+        columnStyles: { 0: { cellWidth: 50 }, 2: { cellWidth: 50 }, 5: { cellWidth: 40 } },
+        didDrawCell: (data: any) => {
+            if (data.column.index === 5 && typeof data.cell.raw === 'object' && data.cell.raw !== null && 'progress' in data.cell.raw) {
+                const progress = Math.min(100, data.cell.raw.progress);
+                const cellWidth = data.cell.width - data.cell.padding('horizontal');
+                const cellHeight = 4;
+                const x = data.cell.x + data.cell.padding('left');
+                const y = data.cell.y + (data.cell.height / 2) - (cellHeight / 2);
+
+                // Background bar
+                doc.setFillColor(230, 230, 230); // Light gray
+                doc.rect(x, y, cellWidth, cellHeight, 'F');
+
+                // Progress bar
+                const progressWidth = (cellWidth * progress) / 100;
+                const barColor = progress < 30 ? [220, 38, 38] : progress < 70 ? [245, 158, 11] : [34, 197, 94];
+                doc.setFillColor(barColor[0], barColor[1], barColor[2]);
+                doc.rect(x, y, progressWidth, cellHeight, 'F');
+
+                // Text
+                const text = `${Math.round(progress)}%`;
+                doc.setFontSize(8);
+                doc.setTextColor(0, 0, 0);
+                const textWidth = doc.getTextWidth(text);
+                doc.text(text, x + (cellWidth / 2) - (textWidth / 2), y + cellHeight - 0.5);
+            }
+        },
         didDrawPage: () => addReportFooter(doc)
     });
 
     addReportFooter(doc);
     doc.save(`Targets_Report_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
-  };
+};
 
   const selectedSdNames = (form.watch('sdIds') || []).map(id => sds.find(sd => sd.id === id)?.name).filter(Boolean);
 
