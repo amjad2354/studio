@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, BarChart, Download, FileText, AlertCircle, Info } from 'lucide-react';
+import { Loader2, BarChart, Download, FileText, AlertCircle, Info, Printer } from 'lucide-react';
 import type { Order, Product, Company } from '@/types';
 import { collection, getDocs, query, where, documentId } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -18,6 +18,9 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import OrderBillView from '../shared/OrderBillView';
+
 
 interface SummaryData {
     totalSold: { cartons: number; boxes: number; };
@@ -38,6 +41,10 @@ export default function SalesSummary() {
     const [summaryData, setSummaryData] = useState<SummaryData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [allProducts, setAllProducts] = useState<Product[]>([]);
+    
+    const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
+    const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
 
     const calculateSummary = useCallback(async (orders: Order[], products: Product[], companies: Company[]) => {
         if (orders.length === 0) {
@@ -162,6 +169,7 @@ export default function SalesSummary() {
                 const productsQuery = query(collection(db, 'products'), where(documentId(), 'in', productIds));
                 const productsSnapshot = await getDocs(productsQuery);
                 const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+                setAllProducts(products);
                 
                 const companyIds = [...new Set(products.map(p => p.companyId))];
                 if (companyIds.length === 0) {
@@ -276,8 +284,12 @@ export default function SalesSummary() {
         doc.save(`Sales_Summary_${section}_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 
+    const handleViewBill = (order: Order) => {
+        setSelectedOrderBill(order);
+        setIsBillDialogOpen(true);
+    };
 
-    const renderTable = (title: string, data: { name: string; value: number | string; details?: string }[], color: string, onDownload: () => void) => (
+    const renderTable = (title: string, data: { name: string; value: number | string; details?: string, order?: Order }[], color: string, onDownload: () => void) => (
         <Card className={cn(colorClasses[color] || 'bg-card')}>
             <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>{title}</CardTitle>
@@ -290,7 +302,18 @@ export default function SalesSummary() {
                     <Table>
                         <TableBody>
                             {data.map((row, i) => (
-                                <TableRow key={i}><TableCell className="font-medium">{row.name}</TableCell><TableCell className="text-right">{row.value}</TableCell></TableRow>
+                                <TableRow key={i}>
+                                    <TableCell className="font-medium">
+                                        {row.order ? (
+                                            <Button variant="link" className="p-0 h-auto" onClick={() => handleViewBill(row.order!)}>
+                                                {row.name}
+                                            </Button>
+                                        ) : (
+                                            row.name
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right">{row.value}</TableCell>
+                                </TableRow>
                             ))}
                         </TableBody>
                     </Table>
@@ -300,55 +323,73 @@ export default function SalesSummary() {
     );
 
     return (
-        <div className="space-y-6">
-            <Card className="shadow-lg">
-                <CardHeader>
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <CardTitle className="text-2xl font-headline flex items-center"><BarChart className="mr-2 h-6 w-6 text-primary"/> Sales Summary</CardTitle>
-                            <CardDescription>An overview of sales performance for the selected period.</CardDescription>
+        <>
+            <div className="space-y-6">
+                <Card className="shadow-lg">
+                    <CardHeader>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle className="text-2xl font-headline flex items-center"><BarChart className="mr-2 h-6 w-6 text-primary"/> Sales Summary</CardTitle>
+                                <CardDescription>An overview of sales performance for the selected period.</CardDescription>
+                            </div>
+                            <Button onClick={() => handleDownloadPdf('all')} variant="outline" disabled={!summaryData || isLoading}>
+                                <Download className="mr-2 h-4 w-4"/> Download Overall Summary
+                            </Button>
                         </div>
-                        <Button onClick={() => handleDownloadPdf('all')} variant="outline" disabled={!summaryData || isLoading}>
-                            <Download className="mr-2 h-4 w-4"/> Download Overall Summary
-                        </Button>
-                    </div>
-                    <div className="pt-4 max-w-sm">
-                        <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
-                    </div>
-                </CardHeader>
-            </Card>
+                        <div className="pt-4 max-w-sm">
+                            <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
+                        </div>
+                    </CardHeader>
+                </Card>
 
-            {isLoading ? (
-                 <div className="flex items-center justify-center p-10"><Loader2 className="h-10 w-10 animate-spin text-primary"/><p className="ml-3 text-lg">Calculating summary...</p></div>
-            ) : error ? (
-                 <Card className="border-destructive"><CardHeader><CardTitle className="flex items-center text-destructive"><AlertCircle className="mr-2"/>Error</CardTitle><CardDescription>{error}</CardDescription></CardHeader></Card>
-            ) : !summaryData || summaryData.totalSold.boxes === 0 ? (
-                 <Card className={colorClasses.blue}><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected period.</CardDescription></CardHeader></Card>
-            ) : (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <Card className={colorClasses.blue}><CardHeader><CardTitle>Total Sold</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{summaryData.totalSold.cartons} <span className="text-sm font-normal">Cartons</span></p><p className="text-lg">{summaryData.totalSold.boxes} <span className="text-sm font-normal">Boxes</span></p></CardContent></Card>
-                        <Card className={colorClasses.purple}><CardHeader><CardTitle>Total GST Collected</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalGst.total.toFixed(2)}</p><p className="text-sm">18%: {summaryData.totalGst.gst18.toFixed(2)} | 4%: {summaryData.totalGst.further4.toFixed(2)}</p></CardContent></Card>
-                        <Card className={colorClasses.orange}><CardHeader><CardTitle>Total Advance Tax</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalAdvanceTax.total.toFixed(2)}</p><p className="text-sm">Filer: {summaryData.totalAdvanceTax.filer.toFixed(2)} | Non-Filer: {summaryData.totalAdvanceTax.nonFiler.toFixed(2)}</p></CardContent></Card>
-                        <Card className={colorClasses.green}><CardHeader><CardTitle>Total Profit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-green-600">Rs. {summaryData.profitSummary.totalProfit.toFixed(2)}</p><p className="text-sm">Net difference of sale and purchase price</p></CardContent></Card>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <Card className={colorClasses.indigo}><CardHeader><CardTitle>Dist. Price (Excl. GST)</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalDistPriceExclGst.toFixed(2)}</p></CardContent></Card>
-                        <Card className={colorClasses.red}><CardHeader><CardTitle>Trade Offer Deduction</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalTradeOfferAmount.toFixed(2)}</p></CardContent></Card>
-                        <Card className={colorClasses.cyan}><CardHeader><CardTitle>TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.ts.toFixed(2)}</p></CardContent></Card>
-                        <Card className={colorClasses.pink}><CardHeader><CardTitle>Non-TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.nonTs.toFixed(2)}</p></CardContent></Card>
-                    </div>
+                {isLoading ? (
+                    <div className="flex items-center justify-center p-10"><Loader2 className="h-10 w-10 animate-spin text-primary"/><p className="ml-3 text-lg">Calculating summary...</p></div>
+                ) : error ? (
+                    <Card className="border-destructive"><CardHeader><CardTitle className="flex items-center text-destructive"><AlertCircle className="mr-2"/>Error</CardTitle><CardDescription>{error}</CardDescription></CardHeader></Card>
+                ) : !summaryData || summaryData.totalSold.boxes === 0 ? (
+                    <Card className={colorClasses.blue}><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected period.</CardDescription></CardHeader></Card>
+                ) : (
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <Card className={colorClasses.blue}><CardHeader><CardTitle>Total Sold</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{summaryData.totalSold.cartons} <span className="text-sm font-normal">Cartons</span></p><p className="text-lg">{summaryData.totalSold.boxes} <span className="text-sm font-normal">Boxes</span></p></CardContent></Card>
+                            <Card className={colorClasses.purple}><CardHeader><CardTitle>Total GST Collected</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalGst.total.toFixed(2)}</p><p className="text-sm">18%: {summaryData.totalGst.gst18.toFixed(2)} | 4%: {summaryData.totalGst.further4.toFixed(2)}</p></CardContent></Card>
+                            <Card className={colorClasses.orange}><CardHeader><CardTitle>Total Advance Tax</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalAdvanceTax.total.toFixed(2)}</p><p className="text-sm">Filer: {summaryData.totalAdvanceTax.filer.toFixed(2)} | Non-Filer: {summaryData.totalAdvanceTax.nonFiler.toFixed(2)}</p></CardContent></Card>
+                            <Card className={colorClasses.green}><CardHeader><CardTitle>Total Profit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-green-600">Rs. {summaryData.profitSummary.totalProfit.toFixed(2)}</p><p className="text-sm">Net difference of sale and purchase price</p></CardContent></Card>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <Card className={colorClasses.indigo}><CardHeader><CardTitle>Dist. Price (Excl. GST)</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalDistPriceExclGst.toFixed(2)}</p></CardContent></Card>
+                            <Card className={colorClasses.red}><CardHeader><CardTitle>Trade Offer Deduction</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalTradeOfferAmount.toFixed(2)}</p></CardContent></Card>
+                            <Card className={colorClasses.cyan}><CardHeader><CardTitle>TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.ts.toFixed(2)}</p></CardContent></Card>
+                            <Card className={colorClasses.pink}><CardHeader><CardTitle>Non-TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.nonTs.toFixed(2)}</p></CardContent></Card>
+                        </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {renderTable("Company Wise Net Sale", summaryData.companyWiseNetSale.map(c => ({ name: c.name, value: `Rs. ${c.netSale.toFixed(2)}` })), "teal", () => handleDownloadPdf('company'))}
-                        {renderTable("Product Wise Net Sale", summaryData.productWiseNetSale.map(p => ({ name: p.name, value: `Rs. ${p.netSale.toFixed(2)}`, details: `${p.boxesSold} boxes` })), "lime", () => handleDownloadPdf('product'))}
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {renderTable("Company Wise Net Sale", summaryData.companyWiseNetSale.map(c => ({ name: c.name, value: `Rs. ${c.netSale.toFixed(2)}` })), "teal", () => handleDownloadPdf('company'))}
+                            {renderTable("Product Wise Net Sale", summaryData.productWiseNetSale.map(p => ({ name: p.name, value: `Rs. ${p.netSale.toFixed(2)}`, details: `${p.boxesSold} boxes` })), "lime", () => handleDownloadPdf('product'))}
+                        </div>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {renderTable("Product Wise Profit", summaryData.profitSummary.productWise.map(p => ({ name: p.name, value: `Rs. ${p.profit.toFixed(2)}` })), "green", () => handleDownloadPdf('profit'))}
+                            {renderTable("Tax Exempted Orders", summaryData.taxExemptedOrders.map(o => ({ name: o.orderId || o.id, value: `Rs. ${o.totalAmount.toFixed(2)}`, details: o.sdName, order: o })), "orange", () => handleDownloadPdf('exempted'))}
+                        </div>
                     </div>
-                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {renderTable("Product Wise Profit", summaryData.profitSummary.productWise.map(p => ({ name: p.name, value: `Rs. ${p.profit.toFixed(2)}` })), "green", () => handleDownloadPdf('profit'))}
-                        {renderTable("Tax Exempted Orders", summaryData.taxExemptedOrders.map(o => ({ name: o.orderId || o.id, value: `Rs. ${o.totalAmount.toFixed(2)}`, details: o.sdName })), "orange", () => handleDownloadPdf('exempted'))}
-                    </div>
-                </div>
-            )}
-        </div>
+                )}
+            </div>
+            
+            <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
+                <DialogContent className="max-w-4xl">
+                    <DialogHeader>
+                        <DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle>
+                    </DialogHeader>
+                    <ScrollArea className="max-h-[70vh]">
+                        {selectedOrderBill && <OrderBillView order={selectedOrderBill} products={allProducts} />}
+                    </ScrollArea>
+                    <DialogFooter className="gap-2 sm:justify-end">
+                        <DialogClose asChild>
+                        <Button type="button" variant="outline">Close</Button>
+                        </DialogClose>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
