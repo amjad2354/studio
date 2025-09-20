@@ -4,6 +4,7 @@
 
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -352,7 +353,8 @@ export interface ReceiverAccount {
 
 export interface Target {
   id: string;
-  name: string;
+  sdIds: string[];
+  sdNames: string[];
   companyId: string;
   companyName: string;
   targetAmount: number;

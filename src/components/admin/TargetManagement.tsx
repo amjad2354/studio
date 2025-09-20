@@ -14,19 +14,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Progress } from '@/components/ui/progress';
-import { Loader2, PlusCircle, Target, Building2, CalendarIcon, Edit3, Trash2 } from 'lucide-react';
-import type { Company, CompanyInvoice, Target as TargetType } from '@/types';
+import { Loader2, PlusCircle, Target, Building2, CalendarIcon, Edit3, Trash2, Check, ChevronsUpDown } from 'lucide-react';
+import type { Company, CompanyInvoice, Target as TargetType, SubDistributor } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, addDoc, doc, updateDoc, deleteDoc, where, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query, addDoc, doc, updateDoc, deleteDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import type { DateRange } from 'react-day-picker';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Badge } from '@/components/ui/badge';
 
 const targetSchema = z.object({
-  name: z.string().min(3, "Target name is required."),
-  companyId: z.string().min(1, "Please select a company."),
+  sdIds: z.array(z.string()).min(1, "At least one SD must be selected."),
+  companyId: z.string().min(1, "Please select a company scope."),
   targetAmount: z.coerce.number().positive("Target amount must be a positive number."),
   dateRange: z.object({
     from: z.date({ required_error: "Start date is required." }),
@@ -41,17 +43,20 @@ export default function TargetManagement() {
   const { toast } = useToast();
 
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [sds, setSds] = useState<SubDistributor[]>([]);
   const [targets, setTargets] = useState<TargetType[]>([]);
   const [invoices, setInvoices] = useState<CompanyInvoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<TargetType | null>(null);
+  
+  const [isSdPickerOpen, setIsSdPickerOpen] = useState(false);
 
   const form = useForm<TargetFormValues>({
     resolver: zodResolver(targetSchema),
     defaultValues: {
-      name: "",
+      sdIds: [],
       companyId: "",
       targetAmount: 0,
       dateRange: { from: undefined, to: undefined },
@@ -61,12 +66,14 @@ export default function TargetManagement() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [companiesSnap, targetsSnap, invoicesSnap] = await Promise.all([
+      const [companiesSnap, targetsSnap, invoicesSnap, sdsSnap] = await Promise.all([
         getDocs(collection(db, 'companies')),
         getDocs(collection(db, 'targets')),
         getDocs(collection(db, 'companyInvoices')),
+        getDocs(collection(db, 'sds')),
       ]);
       setCompanies(companiesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Company)));
+      setSds(sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor)));
       const fetchedTargets = targetsSnap.docs.map(d => {
         const data = d.data();
         return {
@@ -90,11 +97,11 @@ export default function TargetManagement() {
 
   const targetsWithProgress = useMemo(() => {
     return targets.map(target => {
-      const relevantInvoices = invoices.filter(invoice => 
-        invoice.companyId === target.companyId &&
-        new Date(invoice.date) >= target.startDate &&
-        new Date(invoice.date) <= target.endDate
-      );
+      const relevantInvoices = invoices.filter(invoice => {
+        const isWithinDate = new Date(invoice.date) >= target.startDate && new Date(invoice.date) <= target.endDate;
+        const isCompanyMatch = target.companyId === 'all' || invoice.companyId === target.companyId;
+        return isWithinDate && isCompanyMatch;
+      });
       const achievedAmount = relevantInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
       const progress = target.targetAmount > 0 ? (achievedAmount / target.targetAmount) * 100 : 0;
       return { ...target, achievedAmount, progress };
@@ -105,14 +112,19 @@ export default function TargetManagement() {
     if (target) {
       setEditingTarget(target);
       form.reset({
-        name: target.name,
+        sdIds: target.sdIds,
         companyId: target.companyId,
         targetAmount: target.targetAmount,
         dateRange: { from: target.startDate, to: target.endDate },
       });
     } else {
       setEditingTarget(null);
-      form.reset();
+      form.reset({
+        sdIds: [],
+        companyId: "",
+        targetAmount: 0,
+        dateRange: { from: undefined, to: undefined },
+      });
     }
     setIsDialogOpen(true);
   };
@@ -121,11 +133,13 @@ export default function TargetManagement() {
     if (!currentUser) return;
     setIsSubmitting(true);
     const company = companies.find(c => c.id === data.companyId);
+    const selectedSds = sds.filter(sd => data.sdIds.includes(sd.id));
 
     const targetData = {
-      name: data.name,
+      sdIds: data.sdIds,
+      sdNames: selectedSds.map(sd => sd.name),
       companyId: data.companyId,
-      companyName: company?.name || '',
+      companyName: data.companyId === 'all' ? 'All Companies' : (company?.name || ''),
       targetAmount: data.targetAmount,
       startDate: startOfDay(data.dateRange.from),
       endDate: endOfDay(data.dateRange.to),
@@ -158,13 +172,15 @@ export default function TargetManagement() {
     }
   };
 
+  const selectedSdNames = form.watch('sdIds').map(id => sds.find(sd => sd.id === id)?.name).filter(Boolean);
+
   return (
     <>
       <Card className="shadow-lg">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle className="text-2xl font-headline flex items-center"><Target className="mr-2 h-6 w-6 text-primary" /> Company Purchase Targets</CardTitle>
-            <CardDescription>Set and monitor purchase targets from your distribution companies.</CardDescription>
+            <CardDescription>Set and monitor purchase targets for your distribution companies.</CardDescription>
           </div>
           <Button onClick={() => handleOpenDialog()}>
             <PlusCircle className="mr-2 h-5 w-5" /> Set New Target
@@ -173,7 +189,8 @@ export default function TargetManagement() {
         <CardContent>
           <Table>
             <TableHeader><TableRow>
-              <TableHead>Target / Company</TableHead>
+              <TableHead>Sub Distributors</TableHead>
+              <TableHead>Company Scope</TableHead>
               <TableHead>Tenure</TableHead>
               <TableHead className="text-right">Target Value</TableHead>
               <TableHead className="text-right">Achieved Value</TableHead>
@@ -182,13 +199,16 @@ export default function TargetManagement() {
             </TableRow></TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="text-center"><Loader2 className="animate-spin" /></TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center"><Loader2 className="animate-spin" /></TableCell></TableRow>
               ) : targetsWithProgress.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center h-24">No targets set yet.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center h-24">No targets set yet.</TableCell></TableRow>
               ) : (
                 targetsWithProgress.map(t => (
                   <TableRow key={t.id}>
-                    <TableCell><p className="font-medium">{t.name}</p><p className="text-sm text-muted-foreground">{t.companyName}</p></TableCell>
+                    <TableCell>
+                      <p className="font-medium">{t.sdNames.join(', ')}</p>
+                    </TableCell>
+                    <TableCell>{t.companyName}</TableCell>
                     <TableCell>{format(t.startDate, 'PP')} - {format(t.endDate, 'PP')}</TableCell>
                     <TableCell className="text-right font-semibold">Rs. {t.targetAmount.toLocaleString()}</TableCell>
                     <TableCell className="text-right font-semibold text-green-600">Rs. {t.achievedAmount.toLocaleString()}</TableCell>
@@ -214,10 +234,72 @@ export default function TargetManagement() {
         <DialogContent>
           <DialogHeader><DialogTitle>{editingTarget ? 'Edit' : 'Set New'} Purchase Target</DialogTitle></DialogHeader>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-2">
-            <div><Label htmlFor="name">Target Name</Label><Input id="name" {...form.register('name')} placeholder="e.g., Q4 Nestle Purchase Goal" />{form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}</div>
+            <div>
+              <Label>Sub Distributors</Label>
+              <Controller
+                control={form.control}
+                name="sdIds"
+                render={({ field }) => (
+                  <Popover open={isSdPickerOpen} onOpenChange={setIsSdPickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" role="combobox" aria-expanded={isSdPickerOpen} className="w-full justify-between h-auto min-h-10">
+                        <div className="flex flex-wrap gap-1">
+                          {selectedSdNames.length > 0 ? selectedSdNames.map(name => <Badge key={name} variant="secondary">{name}</Badge>) : "Select SDs..."}
+                        </div>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                      <Command>
+                        <CommandInput placeholder="Search SD..." />
+                        <CommandList>
+                            <CommandEmpty>No SD found.</CommandEmpty>
+                            <CommandGroup>
+                                <CommandItem onSelect={() => {
+                                    const allSdIds = sds.map(s => s.id);
+                                    const allSelected = allSdIds.length === field.value.length;
+                                    field.onChange(allSelected ? [] : allSdIds);
+                                }}>
+                                    <Check className={cn("mr-2 h-4 w-4", field.value.length === sds.length ? "opacity-100" : "opacity-0")} />
+                                    Select All
+                                </CommandItem>
+                                {sds.map((sd) => (
+                                    <CommandItem key={sd.id} value={sd.name} onSelect={() => {
+                                        const selected = field.value.includes(sd.id);
+                                        field.onChange(selected ? field.value.filter(id => id !== sd.id) : [...field.value, sd.id]);
+                                    }}>
+                                        <Check className={cn("mr-2 h-4 w-4", field.value.includes(sd.id) ? "opacity-100" : "opacity-0")} />
+                                        {sd.name}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                )}
+              />
+               {form.formState.errors.sdIds && <p className="text-sm text-destructive">{form.formState.errors.sdIds.message}</p>}
+            </div>
             <div className="grid grid-cols-2 gap-4">
-              <div><Label htmlFor="companyId">Company</Label><Controller name="companyId" control={form.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>)} />{form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}</div>
-              <div><Label htmlFor="targetAmount">Target Amount (Rs.)</Label><Input id="targetAmount" type="number" {...form.register('targetAmount')} />{form.formState.errors.targetAmount && <p className="text-sm text-destructive">{form.formState.errors.targetAmount.message}</p>}</div>
+              <div>
+                <Label htmlFor="companyId">Company Scope</Label>
+                <Controller name="companyId" control={form.control} render={({ field }) => (
+                    <Select onValueChange={field.onChange} value={field.value}>
+                        <SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Companies</SelectItem>
+                            {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                )} />
+                {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
+              </div>
+              <div>
+                <Label htmlFor="targetAmount">Target Amount (Rs.)</Label>
+                <Input id="targetAmount" type="number" {...form.register('targetAmount')} />
+                {form.formState.errors.targetAmount && <p className="text-sm text-destructive">{form.formState.errors.targetAmount.message}</p>}
+              </div>
             </div>
             <div><Label>Target Tenure</Label>
               <Controller name="dateRange" control={form.control} render={({ field }) => (
