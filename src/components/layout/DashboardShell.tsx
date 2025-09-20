@@ -33,7 +33,6 @@ const adminNavItems = [
   { id: 'returns', label: 'Returns', icon: ArrowLeftRight, color: 'purple' },
   { id: 'performance', label: 'Performance', icon: TrendingUp, color: 'green' },
   { id: 'targets', label: 'Targets', icon: Target, color: 'red' },
-  { id: 'info', label: 'System Info', icon: HelpCircle, color: 'indigo' },
 ];
 
 const tsoNavItems = [
