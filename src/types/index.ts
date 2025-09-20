@@ -3,6 +3,7 @@
 
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -347,6 +348,16 @@ export interface LedgerEntry {
 export interface ReceiverAccount {
   id: string; // e.g., 'EasyPaisa Account', 'Bank Acc#1'
   balance: number;
+}
+
+export interface Target {
+  id: string;
+  name: string;
+  companyId: string;
+  companyName: string;
+  targetAmount: number;
+  startDate: Date;
+  endDate: Date;
 }
 
 
