@@ -1,3 +1,4 @@
+
 export const banks = [
     "AlBaraka Bank (Pakistan) Limited",
     "Allied Bank Limited",
@@ -49,5 +50,6 @@ export const receiverAccounts = [
     "Jazz Cash",
     "Bank-A - Bank Acc#1",
     "Bank-B - Bank Acc#2",
-    "Bank-C - Bank Acc#3"
+    "Bank-C - Bank Acc#3",
+    "KM Cash Wallet"
 ];

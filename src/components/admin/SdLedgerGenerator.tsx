@@ -59,6 +59,14 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     dbNumber: '',
     transactionId: '',
     easypaisaId: '',
+    cashHandingOverPersonName: '',
+    cashHandingOverPersonCnic: '',
+    cashHandedOverToPersonName: '',
+    cashHandedOverToPersonCnic: '',
+    verifyingPersonName: '',
+    verifyingPersonEmail: '',
+    verifyingPersonRole: '',
+    verifyingPersonCnic: '',
 };
 
 const DetailRow = ({ label, value }: { label: string, value?: string | number | null }) => {
@@ -510,11 +518,11 @@ export default function SdLedgerGenerator() {
                                 <div><Label>Amount Received (Rs.)</Label><Input type="number" value={transactionFormData.amount} onChange={(e) => setTransactionFormData(p => ({...p, amount: parseFloat(e.target.value) || 0}))} /></div>
                                 
                                 <div><Label>Receiver Account</Label>
-                                <Select value={transactionFormData.receiverAccount} onValueChange={(v) => setTransactionFormData(p => ({...p, receiverAccount: v as any}))}><SelectTrigger><Landmark className="mr-2 h-4 w-4"/><SelectValue/></SelectTrigger><SelectContent>{receiverAccounts.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select>
+                                <Select value={transactionFormData.receiverAccount} onValueChange={(v) => setTransactionFormData(p => ({...p, receiverAccount: v as any}))} disabled={transactionFormData.paymentChannel === 'Cash'}><SelectTrigger><Landmark className="mr-2 h-4 w-4"/><SelectValue/></SelectTrigger><SelectContent>{receiverAccounts.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select>
                                 </div>
 
                                 <div><Label>Payment Channel</Label>
-                                <RadioGroup value={transactionFormData.paymentChannel} onValueChange={(v) => setTransactionFormData(p => ({...p, paymentChannel: v as any}))} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="bank"/><Label htmlFor="bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="mobile" /><Label htmlFor="mobile">Mobile</Label></div></RadioGroup>
+                                <RadioGroup value={transactionFormData.paymentChannel} onValueChange={(v) => { const channel = v as any; setTransactionFormData(p => ({...p, paymentChannel: channel, receiverAccount: channel === 'Cash' ? 'KM Cash Wallet' : p.receiverAccount })); }} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="bank"/><Label htmlFor="bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="mobile" /><Label htmlFor="mobile">Mobile</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Cash" id="cash"/><Label htmlFor="cash">Cash</Label></div></RadioGroup>
                                 </div>
 
                                 {transactionFormData.paymentChannel === 'Bank' && (
@@ -535,9 +543,27 @@ export default function SdLedgerGenerator() {
                                         <div><Label className="text-xs">Transaction ID</Label><Input value={transactionFormData.transactionId} onChange={e => setTransactionFormData(p => ({...p, transactionId: e.target.value}))}/></div>
                                      </div>
                                 )}
+                                
+                                {transactionFormData.paymentChannel === 'Cash' && (
+                                    <div className="space-y-3 border-t pt-4">
+                                        <h4 className="font-semibold text-sm">Cash Handover Details</h4>
+                                        <div><Label>Handing Over Person Name</Label><Input value={transactionFormData.cashHandingOverPersonName} onChange={e => setTransactionFormData(p => ({...p, cashHandingOverPersonName: e.target.value}))} /></div>
+                                        <div><Label>Handing Over Person CNIC</Label><Input value={transactionFormData.cashHandingOverPersonCnic} onChange={e => setTransactionFormData(p => ({...p, cashHandingOverPersonCnic: e.target.value}))} /></div>
+                                        <div><Label>Handed Over To Person Name</Label><Input value={transactionFormData.cashHandedOverToPersonName} onChange={e => setTransactionFormData(p => ({...p, cashHandedOverToPersonName: e.target.value}))} /></div>
+                                        <div><Label>Handed Over To Person CNIC</Label><Input value={transactionFormData.cashHandedOverToPersonCnic} onChange={e => setTransactionFormData(p => ({...p, cashHandedOverToPersonCnic: e.target.value}))} /></div>
+                                    </div>
+                                )}
                             </div>
                         )}
                         <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div>
+                        
+                        <div className="border-t pt-4 space-y-3">
+                            <h4 className="font-semibold">Payment Verifying Person</h4>
+                            <div><Label>Name</Label><Input value={transactionFormData.verifyingPersonName} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonName: e.target.value}))} /></div>
+                            <div><Label>Email</Label><Input type="email" value={transactionFormData.verifyingPersonEmail} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonEmail: e.target.value}))} /></div>
+                            <div><Label>Role in KM Application</Label><Input value={transactionFormData.verifyingPersonRole} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonRole: e.target.value}))} /></div>
+                            <div><Label>CNIC</Label><Input value={transactionFormData.verifyingPersonCnic} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonCnic: e.target.value}))} /></div>
+                        </div>
                     </div>
                     <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleTransactionSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Add Transaction"}</Button></DialogFooter>
                 </DialogContent>

@@ -5,6 +5,7 @@
 
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -330,8 +331,8 @@ export interface LedgerEntry {
 
   // Amount Received specific fields
   actualAmountReceived?: number;
-  paymentChannel?: 'Bank' | 'Mobile';
-  receiverAccount?: 'EasyPaisa Account' | 'Jazz Cash' | 'Bank-A - Bank Acc#1' | 'Bank-B - Bank Acc#2' | 'Bank-C - Bank Acc#3';
+  paymentChannel?: 'Bank' | 'Mobile' | 'Cash';
+  receiverAccount?: string;
   
   // Bank Payment Details
   bankName?: string;
@@ -344,6 +345,18 @@ export interface LedgerEntry {
   transactionId?: string;
   slipNo?: string;
   easypaisaId?: string;
+
+  // Cash Payment Details
+  cashHandingOverPersonName?: string;
+  cashHandingOverPersonCnic?: string;
+  cashHandedOverToPersonName?: string;
+  cashHandedOverToPersonCnic?: string;
+
+  // Verifying Person Details
+  verifyingPersonName?: string;
+  verifyingPersonEmail?: string;
+  verifyingPersonRole?: string;
+  verifyingPersonCnic?: string;
 }
 
 export interface ReceiverAccount {
