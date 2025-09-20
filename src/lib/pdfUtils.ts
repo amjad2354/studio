@@ -1,17 +1,29 @@
 
 import jsPDF from 'jspdf';
+import { format } from 'date-fns';
+import type { DateRange } from 'react-day-picker';
 
-export const addReportHeader = (doc: jsPDF, title: string) => {
+export const addReportHeader = (doc: jsPDF, title: string, dateRange?: DateRange) => {
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
     doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 15, { align: 'left' });
+    
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
-    doc.text(title, 14, 22, { align: 'left' });
+    doc.text(title, 14, 25, { align: 'left' }); // Increased y-position from 22 to 25
+
+    if (dateRange?.from) {
+        const dateTitle = `${format(dateRange.from, 'PP')}${dateRange.to ? ' to ' + format(dateRange.to, 'PP') : ''}`;
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(dateTitle, 14, 31, { align: 'left' }); // Increased y-position from 28 to 31
+    }
+
     doc.setFontSize(9);
     doc.setTextColor(100);
-    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 32);
+    doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 37); // Increased y-position from 34 to 37
 };
+
 
 export const addReportFooter = (doc: jsPDF, bottomMargin: number = 15) => {
     const pageCount = doc.internal.getNumberOfPages();
