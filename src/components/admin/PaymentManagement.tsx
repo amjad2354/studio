@@ -40,7 +40,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance']),
+  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment']),
   paidFromAccountId: z.string().min(1, "Please select the source account for the payment."),
   companyId: z.string().optional(),
   
@@ -92,6 +92,10 @@ const voucherSchema = z.object({
   otherCharges: z.coerce.number().optional(),
   maintenancePaymentMethod: z.string().optional(),
 
+  // SD Loan Repayment Fields
+  sdId: z.string().optional(),
+  deliveryManId: z.string().optional(),
+  loanDate: z.date().optional(),
 
 }).refine(data => {
     if (data.type === 'Miscellaneous Expense') return !!data.payeeName && !!data.purpose;
@@ -100,6 +104,7 @@ const voucherSchema = z.object({
     if (data.type === 'Employee Salary') return !!data.employeeId && !!data.payPeriodStartDate && !!data.payPeriodEndDate;
     if (data.type === 'Utility Bill') return !!data.utilityType && !!data.billDueDate && !!data.billPaymentDate && !!data.billSubmittingPerson && !!data.billPaymentMethod;
     if (data.type === 'Maintenance') return !!data.assetName && !!data.serviceDescription;
+    if (data.type === 'SD Loan Repayment') return !!data.sdId && !!data.deliveryManId && !!data.loanDate;
     return true;
 }, {
     message: "Required fields are missing for the selected voucher type.",
@@ -579,6 +584,10 @@ export default function PaymentManagement() {
         details.push(["Subtotal", `Rs. ${(v.subtotal || 0).toFixed(2)}`]);
         details.push(["Payment Method", v.maintenancePaymentMethod || 'N/A']);
         if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
+    } else if (v.type === 'SD Loan Repayment') {
+        details.push(["Repayment to SD", v.sdName || 'N/A']);
+        details.push(["For Delivery Man", v.deliveryManName || 'N/A']);
+        details.push(["Original Loan Date", v.loanDate ? new Date(v.loanDate).toLocaleDateString() : 'N/A']);
     } else { // Miscellaneous Expense
         details.push(["Payee", v.payeeName || 'N/A']);
         details.push(["Purpose", v.purpose || 'N/A']);
@@ -687,6 +696,7 @@ export default function PaymentManagement() {
                 <SelectItem value="Employee Salary">Employee Salary</SelectItem>
                 <SelectItem value="Utility Bill">Utility Bill</SelectItem>
                 <SelectItem value="Maintenance">Maintenance</SelectItem>
+                <SelectItem value="SD Loan Repayment">SD Loan Repayment</SelectItem>
               </SelectContent>
             </Select>
             <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
@@ -695,7 +705,7 @@ export default function PaymentManagement() {
         <CardContent>
             {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
             <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : (v.type === 'Miscellaneous Expense' ? v.purpose : v.details)))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
+            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : (v.type === 'Miscellaneous Expense' ? v.purpose : v.type === 'SD Loan Repayment' ? `${v.sdName} -> ${v.deliveryManName}` : v.details)))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
         </CardContent>
       </Card>
 
@@ -729,7 +739,7 @@ export default function PaymentManagement() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>{editingVoucher ? 'Edit' : 'Create'} Expense Voucher</DialogTitle></DialogHeader>
           <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-            <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Miscellaneous Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Miscellaneous Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem><SelectItem value="Utility Bill"><Zap className="mr-2 h-4 w-4 inline-block" />Utility Bill</SelectItem><SelectItem value="Maintenance"><Wrench className="mr-2 h-4 w-4 inline-block" />Maintenance</SelectItem></SelectContent></Select>)} />
+            <Controller name="type" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Company Payment"><Building className="mr-2 h-4 w-4 inline-block"/>Company Payment</SelectItem><SelectItem value="Miscellaneous Expense"><HandCoins className="mr-2 h-4 w-4 inline-block"/>Miscellaneous Expense</SelectItem><SelectItem value="Fuel Payment"><Fuel className="mr-2 h-4 w-4 inline-block"/>Fuel Payment</SelectItem><SelectItem value="Employee Salary"><WalletCards className="mr-2 h-4 w-4 inline-block" />Employee Salary</SelectItem><SelectItem value="Utility Bill"><Zap className="mr-2 h-4 w-4 inline-block" />Utility Bill</SelectItem><SelectItem value="Maintenance"><Wrench className="mr-2 h-4 w-4 inline-block" />Maintenance</SelectItem><SelectItem value="SD Loan Repayment"><ReceiptText className="mr-2 h-4 w-4 inline-block" />SD Loan Repayment</SelectItem></SelectContent></Select>)} />
             
             <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" disabled={voucherType === 'Employee Salary' || voucherType === 'Maintenance'}/>{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
             

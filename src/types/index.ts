@@ -6,6 +6,7 @@
 
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -237,7 +238,7 @@ export interface Voucher {
   voucherId?: string;
   date: string; // ISO String
   amount: number;
-  type: 'Company Payment' | 'Miscellaneous Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance';
+  type: 'Company Payment' | 'Miscellaneous Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance' | 'SD Loan Repayment';
   recordedById: string;
   recordedByName: string;
   
@@ -301,6 +302,13 @@ export interface Voucher {
   subtotal?: number;
   maintenancePaymentMethod?: string;
   
+  // SD Loan Repayment Fields
+  sdId?: string;
+  sdName?: string;
+  deliveryManId?: string;
+  deliveryManName?: string;
+  loanDate?: string;
+
   // Other Expense Fields
   details?: string;
 }
@@ -406,3 +414,5 @@ export type Transaction = {
   paymentObject?: Payment;
   returnObject?: {amount: number, orderId: string};
 };
+
+```

@@ -6,8 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet, PlusCircle, CalendarIcon, Building2, Package, ChevronDown, ChevronRight, Search, Landmark, Banknote } from 'lucide-react';
-import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company } from '@/types';
+import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet, PlusCircle, CalendarIcon, Building2, Package, ChevronDown, ChevronRight, Search, Landmark, Banknote, User } from 'lucide-react';
+import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company, DeliveryMan } from '@/types';
 import { collection, getDocs, query, orderBy, where, runTransaction, doc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -87,6 +87,7 @@ export default function SdLedgerGenerator() {
     const [sds, setSds] = useState<SubDistributor[]>([]);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [products, setProducts] = useState<Product[]>([]);
+    const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     
@@ -106,17 +107,26 @@ export default function SdLedgerGenerator() {
     const [boxesWithOffer, setBoxesWithOffer] = useState(0);
     const [boxesWithoutOffer, setBoxesWithoutOffer] = useState(0);
     
+    // SD Voucher State
+    const [includeSdLoan, setIncludeSdLoan] = useState(false);
+    const [sdLoanAmount, setSdLoanAmount] = useState(0);
+    const [sdLoanDate, setSdLoanDate] = useState<Date | undefined>(new Date());
+    const [sdLoanDeliveryManId, setSdLoanDeliveryManId] = useState('');
+    const [sdLoanRepayAccountId, setSdLoanRepayAccountId] = useState('');
+
     const fetchData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const [sdsSnap, companiesSnap, productsSnap] = await Promise.all([
+            const [sdsSnap, companiesSnap, productsSnap, deliveryMenSnap] = await Promise.all([
                 getDocs(query(collection(db, 'sds'), orderBy('name'))),
                 getDocs(query(collection(db, 'companies'), orderBy('name'))),
                 getDocs(query(collection(db, 'products'), orderBy('name'))),
+                getDocs(query(collection(db, 'deliveryMen'), orderBy('name'))),
             ]);
             setSds(sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor)));
             setCompanies(companiesSnap.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
             setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
+            setDeliveryMen(deliveryMenSnap.docs.map(d => ({ id: d.id, ...d.data() } as DeliveryMan)));
         } catch (error) {
             toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
         }
@@ -244,11 +254,22 @@ export default function SdLedgerGenerator() {
     const handleOpenTransactionDialog = (sd: SubDistributor) => {
         setSelectedSdForTransaction(sd);
         setTransactionFormData(initialTransactionData);
+        setIncludeSdLoan(false);
+        setSdLoanAmount(0);
+        setSdLoanDate(new Date());
+        setSdLoanDeliveryManId('');
+        setSdLoanRepayAccountId('');
         setIsTransactionDialogOpen(true);
     };
 
     const handleTransactionSubmit = async () => {
         if (!selectedSdForTransaction || !currentUser) return;
+        
+        if (includeSdLoan && (!sdLoanDeliveryManId || sdLoanAmount <= 0 || !sdLoanRepayAccountId)) {
+            toast({ title: "Validation Error", description: "Please fill all fields for the SD Voucher.", variant: "destructive" });
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             await runTransaction(db, async (transaction) => {
@@ -257,23 +278,29 @@ export default function SdLedgerGenerator() {
                 if (!sdDoc.exists()) throw new Error("Sub-Distributor not found.");
                 const sdData = sdDoc.data() as SubDistributor;
                 
-                const receiverAccountRef = doc(db, "receiverAccounts", transactionFormData.receiverAccount!);
-                const receiverAccountDoc = await transaction.get(receiverAccountRef);
-
                 const isPayment = transactionFormData.type === 'Amount Received';
-                const receivedAmount = transactionFormData.amount || 0;
-
+                
                 if (isPayment) {
+                    const actualAmountReceived = transactionFormData.amount || 0;
+                    const totalCreditToWallet = actualAmountReceived + (includeSdLoan ? sdLoanAmount : 0);
+                    
+                    if(totalCreditToWallet <= 0) {
+                        throw new Error("Total amount to credit must be positive.");
+                    }
+
+                    const receiverAccountRef = doc(db, "receiverAccounts", transactionFormData.receiverAccount!);
+                    const receiverAccountDoc = await transaction.get(receiverAccountRef);
+
                     if (!receiverAccountDoc.exists()) {
-                        transaction.set(receiverAccountRef, { balance: receivedAmount });
+                        transaction.set(receiverAccountRef, { balance: actualAmountReceived });
                     } else {
                         const currentBalance = receiverAccountDoc.data().balance || 0;
-                        transaction.update(receiverAccountRef, { balance: currentBalance + receivedAmount });
+                        transaction.update(receiverAccountRef, { balance: currentBalance + actualAmountReceived });
                     }
                     
                     let outstanding = sdData.outstandingAmount || 0;
                     let wallet = sdData.walletBalance || 0;
-                    let amountToSettle = receivedAmount;
+                    let amountToSettle = totalCreditToWallet;
                     
                     if (outstanding > 0) {
                         const amountForDebt = Math.min(amountToSettle, outstanding);
@@ -282,14 +309,45 @@ export default function SdLedgerGenerator() {
                     }
                     
                     wallet += amountToSettle;
-
                     transaction.update(sdRef, { outstandingAmount: outstanding, walletBalance: wallet });
-                    
+
                 } else { // Invoice
                     const newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
                     transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
                 }
                 
+                // --- Handle SD Voucher Logic ---
+                if (includeSdLoan) {
+                    const repayAccountRef = doc(db, "receiverAccounts", sdLoanRepayAccountId);
+                    const repayAccountDoc = await transaction.get(repayAccountRef);
+                    if (!repayAccountDoc.exists()) throw new Error(`Repayment account ${sdLoanRepayAccountId} not found.`);
+                    
+                    const currentRepayBalance = repayAccountDoc.data().balance || 0;
+                    if (currentRepayBalance < sdLoanAmount) {
+                        throw new Error(`Insufficient balance in ${sdLoanRepayAccountId}.`);
+                    }
+                    transaction.update(repayAccountRef, { balance: currentRepayBalance - sdLoanAmount });
+
+                    const deliveryMan = deliveryMen.find(d => d.id === sdLoanDeliveryManId);
+                    const voucherRef = doc(collection(db, 'vouchers'));
+                    const voucherData: Omit<Voucher, 'id'> = {
+                        date: new Date().toISOString(),
+                        amount: sdLoanAmount,
+                        type: 'SD Loan Repayment',
+                        recordedById: currentUser.uid,
+                        recordedByName: currentUser.displayName || '',
+                        paidFromAccountId: sdLoanRepayAccountId,
+                        paidFromAccountName: sdLoanRepayAccountId,
+                        sdId: selectedSdForTransaction.id,
+                        sdName: selectedSdForTransaction.name,
+                        deliveryManId: sdLoanDeliveryManId,
+                        deliveryManName: deliveryMan?.name,
+                        loanDate: sdLoanDate?.toISOString(),
+                        details: `Repayment for loan taken by ${deliveryMan?.name} from ${selectedSdForTransaction.name}`,
+                    };
+                    transaction.set(voucherRef, voucherData);
+                }
+
                 const selectedCompany = companies.find(c => c.id === transactionFormData.companyId);
                 const selectedProduct = products.find(p => p.id === transactionFormData.productId);
 
@@ -312,12 +370,10 @@ export default function SdLedgerGenerator() {
             });
 
             toast({ title: "Success", description: "Ledger entry added and balances updated." });
-
             await fetchData();
             if(expandedSd === selectedSdForTransaction.id) {
                 await generateLedger(selectedSdForTransaction.id);
             }
-
             setIsTransactionDialogOpen(false);
         } catch (error: any) {
             toast({ title: "Error", description: `Failed to add transaction: ${error.message}`, variant: "destructive" });
@@ -553,6 +609,17 @@ export default function SdLedgerGenerator() {
                                         <div><Label>Handed Over To Person CNIC</Label><Input value={transactionFormData.cashHandedOverToPersonCnic} onChange={e => setTransactionFormData(p => ({...p, cashHandedOverToPersonCnic: e.target.value}))} /></div>
                                     </div>
                                 )}
+                                <Accordion type="single" collapsible>
+                                    <AccordionItem value="item-1">
+                                        <AccordionTrigger>SD Vouchers (Loan Repayment)</AccordionTrigger>
+                                        <AccordionContent className="space-y-4 pt-2">
+                                            <div><Label>Delivery Person</Label><Select value={sdLoanDeliveryManId} onValueChange={setSdLoanDeliveryManId}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div>
+                                            <div><Label>Loan Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{sdLoanDate ? format(sdLoanDate, "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={sdLoanDate} onSelect={setSdLoanDate} /></PopoverContent></Popover></div>
+                                            <div><Label>Loan Value (Rs.)</Label><Input type="number" value={sdLoanAmount} onChange={e => setSdLoanAmount(parseFloat(e.target.value) || 0)} /></div>
+                                            <div><Label>Repay From Company Account</Label><Select value={sdLoanRepayAccountId} onValueChange={setSdLoanRepayAccountId}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select account..."/></SelectTrigger><SelectContent>{receiverAccounts.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select></div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                </Accordion>
                             </div>
                         )}
                         <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div>
