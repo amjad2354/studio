@@ -178,7 +178,7 @@ export default function TargetManagement() {
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF('l', 'mm', 'a4');
-    addReportHeader(doc, "Company Purchase Targets");
+    addReportHeader(doc, "Company Sale Targets");
 
     (doc as any).autoTable({
         head: [['Sub Distributors', 'Company Scope', 'Tenure', 'Target (Rs.)', 'Achieved (Rs.)', 'Progress']],
@@ -207,8 +207,8 @@ export default function TargetManagement() {
       <Card className="shadow-lg">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-2xl font-headline flex items-center"><Target className="mr-2 h-6 w-6 text-primary" /> Company Purchase Targets</CardTitle>
-            <CardDescription>Set and monitor purchase targets for your distribution companies.</CardDescription>
+            <CardTitle className="text-2xl font-headline flex items-center"><Target className="mr-2 h-6 w-6 text-primary" /> Company Sale Targets</CardTitle>
+            <CardDescription>Set and monitor sale targets for your distribution companies.</CardDescription>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={handleDownloadPdf} disabled={targetsWithProgress.length === 0}>
@@ -265,7 +265,7 @@ export default function TargetManagement() {
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editingTarget ? 'Edit' : 'Set New'} Purchase Target</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingTarget ? 'Edit' : 'Set New'} Sale Target</DialogTitle></DialogHeader>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-2">
             <div>
               <Label>Sub Distributors</Label>
