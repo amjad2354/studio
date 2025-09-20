@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, BarChart, Download, FileText, AlertCircle, Info, Printer } from 'lucide-react';
+import { Loader2, BarChart, Download, FileText, AlertCircle, Info, Printer, Building2 } from 'lucide-react';
 import type { Order, Product, Company } from '@/types';
 import { collection, getDocs, query, where, documentId } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -20,6 +20,8 @@ import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils'
 import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import OrderBillView from '../shared/OrderBillView';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '../ui/label';
 
 
 interface SummaryData {
@@ -42,6 +44,8 @@ export default function SalesSummary() {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [allProducts, setAllProducts] = useState<Product[]>([]);
+    const [allCompanies, setAllCompanies] = useState<Company[]>([]);
+    const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
     
     const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
     const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
@@ -151,36 +155,26 @@ export default function SalesSummary() {
                     where('date', '<=', endDate.toISOString())
                 );
                 const ordersSnapshot = await getDocs(q);
-                const orders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+                let orders = ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+
+                const productsSnapshot = await getDocs(collection(db, 'products'));
+                const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+                setAllProducts(products);
+                
+                const companiesSnapshot = await getDocs(collection(db, 'companies'));
+                const companies = companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
+                setAllCompanies(companies);
+
+                if (selectedCompanyId !== 'all') {
+                    const companyProductIds = new Set(products.filter(p => p.companyId === selectedCompanyId).map(p => p.id));
+                    orders = orders.filter(order => order.items.some(item => companyProductIds.has(item.productId)));
+                }
 
                 if (orders.length === 0) {
                     await calculateSummary([], [], []);
                     setIsLoading(false);
                     return;
                 }
-                
-                const productIds = [...new Set(orders.flatMap(o => o.items.map(i => i.productId)))];
-                if (productIds.length === 0) {
-                   await calculateSummary(orders, [], []);
-                   setIsLoading(false);
-                   return;
-                }
-                
-                const productsQuery = query(collection(db, 'products'), where(documentId(), 'in', productIds));
-                const productsSnapshot = await getDocs(productsQuery);
-                const products = productsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
-                setAllProducts(products);
-                
-                const companyIds = [...new Set(products.map(p => p.companyId))];
-                if (companyIds.length === 0) {
-                   await calculateSummary(orders, products, []);
-                   setIsLoading(false);
-                   return;
-                }
-                
-                const companiesQuery = query(collection(db, 'companies'), where(documentId(), 'in', companyIds));
-                const companiesSnapshot = await getDocs(companiesQuery);
-                const companies = companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
                 
                 await calculateSummary(orders, products, companies);
             } catch (err) {
@@ -192,7 +186,7 @@ export default function SalesSummary() {
             }
         };
         fetchData();
-    }, [dateRange, toast, calculateSummary]);
+    }, [dateRange, toast, calculateSummary, selectedCompanyId]);
     
     const colorClasses: Record<string, string> = {
         purple: 'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/20',
@@ -220,7 +214,7 @@ export default function SalesSummary() {
                 `Total Profit: Rs. ${summaryData.profitSummary.totalProfit.toFixed(2)}`,
             ];
             doc.text(summaryLines, 14, yPos, { lineHeightFactor: 1.5 });
-            return yPos + (summaryLines.length * 7); // Adjusted spacing
+            return yPos + (summaryLines.length * 7);
         };
         
         let finalY = 40;
@@ -237,7 +231,7 @@ export default function SalesSummary() {
         addReportHeader(doc, reportTitle, dateRange);
 
         if (section === 'all') {
-            finalY = addSummaryData(45);
+            finalY = addSummaryData(50);
         }
 
         if (section === 'all' || section === 'company') {
@@ -336,8 +330,23 @@ export default function SalesSummary() {
                                 <Download className="mr-2 h-4 w-4"/> Download Overall Summary
                             </Button>
                         </div>
-                        <div className="pt-4 max-w-sm">
+                        <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                             <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
+                            <div className="space-y-2">
+                                <Label>Filter by Company</Label>
+                                <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId} disabled={isLoading}>
+                                    <SelectTrigger id="company-select">
+                                        <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
+                                        <SelectValue placeholder={isLoading ? "Loading..." : "All Companies"} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Companies</SelectItem>
+                                        {allCompanies.map(company => (
+                                            <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
                     </CardHeader>
                 </Card>
@@ -347,7 +356,7 @@ export default function SalesSummary() {
                 ) : error ? (
                     <Card className="border-destructive"><CardHeader><CardTitle className="flex items-center text-destructive"><AlertCircle className="mr-2"/>Error</CardTitle><CardDescription>{error}</CardDescription></CardHeader></Card>
                 ) : !summaryData || summaryData.totalSold.boxes === 0 ? (
-                    <Card className={colorClasses.blue}><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected period.</CardDescription></CardHeader></Card>
+                    <Card className={colorClasses.blue}><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected filters.</CardDescription></CardHeader></Card>
                 ) : (
                     <div className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -393,3 +402,5 @@ export default function SalesSummary() {
         </>
     );
 }
+
+    
