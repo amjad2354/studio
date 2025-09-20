@@ -649,13 +649,14 @@ export default function PaymentManagement() {
     <div className="space-y-6">
       <Card>
         <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <AccountCard title="EasyPaisa Account" accountId="EasyPaisa Account" icon={Wallet} />
             <AccountCard title="JazzCash" accountId="Jazz Cash" icon={Wallet} />
             <AccountCard title="Bank-A - Bank Acc#1" accountId="Bank-A - Bank Acc#1" icon={Banknote} />
             <AccountCard title="Bank-B - Bank Acc#2" accountId="Bank-B - Bank Acc#2" icon={Banknote} />
             <AccountCard title="Bank-C - Bank Acc#3" accountId="Bank-C - Bank Acc#3" icon={Banknote} />
-            <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+            <AccountCard title="KM Cash Wallet" accountId="KM Cash Wallet" icon={Wallet} />
+            <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
         </CardContent>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
              <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
