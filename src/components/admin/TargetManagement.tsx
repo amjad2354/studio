@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Progress } from '@/components/ui/progress';
-import { Loader2, PlusCircle, Target, Building2, CalendarIcon, Edit3, Trash2, Check, ChevronsUpDown } from 'lucide-react';
+import { Loader2, PlusCircle, Target, Building2, CalendarIcon, Edit3, Trash2, Check, ChevronsUpDown, Download } from 'lucide-react';
 import type { Company, CompanyInvoice, Target as TargetType, SubDistributor } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,6 +25,10 @@ import { cn } from '@/lib/utils';
 import type { DateRange } from 'react-day-picker';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Badge } from '@/components/ui/badge';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+
 
 const targetSchema = z.object({
   sdIds: z.array(z.string()).min(1, "At least one SD must be selected."),
@@ -112,7 +116,7 @@ export default function TargetManagement() {
     if (target) {
       setEditingTarget(target);
       form.reset({
-        sdIds: target.sdIds || [], // Ensure sdIds is always an array
+        sdIds: target.sdIds || [],
         companyId: target.companyId,
         targetAmount: target.targetAmount,
         dateRange: { from: target.startDate, to: target.endDate },
@@ -172,6 +176,30 @@ export default function TargetManagement() {
     }
   };
 
+  const handleDownloadPdf = () => {
+    const doc = new jsPDF('l', 'mm', 'a4');
+    addReportHeader(doc, "Company Purchase Targets");
+
+    (doc as any).autoTable({
+        head: [['Sub Distributors', 'Company Scope', 'Tenure', 'Target (Rs.)', 'Achieved (Rs.)', 'Progress']],
+        body: targetsWithProgress.map(t => [
+            (t.sdNames || []).join(', '),
+            t.companyName,
+            `${format(t.startDate, 'PP')} - ${format(t.endDate, 'PP')}`,
+            t.targetAmount.toLocaleString(),
+            t.achievedAmount.toLocaleString(),
+            `${Math.round(t.progress)}%`
+        ]),
+        startY: 35,
+        headStyles: getHeadStyles(),
+        columnStyles: { 0: { cellWidth: 50 }, 2: { cellWidth: 50 } },
+        didDrawPage: () => addReportFooter(doc)
+    });
+
+    addReportFooter(doc);
+    doc.save(`Targets_Report_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+  };
+
   const selectedSdNames = (form.watch('sdIds') || []).map(id => sds.find(sd => sd.id === id)?.name).filter(Boolean);
 
   return (
@@ -182,9 +210,14 @@ export default function TargetManagement() {
             <CardTitle className="text-2xl font-headline flex items-center"><Target className="mr-2 h-6 w-6 text-primary" /> Company Purchase Targets</CardTitle>
             <CardDescription>Set and monitor purchase targets for your distribution companies.</CardDescription>
           </div>
-          <Button onClick={() => handleOpenDialog()}>
-            <PlusCircle className="mr-2 h-5 w-5" /> Set New Target
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleDownloadPdf} disabled={targetsWithProgress.length === 0}>
+              <Download className="mr-2 h-4 w-4" /> Download PDF
+            </Button>
+            <Button onClick={() => handleOpenDialog()}>
+              <PlusCircle className="mr-2 h-5 w-5" /> Set New Target
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
