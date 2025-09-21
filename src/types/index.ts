@@ -8,6 +8,7 @@
 
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -363,9 +364,7 @@ export interface LedgerEntry {
 
   // Verifying Person Details
   verifyingPersonName?: string;
-  verifyingPersonEmail?: string;
   verifyingPersonRole?: string;
-  verifyingPersonCnic?: string;
 }
 
 export interface ReceiverAccount {

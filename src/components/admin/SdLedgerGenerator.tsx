@@ -64,9 +64,7 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     cashHandedOverToPersonName: '',
     cashHandedOverToPersonCnic: '',
     verifyingPersonName: '',
-    verifyingPersonEmail: '',
     verifyingPersonRole: '',
-    verifyingPersonCnic: '',
 };
 
 const DetailRow = ({ label, value }: { label: string, value?: string | number | null }) => {
@@ -648,9 +646,7 @@ export default function SdLedgerGenerator() {
                         <div className="border-t pt-4 space-y-3">
                             <h4 className="font-semibold">Payment Verifying Person</h4>
                             <div><Label>Name</Label><Input value={transactionFormData.verifyingPersonName} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonName: e.target.value}))} /></div>
-                            <div><Label>Email</Label><Input type="email" value={transactionFormData.verifyingPersonEmail} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonEmail: e.target.value}))} /></div>
                             <div><Label>Role in KM Application</Label><Input value={transactionFormData.verifyingPersonRole} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonRole: e.target.value}))} /></div>
-                            <div><Label>CNIC</Label><Input value={transactionFormData.verifyingPersonCnic} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonCnic: e.target.value}))} /></div>
                         </div>
                     </div>
                     <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleTransactionSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Add Transaction"}</Button></DialogFooter>
