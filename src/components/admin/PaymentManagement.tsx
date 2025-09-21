@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
@@ -16,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet } from 'lucide-react';
-import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile, ReceiverAccount } from '@/types';
+import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile, ReceiverAccount, LedgerEntry } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, orderBy, runTransaction, doc, addDoc, where, updateDoc, deleteDoc } from 'firebase/firestore';
@@ -116,6 +115,7 @@ type VoucherFormValues = z.infer<typeof voucherSchema>;
 export default function PaymentManagement() {
   const [sds, setSds] = useState<SubDistributor[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -183,7 +183,7 @@ export default function PaymentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap, deliveryMenSnap, tsoSnap, receiverAccountsSnap] = await Promise.all([
+      const [sdsSnap, paymentsSnap, ordersSnap, vouchersSnap, companiesSnap, deliveryMenSnap, tsoSnap, receiverAccountsSnap, ledgerEntriesSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'manualPayments'), orderBy('date', 'desc'))),
         getDocs(query(collection(db, 'orders'), orderBy('date', 'desc'))),
@@ -191,7 +191,8 @@ export default function PaymentManagement() {
         getDocs(query(collection(db, 'companies'), orderBy('name'))),
         getDocs(collection(db, 'deliveryMen')),
         getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
-        getDocs(collection(db, 'receiverAccounts'))
+        getDocs(collection(db, 'receiverAccounts')),
+        getDocs(query(collection(db, 'ledgerEntries'), orderBy('date', 'desc')))
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setPayments(paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
@@ -199,6 +200,7 @@ export default function PaymentManagement() {
       setVouchers(vouchersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Voucher)));
       setCompanies(companiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
       setReceiverAccounts(receiverAccountsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as ReceiverAccount)));
+      setLedgerEntries(ledgerEntriesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as LedgerEntry)));
       
       const deliveryMenList = deliveryMenSnap.docs.map(doc => {
         const data = doc.data() as DeliveryMan;
@@ -441,7 +443,7 @@ export default function PaymentManagement() {
     
     // Daily Income per account
     const dailyIncomeByAccount: Record<string, number> = {};
-    const paymentsToday = payments.filter(p => isWithinInterval(new Date(p.date), {start: todayStart, end: todayEnd}));
+    const paymentsToday = ledgerEntries.filter(p => isWithinInterval(new Date(p.date), {start: todayStart, end: todayEnd}) && p.type === 'Amount Received');
     
     paymentsToday.forEach(p => {
         const account = p.receiverAccount || 'Unknown';
@@ -457,7 +459,7 @@ export default function PaymentManagement() {
       dailyExpenses,
       monthlyExpenses,
     };
-  }, [sds, payments, vouchers]);
+  }, [sds, ledgerEntries, vouchers]);
 
   const filteredSds = sds.filter(sd => 
     (sd.outstandingAmount || 0) > 0 &&
