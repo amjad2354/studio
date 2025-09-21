@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
@@ -432,11 +433,9 @@ export default function PaymentManagement() {
   const summary = useMemo(() => {
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
-    const monthStart = startOfMonth(new Date());
-    const monthEnd = endOfMonth(new Date());
 
     const dailyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }));
-    const monthlyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: monthStart, end: monthEnd }));
+    const monthlyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: startOfMonth(new Date()), end: endOfMonth(new Date()) }));
 
     const dailyExpenses = dailyVouchers.reduce((acc, v) => acc + (v.amount || 0), 0);
     const monthlyExpenses = monthlyVouchers.reduce((acc, v) => acc + (v.amount || 0), 0);
@@ -651,14 +650,14 @@ export default function PaymentManagement() {
              <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
                 <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
                 <CardContent>
-                    <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + acc.balance, 0)).toFixed(2)}</p>
+                    <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
                     <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
                 </CardContent>
             </Card>
              <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800">
                 <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
                 <CardContent>
-                     <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
+                     <p className="text-2xl font-bold text-orange-600">Rs. {monthlyExpenses.toFixed(2)}</p>
                      <p className="text-sm text-orange-600">Daily Expense: Rs. {summary.dailyExpenses.toFixed(2)}</p>
                 </CardContent>
             </Card>
