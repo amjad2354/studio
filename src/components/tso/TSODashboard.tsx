@@ -41,8 +41,6 @@ export default function TSODashboard({ activeView, setActiveView }: TSODashboard
       case 'my-orders':
         // Pass the handler to initiate editing
         return <MyOrdersView onEditOrder={handleEditOrder} />;
-      case 'performance':
-        return <TSOOverview setActiveView={setActiveView} />;
       default:
         return <TSOOverview setActiveView={setActiveView} />; 
     }

@@ -30,7 +30,6 @@ const adminNavItems = [
   { id: 'sd-ledger', label: 'SD Payments', icon: BookOpen, color: 'blue' },
   { id: 'reports', label: 'Reports', icon: FileText, color: 'blue-gray' },
   { id: 'sales-summary', label: 'Sales Summary', icon: BarChart, color: 'orange' },
-  { id: 'performance', label: 'Performance', icon: TrendingUp, color: 'green' },
   { id: 'targets', label: 'Targets', icon: Target, color: 'red' },
 ];
 
@@ -39,7 +38,6 @@ const tsoNavItems = [
   { id: 'new-order', label: 'New Order', icon: PlusCircle, color: 'green' },
   { id: 'my-sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'orange' },
   { id: 'my-orders', label: 'My Orders', icon: FileText, color: 'blue' },
-  { id: 'performance', label: 'Performance', icon: TrendingUp, color: 'indigo' },
 ];
 
 

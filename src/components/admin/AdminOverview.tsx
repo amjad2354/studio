@@ -17,7 +17,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
-import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subMonths, startOfMonth, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 
 interface OverviewStats {
   companies: number;
@@ -228,7 +228,6 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="pink" description="Orders created today" onClick={() => setActiveView('orders')} />
               <StatCard title="Payment Management" value="" icon={CreditCard} color="yellow" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
               <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="lime" description="Sales this month" onClick={() => setActiveView('reports')} />
-              <StatCard title="Performance Reports" value="" icon={TrendingUp} color="purple" description="Analyze team metrics" onClick={() => setActiveView('performance')} />
             </div>
 
             <Card>

@@ -12,7 +12,6 @@ import AdminOverview from './AdminOverview';
 import DeliveryManManagement from './DeliveryManManagement';
 import TSOManagement from './TSOManagement';
 import PaymentManagement from './PaymentManagement';
-import PerformanceManagement from './PerformanceManagement';
 import CompanyManagement from './CompanyManagement';
 import SdLedgerGenerator from './SdLedgerGenerator';
 import SalesSummary from './SalesSummary';
@@ -56,8 +55,6 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <AdminReportsView />;
       case 'sales-summary':
         return <SalesSummary />;
-      case 'performance':
-        return <PerformanceManagement />;
       case 'targets':
         return <TargetManagement />;
       default:
