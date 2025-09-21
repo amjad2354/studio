@@ -361,6 +361,7 @@ export default function SdLedgerGenerator() {
                         deliveryManName: deliveryMan?.name,
                         loanDate: sdLoanDate?.toISOString(),
                         details: sdLoanDetails,
+                        verifyingPersonName: transactionFormData.verifyingPersonName || '',
                     };
                     transaction.set(voucherRef, voucherData);
                 }

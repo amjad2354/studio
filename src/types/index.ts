@@ -9,6 +9,7 @@
 
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -310,6 +311,7 @@ export interface Voucher {
   deliveryManId?: string;
   deliveryManName?: string;
   loanDate?: string;
+  verifyingPersonName?: string;
 
   // Other Expense Fields
   details?: string;

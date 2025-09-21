@@ -96,6 +96,8 @@ const voucherSchema = z.object({
   sdId: z.string().optional(),
   deliveryManId: z.string().optional(),
   loanDate: z.date().optional(),
+  verifyingPersonName: z.string().optional(),
+
 
 }).refine(data => {
     if (data.type === 'Miscellaneous Expense') return !!data.payeeName && !!data.purpose;
@@ -401,6 +403,7 @@ export default function PaymentManagement() {
             billDueDate: voucher.billDueDate ? new Date(voucher.billDueDate) : undefined,
             billPaymentDate: voucher.billPaymentDate ? new Date(voucher.billPaymentDate) : undefined,
             invoiceDate: voucher.invoiceDate ? new Date(voucher.invoiceDate) : undefined,
+            loanDate: voucher.loanDate ? new Date(voucher.loanDate) : undefined,
         });
     } else {
         setEditingVoucher(null);
@@ -542,60 +545,73 @@ export default function PaymentManagement() {
     const doc = new jsPDF();
     addReportHeader(doc, `${v.type} Voucher`);
 
-    const details = [
-        ["Voucher ID", v.voucherId],
-        ["Date", new Date(v.date).toLocaleString()],
-        ["Amount", `Rs. ${v.amount.toFixed(2)}`],
-        ["Paid From", v.paidFromAccountName || 'N/A'],
-        ["Recorded By", v.recordedByName],
-    ];
+    let details: (string | number)[][] = [];
 
-    if (v.type === 'Company Payment') {
-        details.push(["Company", v.companyName || 'N/A']);
-        if(v.slipNo) details.push(["Slip No.", v.slipNo]);
-        if(v.payOrderNo) details.push(["Pay Order No.", v.payOrderNo]);
-        if(v.chequeNo) details.push(["Cheque No.", v.chequeNo]);
-        if(v.bankName) details.push(["Bank", v.bankName]);
-    } else if (v.type === 'Fuel Payment') {
-        details.push(["Employee", v.employeeName || 'N/A']);
-        details.push(["Vehicle", v.vehicleNumber || 'N/A']);
-        details.push(["Fuel Type", v.fuelType || 'N/A']);
-        details.push(["Value/Unit", v.valueUnit || 'N/A']);
-        details.push(["Redemption Date", v.redemptionDate ? new Date(v.redemptionDate).toLocaleDateString() : 'N/A']);
-        details.push(["Fuel Station", v.fuelStationName || 'N/A']);
-    } else if (v.type === 'Employee Salary') {
-        details.push(["Employee", v.employeeName || 'N/A']);
-        details.push(["Pay Period", `${v.payPeriodStartDate ? new Date(v.payPeriodStartDate).toLocaleDateString() : 'N/A'} - ${v.payPeriodEndDate ? new Date(v.payPeriodEndDate).toLocaleDateString() : 'N/A'}`]);
-        details.push(["Gross Salary", `Rs. ${((v.basicSalary || 0) + (v.allowances || 0)).toFixed(2)}`]);
-        details.push(["Deductions", `- Rs. ${(v.deductions || 0).toFixed(2)}`]);
-        if(v.deductionDetails) details.push(["Deduction Reasons", v.deductionDetails]);
-        details.push(["Net Salary Paid", `Rs. ${(v.netSalary || 0).toFixed(2)}`]);
-        details.push(["Payment Method", v.salaryPaymentMethod || 'N/A']);
-        if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
-    } else if (v.type === 'Utility Bill') {
-        details.push(["Utility Type", v.utilityType || 'N/A']);
-        details.push(["Due Date", v.billDueDate ? new Date(v.billDueDate).toLocaleDateString() : 'N/A']);
-        details.push(["Payment Date", v.billPaymentDate ? new Date(v.billPaymentDate).toLocaleDateString() : 'N/A']);
-        details.push(["Submitted By", v.billSubmittingPerson || 'N/A']);
-        details.push(["Payment Method", v.billPaymentMethod || 'N/A']);
-        if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
-    } else if (v.type === 'Maintenance') {
-        details.push(["Asset", v.assetName || 'N/A']);
-        if(v.serviceVendorName) details.push(["Vendor", v.serviceVendorName]);
-        if(v.vendorInvoiceNumber) details.push(["Invoice #", v.vendorInvoiceNumber]);
-        details.push(["Subtotal", `Rs. ${(v.subtotal || 0).toFixed(2)}`]);
-        details.push(["Payment Method", v.maintenancePaymentMethod || 'N/A']);
-        if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
-    } else if (v.type === 'SD Loan Repayment') {
-        details.push(["Repayment to SD", v.sdName || 'N/A']);
-        details.push(["For Delivery Man", v.deliveryManName || 'N/A']);
-        details.push(["Original Loan Date", v.loanDate ? new Date(v.loanDate).toLocaleDateString() : 'N/A']);
-    } else { // Miscellaneous Expense
-        details.push(["Payee", v.payeeName || 'N/A']);
-        details.push(["Purpose", v.purpose || 'N/A']);
-        details.push(["Payment Method", v.miscPaymentMethod || 'N/A']);
-        details.push(["Details", v.description || 'N/A']);
+    if (v.type === 'SD Loan Repayment') {
+        details = [
+            ["Voucher Id:", v.voucherId || 'N/A'],
+            ["Paid to:", v.sdName || 'N/A'],
+            ["KM Paid Account:", v.paidFromAccountName || 'N/A'],
+            ["Amount Paid:", `Rs. ${v.amount.toFixed(2)}`],
+            ["In fever of Person:", v.deliveryManName || 'N/A'],
+            ["Loan Date:", v.loanDate ? format(new Date(v.loanDate), 'PPP') : 'N/A'],
+            ["Recorded By:", v.recordedByName],
+            ["Payment Verified By:", v.verifyingPersonName || 'N/A'],
+        ];
+    } else {
+        const commonDetails = [
+            ["Voucher ID", v.voucherId],
+            ["Date", new Date(v.date).toLocaleString()],
+            ["Amount", `Rs. ${v.amount.toFixed(2)}`],
+            ["Paid From", v.paidFromAccountName || 'N/A'],
+            ["Recorded By", v.recordedByName],
+        ];
+        details.push(...commonDetails as any);
+
+        if (v.type === 'Company Payment') {
+            details.push(["Company", v.companyName || 'N/A']);
+            if(v.slipNo) details.push(["Slip No.", v.slipNo]);
+            if(v.payOrderNo) details.push(["Pay Order No.", v.payOrderNo]);
+            if(v.chequeNo) details.push(["Cheque No.", v.chequeNo]);
+            if(v.bankName) details.push(["Bank", v.bankName]);
+        } else if (v.type === 'Fuel Payment') {
+            details.push(["Employee", v.employeeName || 'N/A']);
+            details.push(["Vehicle", v.vehicleNumber || 'N/A']);
+            details.push(["Fuel Type", v.fuelType || 'N/A']);
+            details.push(["Value/Unit", v.valueUnit || 'N/A']);
+            details.push(["Redemption Date", v.redemptionDate ? new Date(v.redemptionDate).toLocaleDateString() : 'N/A']);
+            details.push(["Fuel Station", v.fuelStationName || 'N/A']);
+        } else if (v.type === 'Employee Salary') {
+            details.push(["Employee", v.employeeName || 'N/A']);
+            details.push(["Pay Period", `${v.payPeriodStartDate ? new Date(v.payPeriodStartDate).toLocaleDateString() : 'N/A'} - ${v.payPeriodEndDate ? new Date(v.payPeriodEndDate).toLocaleDateString() : 'N/A'}`]);
+            details.push(["Gross Salary", `Rs. ${((v.basicSalary || 0) + (v.allowances || 0)).toFixed(2)}`]);
+            details.push(["Deductions", `- Rs. ${(v.deductions || 0).toFixed(2)}`]);
+            if(v.deductionDetails) details.push(["Deduction Reasons", v.deductionDetails]);
+            details.push(["Net Salary Paid", `Rs. ${(v.netSalary || 0).toFixed(2)}`]);
+            details.push(["Payment Method", v.salaryPaymentMethod || 'N/A']);
+            if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
+        } else if (v.type === 'Utility Bill') {
+            details.push(["Utility Type", v.utilityType || 'N/A']);
+            details.push(["Due Date", v.billDueDate ? new Date(v.billDueDate).toLocaleDateString() : 'N/A']);
+            details.push(["Payment Date", v.billPaymentDate ? new Date(v.billPaymentDate).toLocaleDateString() : 'N/A']);
+            details.push(["Submitted By", v.billSubmittingPerson || 'N/A']);
+            details.push(["Payment Method", v.billPaymentMethod || 'N/A']);
+            if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
+        } else if (v.type === 'Maintenance') {
+            details.push(["Asset", v.assetName || 'N/A']);
+            if(v.serviceVendorName) details.push(["Vendor", v.serviceVendorName]);
+            if(v.vendorInvoiceNumber) details.push(["Invoice #", v.vendorInvoiceNumber]);
+            details.push(["Subtotal", `Rs. ${(v.subtotal || 0).toFixed(2)}`]);
+            details.push(["Payment Method", v.maintenancePaymentMethod || 'N/A']);
+            if(v.transactionId) details.push(["Transaction ID", v.transactionId]);
+        } else { // Miscellaneous Expense
+            details.push(["Payee", v.payeeName || 'N/A']);
+            details.push(["Purpose", v.purpose || 'N/A']);
+            details.push(["Payment Method", v.miscPaymentMethod || 'N/A']);
+            details.push(["Details", v.description || 'N/A']);
+        }
     }
+
 
     (doc as any).autoTable({
         startY: 35,
@@ -939,6 +955,14 @@ export default function PaymentManagement() {
                         <VoucherDetailRow label="Cheque No." value={viewingVoucher.chequeNo} />
                         <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
                       </>
+                    )}
+                    {viewingVoucher.type === 'SD Loan Repayment' && (
+                        <>
+                            <VoucherDetailRow label="Paid to (SD)" value={viewingVoucher.sdName} />
+                            <VoucherDetailRow label="In favor of (Delivery Man)" value={viewingVoucher.deliveryManName} />
+                            <VoucherDetailRow label="Original Loan Date" value={viewingVoucher.loanDate ? new Date(viewingVoucher.loanDate).toLocaleDateString() : 'N/A'} />
+                            <VoucherDetailRow label="Payment Verified By" value={viewingVoucher.verifyingPersonName} />
+                        </>
                     )}
                 </div>
             )}
