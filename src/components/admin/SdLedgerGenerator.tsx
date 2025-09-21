@@ -143,7 +143,7 @@ export default function SdLedgerGenerator() {
         const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
         const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
 
-        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
+        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesSnap)]);
 
         const orderTransactions: Omit<Transaction, 'balance'>[] = ordersSnap.docs.map(d => {
             const order = { id: d.id, ...d.data() } as Order;
@@ -347,7 +347,7 @@ export default function SdLedgerGenerator() {
     
                     const deliveryMan = deliveryMen.find(d => d.id === sdLoanDeliveryManId);
                     const voucherRef = doc(collection(db, 'vouchers'));
-                    const voucherData: Omit<Voucher, 'id'> = {
+                    const voucherData: Omit<Voucher, 'id'| 'voucherId'> & {voucherId?: string} = {
                         date: new Date().toISOString(),
                         amount: sdLoanAmount,
                         type: 'SD Loan Repayment',
@@ -363,6 +363,7 @@ export default function SdLedgerGenerator() {
                         details: sdLoanDetails,
                         verifyingPersonName: transactionFormData.verifyingPersonName || '',
                     };
+                    voucherData.voucherId = `VCH-${voucherRef.id.substring(0,6).toUpperCase()}`;
                     transaction.set(voucherRef, voucherData);
                 }
     

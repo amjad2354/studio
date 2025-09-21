@@ -544,21 +544,27 @@ export default function PaymentManagement() {
     const v = viewingVoucher;
     const doc = new jsPDF();
     addReportHeader(doc, `${v.type} Voucher`);
-
-    let details: (string | number)[][] = [];
+    let yPos = 40;
 
     if (v.type === 'SD Loan Repayment') {
-        details = [
-            ["Voucher Id:", v.voucherId || 'N/A'],
-            ["Paid to:", v.sdName || 'N/A'],
-            ["KM Paid Account:", v.paidFromAccountName || 'N/A'],
-            ["Amount Paid:", `Rs. ${v.amount.toFixed(2)}`],
-            ["In fever of Person:", v.deliveryManName || 'N/A'],
-            ["Loan Date:", v.loanDate ? format(new Date(v.loanDate), 'PPP') : 'N/A'],
-            ["Recorded By:", v.recordedByName],
-            ["Payment Verified By:", v.verifyingPersonName || 'N/A'],
-        ];
+        doc.setFontSize(10);
+        const addLine = (label: string, value: string) => {
+            doc.text(`${label}:`, 14, yPos);
+            doc.text(value, 60, yPos);
+            yPos += 7;
+        };
+
+        addLine("Voucher Id", v.voucherId || 'N/A');
+        addLine("Paid to", v.sdName || 'N/A');
+        addLine("KM Paid Account", v.paidFromAccountName || 'N/A');
+        addLine("Amount Paid", `Rs. ${v.amount.toFixed(2)}`);
+        addLine("In favor of Person", v.deliveryManName || 'N/A');
+        addLine("Loan Date", v.loanDate ? format(new Date(v.loanDate), 'PPP') : 'N/A');
+        addLine("Recorded By", v.recordedByName || 'N/A');
+        addLine("Payment Verified By", v.verifyingPersonName || 'N/A');
+
     } else {
+        const details: (string | number)[][] = [];
         const commonDetails = [
             ["Voucher ID", v.voucherId],
             ["Date", new Date(v.date).toLocaleString()],
@@ -610,24 +616,22 @@ export default function PaymentManagement() {
             details.push(["Payment Method", v.miscPaymentMethod || 'N/A']);
             details.push(["Details", v.description || 'N/A']);
         }
-    }
-
-
-    (doc as any).autoTable({
-        startY: 35,
-        body: details,
-        theme: 'grid',
-        styles: { fontSize: 10 },
-        columnStyles: { 0: { fontStyle: 'bold' } },
-    });
-    
-    if (v.type === 'Maintenance' && v.serviceDescription) {
-        let finalY = (doc as any).lastAutoTable.finalY + 10;
-        doc.setFont('helvetica', 'bold');
-        doc.text('Service Description:', 14, finalY);
-        doc.setFont('helvetica', 'normal');
-        const splitDescription = doc.splitTextToSize(v.serviceDescription, 180);
-        doc.text(splitDescription, 14, finalY + 5);
+        
+        (doc as any).autoTable({
+            startY: 35,
+            body: details,
+            theme: 'grid',
+            styles: { fontSize: 10 },
+            columnStyles: { 0: { fontStyle: 'bold' } },
+        });
+        if (v.type === 'Maintenance' && v.serviceDescription) {
+            let finalY = (doc as any).lastAutoTable.finalY + 10;
+            doc.setFont('helvetica', 'bold');
+            doc.text('Service Description:', 14, finalY);
+            doc.setFont('helvetica', 'normal');
+            const splitDescription = doc.splitTextToSize(v.serviceDescription, 180);
+            doc.text(splitDescription, 14, finalY + 5);
+        }
     }
     
     addReportFooter(doc);
