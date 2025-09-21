@@ -501,22 +501,23 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const productDocs = await Promise.all(productRefs.map(p => transaction.get(p.ref)));
         const productDataMap = new Map(productDocs.map((p, i) => [productRefs[i].id, p.exists() ? p.data() as Product : null]));
 
-        // 1. Revert original transaction's impact
+        // 1. Revert original transaction's impact on SD and stock
         let currentOutstanding = sdData.outstandingAmount - originalOrder.outstandingAmountForThisOrder;
         let currentWalletBalance = sdData.walletBalance || 0;
         if (originalOrder.paymentType === 'full_payment') {
             currentWalletBalance += originalOrder.totalAmount;
         }
-
         for (const item of originalOrder.items) {
+            const productRef = doc(db, 'products', item.productId);
             const productData = productDataMap.get(item.productId);
             if (productData) {
                 const stockToRevert = item.boxQuantity || 0;
-                productData.currentStock += stockToRevert;
+                const newStock = (productData.currentStock || 0) + stockToRevert;
+                transaction.update(productRef, { currentStock: newStock });
             }
         }
-
-        // 2. Apply new transaction's impact
+        
+        // 2. Recalculate stock for the updated order and prepare for writes
         const newOutstandingForThisOrder = summary.netAmount - (Number(data.amountPaid) || 0);
         currentOutstanding += newOutstandingForThisOrder;
 
@@ -528,24 +529,22 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         }
 
         for (const item of summary.processedItems) {
-            const productData = productDataMap.get(item.productId);
-            if (!productData) throw new Error(`Product ${item.productName} not found during update.`);
+            const productRef = doc(db, 'products', item.productId);
+            const productDocForUpdate = await transaction.get(productRef); // Re-read for fresh data
+            if (!productDocForUpdate.exists()) throw new Error(`Product ${item.productName} not found during update.`);
+
+            const productData = productDocForUpdate.data() as Product;
             const stockToDeduct = item.boxQuantity || 0;
             if (productData.currentStock < stockToDeduct) {
                 throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} boxes.`);
             }
-            productData.currentStock -= stockToDeduct;
+            const newStock = productData.currentStock - stockToDeduct;
+            transaction.update(productRef, { currentStock: newStock });
         }
 
         // 3. Commit all writes to the database
         transaction.update(sdRef, { outstandingAmount: currentOutstanding, walletBalance: currentWalletBalance });
 
-        productDataMap.forEach((productData, productId) => {
-            if (productData) {
-                transaction.update(doc(db, 'products', productId), { currentStock: productData.currentStock });
-            }
-        });
-        
         const finalUpdatedOrder: Omit<Order, 'id'> = {
             ...originalOrder,
             items: summary.processedItems,
@@ -968,4 +967,5 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
 

@@ -161,7 +161,11 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             }
             const sdData = sdDoc.data() as SubDistributor;
             const newOutstandingAmount = sdData.outstandingAmount - orderData.outstandingAmountForThisOrder;
-            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
+            let newWalletBalance = sdData.walletBalance || 0;
+            if (orderData.paymentType === 'full_payment') {
+                newWalletBalance += orderData.totalAmount;
+            }
+            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount, walletBalance: newWalletBalance });
 
             // 2. Restore product stock
             for (const item of orderData.items) {
@@ -169,7 +173,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 const productDoc = await transaction.get(productRef);
                 if (productDoc.exists()) {
                     const productData = productDoc.data() as Product;
-                    const quantityToRestore = (item.cartonQuantity * productData.boxesPerCarton) + item.pieceQuantity;
+                    const quantityToRestore = item.boxQuantity; // We store quantity in boxes
                     const newStock = productData.currentStock + quantityToRestore;
                     transaction.update(productRef, { currentStock: newStock });
                 }
