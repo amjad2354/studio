@@ -4,13 +4,14 @@ import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info, BookOpen, Wallet, Building2 } from 'lucide-react';
+import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info, BookOpen, Wallet, Building2, AreaChart } from 'lucide-react';
 import InventoryReportTab from './reports/InventoryReportTab';
 import OrderReportTab from './reports/OrderReportTab';
 import PaymentReportTab from './reports/PaymentReportTab';
 import BillingReportTab from './reports/BillingReportTab';
 import SdLedgerTab from './reports/SdLedgerTab';
 import AccountLedgerReportTab from './reports/AccountLedgerReportTab';
+import GraphicalReportsTab from './reports/GraphicalReportsTab';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Store, Company } from '@/types';
@@ -49,11 +50,11 @@ export default function AdminReportsView() {
   }, [toast]);
 
   const showStoreSelector = (activeTab: string) => {
-    return ['inventory', 'orders', 'payments', 'billing'].includes(activeTab);
+    return ['inventory', 'orders', 'payments', 'billing', 'graphical'].includes(activeTab);
   }
   
   const showCompanySelector = (activeTab: string) => {
-    return ['inventory', 'orders'].includes(activeTab);
+    return ['inventory', 'orders', 'graphical'].includes(activeTab);
   }
 
   const [activeTab, setActiveTab] = useState("inventory");
@@ -106,13 +107,14 @@ export default function AdminReportsView() {
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-6 mb-6">
+            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-7 mb-6">
               <TabsTrigger value="inventory" className="flex items-center gap-2"><PackageSearch className="h-4 w-4" /> Inventory</TabsTrigger>
               <TabsTrigger value="orders" className="flex items-center gap-2"><ShoppingBag className="h-4 w-4" /> Orders</TabsTrigger>
               <TabsTrigger value="payments" className="flex items-center gap-2"><DollarSign className="h-4 w-4" /> Payments</TabsTrigger>
               <TabsTrigger value="billing" className="flex items-center gap-2"><BarChart className="h-4 w-4" /> Billing</TabsTrigger>
               <TabsTrigger value="sd-ledger" className="flex items-center gap-2"><BookOpen className="h-4 w-4" /> SD Ledger</TabsTrigger>
               <TabsTrigger value="accounts" className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Accounts</TabsTrigger>
+              <TabsTrigger value="graphical" className="flex items-center gap-2"><AreaChart className="h-4 w-4" /> Graphical</TabsTrigger>
             </TabsList>
             
             <TabsContent value="inventory">
@@ -132,6 +134,9 @@ export default function AdminReportsView() {
             </TabsContent>
             <TabsContent value="accounts">
               <AccountLedgerReportTab dateRange={dateRange} />
+            </TabsContent>
+            <TabsContent value="graphical">
+              {!selectedStoreId ? <InfoBox /> : <GraphicalReportsTab storeId={selectedStoreId} dateRange={dateRange} companyId={selectedCompanyId === 'all' ? undefined : selectedCompanyId} />}
             </TabsContent>
           </Tabs>
       </CardContent>

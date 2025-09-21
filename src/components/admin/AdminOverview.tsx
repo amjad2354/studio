@@ -2,8 +2,8 @@
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag, UserSquare, UserCheck, HelpCircle, CreditCard, ArrowLeftRight, TrendingUp, FileText, Building2 } from 'lucide-react';
-import { collection, getCountFromServer, query, where, getDocs } from 'firebase/firestore';
+import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag, UserSquare, UserCheck, HelpCircle, CreditCard, ArrowLeftRight, TrendingUp, FileText, Building2, BarChart3 } from 'lucide-react';
+import { collection, getCountFromServer, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { PendingSignup, Store } from '@/types';
@@ -11,6 +11,13 @@ import PendingApprovals from './PendingApprovals';
 import { useAuth } from '@/hooks/useAuth';
 import { ColoredIcon } from '@/components/shared/ColoredIcon';
 import { cn } from '@/lib/utils';
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from "recharts"
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart"
+import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
 
 interface OverviewStats {
   companies: number;
@@ -23,6 +30,11 @@ interface OverviewStats {
   ordersToday: number;
   totalSalesMonth: number; 
   pendingAssignments: number;
+}
+
+interface MonthlySales {
+  month: string;
+  total: number;
 }
 
 interface AdminOverviewProps {
@@ -84,7 +96,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
     pendingAssignments: 0,
   });
   const [pendingSignups, setPendingSignups] = useState<PendingSignup[]>([]);
-  const [availableStores, setAvailableStores] = useState<Store[]>([]);
+  const [monthlySalesData, setMonthlySalesData] = useState<MonthlySales[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -109,39 +121,48 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
       const pendingSignupsSnapPromise = getDocs(pendingSignupsQuery);
 
       const today = new Date();
-      today.setHours(0,0,0,0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(today.getDate() + 1);
-      
-      const ordersTodayQuery = query(collection(db, "orders"), 
-          where("date", ">=", today.toISOString()), 
-          where("date", "<", tomorrow.toISOString())
-      );
-      const ordersTodaySnapPromise = getCountFromServer(ordersTodayQuery);
+      const sixMonthsAgo = startOfMonth(subMonths(today, 5));
 
-      const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-      const firstDayOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-
-      const ordersMonthQuery = query(collection(db, "orders"),
-          where("date", ">=", firstDayOfMonth.toISOString()),
-          where("date", "<", firstDayOfNextMonth.toISOString())
+      const ordersQuery = query(collection(db, "orders"),
+          where("date", ">=", sixMonthsAgo.toISOString())
       );
-      const ordersMonthSnapPromise = getDocs(ordersMonthQuery);
+      const ordersSnapPromise = getDocs(ordersQuery);
 
       const [
         companiesCount, productsCount, deliveryMenCount, tsosCount, sdsCount, storesSnap, areasCount, 
-        assignmentsCount, pendingSignupsSnap, ordersTodaySnap, ordersMonthSnap
+        assignmentsCount, pendingSignupsSnap, ordersSnap
       ] = await Promise.all([
         companiesSnapPromise, productsSnapPromise, deliveryMenSnapPromise, tsosSnapPromise, sdsSnapPromise, storesSnapPromise, areasSnapPromise,
-        assignmentsSnapPromise, pendingSignupsSnapPromise, ordersTodaySnapPromise, ordersMonthSnapPromise
+        assignmentsSnapPromise, pendingSignupsSnapPromise, ordersSnapPromise
       ]);
 
+      const salesByMonth: Record<string, number> = {};
+      for (let i = 0; i < 6; i++) {
+          const month = format(subMonths(today, i), 'MMM yyyy');
+          salesByMonth[month] = 0;
+      }
+
       let currentMonthSales = 0;
-      ordersMonthSnap.forEach(doc => {
-          currentMonthSales += doc.data().totalAmount || 0;
+      let ordersTodayCount = 0;
+      const todayStart = startOfMonth(today);
+      const todayEnd = endOfMonth(today);
+
+      ordersSnap.forEach(doc => {
+          const orderData = doc.data();
+          const orderDate = new Date(orderData.date);
+          const month = format(orderDate, 'MMM yyyy');
+          if (salesByMonth.hasOwnProperty(month)) {
+              salesByMonth[month] += orderData.totalAmount || 0;
+          }
+          if (orderDate >= todayStart && orderDate <= todayEnd) {
+             currentMonthSales += orderData.totalAmount || 0;
+          }
+          if (orderDate >= startOfDay(today) && orderDate <= endOfDay(today)) {
+             ordersTodayCount++;
+          }
       });
       
-      setAvailableStores(storesSnap.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
+      setMonthlySalesData(Object.entries(salesByMonth).map(([month, total]) => ({ month, total })).reverse());
       setPendingSignups(pendingSignupsSnap.docs.map(d => ({ id: d.id, ...d.data() } as PendingSignup)));
 
       setStats({
@@ -152,7 +173,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
         sds: sdsCount.data().count,
         stores: storesSnap.size,
         areas: areasCount.data().count,
-        ordersToday: ordersTodaySnap.data().count,
+        ordersToday: ordersTodayCount,
         totalSalesMonth: currentMonthSales,
         pendingAssignments: assignmentsCount.data().count, 
       });
@@ -209,6 +230,29 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="lime" description="Sales this month" onClick={() => setActiveView('reports')} />
               <StatCard title="Performance Reports" value="" icon={TrendingUp} color="purple" description="Analyze team metrics" onClick={() => setActiveView('performance')} />
             </div>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center"><BarChart3 className="mr-2 h-5 w-5 text-primary"/>Monthly Sales Performance</CardTitle>
+                    <CardDescription>Total sales over the last 6 months.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ChartContainer config={{
+                        sales: {
+                            label: "Sales",
+                            color: "hsl(var(--chart-1))",
+                        },
+                    }} className="h-[300px] w-full">
+                        <BarChart data={monthlySalesData}>
+                            <CartesianGrid vertical={false} />
+                            <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
+                            <YAxis />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Bar dataKey="total" fill="var(--color-sales)" radius={4} />
+                        </BarChart>
+                    </ChartContainer>
+                </CardContent>
+            </Card>
           </>
         )}
       </div>
