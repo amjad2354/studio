@@ -1,73 +1,107 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions to check user roles
+    // Helper function to check for admin role
     function isAdmin() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Helper function to check for TSO role
     function isTso() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
     }
-
+    
+    // Helper function to check if the user is the owner of a document
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
+
+    // Users can create their own user document upon signup, admins can manage all users.
+    match /users/{userId} {
+      allow read, update: if isAdmin() || isOwner(userId);
+      allow create: if request.auth.uid != null;
+      allow delete: if isAdmin();
+    }
     
-    // Admins have full read/write access to everything. This is the broadest rule.
-    match /{document=**} {
+    // Pending signups can be created by any authenticated user, but only managed by admins.
+    match /pendingSignups/{signupId} {
+      allow create: if request.auth.uid != null;
+      allow read, delete: if isAdmin();
+    }
+
+    // Orders can be read by admins or the TSO who created it.
+    // Creation/Update is allowed for TSOs and Admins. Deletion only for Admins.
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
+      allow create, update: if isAdmin() || isTso();
+      allow delete: if isAdmin();
+    }
+    
+    // Admins have full control over core business data. TSOs can read.
+    match /products/{productId} {
+      allow read: if isAdmin() || isTso();
+      allow write: if isAdmin();
+    }
+    
+    match /sds/{sdId} {
+      allow read: if isAdmin() || isTso();
+      allow write: if isAdmin();
+    }
+
+    match /stores/{storeId} {
+      allow read: if isAdmin() || isTso();
+      allow write: if isAdmin();
+    }
+
+    match /areas/{areaId} {
+      allow read: if isAdmin() || isTso();
+      allow write: if isAdmin();
+    }
+    
+    match /deliveryMen/{deliveryManId} {
+      allow read: if isAdmin() || isTso();
+      allow write: if isAdmin();
+    }
+    
+    match /deliveryManAssignments/{assignmentId} {
+       allow read: if isAdmin() || isTso();
+       allow write: if isAdmin();
+    }
+
+    match /companies/{companyId} {
+      allow read: if isAdmin() || isTso();
+      allow write: if isAdmin();
+    }
+    
+    match /manualPayments/{paymentId} {
+       allow read, write: if isAdmin();
+    }
+    
+    match /vouchers/{voucherId} {
+       allow read, write: if isAdmin();
+    }
+
+    match /companyInvoices/{invoiceId} {
       allow read, write: if isAdmin();
     }
     
-    // TSO Permissions
-    // TSOs need to read various collections to create orders and view their data.
-    match /products/{productId} {
-      allow read: if isTso();
-      allow update: if isTso(); // Required for stock updates within a transaction
-    }
-    match /sds/{sdId} {
-      allow read, create, update: if isTso(); // Allow update for transactions
-    }
-    match /areas/{areaId} {
-      allow read: if isTso();
-    }
-    match /companies/{companyId} {
-      allow read: if isTso();
-    }
-    match /manualPayments/{paymentId} {
-      allow read: if isTso();
-    }
-    match /ledgerEntries/{entryId} {
-      allow read: if isTso();
-    }
-    match /stores/{storeId} {
-      allow read: if isTso();
-    }
-     match /deliveryManAssignments/{assignmentId} {
-      allow read: if isTso();
-    }
-
-    // TSOs can create and read orders.
-    match /orders/{orderId} {
-      allow create: if isTso();
-      // A TSO can only read their own orders.
-      allow read: if isTso() && resource.data.tsoId == request.auth.uid;
+    match /targets/{targetId} {
+      allow read, write: if isAdmin();
     }
     
-    // General User Permissions
-    // Any authenticated user can read their own user document.
-    match /users/{userId} {
-      allow read: if isOwner(userId);
+     match /receiverAccounts/{accountId} {
+      allow read, write: if isAdmin();
     }
 
-    // Public Permissions
-    // Anyone can create a sign-up request. Only admins can read/delete them.
-    match /pendingSignups/{signupId} {
-      allow create;
-      allow read, delete: if isAdmin();
+    match /ledgerEntries/{entryId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
