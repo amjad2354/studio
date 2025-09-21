@@ -483,7 +483,91 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   };
 
   const handleUpdateOrder = async (data: NewOrderFormValues) => {
-    toast({title: "Update Placeholder", description: "Order update logic needs to be implemented."});
+    if (!orderIdToEdit || !currentUser) throw new Error("Missing data for update.");
+
+    const updatedOrder = await runTransaction(db, async (transaction) => {
+        const orderRef = doc(db, 'orders', orderIdToEdit);
+        const originalOrderDoc = await transaction.get(orderRef);
+        if (!originalOrderDoc.exists()) throw new Error("Original order not found.");
+        const originalOrder = originalOrderDoc.data() as Order;
+
+        const sdRef = doc(db, 'sds', originalOrder.sdId);
+        const sdDoc = await transaction.get(sdRef);
+        if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+        let sdData = sdDoc.data() as SubDistributor;
+
+        const productIds = new Set([...originalOrder.items.map(i => i.productId), ...data.items.map(i => i.productId)]);
+        const productRefs = Array.from(productIds).map(id => ({ id, ref: doc(db, 'products', id) }));
+        const productDocs = await Promise.all(productRefs.map(p => transaction.get(p.ref)));
+        const productDataMap = new Map(productDocs.map((p, i) => [productRefs[i].id, p.exists() ? p.data() as Product : null]));
+
+        // 1. Revert original transaction's impact
+        let currentOutstanding = sdData.outstandingAmount - originalOrder.outstandingAmountForThisOrder;
+        let currentWalletBalance = sdData.walletBalance || 0;
+        if (originalOrder.paymentType === 'full_payment') {
+            currentWalletBalance += originalOrder.totalAmount;
+        }
+
+        for (const item of originalOrder.items) {
+            const productData = productDataMap.get(item.productId);
+            if (productData) {
+                const stockToRevert = item.boxQuantity || 0;
+                productData.currentStock += stockToRevert;
+            }
+        }
+
+        // 2. Apply new transaction's impact
+        const newOutstandingForThisOrder = summary.netAmount - (Number(data.amountPaid) || 0);
+        currentOutstanding += newOutstandingForThisOrder;
+
+        if (data.paymentType === 'full_payment') {
+            if (currentWalletBalance < summary.netAmount) {
+                throw new Error("Insufficient wallet balance for this updated order.");
+            }
+            currentWalletBalance -= summary.netAmount;
+        }
+
+        for (const item of summary.processedItems) {
+            const productData = productDataMap.get(item.productId);
+            if (!productData) throw new Error(`Product ${item.productName} not found during update.`);
+            const stockToDeduct = item.boxQuantity || 0;
+            if (productData.currentStock < stockToDeduct) {
+                throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} boxes.`);
+            }
+            productData.currentStock -= stockToDeduct;
+        }
+
+        // 3. Commit all writes to the database
+        transaction.update(sdRef, { outstandingAmount: currentOutstanding, walletBalance: currentWalletBalance });
+
+        productDataMap.forEach((productData, productId) => {
+            if (productData) {
+                transaction.update(doc(db, 'products', productId), { currentStock: productData.currentStock });
+            }
+        });
+        
+        const finalUpdatedOrder: Omit<Order, 'id'> = {
+            ...originalOrder,
+            items: summary.processedItems,
+            paymentType: data.paymentType,
+            taxStatus: data.taxStatus,
+            subtotal: summary.subtotal,
+            discountAmount: summary.totalDiscount,
+            totalTaxAmount: summary.totalGst + summary.advanceTax,
+            totalAmount: summary.netAmount,
+            amountPaid: Number(data.amountPaid) || 0,
+            outstandingAmountForThisOrder: newOutstandingForThisOrder,
+            walletBalanceAfter: currentWalletBalance,
+        };
+        transaction.update(orderRef, finalUpdatedOrder);
+        
+        return {id: orderIdToEdit, ...finalUpdatedOrder };
+    });
+
+    toast({ title: 'Success', description: 'Order updated successfully.' });
+    setFinalizedOrderForBill(updatedOrder);
+    setIsSuccessDialogOpen(true);
+    form.reset();
   };
 
 
@@ -867,7 +951,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     <Dialog open={isSuccessDialogOpen} onOpenChange={setIsSuccessDialogOpen}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle className="flex items-center gap-2"><CheckCircle className="text-green-500"/> Order Created Successfully!</DialogTitle>
+                <DialogTitle className="flex items-center gap-2"><CheckCircle className="text-green-500"/> Order {isEditMode ? 'Updated' : 'Created'} Successfully!</DialogTitle>
                 <DialogDescription>
                     Order #{finalizedOrderForBill?.orderId} for {finalizedOrderForBill?.sdName} has been processed.
                 </DialogDescription>
@@ -884,3 +968,4 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
