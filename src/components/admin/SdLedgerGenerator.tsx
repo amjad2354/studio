@@ -264,71 +264,89 @@ export default function SdLedgerGenerator() {
 
     const handleTransactionSubmit = async () => {
         if (!selectedSdForTransaction || !currentUser) return;
-        
+    
         const isVoucherIncluded = transactionFormData.type === 'Amount Received' && sdLoanAmount > 0;
         if (isVoucherIncluded && (!sdLoanDeliveryManId || !sdLoanRepayAccountId || !sdLoanDetails)) {
             toast({ title: "Validation Error", description: "Please fill all fields for the SD Voucher.", variant: "destructive" });
             return;
         }
-
+    
         setIsSubmitting(true);
         try {
             await runTransaction(db, async (transaction) => {
+                // --- Step 1: Gather all document references ---
                 const sdRef = doc(db, "sds", selectedSdForTransaction.id);
-                const sdDoc = await transaction.get(sdRef);
-                if (!sdDoc.exists()) throw new Error("Sub-Distributor not found.");
-                const sdData = sdDoc.data() as SubDistributor;
-                
                 const isPayment = transactionFormData.type === 'Amount Received';
                 
+                let receiverAccountRef;
+                if (isPayment) {
+                    receiverAccountRef = doc(db, "receiverAccounts", transactionFormData.receiverAccount!);
+                }
+    
+                let repayAccountRef;
+                if (isVoucherIncluded) {
+                    repayAccountRef = doc(db, "receiverAccounts", sdLoanRepayAccountId);
+                }
+    
+                // --- Step 2: Perform all reads ---
+                const sdDoc = await transaction.get(sdRef);
+                if (!sdDoc.exists()) throw new Error("Sub-Distributor not found.");
+                
+                let receiverAccountDoc;
+                if (receiverAccountRef) {
+                    receiverAccountDoc = await transaction.get(receiverAccountRef);
+                }
+    
+                let repayAccountDoc;
+                if (repayAccountRef) {
+                    repayAccountDoc = await transaction.get(repayAccountRef);
+                    if (!repayAccountDoc.exists()) throw new Error(`Repayment account ${sdLoanRepayAccountId} not found.`);
+                }
+    
+                // --- Step 3: Perform all writes based on read data ---
+                const sdData = sdDoc.data() as SubDistributor;
+    
                 if (isPayment) {
                     const actualAmountReceived = transactionFormData.amount || 0;
                     const totalCreditToWallet = actualAmountReceived + (isVoucherIncluded ? sdLoanAmount : 0);
-                    
-                    if(totalCreditToWallet <= 0) {
+    
+                    if (totalCreditToWallet <= 0) {
                         throw new Error("Total amount to credit must be positive.");
                     }
-
-                    const receiverAccountRef = doc(db, "receiverAccounts", transactionFormData.receiverAccount!);
-                    const receiverAccountDoc = await transaction.get(receiverAccountRef);
-
-                    if (!receiverAccountDoc.exists()) {
-                        transaction.set(receiverAccountRef, { balance: actualAmountReceived });
-                    } else {
+    
+                    if (receiverAccountDoc && !receiverAccountDoc.exists()) {
+                        transaction.set(receiverAccountRef!, { balance: actualAmountReceived });
+                    } else if (receiverAccountDoc) {
                         const currentBalance = receiverAccountDoc.data().balance || 0;
-                        transaction.update(receiverAccountRef, { balance: currentBalance + actualAmountReceived });
+                        transaction.update(receiverAccountRef!, { balance: currentBalance + actualAmountReceived });
                     }
-                    
+    
                     let outstanding = sdData.outstandingAmount || 0;
                     let wallet = sdData.walletBalance || 0;
                     let amountToSettle = totalCreditToWallet;
-                    
+    
                     if (outstanding > 0) {
                         const amountForDebt = Math.min(amountToSettle, outstanding);
                         outstanding -= amountForDebt;
                         amountToSettle -= amountForDebt;
                     }
-                    
+    
                     wallet += amountToSettle;
                     transaction.update(sdRef, { outstandingAmount: outstanding, walletBalance: wallet });
-
+    
                 } else { // Invoice
                     const newOutstandingAmount = (sdData.outstandingAmount || 0) + invoiceValue;
                     transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
                 }
-                
-                // --- Handle SD Voucher Logic ---
-                if (isVoucherIncluded) {
-                    const repayAccountRef = doc(db, "receiverAccounts", sdLoanRepayAccountId);
-                    const repayAccountDoc = await transaction.get(repayAccountRef);
-                    if (!repayAccountDoc.exists()) throw new Error(`Repayment account ${sdLoanRepayAccountId} not found.`);
-                    
-                    const currentRepayBalance = repayAccountDoc.data().balance || 0;
+    
+                // --- Handle SD Voucher Logic (Writes only) ---
+                if (isVoucherIncluded && repayAccountDoc) {
+                    const currentRepayBalance = repayAccountDoc.data()?.balance || 0;
                     if (currentRepayBalance < sdLoanAmount) {
                         throw new Error(`Insufficient balance in ${sdLoanRepayAccountId}.`);
                     }
-                    transaction.update(repayAccountRef, { balance: currentRepayBalance - sdLoanAmount });
-
+                    transaction.update(repayAccountRef!, { balance: currentRepayBalance - sdLoanAmount });
+    
                     const deliveryMan = deliveryMen.find(d => d.id === sdLoanDeliveryManId);
                     const voucherRef = doc(collection(db, 'vouchers'));
                     const voucherData: Omit<Voucher, 'id'> = {
@@ -348,10 +366,11 @@ export default function SdLedgerGenerator() {
                     };
                     transaction.set(voucherRef, voucherData);
                 }
-
+    
+                // --- Write the main ledger entry ---
                 const selectedCompany = companies.find(c => c.id === transactionFormData.companyId);
                 const selectedProduct = products.find(p => p.id === transactionFormData.productId);
-
+    
                 const newEntryData: Omit<LedgerEntry, 'id'> = {
                     ...transactionFormData,
                     sdId: selectedSdForTransaction.id,
@@ -365,11 +384,11 @@ export default function SdLedgerGenerator() {
                     invoiceValue,
                     balanceAfter: 0, // This is complex, requires recalculation
                 };
-
+    
                 const newEntryRef = doc(collection(db, 'ledgerEntries'));
                 transaction.set(newEntryRef, newEntryData);
             });
-
+    
             toast({ title: "Success", description: "Ledger entry added and balances updated." });
             await fetchData();
             if(expandedSd === selectedSdForTransaction.id) {
