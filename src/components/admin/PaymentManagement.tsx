@@ -268,6 +268,7 @@ export default function PaymentManagement() {
           notes: data.notes || '',
           recordedById: currentUser.uid,
           recordedByName: currentUser.displayName || 'Admin',
+          receiverAccount: 'KM Cash Wallet', // Manual payments default to cash
         };
         transaction.set(paymentDocRef, paymentData);
       });
@@ -657,7 +658,7 @@ export default function PaymentManagement() {
              <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800">
                 <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
                 <CardContent>
-                     <p className="text-2xl font-bold text-orange-600">Rs. {monthlyExpenses.toFixed(2)}</p>
+                     <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
                      <p className="text-sm text-orange-600">Daily Expense: Rs. {summary.dailyExpenses.toFixed(2)}</p>
                 </CardContent>
             </Card>
