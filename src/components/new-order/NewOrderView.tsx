@@ -365,6 +365,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       } else {
         setValue('amountPaid', totalToPay, { shouldValidate: true });
       }
+    } else if (watchedFormValues.paymentType === 'credit') {
+        // For credit, we don't auto-fill, user enters manually
+    } else {
+        setValue('amountPaid', 0);
     }
   }, [watchedFormValues.paymentType, summary.netAmount, setValue, sdForOrder]);
   
@@ -415,8 +419,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const storeForOrder = allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId;
     if (!storeForOrder) throw new Error("Could not determine store for this order. Ensure products are assigned to stores.");
 
+    const amountToPay = Number(data.amountPaid) || 0;
+    
     if (data.paymentType === 'full_payment' && (sd.walletBalance || 0) < summary.netAmount) {
-      throw new Error(`Insufficient wallet balance. Required: Rs. ${summary.netAmount.toFixed(2)}, Available: Rs. ${(sd.walletBalance || 0).toFixed(2)}`);
+      throw new Error(`Insufficient wallet balance for full payment. Required: Rs. ${summary.netAmount.toFixed(2)}, Available: Rs. ${(sd.walletBalance || 0).toFixed(2)}`);
+    }
+    if (data.paymentType === 'credit' && amountToPay > 0 && (sd.walletBalance || 0) < amountToPay) {
+      throw new Error(`Insufficient wallet balance for partial payment. Required: Rs. ${amountToPay.toFixed(2)}, Available: Rs. ${(sd.walletBalance || 0).toFixed(2)}`);
     }
 
     const orderToCreate = await runTransaction(db, async (transaction) => {
@@ -447,6 +456,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       let newWalletBalance = previousWalletBalance;
       if (data.paymentType === 'full_payment') {
         newWalletBalance -= summary.netAmount;
+      } else if (data.paymentType === 'credit' && amountToPay > 0) {
+        newWalletBalance -= amountToPay;
       }
 
       transaction.update(sdRef, { outstandingAmount: newOutstanding, walletBalance: newWalletBalance });
@@ -504,9 +515,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         // 1. Revert original transaction's impact on SD and stock
         let currentOutstanding = sdData.outstandingAmount - originalOrder.outstandingAmountForThisOrder;
         let currentWalletBalance = sdData.walletBalance || 0;
+        
         if (originalOrder.paymentType === 'full_payment') {
             currentWalletBalance += originalOrder.totalAmount;
+        } else if (originalOrder.paymentType === 'credit' && originalOrder.amountPaid > 0) {
+            currentWalletBalance += originalOrder.amountPaid;
         }
+
         for (const item of originalOrder.items) {
             const productRef = doc(db, 'products', item.productId);
             const productData = productDataMap.get(item.productId);
@@ -517,8 +532,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             }
         }
         
-        // 2. Recalculate stock for the updated order and prepare for writes
-        const newOutstandingForThisOrder = summary.netAmount - (Number(data.amountPaid) || 0);
+        // 2. Apply new transaction's impact on SD and stock
+        const amountToPay = Number(data.amountPaid) || 0;
+        const newOutstandingForThisOrder = summary.netAmount - amountToPay;
         currentOutstanding += newOutstandingForThisOrder;
 
         if (data.paymentType === 'full_payment') {
@@ -526,11 +542,16 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 throw new Error("Insufficient wallet balance for this updated order.");
             }
             currentWalletBalance -= summary.netAmount;
+        } else if (data.paymentType === 'credit' && amountToPay > 0) {
+            if (currentWalletBalance < amountToPay) {
+                throw new Error("Insufficient wallet balance for this partial payment.");
+            }
+            currentWalletBalance -= amountToPay;
         }
 
         for (const item of summary.processedItems) {
             const productRef = doc(db, 'products', item.productId);
-            const productDocForUpdate = await transaction.get(productRef); // Re-read for fresh data
+            const productDocForUpdate = await transaction.get(productRef); 
             if (!productDocForUpdate.exists()) throw new Error(`Product ${item.productName} not found during update.`);
 
             const productData = productDocForUpdate.data() as Product;
@@ -967,5 +988,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
 
 
