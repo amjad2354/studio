@@ -84,6 +84,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isLedgerLoading, setIsLedgerLoading] = useState(false);
     
     const [selectedSdId, setSelectedSdId] = useState<string>(preselectedSdId || '');
     const [ledgerData, setLedgerData] = useState<LedgerTransaction[]>([]);
@@ -428,18 +429,26 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         const doc = new jsPDF();
         
         // --- Header ---
-        const logoSvg = `<svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
-<circle cx="28" cy="28" r="28" fill="url(#paint0_linear_1_2)"/>
-<path d="M16.9131 38V18.8H23.5131L27.6331 29.72L31.7531 18.8H38.3531V38H33.5531V23.6L28.5531 38H26.7131L21.7131 23.6V38H16.9131Z" fill="white"/>
-<defs>
-<linearGradient id="paint0_linear_1_2" x1="0" y1="28" x2="56" y2="28" gradientUnits="userSpaceOnUse">
-<stop stop-color="#4285F4"/>
-<stop offset="1" stop-color="#34A853"/>
-</linearGradient>
-</defs>
-</svg>`;
-
-        doc.addSvgAsImage(logoSvg, 175, 12, 20, 20);
+        const drawLogo = () => {
+            const centerX = 185;
+            const centerY = 22;
+            const radius = 10;
+        
+            // Blue-green gradient
+            const gradient = doc.context2d.createLinearGradient(centerX - radius, centerY, centerX + radius, centerY);
+            gradient.addColorStop(0, '#4285F4'); // Blue
+            gradient.addColorStop(1, '#34A853'); // Green
+            doc.context2d.fillStyle = gradient;
+        
+            doc.circle(centerX, centerY, radius, 'F');
+        
+            // "KM" Text
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(12);
+            doc.setTextColor(255, 255, 255);
+            doc.text('KM', centerX, centerY, { align: 'center', baseline: 'middle' });
+        };
+        drawLogo();
 
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
@@ -576,7 +585,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                             </div>
                         </div>
                     </div>
-                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={transactions.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
+                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={ledgerData.length === 0 && openingBalance === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                     <Table className="mt-4">
                         <TableHeader>
                             <TableRow>
