@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, Download, BookOpen, Building2 } from 'lucide-react';
+import { Loader2, Download, BookOpen } from 'lucide-react';
 import type { CompanyInvoice, Voucher } from '@/types';
 import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -19,54 +19,74 @@ interface CompanyLedgerProps {
   companyName?: string;
 }
 
-type Transaction = {
-  date: Date;
-  details: string;
-  debit: number; // Amount we paid to the company
-  credit: number; // Amount we received from the company (e.g., invoice value)
+type LedgerTransaction = {
+  docDate: Date;
+  docNum: string;
+  description: string;
+  debit: number;
+  credit: number;
+  balance: number;
 };
 
 export default function CompanyLedger({ companyId, companyName }: CompanyLedgerProps) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
-    const [transactions, setTransactions] = useState<Transaction[]>([]);
+    const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
     
     const fetchData = useCallback(async () => {
         if (!companyId) return;
         setIsLoading(true);
         try {
-            const invoicesQuery = query(collection(db, 'companyInvoices'), where('companyId', '==', companyId), orderBy('date', 'desc'));
-            const vouchersQuery = query(collection(db, 'vouchers'), where('companyId', '==', companyId), where('type', '==', 'Company Payment'), orderBy('date', 'desc'));
+            const invoicesQuery = query(collection(db, 'companyInvoices'), where('companyId', '==', companyId));
+            const vouchersQuery = query(collection(db, 'vouchers'), where('companyId', '==', companyId), where('type', '==', 'Company Payment'));
 
             const [invoicesSnap, vouchersSnap] = await Promise.all([
                 getDocs(invoicesQuery),
                 getDocs(vouchersQuery)
             ]);
 
-            const invoiceTransactions: Transaction[] = invoicesSnap.docs.map(d => {
+            const allTransactionsRaw = [];
+
+            invoicesSnap.forEach(d => {
                 const invoice = d.data() as CompanyInvoice;
-                return {
+                allTransactionsRaw.push({
                     date: new Date(invoice.date),
-                    details: `Invoice #${invoice.invoiceNumber}`,
+                    docNum: invoice.invoiceNumber.slice(-5) || d.id.slice(-5),
+                    description: `Invoice #${invoice.invoiceNumber}`,
                     debit: 0,
                     credit: invoice.totalAmount,
-                };
+                });
             });
 
-            const voucherTransactions: Transaction[] = vouchersSnap.docs.map(d => {
+            vouchersSnap.forEach(d => {
                 const voucher = d.data() as Voucher;
-                return {
+                allTransactionsRaw.push({
                     date: new Date(voucher.date),
-                    details: `Payment Voucher #${voucher.voucherId || d.id.substring(0, 6)}`,
+                    docNum: voucher.voucherId?.slice(-5) || d.id.slice(-5),
+                    description: `Payment Voucher #${voucher.voucherId || d.id.substring(0, 6)}`,
                     debit: voucher.amount,
                     credit: 0,
-                };
+                });
             });
             
-            const allTransactions = [...invoiceTransactions, ...voucherTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
-            setTransactions(allTransactions);
+            allTransactionsRaw.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+            let runningBalance = 0; // Opening balance starts at 0 for now
+            const transactionsWithBalance = allTransactionsRaw.map(t => {
+                runningBalance = runningBalance + t.credit - t.debit;
+                return { 
+                    docDate: t.date,
+                    docNum: t.docNum,
+                    description: t.description,
+                    debit: t.debit,
+                    credit: t.credit,
+                    balance: runningBalance 
+                };
+            });
+            setTransactions(transactionsWithBalance);
 
         } catch (error) {
+            console.error("Failed to fetch company ledger", error);
             toast({ title: 'Error', description: 'Failed to fetch company ledger.', variant: 'destructive' });
         }
         setIsLoading(false);
@@ -76,7 +96,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         fetchData();
     }, [fetchData]);
 
-    const { totalDebit, totalCredit, balance } = useMemo(() => {
+    const { totalDebit, totalCredit, closingBalance } = useMemo(() => {
         const totals = transactions.reduce((acc, t) => {
             acc.debit += t.debit;
             acc.credit += t.credit;
@@ -86,7 +106,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         return {
             totalDebit: totals.debit,
             totalCredit: totals.credit,
-            balance: totals.credit - totals.debit // Balance from our perspective (Payable)
+            closingBalance: transactions.length > 0 ? transactions[transactions.length - 1].balance : 0
         };
     }, [transactions]);
     
@@ -94,26 +114,32 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         const doc = new jsPDF();
         addReportHeader(doc, `Ledger for ${companyName}`);
 
+        const body = transactions.map(t => [
+            format(t.docDate, 'dd-MMM-yyyy'),
+            t.docNum,
+            t.description,
+            t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-',
+            t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
+            `Rs. ${t.balance.toFixed(2)}`
+        ]);
+
         (doc as any).autoTable({
-            head: [['Date', 'Details', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
-            body: transactions.map((t, i) => {
-                const runningBalance = transactions.slice(0, i + 1).reduce((bal, curr) => bal + curr.credit - curr.debit, 0);
-                return [
-                    format(t.date, 'dd-MMM-yyyy'),
-                    t.details,
-                    `Rs. ${t.debit.toFixed(2)}`,
-                    `Rs. ${t.credit.toFixed(2)}`,
-                    `Rs. ${runningBalance.toFixed(2)}`
-                ];
-            }),
+            head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
+            body: body,
             startY: 35,
             headStyles: getHeadStyles(),
-            foot: [[
-                { content: 'Totals', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } },
-                `Rs. ${totalDebit.toFixed(2)}`,
-                `Rs. ${totalCredit.toFixed(2)}`,
-                `Rs. ${balance.toFixed(2)}`
-            ]],
+            foot: [
+                [
+                    { content: 'Totals', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
+                    `Rs. ${totalDebit.toFixed(2)}`,
+                    `Rs. ${totalCredit.toFixed(2)}`,
+                    ''
+                ],
+                [
+                    { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+                    `Rs. ${closingBalance.toFixed(2)}`
+                ]
+            ],
             footStyles: { fontStyle: 'bold' },
             theme: 'striped',
             didDrawPage: () => addReportFooter(doc)
@@ -140,27 +166,46 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             </CardHeader>
             <CardContent>
                 <Table>
-                    <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Debit (Paid)</TableHead><TableHead className="text-right">Credit (Invoiced)</TableHead></TableRow></TableHeader>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Document Date</TableHead>
+                            <TableHead>Doc Num</TableHead>
+                            <TableHead>Description</TableHead>
+                            <TableHead className="text-right">Debit (Paid)</TableHead>
+                            <TableHead className="text-right">Credit (Invoiced)</TableHead>
+                            <TableHead className="text-right">Balance (Payable)</TableHead>
+                        </TableRow>
+                    </TableHeader>
                     <TableBody>
-                        {transactions.length === 0 ? <TableRow><TableCell colSpan={4} className="text-center h-24">No transactions found.</TableCell></TableRow>
-                        : transactions.map((t, index) => (
-                            <TableRow key={index}>
-                                <TableCell>{format(t.date, 'PP')}</TableCell>
-                                <TableCell>{t.details}</TableCell>
-                                <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
-                                <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
-                            </TableRow>
-                        ))}
+                        <TableRow className="font-bold bg-muted/20">
+                            <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
+                            <TableCell className="text-right">Rs. 0.00</TableCell>
+                        </TableRow>
+                        {transactions.length === 0 ? (
+                            <TableRow><TableCell colSpan={6} className="text-center h-24">No transactions found.</TableCell></TableRow>
+                        ) : (
+                            transactions.map((t, index) => (
+                                <TableRow key={index}>
+                                    <TableCell>{format(t.docDate, 'PP')}</TableCell>
+                                    <TableCell>{t.docNum}</TableCell>
+                                    <TableCell>{t.description}</TableCell>
+                                    <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
+                                    <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
+                                    <TableCell className="text-right font-semibold">Rs. {t.balance.toFixed(2)}</TableCell>
+                                </TableRow>
+                            ))
+                        )}
                     </TableBody>
                     <TableFooter>
                         <TableRow className="font-bold bg-muted/50">
-                            <TableCell colSpan={2} className="text-right">Totals</TableCell>
+                            <TableCell colSpan={3} className="text-right">Totals</TableCell>
                             <TableCell className="text-right text-red-600">Rs. {totalDebit.toFixed(2)}</TableCell>
                             <TableCell className="text-right text-green-600">Rs. {totalCredit.toFixed(2)}</TableCell>
+                            <TableCell></TableCell>
                         </TableRow>
-                        <TableRow className="font-bold text-lg">
-                            <TableCell colSpan={3} className="text-right">Current Balance (Payable)</TableCell>
-                            <TableCell className="text-right">Rs. {balance.toFixed(2)}</TableCell>
+                        <TableRow className="font-bold text-lg bg-muted">
+                            <TableCell colSpan={5} className="text-right">Closing Balance</TableCell>
+                            <TableCell className="text-right">Rs. {closingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                     </TableFooter>
                 </Table>
