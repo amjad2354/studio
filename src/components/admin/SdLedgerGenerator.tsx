@@ -472,11 +472,11 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         gradient.addColorStop(1, '#34A853'); // Green
 
         context.fillStyle = gradient;
-        context.arc(187.5, 15.5, 7.5, 0, 2 * Math.PI);
+        context.arc(187.5, 15.5, 6, 0, 2 * Math.PI);
         context.fill();
         
         // Text inside the circle
-        doc.setFontSize(12);
+        doc.setFontSize(10);
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.text('KM', 187.5, 16, { align: 'center' });
@@ -680,4 +680,5 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
 }
 
     
+
 
