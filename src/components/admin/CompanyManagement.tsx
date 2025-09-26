@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Building2, Search, Loader2 } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Building2, Search, Loader2, BookOpen } from 'lucide-react';
 import type { Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,10 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+
+interface CompanyManagementProps {
+  setActiveView: (view: string, data?: any) => void;
+}
 
 const initialFormData: Omit<Company, 'id'> = {
     name: "",
@@ -23,7 +27,7 @@ const initialFormData: Omit<Company, 'id'> = {
     managerEmail: ""
 };
 
-export default function CompanyManagement() {
+export default function CompanyManagement({ setActiveView }: CompanyManagementProps) {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -122,6 +126,10 @@ export default function CompanyManagement() {
     setIsDialogOpen(true);
   };
   
+  const handleViewLedger = (companyId: string, companyName: string) => {
+    setActiveView('company-ledger', { companyId, companyName });
+  };
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading companies...</p></div>;
   }
@@ -201,6 +209,9 @@ export default function CompanyManagement() {
                   <TableCell>{company.headOfficeEmail}</TableCell>
                   <TableCell>{company.managerEmail}</TableCell>
                   <TableCell className="text-right space-x-2">
+                    <Button variant="outline" size="sm" onClick={() => handleViewLedger(company.id, company.name)}>
+                      <BookOpen className="h-4 w-4 mr-2" /> Ledger
+                    </Button>
                     <Button size="icon" onClick={() => handleEdit(company)} aria-label="Edit company" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>

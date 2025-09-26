@@ -16,21 +16,28 @@ import CompanyManagement from './CompanyManagement';
 import SdLedgerGenerator from './SdLedgerGenerator';
 import SalesSummary from './SalesSummary';
 import TargetManagement from './TargetManagement';
+import CompanyLedger from './CompanyLedger';
 
 interface AdminDashboardProps {
   activeView: string;
-  setActiveView: (view: string) => void;
+  setActiveView: (view: string, data?: any) => void;
   onEditOrder: (orderId: string) => void;
 }
 
 export default function AdminDashboard({ activeView, setActiveView, onEditOrder }: AdminDashboardProps) {
+  const [viewData, setViewData] = React.useState<any>(null);
+
+  const handleSetActiveView = (view: string, data?: any) => {
+    setViewData(data);
+    setActiveView(view);
+  };
 
   const renderActiveView = () => {
     switch (activeView) {
       case 'dashboard':
-        return <AdminOverview setActiveView={setActiveView} />;
+        return <AdminOverview setActiveView={handleSetActiveView} />;
       case 'companies':
-        return <CompanyManagement />;
+        return <CompanyManagement setActiveView={handleSetActiveView} />;
       case 'products':
         return <ProductManagement />;
       case 'delivery-men':
@@ -38,7 +45,7 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
       case 'tsos':
         return <TSOManagement />;
       case 'sds':
-        return <SDManagement setActiveView={setActiveView} />;
+        return <SDManagement setActiveView={handleSetActiveView} />;
       case 'stores':
         return <StoreManagement />;
       case 'areas':
@@ -50,7 +57,9 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
       case 'payments':
         return <PaymentManagement />;
       case 'sd-ledger':
-        return <SdLedgerGenerator />;
+        return <SdLedgerGenerator preselectedSdId={viewData?.sdId} />;
+      case 'company-ledger':
+        return <CompanyLedger companyId={viewData?.companyId} companyName={viewData?.companyName} />;
       case 'reports':
         return <AdminReportsView />;
       case 'sales-summary':
@@ -58,7 +67,7 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
       case 'targets':
         return <TargetManagement />;
       default:
-        return <AdminOverview setActiveView={setActiveView} />; 
+        return <AdminOverview setActiveView={handleSetActiveView} />; 
     }
   };
 

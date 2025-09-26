@@ -12,7 +12,7 @@ import { ColoredIcon } from '../shared/ColoredIcon';
 interface DashboardShellProps {
   children: React.ReactNode;
   activeView: string;
-  setActiveView: (view: string) => void;
+  setActiveView: (view: string, data?: any) => void;
 }
 
 const adminNavItems = [
@@ -63,7 +63,7 @@ export default function DashboardShell({ children, activeView, setActiveView }: 
               <SidebarMenuItem key={item.id}>
                 <SidebarMenuButton
                   onClick={() => setActiveView(item.id)}
-                  isActive={activeView === item.id}
+                  isActive={activeView === item.id || activeView.startsWith(item.id + '-')}
                   tooltip={{ children: item.label, side: 'right' }}
                   className="font-semibold group-data-[collapsible=icon]:justify-center"
                 >

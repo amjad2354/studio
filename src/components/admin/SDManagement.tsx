@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -7,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard } from 'lucide-react';
 import type { SubDistributor, Area, Order, Payment, Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -24,7 +23,7 @@ import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils'
 import { format } from 'date-fns';
 
 interface SDManagementProps {
-  setActiveView: (view: string) => void;
+  setActiveView: (view: string, data?: any) => void;
 }
 
 const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance'> = { 
@@ -518,6 +517,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     addReportFooter(pdfDoc, 10);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
+
+  const handleViewLedger = (sdId: string) => {
+    setActiveView('sd-ledger', { sdId });
+  };
   
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading Sub Distributors...</p></div>;
@@ -532,9 +535,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           <CardDescription>Manage Sub Distributor details, locations, and other information.</CardDescription>
         </div>
         <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setActiveView('sd-ledger')}>
-                <BookOpen className="mr-2 h-5 w-5" /> SD Payments
-            </Button>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button onClick={openAddDialog}>
@@ -675,6 +675,12 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                     </div>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
+                    <Button variant="outline" size="sm" onClick={() => handleViewLedger(sd.id)}>
+                        <BookOpen className="h-4 w-4 mr-2" /> Ledger
+                    </Button>
+                     <Button variant="outline" size="sm" onClick={() => handleViewLedger(sd.id)}>
+                        <CreditCard className="h-4 w-4 mr-2" /> Transaction
+                    </Button>
                     <Button variant="outline" size="icon" onClick={() => handleEdit(sd)} aria-label="Edit SD" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />
                     </Button>
