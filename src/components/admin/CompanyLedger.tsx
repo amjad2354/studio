@@ -11,7 +11,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
 import { AppLogo } from '../shared/AppLogo';
 
@@ -63,7 +63,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                 const voucher = d.data() as Voucher;
                 allTransactionsRaw.push({
                     date: new Date(voucher.date),
-                    docNum: voucher.voucherId?.slice(-5) || d.id.slice(-5),
+                    docNum: voucher.voucherId?.slice(-5) || d.id.substring(0, 6),
                     description: `Payment Voucher #${voucher.voucherId || d.id.substring(0, 6)}`,
                     debit: voucher.amount,
                     credit: 0,
@@ -116,12 +116,14 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
     
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor('#0000ff');
+        doc.setTextColor(66, 133, 244); // Blue color for title
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
+        // Logo Circle
         doc.setFillColor(66, 133, 244);
         doc.circle(187.5, 15.5, 7.5, 'F');
         
+        // Logo Text
         doc.setFontSize(14);
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
