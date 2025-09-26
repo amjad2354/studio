@@ -16,7 +16,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import OrderBillView from '@/components/shared/OrderBillView';
-import { format, startOfDay } from 'date-fns';
+import { format, startOfDay, endOfDay, isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -26,6 +26,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { banks, mobileServices, receiverAccounts } from '@/lib/constants';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { AppLogo } from '../shared/AppLogo';
+import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import type { DateRange } from "react-day-picker";
 
 
 interface SdLedgerGeneratorProps {
@@ -89,6 +91,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     const [selectedSdId, setSelectedSdId] = useState<string>(preselectedSdId || '');
     const [ledgerData, setLedgerData] = useState<LedgerTransaction[]>([]);
     const [openingBalance, setOpeningBalance] = useState(0);
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
 
     const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
     const [selectedSdForTransaction, setSelectedSdForTransaction] = useState<SubDistributor | null>(null);
@@ -137,7 +140,15 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         setIsLedgerLoading(true);
         try {
             const sd = currentSds.find(s => s.id === sdId);
-            if (!sd) throw new Error("Sub-Distributor not found.");
+            if (!sd) {
+                // If sd is not found, it might be due to a race condition.
+                // Re-fetch and try once more.
+                const { sds: refreshedSds } = await fetchData();
+                const freshSd = refreshedSds.find(s => s.id === sdId);
+                if (!freshSd) {
+                   throw new Error("Sub-Distributor not found.");
+                }
+            }
             
             const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
             const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
@@ -150,11 +161,11 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             ]);
             
             type RawTransaction = { date: Date; docNum: string; description: string; debit: number; credit: number; originalDocId: string; };
-            let rawTransactions: RawTransaction[] = [];
+            let allRawTransactions: RawTransaction[] = [];
             
             ordersSnap.docs.forEach(doc => {
                 const order = { id: doc.id, ...doc.data() } as Order;
-                rawTransactions.push({
+                allRawTransactions.push({
                     date: new Date(order.date),
                     docNum: order.orderId?.slice(-5) || doc.id.slice(-5),
                     description: `Based on Sales Orders ${order.orderId}`,
@@ -164,7 +175,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 });
                 const totalReturnValue = (order.returnedItems || []).reduce((acc, item) => acc + (item.unitPrice * item.returnedQuantity), 0);
                 if (totalReturnValue > 0) {
-                     rawTransactions.push({
+                     allRawTransactions.push({
                         date: new Date(order.date),
                         docNum: `RTN-${order.orderId?.slice(-5) || doc.id.slice(-5)}`,
                         description: `Sales Return for Order ${order.orderId}`,
@@ -178,7 +189,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             entriesSnap.docs.forEach(doc => {
                 const entry = { id: doc.id, ...doc.data() } as LedgerEntry;
                 if (entry.type === 'Amount Received') {
-                    rawTransactions.push({
+                    allRawTransactions.push({
                         date: new Date(entry.date),
                         docNum: doc.id.slice(-5),
                         description: `Payment received through ${entry.paymentChannel || 'Unknown'}. ${entry.notes || ''}`,
@@ -186,12 +197,21 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                         credit: entry.amount,
                         originalDocId: doc.id
                     });
+                } else if (entry.type === 'Invoice') {
+                    allRawTransactions.push({
+                        date: new Date(entry.date),
+                        docNum: doc.id.slice(-5),
+                        description: `Manual Invoice: ${entry.notes || ''}`,
+                        debit: entry.invoiceValue || 0,
+                        credit: 0,
+                        originalDocId: doc.id
+                    });
                 }
             });
             
             vouchersSnap.docs.forEach(doc => {
                  const voucher = { id: doc.id, ...doc.data() } as Voucher;
-                 rawTransactions.push({
+                 allRawTransactions.push({
                     date: new Date(voucher.date),
                     docNum: voucher.voucherId?.slice(-5) || doc.id.slice(-5),
                     description: `SD Vouchers (Loan Repayment): ${voucher.details || ''}`,
@@ -201,19 +221,25 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 });
             });
 
-            rawTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
+            allRawTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
 
-            let currentBalance = 0;
-            const transactionsWithBalance = rawTransactions.map((t, index) => {
-                if (index === 0) {
-                    currentBalance = (sd.outstandingAmount || 0) - rawTransactions.slice(1).reduce((sum, tr) => sum + tr.debit - tr.credit, 0);
-                }
+            // Calculate Opening Balance
+            let openingBal = 0;
+            const transactionsBeforeDateRange = allRawTransactions.filter(t => 
+                dateRange?.from ? t.date < startOfDay(dateRange.from) : false
+            );
+            openingBal = transactionsBeforeDateRange.reduce((bal, t) => bal + t.debit - t.credit, 0);
+
+            const transactionsInDateRange = allRawTransactions.filter(t =>
+                dateRange?.from ? isWithinInterval(t.date, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to || dateRange.from) }) : true
+            );
+
+            let currentBalance = openingBal;
+            const transactionsWithBalance = transactionsInDateRange.map(t => {
                 currentBalance = currentBalance + t.debit - t.credit;
                 return { ...t, docDate: t.date, balance: currentBalance };
             });
 
-            const openingBal = (sd.outstandingAmount || 0) - rawTransactions.reduce((sum, t) => sum + t.debit - t.credit, 0);
-            
             setOpeningBalance(openingBal);
             setLedgerData(transactionsWithBalance);
         } catch (error) {
@@ -221,7 +247,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             toast({ title: "Error", description: "Could not generate the ledger.", variant: "destructive" });
         }
         setIsLedgerLoading(false);
-    }, [toast]);
+    }, [toast, dateRange]);
 
     useEffect(() => {
         fetchData().then(({ sds }) => {
@@ -229,7 +255,13 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 generateLedger(preselectedSdId, sds);
             }
         });
-    }, [fetchData, generateLedger, preselectedSdId]);
+    }, [fetchData, preselectedSdId]);
+    
+    useEffect(() => {
+        if(selectedSdId && sds.length > 0) {
+            generateLedger(selectedSdId, sds);
+        }
+    }, [selectedSdId, dateRange, sds, generateLedger]);
 
     const filteredProducts = useMemo(() => {
         if (!transactionFormData.companyId) return [];
@@ -442,8 +474,11 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
-        doc.text(`From Date: ${format(ledgerData[0]?.docDate || new Date(), 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 26, { align: 'right' });
-        doc.text(`To Date: ${format(ledgerData[ledgerData.length-1]?.docDate || new Date(), 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 31, { align: 'right' });
+        if (dateRange?.from) {
+            doc.text(`From Date: ${format(dateRange.from, 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 26, { align: 'right' });
+            doc.text(`To Date: ${format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 31, { align: 'right' });
+        }
+
         
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -522,10 +557,13 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                         <div className="space-y-2">
                             <Label>Select Sub Distributor</Label>
-                            <Select onValueChange={(v) => { setSelectedSdId(v); if(v) { fetchData().then(({ sds }) => generateLedger(v, sds)); } }} value={selectedSdId} disabled={isLoading}>
+                            <Select onValueChange={(v) => setSelectedSdId(v)} value={selectedSdId} disabled={isLoading}>
                                 <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} /></SelectTrigger>
                                 <SelectContent><>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</></SelectContent>
                             </Select>
+                        </div>
+                         <div className="space-y-2">
+                            <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
                         </div>
                     </div>
                 </CardHeader>
@@ -547,10 +585,10 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                             </div>
                              <div className="col-start-2 text-right">
                                 <h3 className="text-lg font-bold" style={{color: '#0000ff'}}>Customer Ledger</h3>
-                                {ledgerData.length > 0 && (
+                                {dateRange?.from && (
                                     <>
-                                    <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(ledgerData[0].docDate, 'dd-MMMM-yyyy')}</p>
-                                    <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(ledgerData[ledgerData.length - 1].docDate, 'dd-MMMM-yyyy')}</p>
+                                    <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                    <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
                                     </>
                                 )}
                             </div>
@@ -562,7 +600,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                             </div>
                         </div>
                     </div>
-                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={ledgerData.length === 0 && openingBalance === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
+                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={!selectedSdId}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                     <Table className="mt-4">
                         <TableHeader>
                             <TableRow>
