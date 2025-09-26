@@ -140,7 +140,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         setIsLedgerLoading(true);
         try {
             const sd = currentSds.find(s => s.id === sdId);
-            if (!sd) {
+             if (!sd) {
                 // If sd is not found, it might be due to a race condition.
                 // Re-fetch and try once more.
                 const { sds: refreshedSds } = await fetchData();
@@ -247,7 +247,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             toast({ title: "Error", description: "Could not generate the ledger.", variant: "destructive" });
         }
         setIsLedgerLoading(false);
-    }, [toast, dateRange]);
+    }, [toast, dateRange, fetchData]);
 
     useEffect(() => {
         fetchData().then(({ sds }) => {
@@ -255,7 +255,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 generateLedger(preselectedSdId, sds);
             }
         });
-    }, [fetchData, preselectedSdId]);
+    }, [fetchData, preselectedSdId, generateLedger]);
     
     useEffect(() => {
         if(selectedSdId && sds.length > 0) {
@@ -575,7 +575,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     ) : (
                     <>
                     <div className="p-4 rounded-lg border mb-4">
-                        <div className="grid grid-cols-2 gap-x-8 gap-y-2">
+                        <div className="grid grid-cols-2 gap-x-8 gap-y-2 items-stretch">
                             <div className="flex items-center gap-4 col-span-2">
                                 <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
                                 <div>
@@ -583,20 +583,24 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                     <p className="text-sm" style={{color: '#0000ff'}}>Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad</p>
                                 </div>
                             </div>
-                             <div className="col-start-2 text-right">
+                             <div className="col-start-2 text-right flex flex-col justify-between">
                                 <h3 className="text-lg font-bold" style={{color: '#0000ff'}}>Customer Ledger</h3>
                                 {dateRange?.from && (
-                                    <>
-                                    <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                    <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                    </>
+                                    <div className="mt-auto">
+                                        <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                        <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                    </div>
                                 )}
                             </div>
-                            <div>
-                                <p className="font-semibold" style={{color: '#0000ff'}}>{selectedSd?.id}</p>
-                                <p style={{color: '#0000ff'}}>{selectedSd?.name}</p>
-                                <p style={{color: '#0000ff'}}>{selectedSd?.location}</p>
-                                <p style={{color: '#0000ff'}}>{selectedSd?.contactPhone}</p>
+                            <div className="flex flex-col justify-between">
+                                <div>
+                                    <p className="font-semibold" style={{color: '#0000ff'}}>{selectedSd?.id}</p>
+                                    <p style={{color: '#0000ff'}}>{selectedSd?.name}</p>
+                                </div>
+                                <div>
+                                    <p style={{color: '#0000ff'}}>{selectedSd?.location}</p>
+                                    <p style={{color: '#0000ff'}}>{selectedSd?.contactPhone}</p>
+                                </div>
                             </div>
                         </div>
                     </div>
