@@ -120,7 +120,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             const fetchedSds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
             setSds(fetchedSds);
             setCompanies(companiesSnap.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
-            setProducts(productsSnap.docs.map(p => ({ id: c.id, ...p.data() } as Product)));
+            setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
             setDeliveryMen(deliveryMenSnap.docs.map(d => ({ id: d.id, ...d.data() } as DeliveryMan)));
             return { sds: fetchedSds };
         } catch (error) {
@@ -458,25 +458,21 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     
         const doc = new jsPDF();
     
-        // Main Title
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor('#0000ff');
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
-        // New solid blue logo
-        doc.setFillColor(66, 133, 244); // A vibrant blue similar to Google Blue
+        doc.setFillColor(66, 133, 244);
         doc.circle(187.5, 15.5, 7.5, 'F');
         
-        // Text inside the circle
         doc.setFontSize(14);
-        doc.setTextColor(255, 255, 255); // White color
+        doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.text('KM', 187.5, 16, { align: 'center' });
     
         let yPos = 35;
         
-        // First Column (SD Info)
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor('#0000ff');
@@ -485,7 +481,6 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.text(`SD Address: ${sd.location}`, 14, yPos + 10);
         doc.text(`Contact: ${sd.contactPhone}`, 14, yPos + 15);
         
-        // Second Column (Ledger Info)
         doc.setFont('helvetica', 'bold');
         doc.text('Customer Ledger', 200, yPos, { align: 'right' });
         doc.setFont('helvetica', 'normal');
@@ -497,7 +492,6 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
 
         doc.setTextColor(0, 0, 0);
     
-        // --- Table ---
         const body = ledgerData.map(t => [
             format(t.docDate, 'dd-MMMM-yyyy'),
             t.docNum,
@@ -512,6 +506,15 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
           { content: openingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } }
         ];
 
+        const totalDebit = ledgerData.reduce((sum, t) => sum + t.debit, 0);
+        const totalCredit = ledgerData.reduce((sum, t) => sum + t.credit, 0);
+        const totalRow = [
+             { content: 'Total', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
+             { content: totalDebit.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } },
+             { content: totalCredit.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } },
+             ''
+        ];
+
         const closingBalance = ledgerData.length > 0 ? ledgerData[ledgerData.length - 1].balance : openingBalance;
         const closingRow = [
           { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
@@ -521,7 +524,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         (doc as any).autoTable({
             startY: yPos,
             head: [['Document Date', 'Doc Num', 'Description', 'Debit', 'Credit', 'Balance']],
-            body: [openingRow, ...body, closingRow],
+            body: [openingRow, ...body, totalRow, closingRow],
             theme: 'plain',
             headStyles: { ...getHeadStyles(), halign: 'center', lineWidth: { top: 0.5, bottom: 0.5 }, lineColor: 0 },
             columnStyles: {
@@ -533,7 +536,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 5: { halign: 'right' },
             },
             didParseCell: function (data: any) {
-                if (data.row.section === 'body' && (data.cell.raw === 'Opening Balance' || data.cell.raw === 'Closing Balance')) {
+                if (data.row.section === 'body' && (data.cell.raw === 'Opening Balance' || data.cell.raw === 'Closing Balance' || data.cell.raw === 'Total')) {
                     data.cell.styles.lineWidth = { top: 0.5, bottom: 0.5 };
                     data.cell.styles.lineColor = 0;
                 }
@@ -671,5 +674,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
+
+    
 
     
