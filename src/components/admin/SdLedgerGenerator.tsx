@@ -224,11 +224,11 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
 
     useEffect(() => {
         fetchData().then(({ sds }) => {
-            if (selectedSdId && sds.length > 0) {
-                generateLedger(selectedSdId, sds);
+            if (preselectedSdId && sds.length > 0) {
+                generateLedger(preselectedSdId, sds);
             }
         });
-    }, [fetchData, generateLedger, selectedSdId]);
+    }, [fetchData, generateLedger, preselectedSdId]);
 
     const filteredProducts = useMemo(() => {
         if (!transactionFormData.companyId) return [];
@@ -534,7 +534,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                         <div className="space-y-2">
                             <Label>Select Sub Distributor</Label>
-                            <Select onValueChange={setSelectedSdId} value={selectedSdId} disabled={isLoading}>
+                            <Select onValueChange={(v) => { setSelectedSdId(v); generateLedger(v, sds); }} value={selectedSdId} disabled={isLoading}>
                                 <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} /></SelectTrigger>
                                 <SelectContent><>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</></SelectContent>
                             </Select>
@@ -574,7 +574,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                             </div>
                         </div>
                     </div>
-                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={ledgerData.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
+                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={!selectedSdId}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                     <Table className="mt-4">
                         <TableHeader>
                             <TableRow>
@@ -633,5 +633,3 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
-
-    
