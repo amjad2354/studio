@@ -18,8 +18,9 @@ export const AppLogo = ({ className }: { className?: string }) => (
     </defs>
     <circle cx="28" cy="28" r="28" fill="url(#logoGradient)" />
     <path
-      d="M14.5 38V18h5.2l4.8 10.5L29.3 18h5.2v20h-4V24.5l-5.1 13.5h-2.1L18.5 24.5V38h-4zM36.5 38V18h11v4h-7v6h6v4h-6v6h7v4h-11z"
+      d="M16 38V18h4.5l6 10v-10h4.5v20h-4.5l-6-10v10h-4.5z M32 38V18h5l4 12 4-12h5v20h-4.5V24l-4.5 14h-1l-4.5-14v14h-4.5z"
       fill="white"
+      style={{ transform: 'scale(0.9) translate(3px, 0px)' }}
     />
   </svg>
 );
