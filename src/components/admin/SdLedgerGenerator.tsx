@@ -461,9 +461,9 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         // Main Title
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(0, 0, 255); // Set text color to blue
+        doc.setTextColor('#0000ff');
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
-        doc.setTextColor(0, 0, 0); // Reset text color
+        doc.setTextColor(0, 0, 0);
     
         // Gradient for the circle
         const gradient = doc.context2d.createLinearGradient(180, 8, 195, 23);
@@ -482,7 +482,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     
     
         let yPos = 35;
-        doc.setTextColor(0, 0, 255); // Set text color to blue
+        doc.setTextColor('#0000ff');
         
         // First Column
         doc.setFontSize(10);
@@ -502,7 +502,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         }
         yPos += 25;
 
-        doc.setTextColor(0, 0, 0); // Reset text color
+        doc.setTextColor(0, 0, 0);
     
         // --- Table ---
         const body = ledgerData.map(t => [
