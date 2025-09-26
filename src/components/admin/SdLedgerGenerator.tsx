@@ -410,9 +410,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             });
     
             toast({ title: "Success", description: "Ledger entry added and balances updated." });
-            await fetchData();
+            const { sds: updatedSds } = await fetchData();
             if(selectedSdId === selectedSdForTransaction.id) {
-                const { sds: updatedSds } = await fetchData();
                 await generateLedger(selectedSdForTransaction.id, updatedSds);
             }
             setIsTransactionDialogOpen(false);
@@ -428,28 +427,6 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
 
         const doc = new jsPDF();
         
-        // --- Header ---
-        const drawLogo = () => {
-            const centerX = 185;
-            const centerY = 22;
-            const radius = 10;
-        
-            // Blue-green gradient
-            const gradient = doc.context2d.createLinearGradient(centerX - radius, centerY, centerX + radius, centerY);
-            gradient.addColorStop(0, '#4285F4'); // Blue
-            gradient.addColorStop(1, '#34A853'); // Green
-            doc.context2d.fillStyle = gradient;
-        
-            doc.circle(centerX, centerY, radius, 'F');
-        
-            // "KM" Text
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(12);
-            doc.setTextColor(255, 255, 255);
-            doc.text('KM', centerX, centerY, { align: 'center', baseline: 'middle' });
-        };
-        drawLogo();
-
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(0, 0, 255); // Blue color
@@ -545,7 +522,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                         <div className="space-y-2">
                             <Label>Select Sub Distributor</Label>
-                            <Select onValueChange={(v) => { setSelectedSdId(v); generateLedger(v, sds); }} value={selectedSdId} disabled={isLoading}>
+                            <Select onValueChange={(v) => { setSelectedSdId(v); if(v) { fetchData().then(({ sds }) => generateLedger(v, sds)); } }} value={selectedSdId} disabled={isLoading}>
                                 <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} /></SelectTrigger>
                                 <SelectContent><>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</></SelectContent>
                             </Select>

@@ -1,3 +1,4 @@
+
 import React from 'react';
 
 export const AppLogo = ({ className }: { className?: string }) => (
@@ -17,7 +18,7 @@ export const AppLogo = ({ className }: { className?: string }) => (
     </defs>
     <circle cx="28" cy="28" r="28" fill="url(#logoGradient)" />
     <path
-      d="M14.5 38V18H19.5L24.5 28L19.5 38H14.5ZM19.5 28L24.5 18H29.5L19.5 38V18ZM29 38V18.8H35.6L39.72 29.72L43.84 18.8H50.44V38H45.64V23.6L40.64 38H38.8L33.8 23.6V38H29Z"
+      d="M14.5 38V18h5.2l4.8 10.5L29.3 18h5.2v20h-4V24.5l-5.1 13.5h-2.1L18.5 24.5V38h-4zM36.5 38V18h11v4h-7v6h6v4h-6v6h7v4h-11z"
       fill="white"
     />
   </svg>
