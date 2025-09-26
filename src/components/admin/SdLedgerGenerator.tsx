@@ -463,13 +463,19 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.setFont('helvetica', 'bold');
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
-        // Add logo to the right of the title
-        // This is a placeholder for the SVG rendering logic
-        // In a real scenario, you'd convert the AppLogo SVG to a data URL or use a library to draw it.
-        // For simplicity, we'll draw a placeholder.
-        const logoSVG = `<svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="logoGradient" x1="0" y1="28" x2="56" y2="28" gradientUnits="userSpaceOnUse"><stop stop-color="#4285F4"></stop><stop offset="1" stop-color="#34A853"></stop></linearGradient></defs><circle cx="28" cy="28" r="28" fill="url(#logoGradient)"></circle><text x="50%" y="50%" dy=".3em" text-anchor="middle" fill="white" font-size="24" font-weight="bold" font-family="Arial, sans-serif">KM</text></svg>`;
-        const logoDataUrl = 'data:image/svg+xml;base64,' + btoa(logoSVG);
-        doc.addImage(logoDataUrl, 'SVG', 180, 8, 15, 15);
+        // Gradient for the circle
+        const gradient = doc.context2d.createLinearGradient(0, 0, 15, 0);
+        gradient.addColorStop(0, '#4285F4'); // Blue
+        gradient.addColorStop(1, '#34A853'); // Green
+
+        doc.setFillColor(gradient as any);
+        doc.circle(187.5, 15.5, 7.5, 'F');
+
+        // Text inside the circle
+        doc.setFontSize(8);
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.text('KM', 187.5, 16, { align: 'center' });
     
     
         let yPos = 35;
@@ -669,4 +675,3 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
-
