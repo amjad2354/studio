@@ -2,12 +2,12 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet, PlusCircle, CalendarIcon, Building2, Package, ChevronDown, ChevronRight, Search, Landmark, Banknote, User } from 'lucide-react';
-import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company, DeliveryMan, Voucher } from '@/types';
+import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet, PlusCircle, CalendarIcon, Building2, Package, Search } from 'lucide-react';
+import type { SubDistributor, Order, Payment, LedgerEntry, Product, Company, DeliveryMan, Voucher } from '@/types';
 import { collection, getDocs, query, orderBy, where, runTransaction, doc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -25,15 +25,22 @@ import { Textarea } from '@/components/ui/textarea';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { banks, mobileServices, receiverAccounts } from '@/lib/constants';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { AppLogo } from '../shared/AppLogo';
 
-interface GroupedTransaction {
-    date: string;
-    ledgerEntries: LedgerEntry[];
-    orders: Order[];
-    payments: Payment[];
-    returns: { amount: number; orderId: string }[];
+
+interface SdLedgerGeneratorProps {
+  preselectedSdId?: string;
 }
 
+type LedgerTransaction = {
+    docDate: Date;
+    docNum: string;
+    description: string;
+    debit: number;
+    credit: number;
+    balance: number;
+    originalDocId: string;
+};
 
 const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'recordedById' | 'recordedByName' | 'balanceAfter' | 'companyName' | 'productName'> = {
     date: new Date().toISOString(),
@@ -67,18 +74,7 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     verifyingPersonRole: '',
 };
 
-const DetailRow = ({ label, value }: { label: string, value?: string | number | null }) => {
-    if (!value) return null;
-    return (
-        <div className="grid grid-cols-2 text-xs">
-            <span className="text-muted-foreground">{label}:</span>
-            <span className="font-medium">{value}</span>
-        </div>
-    )
-};
-
-
-export default function SdLedgerGenerator() {
+export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGeneratorProps) {
     const { currentUser } = useAuth();
     const { toast } = useToast();
 
@@ -89,23 +85,19 @@ export default function SdLedgerGenerator() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     
-    const [searchTerm, setSearchTerm] = useState('');
-    const [expandedSd, setExpandedSd] = useState<string | null>(null);
-    const [ledgerData, setLedgerData] = useState<Transaction[]>([]);
-    const [initialBalance, setInitialBalance] = useState(0);
-    const [expandedTransaction, setExpandedTransaction] = useState<string | null>(null);
+    const [selectedSdId, setSelectedSdId] = useState<string>(preselectedSdId || '');
+    const [ledgerData, setLedgerData] = useState<LedgerTransaction[]>([]);
+    const [openingBalance, setOpeningBalance] = useState(0);
 
     const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
     const [selectedSdForTransaction, setSelectedSdForTransaction] = useState<SubDistributor | null>(null);
     const [transactionFormData, setTransactionFormData] = useState(initialTransactionData);
     
-    // Calculated fields state
     const [claimAdjustment, setClaimAdjustment] = useState(0);
     const [invoiceValue, setInvoiceValue] = useState(0);
     const [boxesWithOffer, setBoxesWithOffer] = useState(0);
     const [boxesWithoutOffer, setBoxesWithoutOffer] = useState(0);
     
-    // SD Voucher State
     const [sdLoanAmount, setSdLoanAmount] = useState(0);
     const [sdLoanDate, setSdLoanDate] = useState<Date | undefined>(new Date());
     const [sdLoanDeliveryManId, setSdLoanDeliveryManId] = useState('');
@@ -134,77 +126,109 @@ export default function SdLedgerGenerator() {
     useEffect(() => {
         fetchData();
     }, [fetchData]);
-
+    
     const generateLedger = useCallback(async (sdId: string) => {
-        const sd = sds.find(s => s.id === sdId);
-        if (!sd) return;
-
-        const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
-        const paymentsQuery = query(collection(db, 'manualPayments'), where('sdId', '==', sdId));
-        const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
-
-        const [ordersSnap, paymentsSnap, entriesSnap] = await Promise.all([getDocs(ordersQuery), getDocs(paymentsQuery), getDocs(entriesQuery)]);
-
-        const orderTransactions: Omit<Transaction, 'balance'>[] = ordersSnap.docs.map(d => {
-            const order = { id: d.id, ...d.data() } as Order;
-            return { id: d.id, date: new Date(order.date), type: 'Order', details: `Order #${order.orderId}`, debit: order.totalAmount, credit: order.amountPaid, orderObject: order };
-        });
-
-        const paymentTransactions: Omit<Transaction, 'balance'>[] = paymentsSnap.docs.map(d => {
-            const payment = d.data() as Payment;
-            return { id: d.id, date: new Date(payment.date), type: 'Payment', details: `Manual Payment`, debit: 0, credit: payment.amount };
-        });
-
-        const entryTransactions: Omit<Transaction, 'balance'>[] = entriesSnap.docs.map(d => {
-            const entry = {id: d.id, ...d.data()} as LedgerEntry;
-            const isPayment = entry.type === 'Amount Received';
-            return { 
-                id: d.id, 
-                date: new Date(entry.date), 
-                type: entry.type, 
-                details: entry.notes || entry.type, 
-                debit: isPayment ? 0 : (entry.invoiceValue || 0), 
-                credit: isPayment ? (entry.amount || 0) : 0,
-                ledgerEntryObject: entry 
-            };
-        });
-
-        const allTransactions = [...orderTransactions, ...paymentTransactions, ...entryTransactions].sort((a, b) => a.date.getTime() - b.date.getTime());
-
-        let runningBalance = sd.outstandingAmount || 0;
-        const reversedFinalTransactions = allTransactions.slice().reverse();
-        const transactionsWithBalance = reversedFinalTransactions.map(t => {
-            const balanceBefore = runningBalance;
-            runningBalance = runningBalance - t.debit + t.credit;
-            return { ...t, balance: balanceBefore };
-        }).reverse();
-
-        setInitialBalance(runningBalance);
-        setLedgerData(transactionsWithBalance as Transaction[]);
-    }, [sds]);
-
-
-    const handleToggleSd = async (sdId: string) => {
-        if (expandedSd === sdId) {
-            setExpandedSd(null);
+        if (!sdId) {
             setLedgerData([]);
-        } else {
-            setExpandedSd(sdId);
-            await generateLedger(sdId);
+            setOpeningBalance(0);
+            return;
         }
-    };
+        setIsLoading(true);
+        try {
+            const sd = sds.find(s => s.id === sdId);
+            if (!sd) throw new Error("Sub-Distributor not found.");
+            
+            const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
+            const entriesQuery = query(collection(db, 'ledgerEntries'), where('sdId', '==', sdId));
+            const vouchersQuery = query(collection(db, 'vouchers'), where('sdId', '==', sdId), where('type', '==', 'SD Loan Repayment'));
 
-    const handleSelectSd = (sdId: string) => {
-        const sd = sds.find(s => s.id === sdId);
-        if (sd && (sd.walletBalance || 0) <= 0) {
-            toast({
-                title: "Low Balance",
-                description: `Sub-Distributor ${sd.name} has a zero or negative wallet balance.`,
-                variant: 'destructive'
+            const [ordersSnap, entriesSnap, vouchersSnap] = await Promise.all([
+                getDocs(ordersQuery),
+                getDocs(entriesQuery),
+                getDocs(vouchersQuery)
+            ]);
+            
+            type RawTransaction = { date: Date; docNum: string; description: string; debit: number; credit: number; originalDocId: string; };
+            let rawTransactions: RawTransaction[] = [];
+            
+            ordersSnap.docs.forEach(doc => {
+                const order = { id: doc.id, ...doc.data() } as Order;
+                rawTransactions.push({
+                    date: new Date(order.date),
+                    docNum: order.orderId?.slice(-5) || doc.id.slice(-5),
+                    description: `Based on Sales Orders ${order.orderId}`,
+                    debit: order.totalAmount,
+                    credit: 0,
+                    originalDocId: doc.id
+                });
+                const totalReturnValue = (order.returnedItems || []).reduce((acc, item) => acc + (item.unitPrice * item.returnedQuantity), 0);
+                if (totalReturnValue > 0) {
+                     rawTransactions.push({
+                        date: new Date(order.date),
+                        docNum: `RTN-${order.orderId?.slice(-5) || doc.id.slice(-5)}`,
+                        description: `Sales Return for Order ${order.orderId}`,
+                        debit: 0,
+                        credit: totalReturnValue,
+                        originalDocId: `${doc.id}-return`
+                    });
+                }
             });
-        }
-    };
 
+            entriesSnap.docs.forEach(doc => {
+                const entry = { id: doc.id, ...doc.data() } as LedgerEntry;
+                if (entry.type === 'Amount Received') {
+                    rawTransactions.push({
+                        date: new Date(entry.date),
+                        docNum: doc.id.slice(-5),
+                        description: `Payment received through ${entry.paymentChannel || 'Unknown'}. ${entry.notes || ''}`,
+                        debit: 0,
+                        credit: entry.amount,
+                        originalDocId: doc.id
+                    });
+                }
+            });
+            
+            vouchersSnap.docs.forEach(doc => {
+                 const voucher = { id: doc.id, ...doc.data() } as Voucher;
+                 rawTransactions.push({
+                    date: new Date(voucher.date),
+                    docNum: voucher.voucherId?.slice(-5) || doc.id.slice(-5),
+                    description: `SD Vouchers (Loan Repayment): ${voucher.details || ''}`,
+                    debit: 0,
+                    credit: voucher.amount,
+                    originalDocId: doc.id
+                });
+            });
+
+            rawTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+            let currentBalance = 0;
+            const transactionsWithBalance = rawTransactions.map((t, index) => {
+                if (index === 0) {
+                    currentBalance = (sd.outstandingAmount || 0) - rawTransactions.slice(1).reduce((sum, tr) => sum + tr.debit - tr.credit, 0);
+                }
+                currentBalance = currentBalance + t.debit - t.credit;
+                return { ...t, docDate: t.date, balance: currentBalance };
+            });
+
+            const openingBal = (sd.outstandingAmount || 0) - rawTransactions.reduce((sum, t) => sum + t.debit - t.credit, 0);
+            
+            setOpeningBalance(openingBal);
+            setLedgerData(transactionsWithBalance);
+        } catch (error) {
+            console.error("Error generating ledger", error);
+            toast({ title: "Error", description: "Could not generate the ledger.", variant: "destructive" });
+        }
+        setIsLoading(false);
+    }, [sds, toast]);
+
+    useEffect(() => {
+        if (selectedSdId) {
+            generateLedger(selectedSdId);
+        } else {
+            setLedgerData([]);
+        }
+    }, [selectedSdId, generateLedger]);
 
     const filteredProducts = useMemo(() => {
         if (!transactionFormData.companyId) return [];
@@ -272,7 +296,6 @@ export default function SdLedgerGenerator() {
         setIsSubmitting(true);
         try {
             await runTransaction(db, async (transaction) => {
-                // --- Step 1: Gather all document references ---
                 const sdRef = doc(db, "sds", selectedSdForTransaction.id);
                 const isPayment = transactionFormData.type === 'Amount Received';
                 
@@ -286,7 +309,6 @@ export default function SdLedgerGenerator() {
                     repayAccountRef = doc(db, "receiverAccounts", sdLoanRepayAccountId);
                 }
     
-                // --- Step 2: Perform all reads ---
                 const sdDoc = await transaction.get(sdRef);
                 if (!sdDoc.exists()) throw new Error("Sub-Distributor not found.");
                 
@@ -301,7 +323,6 @@ export default function SdLedgerGenerator() {
                     if (!repayAccountDoc.exists()) throw new Error(`Repayment account ${sdLoanRepayAccountId} not found.`);
                 }
     
-                // --- Step 3: Perform all writes based on read data ---
                 const sdData = sdDoc.data() as SubDistributor;
     
                 if (isPayment) {
@@ -337,7 +358,6 @@ export default function SdLedgerGenerator() {
                     transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
                 }
     
-                // --- Handle SD Voucher Logic (Writes only) ---
                 if (isVoucherIncluded && repayAccountDoc) {
                     const currentRepayBalance = repayAccountDoc.data()?.balance || 0;
                     if (currentRepayBalance < sdLoanAmount) {
@@ -367,7 +387,6 @@ export default function SdLedgerGenerator() {
                     transaction.set(voucherRef, voucherData);
                 }
     
-                // --- Write the main ledger entry ---
                 const selectedCompany = companies.find(c => c.id === transactionFormData.companyId);
                 const selectedProduct = products.find(p => p.id === transactionFormData.productId);
     
@@ -382,7 +401,7 @@ export default function SdLedgerGenerator() {
                     productName: selectedProduct?.name || '',
                     claimAdjustment,
                     invoiceValue,
-                    balanceAfter: 0, // This is complex, requires recalculation
+                    balanceAfter: 0,
                 };
     
                 const newEntryRef = doc(collection(db, 'ledgerEntries'));
@@ -391,7 +410,7 @@ export default function SdLedgerGenerator() {
     
             toast({ title: "Success", description: "Ledger entry added and balances updated." });
             await fetchData();
-            if(expandedSd === selectedSdForTransaction.id) {
+            if(selectedSdId === selectedSdForTransaction.id) {
                 await generateLedger(selectedSdForTransaction.id);
             }
             setIsTransactionDialogOpen(false);
@@ -401,255 +420,211 @@ export default function SdLedgerGenerator() {
         setIsSubmitting(false);
     };
 
-    const handleDownloadPdf = (sdId: string) => {
-        const sd = sds.find(s => s.id === sdId);
-        if (!sd || ledgerData.length === 0) {
-            toast({ title: 'No Data', description: 'Cannot generate PDF without ledger data.', variant: 'default' });
-            return;
-        };
-    
+    const handleDownloadLedger = () => {
+        const sd = sds.find(s => s.id === selectedSdId);
+        if (!sd) return;
+
         const doc = new jsPDF();
-        addReportHeader(doc, `Ledger for ${sd.name}`);
-    
+        
+        // --- Header ---
+        const drawLogo = (x: number, y: number, size: number) => {
+            doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(0);
+            doc.circle(x + size / 2, y + size / 2, size / 2, 'FD');
+            doc.setFontSize(24);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor('#0000ff');
+            doc.text("KM", x + size / 2, y + size / 2 + 8, { align: 'center' });
+        };
+        drawLogo(175, 12, 20);
+
+        doc.setFontSize(22);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor('#0000ff');
+        doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 20);
+        
         doc.setFontSize(10);
-        doc.text(`Initial Balance: Rs. ${initialBalance.toFixed(2)}`, 14, 40);
-    
-        const body: any[] = [];
-        ledgerData.forEach(t => {
-            body.push([
-                t.date.toLocaleDateString(),
-                t.details,
-                t.debit > 0 ? t.debit.toFixed(2) : '-',
-                t.credit > 0 ? t.credit.toFixed(2) : '-',
-                t.balance.toFixed(2)
-            ]);
-    
-            if (t.ledgerEntryObject) {
-                const e = t.ledgerEntryObject;
-                const detailData = [
-                    { label: "Type", value: e.type }, { label: "Company", value: e.companyName },
-                    { label: "Product", value: e.productName }, { label: "New Amt", value: e.newAmount ? `Rs. ${e.newAmount.toFixed(2)}` : null },
-                    { label: "T.O.", value: (e.tradeOfferType !== 'Percentage' || e.tradeOfferValue) ? `${e.tradeOfferType} (${e.tradeOfferValue})` : null }, { label: "Claim Adj.", value: e.claimAdjustment ? `Rs. ${e.claimAdjustment.toFixed(2)}` : null },
-                    { label: "Final Val", value: e.invoiceValue ? `Rs. ${e.invoiceValue.toFixed(2)}` : null }, { label: "Actual Rcvd", value: e.actualAmountReceived ? `Rs. ${e.actualAmountReceived.toFixed(2)}` : null },
-                    { label: "Slip No.", value: e.slipNo }, { label: "Easypaisa ID", value: e.easypaisaId },
-                    { label: "Cheque No.", value: e.chequeNo }, { label: "Bank", value: e.bankName },
-                    { label: "Notes", value: e.notes },
-                ].filter(item => item.value);
-    
-                if (detailData.length > 0) {
-                    body.push([
-                        { 
-                            content: detailData.map(item => `${item.label}: ${item.value}`).join('\n'), 
-                            colSpan: 5, 
-                            styles: { fillColor: [245, 245, 245], textColor: [80, 80, 80], fontStyle: 'italic', fontSize: 8, cellPadding: {top: 2, right: 2, bottom: 2, left: 10} } 
-                        }
-                    ]);
+        doc.setFont('helvetica', 'normal');
+        doc.text('Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad', 14, 26);
+        
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Customer Ledger', doc.internal.pageSize.getWidth() - 14, 20, { align: 'right' });
+        
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`From Date: ${format(ledgerData[0]?.docDate || new Date(), 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 26, { align: 'right' });
+        doc.text(`To Date: ${format(ledgerData[ledgerData.length-1]?.docDate || new Date(), 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 31, { align: 'right' });
+        
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`DS-00223`, 14, 38);
+        doc.text(`${sd.id}`, 14, 43);
+        doc.text(`${sd.name}`, 14, 48);
+        doc.text(`${sd.location}`, 14, 53);
+        doc.text(`${sd.contactPhone}`, 14, 58);
+
+
+        // --- Table ---
+        const body = ledgerData.map(t => [
+            format(t.docDate, 'dd-MMMM-yyyy'),
+            t.docNum,
+            t.description,
+            t.debit > 0 ? t.debit.toFixed(2) : '0.00',
+            t.credit > 0 ? t.credit.toFixed(2) : '0.00',
+            t.balance.toFixed(2)
+        ]);
+        
+        const openingRow = [
+          { content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+          { content: openingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } }
+        ];
+
+        const closingBalance = ledgerData.length > 0 ? ledgerData[ledgerData.length - 1].balance : openingBalance;
+        const closingRow = [
+          { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+          { content: closingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } }
+        ];
+
+        (doc as any).autoTable({
+            startY: 65,
+            head: [['Document Date', 'Doc Num', 'Description', 'Debit', 'Credit', 'Balance']],
+            body: [openingRow, ...body, closingRow],
+            theme: 'plain',
+            headStyles: { ...getHeadStyles(), halign: 'center', lineWidth: { top: 0.5, bottom: 0.5 }, lineColor: 0 },
+            columnStyles: {
+                0: { halign: 'left' },
+                1: { halign: 'left' },
+                2: { halign: 'left', cellWidth: 80 },
+                3: { halign: 'right' },
+                4: { halign: 'right' },
+                5: { halign: 'right' },
+            },
+            didParseCell: function (data: any) {
+                if (data.row.section === 'body' && (data.cell.raw === 'Opening Balance' || data.cell.raw === 'Closing Balance')) {
+                    data.cell.styles.lineWidth = { top: 0.5, bottom: 0.5 };
+                    data.cell.styles.lineColor = 0;
                 }
             }
         });
-    
-        (doc as any).autoTable({
-            head: [['Date', 'Details', 'Debit (Rs.)', 'Credit (Rs.)', 'Balance (Rs.)']],
-            body: body,
-            startY: 45,
-            headStyles: getHeadStyles(),
-            theme: 'grid',
-            columnStyles: {
-                0: { cellWidth: 25 }, 1: { cellWidth: 'auto' },
-                2: { halign: 'right', cellWidth: 25 }, 3: { halign: 'right', cellWidth: 25 },
-                4: { halign: 'right', cellWidth: 30 }
-            }
-        });
-    
+        
         addReportFooter(doc);
-        doc.save(`ledger_${sd.name}_${new Date().toISOString().split('T')[0]}.pdf`);
+        doc.save(`ledger_${sd.name}.pdf`);
     };
     
-    const filteredSds = sds.filter(sd => sd.name.toLowerCase().includes(searchTerm.toLowerCase()));
+    const selectedSd = useMemo(() => sds.find(s => s.id === selectedSdId), [sds, selectedSdId]);
 
-    if(isLoading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /><p className="ml-2">Loading data...</p></div>;
+    const closingBalance = useMemo(() => {
+        if (ledgerData.length === 0) return openingBalance;
+        return ledgerData[ledgerData.length - 1].balance;
+    }, [ledgerData, openingBalance]);
 
     return (
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center"><BookOpen className="mr-2 h-6 w-6 text-primary"/>SD Ledger Generator</CardTitle>
-                    <CardDescription>View detailed ledgers for each Sub-Distributor and add new transactions.</CardDescription>
-                    <div className="relative pt-4"><Search className="absolute left-2.5 top-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search for an SD..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 w-full max-w-sm" /></div>
+                    <div className="flex justify-between items-start">
+                        <div>
+                        <CardTitle className="flex items-center"><BookOpen className="mr-2 h-6 w-6 text-primary"/>SD Ledger</CardTitle>
+                        <CardDescription>View detailed ledgers for each Sub-Distributor.</CardDescription>
+                        </div>
+                         <Button size="sm" onClick={() => handleOpenTransactionDialog(selectedSd!)} disabled={!selectedSdId}><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Button>
+                    </div>
+                    <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                        <div className="space-y-2">
+                            <Label>Select Sub Distributor</Label>
+                            <Select onValueChange={setSelectedSdId} value={selectedSdId} disabled={isLoading}>
+                                <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} /></SelectTrigger>
+                                <SelectContent><>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</></SelectContent>
+                            </Select>
+                        </div>
+                    </div>
                 </CardHeader>
                 <CardContent>
-                    <Accordion type="single" collapsible value={expandedSd || ''} onValueChange={handleToggleSd}>
-                        {filteredSds.map(sd => (
-                            <AccordionItem value={sd.id} key={sd.id}>
-                                <AccordionTrigger className="hover:no-underline" onClick={() => handleSelectSd(sd.id)}>
-                                    <div className="flex justify-between items-center w-full pr-4">
-                                        <div className="text-left">
-                                            <p className="font-bold text-base">{sd.name}</p>
-                                            <p className="text-sm text-muted-foreground">{sd.areaName}</p>
-                                        </div>
-                                        <div className='flex gap-4 items-center'>
-                                            <p className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Wallet: Rs. {(sd.walletBalance || 0).toFixed(2)}</p>
-                                            <p className="text-right font-semibold text-red-600">Outstanding: Rs. {(sd.outstandingAmount || 0).toFixed(2)}</p>
-                                        </div>
-                                    </div>
-                                </AccordionTrigger>
-                                <AccordionContent>
-                                    <div className="p-2 bg-muted/30 rounded-lg">
-                                        <div className="flex justify-end items-center gap-2 mb-2">
-                                            <Button size="sm" onClick={() => handleOpenTransactionDialog(sd)}><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Button>
-                                            <Button size="sm" variant="outline" onClick={() => handleDownloadPdf(sd.id)} disabled={ledgerData.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
-                                        </div>
-                                        <Table>
-                                            <TableHeader><TableRow>
-                                                <TableHead className="w-8"></TableHead>
-                                                <TableHead>Date</TableHead>
-                                                <TableHead>Details</TableHead>
-                                                <TableHead className="text-right">Debit</TableHead>
-                                                <TableHead className="text-right">Credit</TableHead>
-                                                <TableHead className="text-right">Balance</TableHead>
-                                            </TableRow></TableHeader>
-                                            <TableBody>
-                                                <TableRow className="bg-muted/50 font-semibold">
-                                                    <TableCell></TableCell>
-                                                    <TableCell colSpan={4} className="text-right">Opening Balance</TableCell>
-                                                    <TableCell className="text-right">Rs. {initialBalance.toFixed(2)}</TableCell>
-                                                </TableRow>
-                                                {ledgerData.map(t => (
-                                                    <React.Fragment key={t.id}>
-                                                    <TableRow>
-                                                        <TableCell>
-                                                          {t.ledgerEntryObject && (
-                                                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setExpandedTransaction(expandedTransaction === t.id ? null : t.id)}>
-                                                              {expandedTransaction === t.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                                                            </Button>
-                                                          )}
-                                                        </TableCell>
-                                                        <TableCell>{t.date.toLocaleDateString()}</TableCell>
-                                                        <TableCell>{t.details}</TableCell>
-                                                        <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
-                                                        <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
-                                                        <TableCell className="text-right font-medium">Rs. {t.balance.toFixed(2)}</TableCell>
-                                                    </TableRow>
-                                                    {expandedTransaction === t.id && t.ledgerEntryObject && (
-                                                      <TableRow className="bg-muted/20">
-                                                        <TableCell colSpan={6} className="p-2">
-                                                            <div className="p-3 rounded-md border bg-background grid grid-cols-2 gap-x-8 gap-y-2">
-                                                                <DetailRow label="Transaction Type" value={t.ledgerEntryObject.type} />
-                                                                <DetailRow label="Company" value={t.ledgerEntryObject.companyName} />
-                                                                <DetailRow label="Product" value={t.ledgerEntryObject.productName} />
-                                                                <DetailRow label="New Amt" value={t.ledgerEntryObject.newAmount ? `Rs. ${t.ledgerEntryObject.newAmount.toFixed(2)}` : null} />
-                                                                <DetailRow label="T.O." value={(t.ledgerEntryObject.tradeOfferType !== 'Percentage' || t.ledgerEntryObject.tradeOfferValue) ? `${t.ledgerEntryObject.tradeOfferType} (${t.ledgerEntryObject.tradeOfferValue})` : null} />
-                                                                <DetailRow label="Claim Adj." value={t.ledgerEntryObject.claimAdjustment ? `Rs. ${t.ledgerEntryObject.claimAdjustment.toFixed(2)}` : null} />
-                                                                <DetailRow label="Final Val" value={t.ledgerEntryObject.invoiceValue ? `Rs. ${t.ledgerEntryObject.invoiceValue.toFixed(2)}` : null} />
-                                                                <DetailRow label="Actual Rcvd" value={t.ledgerEntryObject.actualAmountReceived ? `Rs. ${t.ledgerEntryObject.actualAmountReceived.toFixed(2)}` : null} />
-                                                                <DetailRow label="Slip No." value={t.ledgerEntryObject.slipNo} />
-                                                                <DetailRow label="Easypaisa ID" value={t.ledgerEntryObject.easypaisaId} />
-                                                                <DetailRow label="Cheque No." value={t.ledgerEntryObject.chequeNo} />
-                                                                <DetailRow label="Bank" value={t.ledgerEntryObject.bankName} />
-                                                                <DetailRow label="Notes" value={t.ledgerEntryObject.notes} />
-                                                            </div>
-                                                        </TableCell>
-                                                      </TableRow>
-                                                    )}
-                                                    </React.Fragment>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                </AccordionContent>
-                            </AccordionItem>
-                        ))}
-                    </Accordion>
+                    {isLoading ? (
+                        <div className="flex justify-center items-center h-48"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
+                    ) : !selectedSdId ? (
+                        <div className="flex flex-col items-center justify-center h-48 text-center text-muted-foreground bg-muted/50 rounded-lg"><Info className="h-12 w-12 mb-4" /><p className="text-lg font-semibold">Please select a Sub Distributor.</p><p>The ledger will be displayed here.</p></div>
+                    ) : (
+                    <>
+                    <div className="p-4 rounded-lg border mb-4">
+                        <div className="grid grid-cols-2 gap-x-8 gap-y-2">
+                            <div className="flex items-center gap-4 col-span-2">
+                                <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
+                                <div>
+                                    <h2 className="text-2xl font-bold" style={{color: '#0000ff'}}>KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
+                                    <p className="text-sm" style={{color: '#0000ff'}}>Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad</p>
+                                </div>
+                            </div>
+                             <div className="col-start-2 text-right">
+                                <h3 className="text-lg font-bold" style={{color: '#0000ff'}}>Customer Ledger</h3>
+                                {ledgerData.length > 0 && (
+                                    <>
+                                    <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(ledgerData[0].docDate, 'dd-MMMM-yyyy')}</p>
+                                    <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(ledgerData[ledgerData.length - 1].docDate, 'dd-MMMM-yyyy')}</p>
+                                    </>
+                                )}
+                            </div>
+                            <div>
+                                <p className="font-semibold" style={{color: '#0000ff'}}>{selectedSd?.id}</p>
+                                <p style={{color: '#0000ff'}}>{selectedSd?.name}</p>
+                                <p style={{color: '#0000ff'}}>{selectedSd?.location}</p>
+                                <p style={{color: '#0000ff'}}>{selectedSd?.contactPhone}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={ledgerData.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
+                    <Table className="mt-4">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Document Date</TableHead>
+                                <TableHead>Doc Num</TableHead>
+                                <TableHead>Description</TableHead>
+                                <TableHead className="text-right">Debit</TableHead>
+                                <TableHead className="text-right">Credit</TableHead>
+                                <TableHead className="text-right">Balance</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow className="font-bold bg-muted/50">
+                                <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
+                                <TableCell className="text-right">{openingBalance.toFixed(2)}</TableCell>
+                            </TableRow>
+                            {ledgerData.map(t => (
+                                <TableRow key={t.originalDocId}>
+                                    <TableCell>{format(t.docDate, 'dd-MMMM-yyyy')}</TableCell>
+                                    <TableCell>{t.docNum}</TableCell>
+                                    <TableCell>{t.description}</TableCell>
+                                    <TableCell className="text-right">{t.debit > 0 ? t.debit.toFixed(2) : '0.00'}</TableCell>
+                                    <TableCell className="text-right">{t.credit > 0 ? t.credit.toFixed(2) : '0.00'}</TableCell>
+                                    <TableCell className="text-right font-semibold">{t.balance.toFixed(2)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                         <TableFooter>
+                             <TableRow className="font-bold bg-muted/50">
+                                <TableCell colSpan={5} className="text-right">Closing Balance</TableCell>
+                                <TableCell className="text-right">{closingBalance.toFixed(2)}</TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                    </>
+                    )}
                 </CardContent>
             </Card>
 
-            <Dialog open={isTransactionDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
+             <Dialog open={isTransactionDialogOpen} onOpenChange={setIsTransactionDialogOpen}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader><DialogTitle>New Transaction for {selectedSdForTransaction?.name}</DialogTitle></DialogHeader>
                     <div className="space-y-4 py-2 max-h-[70vh] overflow-y-auto pr-2">
-                        <div>
-                            <Label htmlFor="date">Date</Label>
-                            <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{transactionFormData.date ? format(new Date(transactionFormData.date), "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={new Date(transactionFormData.date)} onSelect={(d) => setTransactionFormData(p => ({...p, date: d?.toISOString() || ''}))} /></PopoverContent></Popover>
-                        </div>
-                         <div>
-                            <Label>Transaction Type</Label>
-                            <Select value={transactionFormData.type} onValueChange={(v) => setTransactionFormData(p => ({ ...p, type: v as any }))}>
-                                <SelectTrigger><SelectValue/></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Invoice">Invoice</SelectItem>
-                                    <SelectItem value="Amount Received">Amount Received</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        
-                        {transactionFormData.type === 'Invoice' && (<>
-                            <div><Label>New Amount (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0, amount: parseFloat(e.target.value) || 0}))}/></div>
-                            <div className="p-3 border rounded-md space-y-3"><Label>Trade Offer</Label><div className="grid grid-cols-2 gap-2"><Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Fixed">Fixed</SelectItem><SelectItem value="Per Box">Per Box</SelectItem></SelectContent></Select><Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} /></div></div>
-                            <div className="grid grid-cols-2 gap-2"><div><Label>Company</Label><Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}><SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>Product</Label><Select value={transactionFormData.productId} onValueChange={(v) => { const prod = products.find(p => p.id === v); setTransactionFormData(p => ({...p, productId: v, productPrice: prod?.pricePerBox || 0 }))}}><SelectTrigger disabled={!transactionFormData.companyId}><Package className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div></div>
-                            <div className="p-3 border rounded-md space-y-2 bg-muted/50"><h4 className="font-semibold text-sm">Calculations</h4><div className="flex justify-between text-sm"><span className="text-muted-foreground">Claim Adjustment:</span><span className="font-medium">Rs. {claimAdjustment.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Invoice Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (with offer):</span><span className="font-medium">{boxesWithOffer.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (without offer):</span><span className="font-medium">{boxesWithoutOffer.toFixed(2)}</span></div></div>
-                        </>)}
-
-                        {transactionFormData.type === 'Amount Received' && (
-                            <div className='border p-3 rounded-md space-y-4'>
-                                <div><Label>Amount Received (Rs.)</Label><Input type="number" value={transactionFormData.amount} onChange={(e) => setTransactionFormData(p => ({...p, amount: parseFloat(e.target.value) || 0}))} /></div>
-                                
-                                <div><Label>Receiver Account</Label>
-                                <Select value={transactionFormData.receiverAccount} onValueChange={(v) => setTransactionFormData(p => ({...p, receiverAccount: v as any}))} disabled={transactionFormData.paymentChannel === 'Cash'}><SelectTrigger><Landmark className="mr-2 h-4 w-4"/><SelectValue/></SelectTrigger><SelectContent>{receiverAccounts.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select>
-                                </div>
-
-                                <div><Label>Payment Channel</Label>
-                                <RadioGroup value={transactionFormData.paymentChannel} onValueChange={(v) => { const channel = v as any; setTransactionFormData(p => ({...p, paymentChannel: channel, receiverAccount: channel === 'Cash' ? 'KM Cash Wallet' : p.receiverAccount })); }} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="bank"/><Label htmlFor="bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="mobile" /><Label htmlFor="mobile">Mobile</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Cash" id="cash"/><Label htmlFor="cash">Cash</Label></div></RadioGroup>
-                                </div>
-
-                                {transactionFormData.paymentChannel === 'Bank' && (
-                                    <div className="space-y-2 border-t pt-4">
-                                        <h4 className="font-semibold text-sm">Bank Details</h4>
-                                        <Select value={transactionFormData.bankName} onValueChange={(v) => setTransactionFormData(p => ({...p, bankName: v}))}><SelectTrigger><Banknote className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Bank..."/></SelectTrigger><SelectContent>{banks.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
-                                        <Select value={transactionFormData.bankPaymentMethod} onValueChange={(v) => setTransactionFormData(p => ({...p, bankPaymentMethod: v as any}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Bank Draft">Bank Draft</SelectItem><SelectItem value="Online Transfer">Online Transfer</SelectItem></SelectContent></Select>
-                                        {transactionFormData.bankPaymentMethod === 'Cheque' && <div><Label className="text-xs">Cheque No.</Label><Input value={transactionFormData.chequeNo} onChange={e => setTransactionFormData(p => ({...p, chequeNo: e.target.value}))}/></div>}
-                                        {transactionFormData.bankPaymentMethod === 'Bank Draft' && <div><Label className="text-xs">DB No.</Label><Input value={transactionFormData.dbNumber} onChange={e => setTransactionFormData(p => ({...p, dbNumber: e.target.value}))}/></div>}
-                                        {transactionFormData.bankPaymentMethod === 'Online Transfer' && <div><Label className="text-xs">Transaction ID</Label><Input value={transactionFormData.transactionId} onChange={e => setTransactionFormData(p => ({...p, transactionId: e.target.value}))}/></div>}
-                                    </div>
-                                )}
-
-                                {transactionFormData.paymentChannel === 'Mobile' && (
-                                     <div className="space-y-2 border-t pt-4">
-                                        <h4 className="font-semibold text-sm">Mobile Payment Details</h4>
-                                        <Select value={transactionFormData.mobileService} onValueChange={(v) => setTransactionFormData(p => ({...p, mobileService: v as any}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{mobileServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>
-                                        <div><Label className="text-xs">Transaction ID</Label><Input value={transactionFormData.transactionId} onChange={e => setTransactionFormData(p => ({...p, transactionId: e.target.value}))}/></div>
-                                     </div>
-                                )}
-                                
-                                {transactionFormData.paymentChannel === 'Cash' && (
-                                    <div className="space-y-3 border-t pt-4">
-                                        <h4 className="font-semibold text-sm">Cash Handover Details</h4>
-                                        <div><Label>Handing Over Person Name</Label><Input value={transactionFormData.cashHandingOverPersonName} onChange={e => setTransactionFormData(p => ({...p, cashHandingOverPersonName: e.target.value}))} /></div>
-                                        <div><Label>Handing Over Person CNIC</Label><Input value={transactionFormData.cashHandingOverPersonCnic} onChange={e => setTransactionFormData(p => ({...p, cashHandingOverPersonCnic: e.target.value}))} /></div>
-                                        <div><Label>Handed Over To Person Name</Label><Input value={transactionFormData.cashHandedOverToPersonName} onChange={e => setTransactionFormData(p => ({...p, cashHandedOverToPersonName: e.target.value}))} /></div>
-                                        <div><Label>Handed Over To Person CNIC</Label><Input value={transactionFormData.cashHandedOverToPersonCnic} onChange={e => setTransactionFormData(p => ({...p, cashHandedOverToPersonCnic: e.target.value}))} /></div>
-                                    </div>
-                                )}
-                                <Accordion type="single" collapsible>
-                                    <AccordionItem value="item-1">
-                                        <AccordionTrigger>SD Vouchers (Loan Repayment)</AccordionTrigger>
-                                        <AccordionContent className="space-y-4 pt-2">
-                                            <div><Label>Delivery Person</Label><Select value={sdLoanDeliveryManId} onValueChange={setSdLoanDeliveryManId}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div>
-                                            <div><Label>Loan Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{sdLoanDate ? format(sdLoanDate, "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={sdLoanDate} onSelect={setSdLoanDate} /></PopoverContent></Popover></div>
-                                            <div><Label>Loan Value (Rs.)</Label><Input type="number" value={sdLoanAmount} onChange={e => setSdLoanAmount(parseFloat(e.target.value) || 0)} /></div>
-                                            <div><Label>Loan Details</Label><Textarea value={sdLoanDetails} onChange={e => setSdLoanDetails(e.target.value)} placeholder="Reason for the loan (e.g., Fuel)" /></div>
-                                            <div><Label>Repay From Company Account</Label><Select value={sdLoanRepayAccountId} onValueChange={setSdLoanRepayAccountId}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select account..."/></SelectTrigger><SelectContent>{receiverAccounts.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select></div>
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                </Accordion>
+                        <div><Label htmlFor="date">Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{transactionFormData.date ? format(new Date(transactionFormData.date), "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={new Date(transactionFormData.date)} onSelect={(d) => setTransactionFormData(p => ({...p, date: d?.toISOString() || ''}))} /></PopoverContent></Popover></div>
+                         <div><Label>Transaction Type</Label><Select value={transactionFormData.type} onValueChange={(v) => setTransactionFormData(p => ({ ...p, type: v as any }))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Invoice">Invoice</SelectItem><SelectItem value="Amount Received">Amount Received</SelectItem></SelectContent></Select></div>
+                        {transactionFormData.type === 'Invoice' && (<><div><Label>New Amount (Rs.)</Label><Input type="number" value={transactionFormData.newAmount} onChange={(e) => setTransactionFormData(p => ({...p, newAmount: parseFloat(e.target.value) || 0, amount: parseFloat(e.target.value) || 0}))}/></div><div className="p-3 border rounded-md space-y-3"><Label>Trade Offer</Label><div className="grid grid-cols-2 gap-2"><Select value={transactionFormData.tradeOfferType} onValueChange={(v) => setTransactionFormData(p => ({...p, tradeOfferType: v as any, tradeOfferValue: 0}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Percentage">Percentage</SelectItem><SelectItem value="Fixed">Fixed</SelectItem><SelectItem value="Per Box">Per Box</SelectItem></SelectContent></Select><Input type="number" value={transactionFormData.tradeOfferValue} onChange={(e) => setTransactionFormData(p => ({...p, tradeOfferValue: parseFloat(e.target.value) || 0}))} /></div></div><div className="grid grid-cols-2 gap-2"><div><Label>Company</Label><Select value={transactionFormData.companyId} onValueChange={(v) => setTransactionFormData(p => ({...p, companyId: v, productId: ''}))}><SelectTrigger><Building2 className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>Product</Label><Select value={transactionFormData.productId} onValueChange={(v) => { const prod = products.find(p => p.id === v); setTransactionFormData(p => ({...p, productId: v, productPrice: prod?.pricePerBox || 0 }))}}><SelectTrigger disabled={!transactionFormData.companyId}><Package className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{filteredProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div></div><div className="p-3 border rounded-md space-y-2 bg-muted/50"><h4 className="font-semibold text-sm">Calculations</h4><div className="flex justify-between text-sm"><span className="text-muted-foreground">Claim Adjustment:</span><span className="font-medium">Rs. {claimAdjustment.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Final Invoice Value:</span><span className="font-bold text-primary">Rs. {invoiceValue.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (with offer):</span><span className="font-medium">{boxesWithOffer.toFixed(2)}</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Boxes (without offer):</span><span className="font-medium">{boxesWithoutOffer.toFixed(2)}</span></div></div></>)}
+                        {transactionFormData.type === 'Amount Received' && (<div className='border p-3 rounded-md space-y-4'><div><Label>Amount Received (Rs.)</Label><Input type="number" value={transactionFormData.amount} onChange={(e) => setTransactionFormData(p => ({...p, amount: parseFloat(e.target.value) || 0}))} /></div><div><Label>Receiver Account</Label><Select value={transactionFormData.receiverAccount} onValueChange={(v) => setTransactionFormData(p => ({...p, receiverAccount: v as any}))} disabled={transactionFormData.paymentChannel === 'Cash'}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue/></SelectTrigger><SelectContent>{receiverAccounts.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select></div><div><Label>Payment Channel</Label><RadioGroup value={transactionFormData.paymentChannel} onValueChange={(v) => { const channel = v as any; setTransactionFormData(p => ({...p, paymentChannel: channel, receiverAccount: channel === 'Cash' ? 'KM Cash Wallet' : p.receiverAccount })); }} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="bank"/><Label htmlFor="bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="mobile" /><Label htmlFor="mobile">Mobile</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Cash" id="cash"/><Label htmlFor="cash">Cash</Label></div></RadioGroup></div>{transactionFormData.paymentChannel === 'Bank' && (<div className="space-y-2 border-t pt-4"><h4 className="font-semibold text-sm">Bank Details</h4><Select value={transactionFormData.bankName} onValueChange={(v) => setTransactionFormData(p => ({...p, bankName: v}))}><SelectTrigger><Banknote className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Bank..."/></SelectTrigger><SelectContent>{banks.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select><Select value={transactionFormData.bankPaymentMethod} onValueChange={(v) => setTransactionFormData(p => ({...p, bankPaymentMethod: v as any}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Bank Draft">Bank Draft</SelectItem><SelectItem value="Online Transfer">Online Transfer</SelectItem></SelectContent></Select>{transactionFormData.bankPaymentMethod === 'Cheque' && <div><Label className="text-xs">Cheque No.</Label><Input value={transactionFormData.chequeNo} onChange={e => setTransactionFormData(p => ({...p, chequeNo: e.target.value}))}/></div>}{transactionFormData.bankPaymentMethod === 'Bank Draft' && <div><Label className="text-xs">DB No.</Label><Input value={transactionFormData.dbNumber} onChange={e => setTransactionFormData(p => ({...p, dbNumber: e.target.value}))}/></div>}{transactionFormData.bankPaymentMethod === 'Online Transfer' && <div><Label className="text-xs">Transaction ID</Label><Input value={transactionFormData.transactionId} onChange={e => setTransactionFormData(p => ({...p, transactionId: e.target.value}))}/></div>}</div>)}{transactionFormData.paymentChannel === 'Mobile' && (<div className="space-y-2 border-t pt-4"><h4 className="font-semibold text-sm">Mobile Payment Details</h4><Select value={transactionFormData.mobileService} onValueChange={(v) => setTransactionFormData(p => ({...p, mobileService: v as any}))}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{mobileServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select><div><Label className="text-xs">Transaction ID</Label><Input value={transactionFormData.transactionId} onChange={e => setTransactionFormData(p => ({...p, transactionId: e.target.value}))}/></div></div>)}{transactionFormData.paymentChannel === 'Cash' && (<div className="space-y-3 border-t pt-4"><h4 className="font-semibold text-sm">Cash Handover Details</h4><div><Label>Handing Over Person Name</Label><Input value={transactionFormData.cashHandingOverPersonName} onChange={e => setTransactionFormData(p => ({...p, cashHandingOverPersonName: e.target.value}))} /></div><div><Label>Handing Over Person CNIC</Label><Input value={transactionFormData.cashHandingOverPersonCnic} onChange={e => setTransactionFormData(p => ({...p, cashHandingOverPersonCnic: e.target.value}))} /></div><div><Label>Handed Over To Person Name</Label><Input value={transactionFormData.cashHandedOverToPersonName} onChange={e => setTransactionFormData(p => ({...p, cashHandedOverToPersonName: e.target.value}))} /></div><div><Label>Handed Over To Person CNIC</Label><Input value={transactionFormData.cashHandedOverToPersonCnic} onChange={e => setTransactionFormData(p => ({...p, cashHandedOverToPersonCnic: e.target.value}))} /></div></div>)}
+                                <Accordion type="single" collapsible><AccordionItem value="item-1"><AccordionTrigger>SD Vouchers (Loan Repayment)</AccordionTrigger><AccordionContent className="space-y-4 pt-2"><div><Label>Delivery Person</Label><Select value={sdLoanDeliveryManId} onValueChange={setSdLoanDeliveryManId}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select..."/></SelectTrigger><SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div><div><Label>Loan Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start"><CalendarIcon className="mr-2 h-4 w-4"/>{sdLoanDate ? format(sdLoanDate, "PPP") : "Select date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={sdLoanDate} onSelect={setSdLoanDate} /></PopoverContent></Popover></div><div><Label>Loan Value (Rs.)</Label><Input type="number" value={sdLoanAmount} onChange={e => setSdLoanAmount(parseFloat(e.target.value) || 0)} /></div><div><Label>Loan Details</Label><Textarea value={sdLoanDetails} onChange={e => setSdLoanDetails(e.target.value)} placeholder="Reason for the loan (e.g., Fuel)" /></div><div><Label>Repay From Company Account</Label><Select value={sdLoanRepayAccountId} onValueChange={setSdLoanRepayAccountId}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select account..."/></SelectTrigger><SelectContent>{receiverAccounts.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select></div></AccordionContent></AccordionItem></Accordion>
                             </div>
                         )}
-                        <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div>
-                        
-                        <div className="border-t pt-4 space-y-3">
-                            <h4 className="font-semibold">Payment Verifying Person</h4>
-                            <div><Label>Name</Label><Input value={transactionFormData.verifyingPersonName} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonName: e.target.value}))} /></div>
-                            <div><Label>Role in KM Application</Label><Input value={transactionFormData.verifyingPersonRole} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonRole: e.target.value}))} /></div>
-                        </div>
+                        <div><Label>Notes</Label><Textarea value={transactionFormData.notes} onChange={(e) => setTransactionFormData(p => ({...p, notes: e.target.value}))}/></div><div className="border-t pt-4 space-y-3"><h4 className="font-semibold">Payment Verifying Person</h4><div><Label>Name</Label><Input value={transactionFormData.verifyingPersonName} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonName: e.target.value}))} /></div><div><Label>Role in KM Application</Label><Input value={transactionFormData.verifyingPersonRole} onChange={e => setTransactionFormData(p => ({...p, verifyingPersonRole: e.target.value}))} /></div></div>
                     </div>
                     <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleTransactionSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Add Transaction"}</Button></DialogFooter>
                 </DialogContent>
