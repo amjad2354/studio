@@ -133,7 +133,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             setOpeningBalance(0);
             return;
         }
-        setIsLoading(true);
+        setIsLedgerLoading(true);
         try {
             const sd = currentSds.find(s => s.id === sdId);
             if (!sd) throw new Error("Sub-Distributor not found.");
@@ -219,7 +219,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             console.error("Error generating ledger", error);
             toast({ title: "Error", description: "Could not generate the ledger.", variant: "destructive" });
         }
-        setIsLoading(false);
+        setIsLedgerLoading(false);
     }, [toast]);
 
     useEffect(() => {
@@ -428,20 +428,22 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         const doc = new jsPDF();
         
         // --- Header ---
-        const drawLogo = (x: number, y: number, size: number) => {
-            doc.setFillColor(255, 255, 255);
-            doc.setDrawColor(0);
-            doc.circle(x + size / 2, y + size / 2, size / 2, 'FD');
-            doc.setFontSize(24);
-            doc.setFont('helvetica', 'bold');
-            doc.setTextColor('#0000ff');
-            doc.text("KM", x + size / 2, y + size / 2 + 8, { align: 'center' });
-        };
-        drawLogo(175, 12, 20);
+        const logoSvg = `<svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="28" cy="28" r="28" fill="url(#paint0_linear_1_2)"/>
+<path d="M16.9131 38V18.8H23.5131L27.6331 29.72L31.7531 18.8H38.3531V38H33.5531V23.6L28.5531 38H26.7131L21.7131 23.6V38H16.9131Z" fill="white"/>
+<defs>
+<linearGradient id="paint0_linear_1_2" x1="0" y1="28" x2="56" y2="28" gradientUnits="userSpaceOnUse">
+<stop stop-color="#4285F4"/>
+<stop offset="1" stop-color="#34A853"/>
+</linearGradient>
+</defs>
+</svg>`;
+
+        doc.addSvgAsImage(logoSvg, 175, 12, 20, 20);
 
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor('#0000ff');
+        doc.setTextColor(0, 0, 255); // Blue color
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 20);
         
         doc.setFontSize(10);
@@ -542,7 +544,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     </div>
                 </CardHeader>
                 <CardContent>
-                    {isLoading ? (
+                    {isLedgerLoading ? (
                         <div className="flex justify-center items-center h-48"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
                     ) : !selectedSdId ? (
                         <div className="flex flex-col items-center justify-center h-48 text-center text-muted-foreground bg-muted/50 rounded-lg"><Info className="h-12 w-12 mb-4" /><p className="text-lg font-semibold">Please select a Sub Distributor.</p><p>The ledger will be displayed here.</p></div>
@@ -574,7 +576,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                             </div>
                         </div>
                     </div>
-                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={!selectedSdId}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
+                    <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={transactions.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                     <Table className="mt-4">
                         <TableHeader>
                             <TableRow>
