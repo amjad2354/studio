@@ -464,12 +464,13 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
         // Gradient for the circle
-        const gradient = doc.context2d.createLinearGradient(0, 0, 15, 0);
+        const gradient = doc.context2d.createLinearGradient(180, 8, 195, 23);
         gradient.addColorStop(0, '#4285F4'); // Blue
         gradient.addColorStop(1, '#34A853'); // Green
 
-        doc.setFillColor(gradient as any);
-        doc.circle(187.5, 15.5, 7.5, 'F');
+        doc.context2d.fillStyle = gradient;
+        doc.context2d.arc(187.5, 15.5, 7.5, 0, 2 * Math.PI);
+        doc.context2d.fill();
 
         // Text inside the circle
         doc.setFontSize(8);
