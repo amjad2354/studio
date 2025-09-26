@@ -113,21 +113,21 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 getDocs(query(collection(db, 'products'), orderBy('name'))),
                 getDocs(query(collection(db, 'deliveryMen'), orderBy('name'))),
             ]);
-            setSds(sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor)));
+            const fetchedSds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
+            setSds(fetchedSds);
             setCompanies(companiesSnap.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
             setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
             setDeliveryMen(deliveryMenSnap.docs.map(d => ({ id: d.id, ...d.data() } as DeliveryMan)));
+            return { sds: fetchedSds };
         } catch (error) {
             toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
+            return { sds: [] };
+        } finally {
+            setIsLoading(false);
         }
-        setIsLoading(false);
     }, [toast]);
-
-    useEffect(() => {
-        fetchData();
-    }, [fetchData]);
     
-    const generateLedger = useCallback(async (sdId: string) => {
+    const generateLedger = useCallback(async (sdId: string, currentSds: SubDistributor[]) => {
         if (!sdId) {
             setLedgerData([]);
             setOpeningBalance(0);
@@ -135,7 +135,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         }
         setIsLoading(true);
         try {
-            const sd = sds.find(s => s.id === sdId);
+            const sd = currentSds.find(s => s.id === sdId);
             if (!sd) throw new Error("Sub-Distributor not found.");
             
             const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
@@ -220,15 +220,15 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             toast({ title: "Error", description: "Could not generate the ledger.", variant: "destructive" });
         }
         setIsLoading(false);
-    }, [sds, toast]);
+    }, [toast]);
 
     useEffect(() => {
-        if (selectedSdId) {
-            generateLedger(selectedSdId);
-        } else {
-            setLedgerData([]);
-        }
-    }, [selectedSdId, generateLedger]);
+        fetchData().then(({ sds }) => {
+            if (selectedSdId && sds.length > 0) {
+                generateLedger(selectedSdId, sds);
+            }
+        });
+    }, [fetchData, generateLedger, selectedSdId]);
 
     const filteredProducts = useMemo(() => {
         if (!transactionFormData.companyId) return [];
@@ -411,7 +411,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             toast({ title: "Success", description: "Ledger entry added and balances updated." });
             await fetchData();
             if(selectedSdId === selectedSdForTransaction.id) {
-                await generateLedger(selectedSdForTransaction.id);
+                const { sds: updatedSds } = await fetchData();
+                await generateLedger(selectedSdForTransaction.id, updatedSds);
             }
             setIsTransactionDialogOpen(false);
         } catch (error: any) {
@@ -632,3 +633,5 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
+
+    
