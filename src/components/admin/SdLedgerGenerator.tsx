@@ -139,7 +139,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         }
         setIsLedgerLoading(true);
         try {
-            const sd = currentSds.find(s => s.id === sdId);
+            let sd = currentSds.find(s => s.id === sdId);
              if (!sd) {
                 // If sd is not found, it might be due to a race condition.
                 // Re-fetch and try once more.
@@ -148,6 +148,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 if (!freshSd) {
                    throw new Error("Sub-Distributor not found.");
                 }
+                sd = freshSd;
             }
             
             const ordersQuery = query(collection(db, 'orders'), where('sdId', '==', sdId));
@@ -575,29 +576,29 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     ) : (
                     <>
                     <div className="p-4 rounded-lg border mb-4">
-                        <div className="grid grid-cols-2 gap-x-8 gap-y-2 items-stretch">
-                            <div className="flex items-center gap-4 col-span-2">
-                                <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
-                                <div>
-                                    <h2 className="text-2xl font-bold" style={{color: '#0000ff'}}>KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
-                                    <p className="text-sm" style={{color: '#0000ff'}}>Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad</p>
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-start">
+                                <div className="flex items-center gap-4">
+                                    <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
+                                    <div>
+                                        <h2 className="text-2xl font-bold" style={{color: '#0000ff'}}>KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
+                                        <p className="text-sm" style={{color: '#0000ff'}}>Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad</p>
+                                    </div>
+                                </div>
+                                <div className="text-right flex-shrink-0">
+                                    <h3 className="text-lg font-bold" style={{color: '#0000ff'}}>Customer Ledger</h3>
+                                    {dateRange?.from && (
+                                        <div className="mt-auto">
+                                            <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                            <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
-                             <div className="col-start-2 text-right flex flex-col justify-between">
-                                <h3 className="text-lg font-bold" style={{color: '#0000ff'}}>Customer Ledger</h3>
-                                {dateRange?.from && (
-                                    <div className="mt-auto">
-                                        <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                        <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="flex flex-col justify-between">
+                            <div className="flex justify-between items-end">
                                 <div>
                                     <p className="font-semibold" style={{color: '#0000ff'}}>{selectedSd?.id}</p>
                                     <p style={{color: '#0000ff'}}>{selectedSd?.name}</p>
-                                </div>
-                                <div>
                                     <p style={{color: '#0000ff'}}>{selectedSd?.location}</p>
                                     <p style={{color: '#0000ff'}}>{selectedSd?.contactPhone}</p>
                                 </div>
