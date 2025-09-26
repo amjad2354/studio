@@ -143,7 +143,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         // Table Data
         const body = [
             // Manually add opening balance row to the body
-            [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: 'Rs. 0.00', styles: { fontStyle: 'bold' } }],
+            [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: 'Rs. 0.00', styles: { fontStyle: 'bold', halign: 'right' } }],
             // Map through transactions for the rest of the body
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
@@ -157,14 +157,14 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
 
         const totalRow = [
             { content: 'Totals', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${totalDebit.toFixed(2)}`, styles: { fontStyle: 'bold' } },
-            { content: `Rs. ${totalCredit.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+            { content: `Rs. ${totalDebit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
+            { content: `Rs. ${totalCredit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
             '' // Empty cell for balance column
         ];
 
         const closingRow = [
             { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${closingBalance.toFixed(2)}`, styles: { fontStyle: 'bold' } }
+            { content: `Rs. ${closingBalance.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } }
         ];
 
         (doc as any).autoTable({
@@ -173,9 +173,14 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             foot: [totalRow, closingRow], // Use the foot option for summary rows
             startY: yPos,
             headStyles: getHeadStyles(),
-            footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
+            footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'right' },
             theme: 'striped',
-            didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15)
+            didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
+            columnStyles: {
+                3: { halign: 'right' },
+                4: { halign: 'right' },
+                5: { halign: 'right' },
+            }
         });
 
         addReportFooter(doc);
@@ -246,3 +251,6 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
+
+
+    
