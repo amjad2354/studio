@@ -592,7 +592,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <>
                     <div className="p-4 rounded-lg border mb-4">
                         <div className="space-y-4">
-                            <div className="flex justify-between items-start">
+                            <div className="flex justify-between items-center">
                                 <div className="flex items-center gap-4">
                                     <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
                                     <div>
@@ -600,7 +600,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                     </div>
                                 </div>
                             </div>
-                           <div className="flex justify-between items-end">
+                           <div className="grid grid-cols-2 items-end">
                                 <div className="text-sm space-y-1">
                                     <p><span className="font-semibold">SD-ID:</span> {selectedSd?.sdCode || selectedSd?.id}</p>
                                     <p><span className="font-semibold">SD Name:</span> {selectedSd?.name}</p>
