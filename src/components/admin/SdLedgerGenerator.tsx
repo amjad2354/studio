@@ -461,7 +461,9 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         // Main Title
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
+        doc.setTextColor(0, 0, 255); // Set text color to blue
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
+        doc.setTextColor(0, 0, 0); // Reset text color
     
         // Gradient for the circle
         const gradient = doc.context2d.createLinearGradient(180, 8, 195, 23);
