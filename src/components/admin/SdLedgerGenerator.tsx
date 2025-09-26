@@ -476,7 +476,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         context.fill();
         
         // Text inside the circle
-        doc.setFontSize(10);
+        doc.setFontSize(22);
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.text('KM', 187.5, 16, { align: 'center' });
@@ -680,5 +680,6 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
 }
 
     
+
 
 
