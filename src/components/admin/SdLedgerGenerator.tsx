@@ -464,13 +464,13 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.setTextColor('#0000ff');
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
-        // Logo Drawing
-        doc.setFillColor('#0000ff');
+        // New solid blue logo
+        doc.setFillColor(66, 133, 244); // A vibrant blue similar to Google Blue
         doc.circle(187.5, 15.5, 7.5, 'F');
         
         // Text inside the circle
-        doc.setFontSize(10);
-        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(14);
+        doc.setTextColor(255, 255, 255); // White color
         doc.setFont('helvetica', 'bold');
         doc.text('KM', 187.5, 16, { align: 'center' });
     
@@ -671,11 +671,5 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
-
-    
-
-
-
-
 
     
