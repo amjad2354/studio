@@ -112,23 +112,26 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
     }, [transactions]);
     
     const handleDownloadPdf = () => {
+        if (!companyName) return;
         const doc = new jsPDF();
     
+        // Header
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(66, 133, 244); // Blue color for title
+        doc.setTextColor(41, 128, 185); // A nice blue color
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
         // Logo Circle
-        doc.setFillColor(66, 133, 244);
+        doc.setFillColor(41, 128, 185);
         doc.circle(187.5, 15.5, 7.5, 'F');
         
         // Logo Text
-        doc.setFontSize(14);
+        doc.setFontSize(16);
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
-        doc.text('KM', 187.5, 16, { align: 'center' });
+        doc.text('KM', 187.5, 16.5, { align: 'center' });
 
+        // Sub-Header
         let yPos = 35;
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -137,20 +140,26 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         doc.text(`Date: ${format(new Date(), 'dd-MMMM-yyyy')}`, 200, yPos, { align: 'right' });
         yPos += 15;
 
-        const body = transactions.map(t => [
-            format(t.docDate, 'dd-MMM-yyyy'),
-            t.docNum,
-            t.description,
-            t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-',
-            t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
-            `Rs. ${t.balance.toFixed(2)}`
-        ]);
+        // Table Data
+        const body = [
+            // Manually add opening balance row to the body
+            [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: 'Rs. 0.00', styles: { fontStyle: 'bold' } }],
+            // Map through transactions for the rest of the body
+            ...transactions.map(t => [
+                format(t.docDate, 'dd-MMM-yyyy'),
+                t.docNum,
+                t.description,
+                t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-',
+                t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
+                `Rs. ${t.balance.toFixed(2)}`
+            ])
+        ];
 
         const totalRow = [
             { content: 'Totals', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
             { content: `Rs. ${totalDebit.toFixed(2)}`, styles: { fontStyle: 'bold' } },
             { content: `Rs. ${totalCredit.toFixed(2)}`, styles: { fontStyle: 'bold' } },
-            ''
+            '' // Empty cell for balance column
         ];
 
         const closingRow = [
@@ -160,20 +169,17 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
 
         (doc as any).autoTable({
             head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
-            body: [
-                 [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, 'Rs. 0.00'],
-                ...body
-            ],
-            foot: [totalRow, closingRow],
+            body: body,
+            foot: [totalRow, closingRow], // Use the foot option for summary rows
             startY: yPos,
             headStyles: getHeadStyles(),
-            footStyles: { fontStyle: 'bold' },
+            footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
             theme: 'striped',
             didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15)
         });
 
         addReportFooter(doc);
-        doc.save(`Ledger_${companyName}.pdf`);
+        doc.save(`Ledger_${companyName.replace(/ /g, '_')}.pdf`);
     };
 
     if (isLoading) {
