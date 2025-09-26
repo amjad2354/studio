@@ -141,8 +141,6 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         try {
             let sd = currentSds.find(s => s.id === sdId);
              if (!sd) {
-                // If sd is not found, it might be due to a race condition.
-                // Re-fetch and try once more.
                 const { sds: refreshedSds } = await fetchData();
                 const freshSd = refreshedSds.find(s => s.id === sdId);
                 if (!freshSd) {
@@ -462,33 +460,32 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(0, 0, 255); // Blue color
-        doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 20);
+        doc.setTextColor(0, 0, 255);
+        doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
         
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
-        doc.text('Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad', 14, 26);
-        
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.text('Customer Ledger', doc.internal.pageSize.getWidth() - 14, 20, { align: 'right' });
-        
+        doc.setTextColor(0, 0, 0);
+        doc.text('Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad', 105, 22, { align: 'center' });
+
+        let yPos = 35;
+        // First Column
         doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`SD-ID: ${sd.id}`, 14, yPos);
+        doc.text(`SD Name: ${sd.name}`, 14, yPos + 5);
+        doc.text(`SD Address: ${sd.location}`, 14, yPos + 10);
+        doc.text(`Contact: ${sd.contactPhone}`, 14, yPos + 15);
+        
+        // Second Column
+        doc.setFont('helvetica', 'bold');
+        doc.text('Customer Ledger', 200, yPos, { align: 'right' });
         doc.setFont('helvetica', 'normal');
         if (dateRange?.from) {
-            doc.text(`From Date: ${format(dateRange.from, 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 26, { align: 'right' });
-            doc.text(`To Date: ${format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}`, doc.internal.pageSize.getWidth() - 14, 31, { align: 'right' });
+            doc.text(`From Date: ${format(dateRange.from, 'dd-MMMM-yyyy')}`, 200, yPos + 5, { align: 'right' });
+            doc.text(`To Date: ${format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}`, 200, yPos + 10, { align: 'right' });
         }
-
-        
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`DS-00223`, 14, 38);
-        doc.text(`${sd.id}`, 14, 43);
-        doc.text(`${sd.name}`, 14, 48);
-        doc.text(`${sd.location}`, 14, 53);
-        doc.text(`${sd.contactPhone}`, 14, 58);
-
+        yPos += 25;
 
         // --- Table ---
         const body = ledgerData.map(t => [
@@ -512,7 +509,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         ];
 
         (doc as any).autoTable({
-            startY: 65,
+            startY: yPos,
             head: [['Document Date', 'Doc Num', 'Description', 'Debit', 'Credit', 'Balance']],
             body: [openingRow, ...body, closingRow],
             theme: 'plain',
@@ -581,26 +578,26 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                 <div className="flex items-center gap-4">
                                     <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
                                     <div>
-                                        <h2 className="text-2xl font-bold" style={{color: '#0000ff'}}>KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
-                                        <p className="text-sm" style={{color: '#0000ff'}}>Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad</p>
+                                        <h2 className="text-2xl font-bold text-primary">KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
+                                        <p className="text-sm text-muted-foreground">Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad</p>
                                     </div>
-                                </div>
-                                <div className="text-right flex-shrink-0">
-                                    <h3 className="text-lg font-bold" style={{color: '#0000ff'}}>Customer Ledger</h3>
-                                    {dateRange?.from && (
-                                        <div className="mt-auto">
-                                            <p className="text-sm" style={{color: '#0000ff'}}>From Date: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                            <p className="text-sm" style={{color: '#0000ff'}}>To Date: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                        </div>
-                                    )}
                                 </div>
                             </div>
                             <div className="flex justify-between items-end">
-                                <div>
-                                    <p className="font-semibold" style={{color: '#0000ff'}}>{selectedSd?.id}</p>
-                                    <p style={{color: '#0000ff'}}>{selectedSd?.name}</p>
-                                    <p style={{color: '#0000ff'}}>{selectedSd?.location}</p>
-                                    <p style={{color: '#0000ff'}}>{selectedSd?.contactPhone}</p>
+                                <div className="text-sm space-y-1">
+                                    <p><span className="font-semibold">SD-ID:</span> {selectedSd?.id}</p>
+                                    <p><span className="font-semibold">SD Name:</span> {selectedSd?.name}</p>
+                                    <p><span className="font-semibold">SD Address:</span> {selectedSd?.location}</p>
+                                    <p><span className="font-semibold">Contact:</span> {selectedSd?.contactPhone}</p>
+                                </div>
+                                <div className="text-right">
+                                    <h3 className="text-lg font-bold">Customer Ledger</h3>
+                                    {dateRange?.from && (
+                                        <div className="text-sm text-muted-foreground">
+                                            <p>From: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                            <p>To: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -664,3 +661,4 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
+
