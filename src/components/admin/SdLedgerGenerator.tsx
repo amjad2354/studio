@@ -120,7 +120,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             const fetchedSds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
             setSds(fetchedSds);
             setCompanies(companiesSnap.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
-            setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
+            setProducts(productsSnap.docs.map(p => ({ id: c.id, ...c.data() } as Product)));
             setDeliveryMen(deliveryMenSnap.docs.map(d => ({ id: d.id, ...d.data() } as DeliveryMan)));
             return { sds: fetchedSds };
         } catch (error) {
@@ -476,7 +476,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         context.fill();
         
         // Text inside the circle
-        doc.setFontSize(8);
+        doc.setFontSize(10);
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.text('KM', 187.5, 16, { align: 'center' });
@@ -593,14 +593,14 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <>
                     <div className="p-4 rounded-lg border mb-4">
                         <div className="space-y-4">
-                           <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
-                                    <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
+                                    <AppLogo className="h-16 w-16" />
                                     <div>
                                         <h2 className="text-2xl font-bold text-primary">KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
                                     </div>
                                 </div>
-                                 <div className="text-right">
+                                <div className="text-right">
                                     <h3 className="text-lg font-bold text-primary">Customer Ledger</h3>
                                     {dateRange?.from && (
                                         <div className="text-sm text-muted-foreground">
@@ -610,7 +610,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                     )}
                                 </div>
                             </div>
-                           <div className="grid grid-cols-2 items-end">
+                           <div className="flex justify-between items-end">
                                 <div className="text-sm space-y-1">
                                     <p><span className="font-semibold">SD-ID:</span> {selectedSd?.sdCode || selectedSd?.id}</p>
                                     <p><span className="font-semibold">SD Name:</span> {selectedSd?.name}</p>
@@ -680,3 +680,4 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     );
 }
 
+    
