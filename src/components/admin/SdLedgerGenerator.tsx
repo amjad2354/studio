@@ -592,12 +592,21 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <>
                     <div className="p-4 rounded-lg border mb-4">
                         <div className="space-y-4">
-                            <div className="flex justify-between items-center">
+                           <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
                                     <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
                                     <div>
                                         <h2 className="text-2xl font-bold text-primary">KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
                                     </div>
+                                </div>
+                                 <div className="text-right">
+                                    <h3 className="text-lg font-bold text-primary">Customer Ledger</h3>
+                                    {dateRange?.from && (
+                                        <div className="text-sm text-muted-foreground">
+                                            <p>From: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                            <p>To: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                            <div className="grid grid-cols-2 items-end">
@@ -606,15 +615,6 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                     <p><span className="font-semibold">SD Name:</span> {selectedSd?.name}</p>
                                     <p><span className="font-semibold">SD Address:</span> {selectedSd?.location}</p>
                                     <p><span className="font-semibold">Contact:</span> {selectedSd?.contactPhone}</p>
-                                </div>
-                                <div className="text-right">
-                                    <h3 className="text-lg font-bold text-primary">Customer Ledger</h3>
-                                    {dateRange?.from && (
-                                        <div className="text-sm text-muted-foreground">
-                                            <p>From: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                            <p>To: {format(dateRange.to || dateRange.from, 'dd-MMMM-yyyy')}</p>
-                                        </div>
-                                    )}
                                 </div>
                             </div>
                         </div>
