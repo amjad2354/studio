@@ -463,36 +463,37 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.setFont('helvetica', 'bold');
         doc.setTextColor('#0000ff');
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
-        doc.setTextColor(0, 0, 0);
     
-        // Gradient for the circle
-        const gradient = doc.context2d.createLinearGradient(180, 8, 195, 23);
+        // Logo Drawing
+        const canvas = doc.canvas;
+        const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+        const gradient = context.createLinearGradient(180, 8, 195, 23);
         gradient.addColorStop(0, '#4285F4'); // Blue
         gradient.addColorStop(1, '#34A853'); // Green
 
-        doc.context2d.fillStyle = gradient;
-        doc.context2d.arc(187.5, 15.5, 7.5, 0, 2 * Math.PI);
-        doc.context2d.fill();
-
+        context.fillStyle = gradient;
+        context.arc(187.5, 15.5, 7.5, 0, 2 * Math.PI);
+        context.fill();
+        
         // Text inside the circle
         doc.setFontSize(8);
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.text('KM', 187.5, 16, { align: 'center' });
-    
+
     
         let yPos = 35;
-        doc.setTextColor('#0000ff');
         
-        // First Column
+        // First Column (SD Info)
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
+        doc.setTextColor('#0000ff');
         doc.text(`SD-ID: ${sd.sdCode || sd.id}`, 14, yPos);
         doc.text(`SD Name: ${sd.name}`, 14, yPos + 5);
         doc.text(`SD Address: ${sd.location}`, 14, yPos + 10);
         doc.text(`Contact: ${sd.contactPhone}`, 14, yPos + 15);
         
-        // Second Column
+        // Second Column (Ledger Info)
         doc.setFont('helvetica', 'bold');
         doc.text('Customer Ledger', 200, yPos, { align: 'right' });
         doc.setFont('helvetica', 'normal');
@@ -678,3 +679,4 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
+

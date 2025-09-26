@@ -31,3 +31,4 @@ export const AppLogo = ({ className }: { className?: string }) => (
     </text>
   </svg>
 );
+
