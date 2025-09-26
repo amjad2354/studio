@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet, PlusCircle, CalendarIcon, Building2, Package, Search, Banknote, User } from 'lucide-react';
-import type { SubDistributor, Order, Payment, LedgerEntry, Product, Company, DeliveryMan, Voucher } from '@/types';
+import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company, DeliveryMan, Voucher } from '@/types';
 import { collection, getDocs, query, orderBy, where, runTransaction, doc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -455,24 +455,30 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     const handleDownloadLedger = () => {
         const sd = sds.find(s => s.id === selectedSdId);
         if (!sd) return;
-
+    
         const doc = new jsPDF();
-        
+    
+        // Main Title
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(0, 0, 255);
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
-        
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(0, 0, 0);
-        doc.text('Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad', 105, 22, { align: 'center' });
-
+    
+        // Add logo to the right of the title
+        // This is a placeholder for the SVG rendering logic
+        // In a real scenario, you'd convert the AppLogo SVG to a data URL or use a library to draw it.
+        // For simplicity, we'll draw a placeholder.
+        const logoSVG = `<svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="logoGradient" x1="0" y1="28" x2="56" y2="28" gradientUnits="userSpaceOnUse"><stop stop-color="#4285F4"></stop><stop offset="1" stop-color="#34A853"></stop></linearGradient></defs><circle cx="28" cy="28" r="28" fill="url(#logoGradient)"></circle><text x="50%" y="50%" dy=".3em" text-anchor="middle" fill="white" font-size="24" font-weight="bold" font-family="Arial, sans-serif">KM</text></svg>`;
+        const logoDataUrl = 'data:image/svg+xml;base64,' + btoa(logoSVG);
+        doc.addImage(logoDataUrl, 'SVG', 180, 8, 15, 15);
+    
+    
         let yPos = 35;
+        doc.setTextColor(0, 0, 255); // Set text color to blue
+        
         // First Column
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
-        doc.text(`SD-ID: ${sd.id}`, 14, yPos);
+        doc.text(`SD-ID: ${sd.sdCode || sd.id}`, 14, yPos);
         doc.text(`SD Name: ${sd.name}`, 14, yPos + 5);
         doc.text(`SD Address: ${sd.location}`, 14, yPos + 10);
         doc.text(`Contact: ${sd.contactPhone}`, 14, yPos + 15);
@@ -487,6 +493,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         }
         yPos += 25;
 
+        doc.setTextColor(0, 0, 0); // Reset text color
+    
         // --- Table ---
         const body = ledgerData.map(t => [
             format(t.docDate, 'dd-MMMM-yyyy'),
@@ -534,6 +542,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.save(`ledger_${sd.name}.pdf`);
     };
     
+    
     const selectedSd = useMemo(() => sds.find(s => s.id === selectedSdId), [sds, selectedSdId]);
 
     const closingBalance = useMemo(() => {
@@ -579,19 +588,18 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                     <div className="flex-shrink-0"><AppLogo className="h-16 w-16" /></div>
                                     <div>
                                         <h2 className="text-2xl font-bold text-primary">KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
-                                        <p className="text-sm text-muted-foreground">Plot # 1, Hotel Shop Behind Hascol Pump, Sher Shah Suri Road, Jhangi Syeden, Islamabad</p>
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex justify-between items-end">
+                           <div className="flex justify-between items-end">
                                 <div className="text-sm space-y-1">
-                                    <p><span className="font-semibold">SD-ID:</span> {selectedSd?.id}</p>
+                                    <p><span className="font-semibold">SD-ID:</span> {selectedSd?.sdCode || selectedSd?.id}</p>
                                     <p><span className="font-semibold">SD Name:</span> {selectedSd?.name}</p>
                                     <p><span className="font-semibold">SD Address:</span> {selectedSd?.location}</p>
                                     <p><span className="font-semibold">Contact:</span> {selectedSd?.contactPhone}</p>
                                 </div>
                                 <div className="text-right">
-                                    <h3 className="text-lg font-bold">Customer Ledger</h3>
+                                    <h3 className="text-lg font-bold text-primary">Customer Ledger</h3>
                                     {dateRange?.from && (
                                         <div className="text-sm text-muted-foreground">
                                             <p>From: {format(dateRange.from, 'dd-MMMM-yyyy')}</p>

@@ -26,7 +26,7 @@ interface SDManagementProps {
   setActiveView: (view: string, data?: any) => void;
 }
 
-const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance'> = { 
+const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance' | 'sdCode'> = { 
   name: "", 
   location: "", 
   outstandingAmount: 0,
@@ -186,7 +186,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSd, setEditingSd] = useState<SubDistributor | null>(null);
   const { toast } = useToast();
-  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName'>>(initialFormData);
+  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode'>>(initialFormData);
   const { currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -279,12 +279,12 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         setSds(sds.map(s => s.id === editingSd.id ? { ...s, ...sdUpdateData } as SubDistributor : s));
         toast({ title: "Success", description: "Sub Distributor updated successfully." });
       } else {
-        const areaPrefix = selectedArea?.name.charAt(0).toUpperCase() || 'X';
         const sdCountSnap = await getCountFromServer(collection(db, "sds"));
         const newSdNumber = (sdCountSnap.data().count + 1).toString().padStart(5, '0');
-        const newSdId = `${areaPrefix}0000000${newSdNumber}`;
+        const newSdCode = `RWP-${newSdNumber}`;
         
         const newSdData: Omit<SubDistributor, 'id'> = {
+          sdCode: newSdCode,
           name: formData.name,
           location: formData.location,
           outstandingAmount: formData.outstandingAmount,
@@ -303,10 +303,9 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           strnStatus: formData.strnStatus,
           strnNumber: formData.strnStatus === 'STRN' ? formData.strnNumber : '',
         };
-        const docRef = doc(db, "sds", newSdId);
-        await addDoc(collection(db, "sds"), newSdData);
+        const docRef = await addDoc(collection(db, "sds"), newSdData);
         setSds([...sds, { id: docRef.id, ...newSdData }]);
-        toast({ title: "Success", description: `Sub Distributor added successfully with ID ${newSdId}.` });
+        toast({ title: "Success", description: `Sub Distributor added successfully with Code ${newSdCode}.` });
       }
       setFormData(initialFormData);
       setEditingSd(null);
@@ -404,7 +403,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     // Right Column
     startY = 25;
     const rightColumn = [
-        `M/S: ${order.sdId}-${order.sdName}`,
+        `M/S: ${sdDetails?.sdCode || order.sdId}-${order.sdName}`,
         `SD Address: ${sdDetails?.location || 'N/A'}`,
         `Town: ${sdDetails?.areaName || 'N/A'}`,
         `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
@@ -641,7 +640,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>S.No.</TableHead>
+                <TableHead>SD Code</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
                 <TableHead>CNIC</TableHead>
@@ -656,9 +655,9 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredSds.map((sd, index) => (
+              {filteredSds.map((sd) => (
                 <TableRow key={sd.id}>
-                  <TableCell className="font-medium">{index + 1}</TableCell>
+                  <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
                   <TableCell className="font-medium">{sd.name}</TableCell>
                   <TableCell>{sd.areaName || '-'}</TableCell>
                   <TableCell>{sd.cnic || '-'}</TableCell>
@@ -719,3 +718,4 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
+

@@ -10,6 +10,7 @@
 
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -69,6 +70,7 @@ export interface Store {
 
 export interface SubDistributor {
   id: string;
+  sdCode?: string;
   name: string;
   location: string;
   tsoId: string;
