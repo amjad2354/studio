@@ -13,7 +13,6 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
-import { AppLogo } from '../shared/AppLogo';
 
 interface CompanyLedgerProps {
   companyId?: string;
@@ -38,12 +37,10 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         if (!companyId) return;
         setIsLoading(true);
         try {
-            const invoicesQuery = query(collection(db, 'companyInvoices'), where('companyId', '==', companyId));
-            const vouchersQuery = query(collection(db, 'vouchers'), where('companyId', '==', companyId), where('type', '==', 'Company Payment'));
-
+            // Fetch all invoices and vouchers, then filter client-side
             const [invoicesSnap, vouchersSnap] = await Promise.all([
-                getDocs(invoicesQuery),
-                getDocs(vouchersQuery)
+                getDocs(query(collection(db, 'companyInvoices'), where('companyId', '==', companyId))),
+                getDocs(query(collection(db, 'vouchers'), where('companyId', '==', companyId), where('type', '==', 'Company Payment')))
             ]);
 
             const allTransactionsRaw = [];
@@ -72,7 +69,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             
             allTransactionsRaw.sort((a, b) => a.date.getTime() - b.date.getTime());
 
-            let runningBalance = 0; // Opening balance starts at 0 for now
+            let runningBalance = 0;
             const transactionsWithBalance = allTransactionsRaw.map(t => {
                 runningBalance = runningBalance + t.credit - t.debit;
                 return { 
@@ -140,7 +137,6 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         doc.text(`Date: ${format(new Date(), 'dd-MMMM-yyyy')}`, 200, yPos, { align: 'right' });
         yPos += 15;
 
-        // Table Data
         const body = [
             // Manually add opening balance row to the body
             [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: 'Rs. 0.00', styles: { fontStyle: 'bold', halign: 'right' } }],
@@ -170,7 +166,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         (doc as any).autoTable({
             head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
             body: body,
-            foot: [totalRow, closingRow], // Use the foot option for summary rows
+            foot: [totalRow, closingRow],
             startY: yPos,
             headStyles: getHeadStyles(),
             footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'right' },
@@ -251,6 +247,5 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
-
 
     
