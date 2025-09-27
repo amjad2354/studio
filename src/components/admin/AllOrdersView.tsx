@@ -181,8 +181,8 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 const productRef = productRefs[i];
                 if (productDoc.exists()) {
                     const productData = productDoc.data() as Product;
-                    const quantityToRestore = parseInt(String(item.boxQuantity), 10) || 0;
-                    const currentStock = parseInt(String(productData.currentStock), 10) || 0;
+                    const quantityToRestore = parseInt(String(item.totalBoxes || 0), 10);
+                    const currentStock = parseInt(String(productData.currentStock || 0), 10);
                     const newStock = currentStock + quantityToRestore;
                     transaction.update(productRef, { currentStock: newStock });
                 }
