@@ -28,6 +28,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { AppLogo } from '../shared/AppLogo';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from "react-day-picker";
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 
 interface SdLedgerGeneratorProps {
