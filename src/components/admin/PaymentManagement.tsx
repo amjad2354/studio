@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet } from 'lucide-react';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet, BookOpen } from 'lucide-react';
 import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile, ReceiverAccount, LedgerEntry } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -30,6 +30,8 @@ import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
 import { receiverAccounts as receiverAccountConstants, banks, mobileServices } from '@/lib/constants';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import BalanceSheetTab from './BalanceSheetTab';
 
 
 const paymentSchema = z.object({
@@ -660,102 +662,119 @@ export default function PaymentManagement() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <AccountCard title="EasyPaisa Account" accountId="EasyPaisa Account" icon={Wallet} />
-            <AccountCard title="JazzCash" accountId="Jazz Cash" icon={Wallet} />
-            <AccountCard title="Bank-A - Bank Acc#1" accountId="Bank-A - Bank Acc#1" icon={Banknote} />
-            <AccountCard title="Bank-B - Bank Acc#2" accountId="Bank-B - Bank Acc#2" icon={Banknote} />
-            <AccountCard title="Bank-C - Bank Acc#3" accountId="Bank-C - Bank Acc#3" icon={Banknote} />
-            <AccountCard title="KM Cash Wallet" accountId="KM Cash Wallet" icon={Wallet} />
-            <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
-        </CardContent>
-        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
-             <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
-                <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
-                <CardContent>
-                    <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
-                    <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
-                </CardContent>
-            </Card>
-             <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800">
-                <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
-                <CardContent>
-                     <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
-                     <p className="text-sm text-orange-600">Daily Expense: Rs. {summary.dailyExpenses.toFixed(2)}</p>
-                </CardContent>
-            </Card>
-        </CardContent>
-      </Card>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-            <CardHeader><CardTitle className="text-xl font-headline">SD Receivables</CardTitle><CardDescription>Record payments from Sub Distributors against their balances.</CardDescription><div className="relative pt-4"><Search className="absolute left-2.5 top-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search for an SD..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 w-full" /></div></CardHeader>
-            <CardContent><Table><TableHeader><TableRow><TableHead>SD Name</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredSds.map(sd => (<TableRow key={sd.id}><TableCell className="font-medium">{sd.name}</TableCell><TableCell className="text-right font-semibold text-red-600">Rs. {(sd.outstandingAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right"><Button onClick={() => handleOpenPaymentDialog(sd)} size="sm"><CreditCard className="mr-2 h-4 w-4" /> Record</Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
-        </Card>
-         <Card>
-            <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
-            <CardContent className="flex justify-center items-center h-full">
-              <Button onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create New Voucher</Button>
-            </CardContent>
-        </Card>
-      </div>
+        <Tabs defaultValue="summary" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="summary">Summary</TabsTrigger>
+                <TabsTrigger value="receivables">SD Receivables</TabsTrigger>
+                <TabsTrigger value="vouchers">Vouchers</TabsTrigger>
+                <TabsTrigger value="balance-sheet">Balance Sheet</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="summary" className="mt-4">
+                 <Card>
+                    <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
+                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                        <AccountCard title="EasyPaisa Account" accountId="EasyPaisa Account" icon={Wallet} />
+                        <AccountCard title="JazzCash" accountId="Jazz Cash" icon={Wallet} />
+                        <AccountCard title="Bank-A - Bank Acc#1" accountId="Bank-A - Bank Acc#1" icon={Banknote} />
+                        <AccountCard title="Bank-B - Bank Acc#2" accountId="Bank-B - Bank Acc#2" icon={Banknote} />
+                        <AccountCard title="Bank-C - Bank Acc#3" accountId="Bank-C - Bank Acc#3" icon={Banknote} />
+                        <AccountCard title="KM Cash Wallet" accountId="KM Cash Wallet" icon={Wallet} />
+                        <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+                    </CardContent>
+                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
+                        <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
+                            <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
+                            <CardContent>
+                                <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
+                                <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
+                            </CardContent>
+                        </Card>
+                        <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800">
+                            <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
+                            <CardContent>
+                                <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
+                                <p className="text-sm text-orange-600">Daily Expense: Rs. {summary.dailyExpenses.toFixed(2)}</p>
+                            </CardContent>
+                        </Card>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+            
+            <TabsContent value="receivables" className="mt-4">
+                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <Card>
+                        <CardHeader><CardTitle className="text-xl font-headline">SD Receivables</CardTitle><CardDescription>Record payments from Sub Distributors against their balances.</CardDescription><div className="relative pt-4"><Search className="absolute left-2.5 top-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search for an SD..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 w-full" /></div></CardHeader>
+                        <CardContent><Table><TableHeader><TableRow><TableHead>SD Name</TableHead><TableHead className="text-right">Outstanding</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredSds.map(sd => (<TableRow key={sd.id}><TableCell className="font-medium">{sd.name}</TableCell><TableCell className="text-right font-semibold text-red-600">Rs. {(sd.outstandingAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right"><Button onClick={() => handleOpenPaymentDialog(sd)} size="sm"><CreditCard className="mr-2 h-4 w-4" /> Record</Button></TableCell></TableRow>))}</TableBody></Table></CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                        <div className="flex justify-between items-center">
+                            <div className="flex-1">
+                            <CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle>
+                            <CardDescription>A log of the most recent payments collected as part of an order.</CardDescription>
+                            </div>
+                            <Button variant="outline" size="sm" onClick={handleDownloadOrderPayments}><Download className="mr-2 h-4 w-4"/>Download</Button>
+                        </div>
+                        <div className="pt-4">
+                            <UnifiedDateFilter dateRange={orderPaymentDateRange} setDateRange={setOrderPaymentDateRange} />
+                        </div>
+                        </CardHeader>
+                        <CardContent>
+                        {filteredOrderPayments.length === 0 ? <p className="text-center text-muted-foreground py-4">No payments from orders found for the selected date range.</p> :
+                        <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader><TableBody>{filteredOrderPayments.map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody></Table>}
+                        </CardContent>
+                    </Card>
+                </div>
+            </TabsContent>
 
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-start">
-            <div className="flex-1">
-                <CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle>
-                <CardDescription>A log of the most recent company payments and other expenses.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-            <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
-              <SelectTrigger><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Voucher Types</SelectItem>
-                <SelectItem value="Company Payment">Company Payment</SelectItem>
-                <SelectItem value="Miscellaneous Expense">Miscellaneous Expense</SelectItem>
-                <SelectItem value="Fuel Payment">Fuel Payment</SelectItem>
-                <SelectItem value="Employee Salary">Employee Salary</SelectItem>
-                <SelectItem value="Utility Bill">Utility Bill</SelectItem>
-                <SelectItem value="Maintenance">Maintenance</SelectItem>
-                <SelectItem value="SD Loan Repayment">SD Loan Repayment</SelectItem>
-              </SelectContent>
-            </Select>
-            <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
-          </div>
-        </CardHeader>
-        <CardContent>
-            {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
-            <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : (v.type === 'Miscellaneous Expense' ? v.purpose : v.type === 'SD Loan Repayment' ? `${v.sdName} -> ${v.deliveryManName}` : v.details)))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-           <div className="flex justify-between items-start">
-            <div className="flex-1">
-              <CardTitle className="text-xl font-headline flex items-center"><ShoppingBag className="mr-2 h-5 w-5" /> Recent Payments from Orders</CardTitle>
-              <CardDescription>A log of the most recent payments collected as part of an order.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleDownloadOrderPayments}><Download className="mr-2 h-4 w-4"/>Download</Button>
-          </div>
-          <div className="pt-4">
-            <UnifiedDateFilter dateRange={orderPaymentDateRange} setDateRange={setOrderPaymentDateRange} />
-          </div>
-        </CardHeader>
-        <CardContent>
-          {filteredOrderPayments.length === 0 ? <p className="text-center text-muted-foreground py-4">No payments from orders found for the selected date range.</p> :
-          <Table>
-            <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SD Name</TableHead><TableHead>Order ID</TableHead><TableHead className="text-right">Order Total</TableHead><TableHead className="text-right">Amount Paid</TableHead></TableRow></TableHeader>
-            <TableBody>{filteredOrderPayments.map(o => (<TableRow key={o.id}><TableCell>{new Date(o.date).toLocaleString()}</TableCell><TableCell>{o.sdName}</TableCell><TableCell className="font-mono text-xs">{o.orderId}</TableCell><TableCell className="text-right">Rs. {(o.totalAmount || 0).toFixed(2)}</TableCell><TableCell className="text-right font-medium text-green-600">Rs. {(o.amountPaid || 0).toFixed(2)}</TableCell></TableRow>))}</TableBody>
-          </Table>}
-        </CardContent>
-      </Card>
+            <TabsContent value="vouchers" className="mt-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <Card>
+                        <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
+                        <CardContent className="flex justify-center items-center h-full">
+                        <Button onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create New Voucher</Button>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                        <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                                <CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle>
+                                <CardDescription>A log of the most recent company payments and other expenses.</CardDescription>
+                            </div>
+                            <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+                            <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
+                            <SelectTrigger><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Voucher Types</SelectItem>
+                                <SelectItem value="Company Payment">Company Payment</SelectItem>
+                                <SelectItem value="Miscellaneous Expense">Miscellaneous Expense</SelectItem>
+                                <SelectItem value="Fuel Payment">Fuel Payment</SelectItem>
+                                <SelectItem value="Employee Salary">Employee Salary</SelectItem>
+                                <SelectItem value="Utility Bill">Utility Bill</SelectItem>
+                                <SelectItem value="Maintenance">Maintenance</SelectItem>
+                                <SelectItem value="SD Loan Repayment">SD Loan Repayment</SelectItem>
+                            </SelectContent>
+                            </Select>
+                            <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
+                        </div>
+                        </CardHeader>
+                        <CardContent>
+                            {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
+                            <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : (v.type === 'Miscellaneous Expense' ? v.purpose : v.type === 'SD Loan Repayment' ? `${v.sdName} -> ${v.deliveryManName}` : v.details)))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
+                        </CardContent>
+                    </Card>
+                </div>
+            </TabsContent>
+            
+            <TabsContent value="balance-sheet" className="mt-4">
+                <BalanceSheetTab />
+            </TabsContent>
+        </Tabs>
 
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent><DialogHeader><DialogTitle>Record Payment for {selectedSd?.name}</DialogTitle></DialogHeader><form onSubmit={paymentForm.handleSubmit(onPaymentSubmit)} className="space-y-4 py-2"><div><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...paymentForm.register("amount")} placeholder="0.00" />{paymentForm.formState.errors.amount && <p className="text-sm text-destructive">{paymentForm.formState.errors.amount.message}</p>}</div><div><Label htmlFor="paymentMethod">Payment Method</Label><Controller name="paymentMethod" control={paymentForm.control} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="paymentMethod"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Online">Online</SelectItem><SelectItem value="Cheque">Cheque</SelectItem></SelectContent></Select>)} /></div><div><Label htmlFor="notes">Notes (Optional)</Label><Textarea id="notes" {...paymentForm.register("notes")} placeholder="e.g., Cheque #12345" /></div><DialogFooter><DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <DollarSign className="mr-2 h-4 w-4" />}Confirm Payment</Button></DialogFooter></form></DialogContent>
