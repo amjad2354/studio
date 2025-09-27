@@ -293,114 +293,110 @@ export default function PaymentManagement() {
   };
   
   const onVoucherSubmit = async (data: VoucherFormValues) => {
-    if (!currentUser) return;
-    setIsSubmitting(true);
-    try {
-      await runTransaction(db, async (transaction) => {
-        const accountRef = doc(db, "receiverAccounts", data.paidFromAccountId);
-        const accountDoc = await transaction.get(accountRef);
+      if (!currentUser) return;
+      setIsSubmitting(true);
+      try {
+          await runTransaction(db, async (transaction) => {
+              // --- All READ operations must come first ---
+              const accountRef = doc(db, "receiverAccounts", data.paidFromAccountId);
+              const accountDoc = await transaction.get(accountRef);
+  
+              if (!accountDoc.exists()) {
+                  throw new Error("Source payment account not found.");
+              }
+              const currentBalance = accountDoc.data().balance || 0;
+              if (currentBalance < data.amount) {
+                  throw new Error(`Insufficient balance in ${data.paidFromAccountId}. Available: Rs. ${currentBalance.toFixed(2)}`);
+              }
 
-        if (!accountDoc.exists()) throw new Error("Source payment account not found.");
-        
-        const currentBalance = accountDoc.data().balance || 0;
-        if (currentBalance < data.amount) {
-          throw new Error(`Insufficient balance in ${data.paidFromAccountId}. Available: Rs. ${currentBalance.toFixed(2)}`);
-        }
-        
-        const newBalance = currentBalance - data.amount;
-        transaction.update(accountRef, { balance: newBalance });
-
-        const selectedCompany = companies.find(c => c.id === data.companyId);
-        const selectedEmployee = employees.find(dm => dm.id === data.employeeId);
-        
-        const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
-          amount: data.amount || 0,
-          type: data.type,
-          paidFromAccountId: data.paidFromAccountId || '',
-          paidFromAccountName: data.paidFromAccountId || '',
-          date: new Date().toISOString(),
-          recordedById: currentUser.uid,
-          recordedByName: currentUser.displayName || 'Admin',
-          
-          companyId: data.companyId || '',
-          companyName: selectedCompany?.name || '',
-          slipNo: data.slipNo || '',
-          payOrderNo: data.payOrderNo || '',
-          chequeNo: data.chequeNo || '',
-          bankName: data.bankName || '',
-          dbNumber: data.dbNumber || '',
-          companyPaymentMethod: data.companyPaymentMethod || '',
-          bankPaymentMethod: data.bankPaymentMethod || '',
-          mobileService: data.mobileService || '',
-
-          payeeName: data.payeeName || '',
-          purpose: data.purpose || '',
-          description: data.description || '',
-          miscPaymentMethod: data.miscPaymentMethod || '',
-
-          valueUnit: data.valueUnit || '',
-          fuelType: data.fuelType || '',
-          employeeId: data.employeeId || '',
-          employeeName: selectedEmployee?.name || '',
-          vehicleNumber: selectedEmployee?.vehicleNumber || '',
-          redemptionDate: data.redemptionDate?.toISOString() || '',
-          fuelStationName: data.fuelStationName || '',
-          
-          payPeriodStartDate: data.payPeriodStartDate?.toISOString() || '',
-          payPeriodEndDate: data.payPeriodEndDate?.toISOString() || '',
-          basicSalary: data.basicSalary || 0,
-          allowances: data.allowances || 0,
-          deductions: data.deductions || 0,
-          deductionDetails: data.deductionDetails || '',
-          netSalary: netSalary || 0,
-          salaryPaymentMethod: data.salaryPaymentMethod || '',
-
-          utilityType: data.utilityType || '',
-          billDueDate: data.billDueDate?.toISOString() || '',
-          billPaymentDate: data.billPaymentDate?.toISOString() || '',
-          billSubmittingPerson: data.billSubmittingPerson || '',
-          billPaymentMethod: data.billPaymentMethod || '',
-          transactionId: data.transactionId || '',
-          
-          serviceVendorName: data.serviceVendorName || '',
-          vendorContact: data.vendorContact || '',
-          assetName: data.assetName || '',
-          serviceDescription: data.serviceDescription || '',
-          vendorInvoiceNumber: data.vendorInvoiceNumber || '',
-          invoiceDate: data.invoiceDate?.toISOString() || '',
-          partsCost: data.partsCost || 0,
-          laborCost: data.laborCost || 0,
-          otherCharges: data.otherCharges || 0,
-          subtotal: maintenanceSubtotal || 0,
-          maintenancePaymentMethod: data.maintenancePaymentMethod || '',
-
-          details: data.details || '',
-        };
-
-        if (editingVoucher) {
-          await updateDoc(doc(db, "vouchers", editingVoucher.id), { ...voucherData });
-          toast({ title: 'Success', description: 'Voucher updated successfully.' });
-        } else {
-          const voucherDocRef = doc(collection(db, "vouchers"));
-          const finalVoucherData = {
-              ...voucherData,
-              voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
-          };
-          transaction.set(voucherDocRef, finalVoucherData);
-          toast({ title: 'Success', description: 'Expense voucher recorded.' });
-        }
-      });
-      
-      fetchData();
-      resetVoucherForm();
-      setIsVoucherFormOpen(false);
-      setEditingVoucher(null);
-
-    } catch (error: any) {
-      toast({ title: 'Error', description: `Failed to save voucher: ${error.message}`, variant: 'destructive' });
-    }
-    setIsSubmitting(false);
-  }
+              // --- All WRITE operations come after all reads ---
+              const newBalance = currentBalance - data.amount;
+              transaction.update(accountRef, { balance: newBalance });
+  
+              const selectedCompany = companies.find(c => c.id === data.companyId);
+              const selectedEmployee = employees.find(dm => dm.id === data.employeeId);
+              
+              const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
+                  amount: data.amount || 0,
+                  type: data.type,
+                  date: new Date().toISOString(),
+                  recordedById: currentUser.uid,
+                  recordedByName: currentUser.displayName || 'Admin',
+                  paidFromAccountId: data.paidFromAccountId || '',
+                  paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
+                  companyId: data.companyId || '',
+                  companyName: selectedCompany?.name || '',
+                  slipNo: data.slipNo || '',
+                  payOrderNo: data.payOrderNo || '',
+                  chequeNo: data.chequeNo || '',
+                  bankName: data.bankName || '',
+                  dbNumber: data.dbNumber || '',
+                  companyPaymentMethod: data.companyPaymentMethod || '',
+                  bankPaymentMethod: data.bankPaymentMethod || '',
+                  mobileService: data.mobileService || '',
+                  transactionId: data.transactionId || '',
+                  payeeName: data.payeeName || '',
+                  purpose: data.purpose || '',
+                  description: data.description || '',
+                  miscPaymentMethod: data.miscPaymentMethod || '',
+                  valueUnit: data.valueUnit || '',
+                  fuelType: data.fuelType || '',
+                  employeeId: data.employeeId || '',
+                  employeeName: selectedEmployee?.name || '',
+                  vehicleNumber: selectedEmployee?.vehicleNumber || '',
+                  redemptionDate: data.redemptionDate?.toISOString() || '',
+                  fuelStationName: data.fuelStationName || '',
+                  payPeriodStartDate: data.payPeriodStartDate?.toISOString() || '',
+                  payPeriodEndDate: data.payPeriodEndDate?.toISOString() || '',
+                  basicSalary: data.basicSalary || 0,
+                  allowances: data.allowances || 0,
+                  deductions: data.deductions || 0,
+                  deductionDetails: data.deductionDetails || '',
+                  netSalary: netSalary || 0,
+                  salaryPaymentMethod: data.salaryPaymentMethod || '',
+                  utilityType: data.utilityType || '',
+                  billDueDate: data.billDueDate?.toISOString() || '',
+                  billPaymentDate: data.billPaymentDate?.toISOString() || '',
+                  billSubmittingPerson: data.billSubmittingPerson || '',
+                  billPaymentMethod: data.billPaymentMethod || '',
+                  serviceVendorName: data.serviceVendorName || '',
+                  vendorContact: data.vendorContact || '',
+                  assetName: data.assetName || '',
+                  serviceDescription: data.serviceDescription || '',
+                  vendorInvoiceNumber: data.vendorInvoiceNumber || '',
+                  invoiceDate: data.invoiceDate?.toISOString() || '',
+                  partsCost: data.partsCost || 0,
+                  laborCost: data.laborCost || 0,
+                  otherCharges: data.otherCharges || 0,
+                  subtotal: maintenanceSubtotal || 0,
+                  maintenancePaymentMethod: data.maintenancePaymentMethod || '',
+                  details: data.details || '',
+              };
+  
+              if (editingVoucher) {
+                  const voucherRef = doc(db, "vouchers", editingVoucher.id);
+                  transaction.update(voucherRef, { ...voucherData });
+              } else {
+                  const voucherDocRef = doc(collection(db, "vouchers"));
+                  const finalVoucherData = {
+                      ...voucherData,
+                      voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
+                  };
+                  transaction.set(voucherDocRef, finalVoucherData);
+              }
+          });
+  
+          toast({ title: 'Success', description: `Voucher ${editingVoucher ? 'updated' : 'recorded'} successfully.` });
+          fetchData();
+          resetVoucherForm();
+          setIsVoucherFormOpen(false);
+          setEditingVoucher(null);
+  
+      } catch (error: any) {
+          toast({ title: 'Error', description: `Failed to save voucher: ${error.message}`, variant: 'destructive' });
+      }
+      setIsSubmitting(false);
+  };
 
   const handleOpenVoucherForm = (voucher?: Voucher) => {
     if (voucher) {
