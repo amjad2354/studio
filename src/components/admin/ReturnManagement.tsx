@@ -127,9 +127,7 @@ export default function ReturnManagement() {
 
   const calculateMaxReturnable = (orderItem: Order['items'][0], order: Order) => {
     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === orderItem.productId)?.returnedQuantity || 0;
-    const productInfo = products.find(p => p.id === orderItem.productId);
-    if (!productInfo) return 0;
-    const totalOrdered = (orderItem.boxQuantity || 0);
+    const totalOrdered = orderItem.totalBoxes || 0;
     return totalOrdered - previouslyReturned;
   };
   
@@ -201,7 +199,7 @@ export default function ReturnManagement() {
 
             const originalOrderItem = originalOrderData.items.find(i => i.productId === productId);
             if (!originalOrderItem) throw new Error(`Product ${productId} not in order ${originalOrderData.orderId}.`);
-
+            
             const maxReturnable = calculateMaxReturnable(originalOrderItem, originalOrderData);
             if (returnedQuantity > maxReturnable) {
               throw new Error(`Cannot return ${returnedQuantity} of ${productData.name}. Max is ${maxReturnable}.`);
@@ -210,7 +208,11 @@ export default function ReturnManagement() {
             const newStock = (productData.currentStock || 0) + returnedQuantity;
             transaction.update(docsToRead.products.get(productId), { currentStock: newStock });
 
-            const unitPrice = originalOrderItem.netAmount / originalOrderItem.boxQuantity;
+            if (!originalOrderItem.totalBoxes || originalOrderItem.totalBoxes === 0) {
+              throw new Error(`Original order item for ${productData.name} has zero boxes. Cannot calculate return price.`);
+            }
+            const unitPrice = originalOrderItem.netAmount / originalOrderItem.totalBoxes;
+
             if (isNaN(unitPrice)) {
                 throw new Error(`Net price for product ${productData.name} could not be calculated.`);
             }
@@ -249,8 +251,8 @@ export default function ReturnManagement() {
         const orderReturns = returns[order.id] || {};
         return total + Object.entries(orderReturns).reduce((orderTotal, [productId, quantity]) => {
             const orderItem = order.items.find(i => i.productId === productId);
-            if (!orderItem || !orderItem.boxQuantity) return orderTotal;
-            const unitPrice = orderItem.netAmount / orderItem.boxQuantity;
+            if (!orderItem || !orderItem.totalBoxes) return orderTotal;
+            const unitPrice = orderItem.netAmount / orderItem.totalBoxes;
             return orderTotal + (unitPrice * quantity);
         }, 0);
     }, 0);
@@ -349,12 +351,12 @@ export default function ReturnManagement() {
                                 {order.items.map(item => {
                                     const maxReturnable = calculateMaxReturnable(item, order);
                                     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === item.productId)?.returnedQuantity || 0;
-                                    const unitPrice = item.boxQuantity > 0 ? item.netAmount / item.boxQuantity : 0;
+                                    const unitPrice = item.totalBoxes && item.totalBoxes > 0 ? item.netAmount / item.totalBoxes : 0;
 
                                     return(
                                         <TableRow key={item.productId}>
                                             <TableCell>{item.productName}</TableCell>
-                                            <TableCell className='text-center capitalize'>{item.boxQuantity}</TableCell>
+                                            <TableCell className='text-center capitalize'>{item.totalBoxes}</TableCell>
                                             <TableCell className='text-center'>Rs. {unitPrice.toFixed(2)}</TableCell>
                                             <TableCell className='text-center'>{previouslyReturned}</TableCell>
                                             <TableCell>
