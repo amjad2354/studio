@@ -153,7 +153,12 @@ export default function ReturnManagement() {
   };
 
   const onSubmit = async (data: ReturnFormValues) => {
-    if (totalReturnValue <= 0) {
+    // Recalculate total value from form data just before submitting to ensure it's fresh
+    const finalTotalReturnValue = data.items.reduce((total, item) => {
+        return total + ((Number(item.boxQuantity) || 0) * (Number(item.fetchedPrice) || 0));
+    }, 0);
+
+    if (finalTotalReturnValue <= 0) {
       toast({ title: "No return value", description: "Total return value must be greater than zero.", variant: "destructive" });
       return;
     }
@@ -175,7 +180,8 @@ export default function ReturnManagement() {
         const sdData = sdDoc.data() as SubDistributor;
         const sourceAccountData = sourceAccountDoc.data() as ReceiverAccount;
         
-        if ((sourceAccountData.balance || 0) < totalReturnValue) {
+        // Use the freshly calculated total value for the check
+        if ((sourceAccountData.balance || 0) < finalTotalReturnValue) {
             throw new Error(`Insufficient funds in ${data.sourceAccountId}. Available: Rs. ${sourceAccountData.balance.toFixed(2)}`);
         }
 
@@ -208,14 +214,14 @@ export default function ReturnManagement() {
           transaction.update(orderRef, { returnedItems: newReturnedItems });
         }
         
-        // Update SD Wallet and KM Account balances
-        const newSdWalletBalance = (sdData.walletBalance || 0) + totalReturnValue;
-        const newSourceAccountBalance = (sourceAccountData.balance || 0) - totalReturnValue;
+        // Update SD Wallet and KM Account balances using the fresh total
+        const newSdWalletBalance = (sdData.walletBalance || 0) + finalTotalReturnValue;
+        const newSourceAccountBalance = (sourceAccountData.balance || 0) - finalTotalReturnValue;
         
         transaction.update(sdRef, { walletBalance: newSdWalletBalance });
         transaction.update(sourceAccountRef, { balance: newSourceAccountBalance });
       });
-      toast({ title: "Success!", description: `Return processed. Rs. ${totalReturnValue.toFixed(2)} transferred to SD wallet.` });
+      toast({ title: "Success!", description: `Return processed. Rs. ${finalTotalReturnValue.toFixed(2)} transferred to SD wallet and debited from KM Account.` });
       form.reset({ sdId: '', deliveryManId: '', date: new Date(), sourceAccountId: '', items: [] });
       fetchInitialData();
     } catch (error: any) {
