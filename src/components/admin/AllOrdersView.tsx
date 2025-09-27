@@ -153,12 +153,18 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             }
             const orderData = orderDoc.data() as Order;
 
-            // 1. Adjust SD's outstanding balance
             const sdRef = doc(db, "sds", orderData.sdId);
+            const productRefs = orderData.items.map(item => doc(db, "products", item.productId));
+
+            // ---- READS ----
             const sdDoc = await transaction.get(sdRef);
             if (!sdDoc.exists()) {
                 throw new Error("Sub Distributor not found for this order.");
             }
+            const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+            
+            // ---- WRITES ----
+            // 1. Adjust SD's outstanding balance
             const sdData = sdDoc.data() as SubDistributor;
             const newOutstandingAmount = sdData.outstandingAmount - orderData.outstandingAmountForThisOrder;
             let newWalletBalance = sdData.walletBalance || 0;
@@ -168,9 +174,10 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             transaction.update(sdRef, { outstandingAmount: newOutstandingAmount, walletBalance: newWalletBalance });
 
             // 2. Restore product stock
-            for (const item of orderData.items) {
-                const productRef = doc(db, "products", item.productId);
-                const productDoc = await transaction.get(productRef);
+            for (let i = 0; i < orderData.items.length; i++) {
+                const item = orderData.items[i];
+                const productDoc = productDocs[i];
+                const productRef = productRefs[i];
                 if (productDoc.exists()) {
                     const productData = productDoc.data() as Product;
                     const quantityToRestore = item.boxQuantity; // We store quantity in boxes
@@ -183,7 +190,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             transaction.delete(orderRef);
         });
 
-        toast({ title: "Success", description: `Order ${orderToDelete.orderId || orderToDelete.id} deleted. Inventory and SD balance have been updated.` });
+        toast({ title: "Success", description: `Order ${orderToDelete.orderId || orderToDelete.id} cancelled. Inventory and SD balance have been updated.` });
         setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
         fetchOrders(); // Re-fetch all orders to ensure consistency
 
@@ -496,8 +503,8 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action will permanently delete the order {orderToDelete?.orderId}.
-              This is irreversible and will automatically update product stock and SD balances.
+              This action will permanently cancel the order {orderToDelete?.orderId}.
+              This is irreversible and will automatically update product stock and SD balances to their original state.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
