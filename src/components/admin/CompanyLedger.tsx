@@ -13,6 +13,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
+import { AppLogo } from '../shared/AppLogo'; // Using the AppLogo for consistency
 
 interface CompanyLedgerProps {
   companyId?: string;
@@ -37,10 +38,12 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         if (!companyId) return;
         setIsLoading(true);
         try {
-            // Fetch all invoices and vouchers, then filter client-side
+            const invoicesQuery = query(collection(db, 'companyInvoices'), where('companyId', '==', companyId));
+            const vouchersQuery = query(collection(db, 'vouchers'), where('companyId', '==', companyId), where('type', '==', 'Company Payment'));
+            
             const [invoicesSnap, vouchersSnap] = await Promise.all([
-                getDocs(query(collection(db, 'companyInvoices'), where('companyId', '==', companyId))),
-                getDocs(query(collection(db, 'vouchers'), where('companyId', '==', companyId), where('type', '==', 'Company Payment')))
+                getDocs(invoicesQuery),
+                getDocs(vouchersQuery)
             ]);
 
             const allTransactionsRaw = [];
@@ -115,20 +118,17 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         // Header
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(41, 128, 185); // A nice blue color
+        doc.setTextColor(41, 128, 185);
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
-        // Logo Circle
         doc.setFillColor(41, 128, 185);
         doc.circle(187.5, 15.5, 7.5, 'F');
         
-        // Logo Text
         doc.setFontSize(16);
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.text('KM', 187.5, 16.5, { align: 'center' });
 
-        // Sub-Header
         let yPos = 35;
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -137,6 +137,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         doc.text(`Date: ${format(new Date(), 'dd-MMMM-yyyy')}`, 200, yPos, { align: 'right' });
         yPos += 15;
 
+        // Construct body with opening balance row first
         const body = [
             [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: 'Rs. 0.00', styles: { fontStyle: 'bold', halign: 'right' } }],
             ...transactions.map(t => [
@@ -149,32 +150,34 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             ])
         ];
 
-        const totalRow = [
-            { content: 'Totals', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${totalDebit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
-            { content: `Rs. ${totalCredit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
-            '' // Empty cell for balance column
-        ];
-
-        const closingRow = [
-            { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: `Rs. ${closingBalance.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } }
+        // Construct footer rows
+        const foot = [
+            [
+                { content: 'Totals', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
+                { content: `Rs. ${totalDebit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
+                { content: `Rs. ${totalCredit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
+                ''
+            ],
+            [
+                { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+                { content: `Rs. ${closingBalance.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } }
+            ]
         ];
 
         (doc as any).autoTable({
             head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
             body: body,
-            foot: [totalRow, closingRow],
+            foot: foot,
             startY: yPos,
             headStyles: getHeadStyles(),
             footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'right' },
             theme: 'striped',
-            didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
             columnStyles: {
                 3: { halign: 'right' },
                 4: { halign: 'right' },
                 5: { halign: 'right' },
-            }
+            },
+            didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
         });
 
         addReportFooter(doc);
@@ -245,5 +248,3 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
-
-    
