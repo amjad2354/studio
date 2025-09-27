@@ -15,7 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, where, doc, runTransaction, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { SubDistributor, Order, Product, DeliveryMan, ReturnedItem, ReceiverAccount } from '@/types';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, UserSquare, ArrowLeftRight, Search, CalendarIcon, Wallet } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, UserSquare, ArrowLeftRight, Search, CalendarIcon, Wallet, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '../ui/calendar';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -54,6 +54,7 @@ export default function ReturnManagement() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderIdChecking, setIsOrderIdChecking] = useState<number | null>(null);
+  const [manualTotalReturnValue, setManualTotalReturnValue] = useState(0);
 
   const form = useForm<ReturnFormValues>({
     resolver: zodResolver(returnSchema),
@@ -129,11 +130,27 @@ export default function ReturnManagement() {
     trigger(`items.${index}.boxQuantity`);
   };
 
+  const calculateTotalValue = useCallback((items: any[]) => {
+      return items.reduce((total, item) => {
+          const itemTotal = (Number(item.boxQuantity) || 0) * (Number(item.fetchedPrice) || 0);
+          return total + itemTotal;
+      }, 0);
+  }, []);
+
   const totalReturnValue = useMemo(() => {
-    return watchedItems.reduce((total, item) => {
-      return total + ((item.boxQuantity || 0) * (item.fetchedPrice || 0));
-    }, 0);
-  }, [watchedItems]);
+    return calculateTotalValue(watchedItems);
+  }, [watchedItems, calculateTotalValue]);
+
+  useEffect(() => {
+      setManualTotalReturnValue(totalReturnValue);
+  }, [totalReturnValue]);
+  
+  const handleRefreshTotal = () => {
+      const currentItems = getValues('items');
+      const refreshedTotal = calculateTotalValue(currentItems);
+      setManualTotalReturnValue(refreshedTotal);
+      toast({ title: "Total Refreshed", description: "The total return value has been recalculated." });
+  };
 
   const onSubmit = async (data: ReturnFormValues) => {
     if (totalReturnValue <= 0) {
@@ -275,6 +292,7 @@ export default function ReturnManagement() {
                     const item = watchedItems[index];
                     const product = products.find(p => p.id === item.productId);
                     const cartons = product && product.boxesPerCarton > 0 ? (item.boxQuantity / product.boxesPerCarton).toFixed(2) : 0;
+                    const itemTotal = (Number(item.boxQuantity) || 0) * (Number(item.fetchedPrice) || 0);
                     return (
                     <TableRow key={field.id}>
                       <TableCell className="w-48">
@@ -304,7 +322,7 @@ export default function ReturnManagement() {
                           <Input value={cartons} readOnly className="w-24 text-center bg-muted" />
                       </TableCell>
                       <TableCell className="text-right">Rs. {item.fetchedPrice.toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-semibold">Rs. {(item.boxQuantity * item.fetchedPrice).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-semibold">Rs. {itemTotal.toFixed(2)}</TableCell>
                       <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button></TableCell>
                     </TableRow>
                   )})}
@@ -314,9 +332,11 @@ export default function ReturnManagement() {
             </CardContent>
           </Card>
         </CardContent>
-        <CardFooter className="flex justify-end items-center gap-4">
-            <div className="text-lg font-bold">
-                Total Return Value: <span className="text-destructive">Rs. {totalReturnValue.toFixed(2)}</span>
+        <CardFooter className="flex justify-between items-center">
+             <div className="text-lg font-bold flex items-center gap-2">
+                Total Return Value:
+                <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={handleRefreshTotal}><RefreshCw className="h-4 w-4" /></Button>
+                <span className="text-destructive">Rs. {manualTotalReturnValue.toFixed(2)}</span>
             </div>
           <Button type="submit" disabled={isSubmitting || fields.length === 0}>
             {isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Process Return & Adjust Wallet

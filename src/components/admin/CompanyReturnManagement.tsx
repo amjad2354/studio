@@ -16,7 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, where, doc, runTransaction, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Company, Product, Store, CompanyReturn, CompanyReturnItem } from '@/types';
-import { Loader2, PlusCircle, Trash2, Building, Package, Landmark, Search } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, Building, Package, Landmark, Search, RefreshCw } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const returnItemSchema = z.object({
@@ -49,6 +49,7 @@ export default function CompanyReturnManagement() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [productSearchTerm, setProductSearchTerm] = useState('');
+  const [manualTotalReturnValue, setManualTotalReturnValue] = useState(0);
 
   const form = useForm<CompanyReturnFormValues>({
     resolver: zodResolver(companyReturnSchema),
@@ -96,14 +97,29 @@ export default function CompanyReturnManagement() {
     );
   }, [availableProducts, productSearchTerm]);
   
+  const calculateTotalValue = useCallback((items: any[]) => {
+      return items.reduce((acc, item) => {
+          const product = products.find(p => p.id === item.productId);
+          if (!product) return acc;
+          const totalBoxes = (item.cartonQuantity * (product.boxesPerCarton || 1)) + item.boxQuantity;
+          return acc + (totalBoxes * (product.purchasePrice || 0));
+      }, 0);
+  }, [products]);
+
   const totalReturnValue = useMemo(() => {
-    return watchedItems.reduce((acc, item) => {
-        const product = products.find(p => p.id === item.productId);
-        if (!product) return acc;
-        const totalBoxes = (item.cartonQuantity * (product.boxesPerCarton || 1)) + item.boxQuantity;
-        return acc + (totalBoxes * (item.purchasePrice || 0));
-    }, 0);
-  }, [watchedItems, products]);
+    return calculateTotalValue(watchedItems);
+  }, [watchedItems, calculateTotalValue]);
+
+  useEffect(() => {
+      setManualTotalReturnValue(totalReturnValue);
+  }, [totalReturnValue]);
+
+  const handleRefreshTotal = () => {
+      const currentItems = getValues('items');
+      const refreshedTotal = calculateTotalValue(currentItems);
+      setManualTotalReturnValue(refreshedTotal);
+      toast({ title: "Total Refreshed", description: "The total return value has been recalculated." });
+  };
 
   const handleSelectProduct = (product: Product) => {
     if (getValues('items').some(item => item.productId === product.id)) {
@@ -209,7 +225,7 @@ export default function CompanyReturnManagement() {
                     ) : (
                       fields.map((field, index) => {
                         const product = products.find(p => p.id === field.productId);
-                        const totalBoxes = (field.cartonQuantity * (product?.boxesPerCarton || 1)) + field.boxQuantity;
+                        const totalBoxes = ((Number(field.cartonQuantity) || 0) * (product?.boxesPerCarton || 1)) + (Number(field.boxQuantity) || 0);
                         const returnValue = totalBoxes * (field.purchasePrice || 0);
                         return (
                           <TableRow key={field.id}>
@@ -230,8 +246,10 @@ export default function CompanyReturnManagement() {
             </Card>
           </CardContent>
           <CardFooter className="flex justify-between items-center">
-            <div className="text-lg font-bold">
-                Total Return Value: <span className="text-destructive">Rs. {totalReturnValue.toFixed(2)}</span>
+             <div className="text-lg font-bold flex items-center gap-2">
+                Total Return Value:
+                <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={handleRefreshTotal}><RefreshCw className="h-4 w-4" /></Button>
+                <span className="text-destructive">Rs. {manualTotalReturnValue.toFixed(2)}</span>
             </div>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Process Return
