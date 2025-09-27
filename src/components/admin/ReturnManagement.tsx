@@ -129,7 +129,7 @@ export default function ReturnManagement() {
     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === orderItem.productId)?.returnedQuantity || 0;
     const productInfo = products.find(p => p.id === orderItem.productId);
     if (!productInfo) return 0;
-    const totalOrdered = (orderItem.cartonQuantity || 0) * (productInfo.boxesPerCarton || 1) + (orderItem.boxQuantity || 0)
+    const totalOrdered = (orderItem.boxQuantity || 0);
     return totalOrdered - previouslyReturned;
   };
   
@@ -180,6 +180,7 @@ export default function ReturnManagement() {
 
           const orderRef = docsToRead.orders.get(order.id);
           const originalOrderSnap = readOrders.get(order.id);
+          if (!originalOrderSnap?.exists()) throw new Error(`Order ${order.id} not found.`);
           const originalOrderData = originalOrderSnap.data() as Order;
 
           const sdRef = docsToRead.sds.get(order.sdId);
@@ -209,9 +210,9 @@ export default function ReturnManagement() {
             const newStock = (productData.currentStock || 0) + returnedQuantity;
             transaction.update(docsToRead.products.get(productId), { currentStock: newStock });
 
-            const unitPrice = originalOrderItem.pricePerBox || productData.pricePerBox;
-            if (typeof unitPrice === 'undefined') {
-                throw new Error(`Price for product ${productData.name} is not available.`);
+            const unitPrice = originalOrderItem.netAmount / originalOrderItem.boxQuantity;
+            if (isNaN(unitPrice)) {
+                throw new Error(`Net price for product ${productData.name} could not be calculated.`);
             }
 
             const returnValue = unitPrice * returnedQuantity;
@@ -233,7 +234,7 @@ export default function ReturnManagement() {
         }
       });
 
-      toast({ title: 'Success', description: 'Returns processed successfully.' });
+      toast({ title: 'Success', description: 'Returns processed successfully. Stock and SD balances are updated.' });
       setIsReturnDialogOpen(false);
       fetchInitialData();
     } catch (error: any) {
@@ -247,22 +248,22 @@ export default function ReturnManagement() {
     return ordersForAssignment.reduce((total, order) => {
         const orderReturns = returns[order.id] || {};
         return total + Object.entries(orderReturns).reduce((orderTotal, [productId, quantity]) => {
-            const productInfo = products.find(p => p.id === productId);
-            if (!productInfo) return orderTotal;
-            const unitPrice = productInfo.pricePerBox || 0;
+            const orderItem = order.items.find(i => i.productId === productId);
+            if (!orderItem || !orderItem.boxQuantity) return orderTotal;
+            const unitPrice = orderItem.netAmount / orderItem.boxQuantity;
             return orderTotal + (unitPrice * quantity);
         }, 0);
     }, 0);
-  }, [returns, ordersForAssignment, products]);
+  }, [returns, ordersForAssignment]);
 
 
   return (
     <Card className="shadow-lg">
       <CardHeader>
         <CardTitle className="text-2xl font-headline flex items-center">
-          <ArrowLeftRight className="mr-2 h-6 w-6 text-primary" /> Return Management
+          <ArrowLeftRight className="mr-2 h-6 w-6 text-primary" /> Return Management from SD
         </CardTitle>
-        <CardDescription>Process returns from delivery men after their daily deliveries.</CardDescription>
+        <CardDescription>Process returns from delivery men based on their daily assignments and orders.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="max-w-sm">
@@ -339,6 +340,7 @@ export default function ReturnManagement() {
                                 <TableRow>
                                     <TableHead>Product</TableHead>
                                     <TableHead className='text-center'>Ordered (Boxes)</TableHead>
+                                    <TableHead className='text-center'>Net Price/Box</TableHead>
                                     <TableHead className='text-center'>Returned Previously</TableHead>
                                     <TableHead className="w-40 text-center">Return Quantity (Boxes)</TableHead>
                                 </TableRow>
@@ -347,14 +349,13 @@ export default function ReturnManagement() {
                                 {order.items.map(item => {
                                     const maxReturnable = calculateMaxReturnable(item, order);
                                     const previouslyReturned = order.returnedItems?.find(ri => ri.productId === item.productId)?.returnedQuantity || 0;
-                                    const productInfo = products.find(p=>p.id === item.productId);
-                                    if (!productInfo) return null;
-                                    const totalOrdered = (item.cartonQuantity || 0) * (productInfo.boxesPerCarton || 1) + (item.boxQuantity || 0);
+                                    const unitPrice = item.boxQuantity > 0 ? item.netAmount / item.boxQuantity : 0;
 
                                     return(
                                         <TableRow key={item.productId}>
                                             <TableCell>{item.productName}</TableCell>
-                                            <TableCell className='text-center capitalize'>{totalOrdered}</TableCell>
+                                            <TableCell className='text-center capitalize'>{item.boxQuantity}</TableCell>
+                                            <TableCell className='text-center'>Rs. {unitPrice.toFixed(2)}</TableCell>
                                             <TableCell className='text-center'>{previouslyReturned}</TableCell>
                                             <TableCell>
                                                 <Input 
