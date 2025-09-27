@@ -5,14 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard } from 'lucide-react';
-import type { SubDistributor, Area, Order, Payment, Product } from '@/types';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw } from 'lucide-react';
+import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy, getCountFromServer, getDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy, getCountFromServer, getDoc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
@@ -21,6 +22,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 interface SDManagementProps {
   setActiveView: (view: string, data?: any) => void;
@@ -193,28 +195,33 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!currentUser) return;
-      setIsLoading(true);
-      try {
-        const [sdsSnapshot, areasSnapshot, productsSnapshot] = await Promise.all([
-          getDocs(collection(db, "sds")),
-          getDocs(collection(db, "areas")),
-          getDocs(collection(db, "products")),
-        ]);
-        setSds(sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
-        setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
-        setProducts(productsSnapshot.docs.map(p => ({id: p.id, ...p.data()} as Product)));
+  const [sdToSettle, setSdToSettle] = useState<SubDistributor | null>(null);
+  const [isSettlementDialogOpen, setIsSettlementDialogOpen] = useState(false);
 
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        toast({ title: "Error", description: "Could not fetch Sub Distributors or areas.", variant: "destructive" });
-      }
-      setIsLoading(false);
-    };
+
+  const fetchData = async () => {
+    if (!currentUser) return;
+    setIsLoading(true);
+    try {
+      const [sdsSnapshot, areasSnapshot, productsSnapshot] = await Promise.all([
+        getDocs(collection(db, "sds")),
+        getDocs(collection(db, "areas")),
+        getDocs(collection(db, "products")),
+      ]);
+      setSds(sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
+      setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+      setProducts(productsSnapshot.docs.map(p => ({id: p.id, ...p.data()} as Product)));
+
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast({ title: "Error", description: "Could not fetch Sub Distributors or areas.", variant: "destructive" });
+    }
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
     fetchData();
-  }, [toast, currentUser]);
+  }, [currentUser, toast]);
 
   const filteredSds = sds.filter(sd =>
     sd.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -521,6 +528,72 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     setActiveView('sd-ledger', { sdId });
   };
   
+  const handleSettleBalance = async () => {
+    if (!sdToSettle || !currentUser) return;
+    const { id, name, outstandingAmount, walletBalance } = sdToSettle;
+    const amountToSettle = outstandingAmount;
+    if (!amountToSettle || amountToSettle <= 0) {
+      toast({ title: "No outstanding balance to settle.", variant: "destructive" });
+      return;
+    }
+    
+    setIsSubmitting(true);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const sdRef = doc(db, "sds", id);
+            
+            // --- READ ---
+            const sdDoc = await transaction.get(sdRef);
+            if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+            
+            const currentData = sdDoc.data() as SubDistributor;
+            const currentWallet = currentData.walletBalance || 0;
+            const currentOutstanding = currentData.outstandingAmount || 0;
+            
+            if (currentWallet < currentOutstanding) {
+                throw new Error("Insufficient wallet balance to settle.");
+            }
+            if (currentOutstanding <= 0) {
+                 throw new Error("No outstanding balance to settle.");
+            }
+            
+            // --- WRITE ---
+            // 1. Create a ledger entry for the settlement
+            const newEntryRef = doc(collection(db, "ledgerEntries"));
+            const settlementEntry: Omit<LedgerEntry, 'id'> = {
+                sdId: id,
+                sdName: name,
+                date: new Date().toISOString(),
+                type: 'Amount Received', 
+                amount: currentOutstanding,
+                notes: `Settlement of outstanding balance from wallet.`,
+                recordedById: currentUser.uid,
+                recordedByName: currentUser.displayName || "Admin",
+                balanceAfter: 0,
+                paymentChannel: 'Cash', // Representing internal transfer
+                receiverAccount: 'KM Cash Wallet',
+            };
+            transaction.set(newEntryRef, settlementEntry);
+
+            // 2. Update the SD's balances
+            const newWalletBalance = currentWallet - currentOutstanding;
+            transaction.update(sdRef, {
+                outstandingAmount: 0,
+                walletBalance: newWalletBalance
+            });
+        });
+        
+        toast({ title: "Success", description: `Rs. ${amountToSettle.toFixed(2)} settled for ${name}. Balances updated.` });
+        await fetchData(); // Refresh the list
+    } catch (error: any) {
+        toast({ title: "Error", description: `Failed to settle balance: ${error.message}`, variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
+        setIsSettlementDialogOpen(false);
+        setSdToSettle(null);
+    }
+  };
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading Sub Distributors...</p></div>;
   }
@@ -643,11 +716,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                 <TableHead>SD Code</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
-                <TableHead>CNIC</TableHead>
-                <TableHead>NTN No.</TableHead>
-                <TableHead>Sales Tax No.</TableHead>
-                <TableHead>Customer Status</TableHead>
-                <TableHead>STRN Status</TableHead>
                 <TableHead>Added By</TableHead>
                 <TableHead className="text-right">Wallet Balance</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
@@ -655,40 +723,40 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredSds.map((sd) => (
-                <TableRow key={sd.id}>
-                  <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
-                  <TableCell className="font-medium">{sd.name}</TableCell>
-                  <TableCell>{sd.areaName || '-'}</TableCell>
-                  <TableCell>{sd.cnic || '-'}</TableCell>
-                  <TableCell>{sd.ntnNumber || '-'}</TableCell>
-                  <TableCell>{sd.salesTaxNumber || '-'}</TableCell>
-                  <TableCell>{sd.customerStatus || '-'}</TableCell>
-                  <TableCell>{sd.strnStatus === 'STRN' ? `STRN (${sd.strnNumber || 'N/A'})` : 'NON STRN'}</TableCell>
-                  <TableCell>{sd.tsoName || 'N/A'}</TableCell>
-                  <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-col items-end">
-                        <span className="font-semibold text-red-600">Rs. {(sd.outstandingAmount || 0).toFixed(2)}</span>
-                        {(sd.outstandingAmount || 0) > 0.01 && <CreditHistoryPopover sdId={sd.id} onOrderClick={handleViewBill} />}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="sm" onClick={() => handleViewLedger(sd.id)}>
-                        <BookOpen className="h-4 w-4 mr-2" /> Ledger
-                    </Button>
-                     <Button variant="outline" size="sm" onClick={() => handleViewLedger(sd.id)}>
-                        <CreditCard className="h-4 w-4 mr-2" /> Transaction
-                    </Button>
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(sd)} aria-label="Edit SD" disabled={isSubmitting}>
-                      <Edit3 className="h-4 w-4" />
-                    </Button>
-                    <Button variant="destructive" size="icon" onClick={() => handleDelete(sd.id)} aria-label="Delete SD" disabled={isSubmitting}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {filteredSds.map((sd) => {
+                const canSettle = (sd.outstandingAmount || 0) > 0 && (sd.walletBalance || 0) >= (sd.outstandingAmount || 0);
+                return (
+                  <TableRow key={sd.id}>
+                    <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
+                    <TableCell className="font-medium">{sd.name}</TableCell>
+                    <TableCell>{sd.areaName || '-'}</TableCell>
+                    <TableCell>{sd.tsoName || 'N/A'}</TableCell>
+                    <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex flex-col items-end">
+                          <span className="font-semibold text-red-600">Rs. {(sd.outstandingAmount || 0).toFixed(2)}</span>
+                          {(sd.outstandingAmount || 0) > 0.01 && <CreditHistoryPopover sdId={sd.id} onOrderClick={handleViewBill} />}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right space-x-2">
+                      {canSettle && (
+                        <Button variant="outline" size="sm" onClick={() => { setSdToSettle(sd); setIsSettlementDialogOpen(true); }}>
+                          <RefreshCw className="h-4 w-4 mr-2" /> Settle Balance
+                        </Button>
+                      )}
+                      <Button variant="outline" size="sm" onClick={() => handleViewLedger(sd.id)}>
+                          <BookOpen className="h-4 w-4 mr-2" /> Ledger
+                      </Button>
+                      <Button variant="outline" size="icon" onClick={() => handleEdit(sd)} aria-label="Edit SD" disabled={isSubmitting}>
+                        <Edit3 className="h-4 w-4" />
+                      </Button>
+                      <Button variant="destructive" size="icon" onClick={() => handleDelete(sd.id)} aria-label="Delete SD" disabled={isSubmitting}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </div>
@@ -715,7 +783,26 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <AlertDialog open={isSettlementDialogOpen} onOpenChange={setIsSettlementDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Balance Settlement</AlertDialogTitle>
+            <AlertDialogDescription>
+                Are you sure you want to settle the outstanding balance for <strong>{sdToSettle?.name}</strong>?
+                <br /><br />
+                An amount of <strong className="text-destructive">Rs. {(sdToSettle?.outstandingAmount || 0).toFixed(2)}</strong> will be deducted from their wallet and their outstanding balance will be set to zero. This action will be recorded in their ledger.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSettleBalance} disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : null}
+                Confirm & Settle
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
-
