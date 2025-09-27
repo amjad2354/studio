@@ -315,59 +315,56 @@ export default function PaymentManagement() {
           
           companyId: data.companyId || '',
           companyName: selectedCompany?.name || '',
-          slipNo: data.slipNo,
-          payOrderNo: data.payOrderNo,
-          chequeNo: data.chequeNo,
-          bankName: data.bankName,
+          slipNo: data.slipNo || '',
+          payOrderNo: data.payOrderNo || '',
+          chequeNo: data.chequeNo || '',
+          bankName: data.bankName || '',
 
-          payeeName: data.payeeName,
-          purpose: data.purpose,
-          description: data.description,
-          miscPaymentMethod: data.miscPaymentMethod,
+          payeeName: data.payeeName || '',
+          purpose: data.purpose || '',
+          description: data.description || '',
+          miscPaymentMethod: data.miscPaymentMethod || '',
 
-          valueUnit: data.valueUnit,
-          fuelType: data.fuelType,
-          employeeId: data.employeeId,
-          employeeName: selectedEmployee?.name,
-          vehicleNumber: selectedEmployee?.vehicleNumber,
-          redemptionDate: data.redemptionDate?.toISOString(),
-          fuelStationName: data.fuelStationName,
+          valueUnit: data.valueUnit || '',
+          fuelType: data.fuelType || '',
+          employeeId: data.employeeId || '',
+          employeeName: selectedEmployee?.name || '',
+          vehicleNumber: selectedEmployee?.vehicleNumber || '',
+          redemptionDate: data.redemptionDate?.toISOString() || '',
+          fuelStationName: data.fuelStationName || '',
           
-          payPeriodStartDate: data.payPeriodStartDate?.toISOString(),
-          payPeriodEndDate: data.payPeriodEndDate?.toISOString(),
-          basicSalary: data.basicSalary,
-          allowances: data.allowances,
-          deductions: data.deductions,
-          deductionDetails: data.deductionDetails,
+          payPeriodStartDate: data.payPeriodStartDate?.toISOString() || '',
+          payPeriodEndDate: data.payPeriodEndDate?.toISOString() || '',
+          basicSalary: data.basicSalary || 0,
+          allowances: data.allowances || 0,
+          deductions: data.deductions || 0,
+          deductionDetails: data.deductionDetails || '',
           netSalary: netSalary,
-          salaryPaymentMethod: data.salaryPaymentMethod,
+          salaryPaymentMethod: data.salaryPaymentMethod || '',
 
-          utilityType: data.utilityType,
-          billDueDate: data.billDueDate?.toISOString(),
-          billPaymentDate: data.billPaymentDate?.toISOString(),
-          billSubmittingPerson: data.billSubmittingPerson,
-          billPaymentMethod: data.billPaymentMethod,
-          transactionId: data.transactionId,
+          utilityType: data.utilityType || '',
+          billDueDate: data.billDueDate?.toISOString() || '',
+          billPaymentDate: data.billPaymentDate?.toISOString() || '',
+          billSubmittingPerson: data.billSubmittingPerson || '',
+          billPaymentMethod: data.billPaymentMethod || '',
+          transactionId: data.transactionId || '',
           
-          serviceVendorName: data.serviceVendorName,
-          vendorContact: data.vendorContact,
-          assetName: data.assetName,
-          serviceDescription: data.serviceDescription,
-          vendorInvoiceNumber: data.vendorInvoiceNumber,
-          invoiceDate: data.invoiceDate?.toISOString(),
-          partsCost: data.partsCost,
-          laborCost: data.laborCost,
-          otherCharges: data.otherCharges,
+          serviceVendorName: data.serviceVendorName || '',
+          vendorContact: data.vendorContact || '',
+          assetName: data.assetName || '',
+          serviceDescription: data.serviceDescription || '',
+          vendorInvoiceNumber: data.vendorInvoiceNumber || '',
+          invoiceDate: data.invoiceDate?.toISOString() || '',
+          partsCost: data.partsCost || 0,
+          laborCost: data.laborCost || 0,
+          otherCharges: data.otherCharges || 0,
           subtotal: maintenanceSubtotal,
-          maintenancePaymentMethod: data.maintenancePaymentMethod,
+          maintenancePaymentMethod: data.maintenancePaymentMethod || '',
 
           details: data.details || '',
         };
 
         if (editingVoucher) {
-          // Note: Reverting the original amount is complex and not handled here.
-          // This assumes editing doesn't change the amount or source account.
-          // For a full implementation, the old transaction's effect would need to be reversed.
           await updateDoc(doc(db, "vouchers", editingVoucher.id), { ...voucherData });
           toast({ title: 'Success', description: 'Voucher updated successfully.' });
         } else {
@@ -421,8 +418,6 @@ export default function PaymentManagement() {
     if (!voucherToDelete) return;
     setIsSubmitting(true);
     try {
-        // Note: This does not revert the balance deduction. 
-        // A full implementation would require a transaction to add the amount back.
         await deleteDoc(doc(db, "vouchers", voucherToDelete.id));
         toast({ title: "Success", description: "Voucher deleted. Note: Account balance was not automatically adjusted." });
         fetchData();
