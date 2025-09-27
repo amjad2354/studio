@@ -12,8 +12,11 @@ import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
-import { format } from 'date-fns';
-import { AppLogo } from '../shared/AppLogo'; // Using the AppLogo for consistency
+import { format, startOfMonth, endOfMonth, startOfDay, isWithinInterval } from 'date-fns';
+import { AppLogo } from '../shared/AppLogo';
+import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import type { DateRange } from "react-day-picker";
+import { Label } from '../ui/label';
 
 interface CompanyLedgerProps {
   companyId?: string;
@@ -29,10 +32,20 @@ type LedgerTransaction = {
   balance: number;
 };
 
+type RawTransaction = {
+    date: Date;
+    docNum: string;
+    description: string;
+    debit: number;
+    credit: number;
+};
+
+
 export default function CompanyLedger({ companyId, companyName }: CompanyLedgerProps) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
-    const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
+    const [allTransactions, setAllTransactions] = useState<RawTransaction[]>([]);
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
     
     const fetchData = useCallback(async () => {
         if (!companyId) return;
@@ -46,7 +59,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                 getDocs(vouchersQuery)
             ]);
 
-            const allTransactionsRaw = [];
+            const allTransactionsRaw: RawTransaction[] = [];
 
             invoicesSnap.forEach(d => {
                 const invoice = d.data() as CompanyInvoice;
@@ -71,20 +84,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             });
             
             allTransactionsRaw.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-            let runningBalance = 0;
-            const transactionsWithBalance = allTransactionsRaw.map(t => {
-                runningBalance = runningBalance + t.credit - t.debit;
-                return { 
-                    docDate: t.date,
-                    docNum: t.docNum,
-                    description: t.description,
-                    debit: t.debit,
-                    credit: t.credit,
-                    balance: runningBalance 
-                };
-            });
-            setTransactions(transactionsWithBalance);
+            setAllTransactions(allTransactionsRaw);
 
         } catch (error) {
             console.error("Failed to fetch company ledger", error);
@@ -97,25 +97,41 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         fetchData();
     }, [fetchData]);
 
-    const { totalDebit, totalCredit, closingBalance } = useMemo(() => {
-        const totals = transactions.reduce((acc, t) => {
+    const { transactions, openingBalance, closingBalance, totalDebit, totalCredit } = useMemo(() => {
+        const transactionsBeforeDateRange = allTransactions.filter(t => 
+            dateRange?.from ? t.date < startOfDay(dateRange.from) : false
+        );
+        const openingBal = transactionsBeforeDateRange.reduce((bal, t) => bal + t.credit - t.debit, 0);
+
+        const transactionsInDateRange = allTransactions.filter(t =>
+            dateRange?.from ? isWithinInterval(t.date, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to || dateRange.from) }) : true
+        );
+        
+        let currentBalance = openingBal;
+        const transactionsWithBalance = transactionsInDateRange.map(t => {
+            currentBalance = currentBalance + t.credit - t.debit;
+            return { ...t, docDate: t.date, balance: currentBalance };
+        });
+
+        const totals = transactionsInDateRange.reduce((acc, t) => {
             acc.debit += t.debit;
             acc.credit += t.credit;
             return acc;
         }, { debit: 0, credit: 0 });
-        
+
         return {
+            transactions: transactionsWithBalance,
+            openingBalance: openingBal,
+            closingBalance: currentBalance,
             totalDebit: totals.debit,
-            totalCredit: totals.credit,
-            closingBalance: transactions.length > 0 ? transactions[transactions.length - 1].balance : 0
+            totalCredit: totals.credit
         };
-    }, [transactions]);
+    }, [allTransactions, dateRange]);
     
     const handleDownloadPdf = () => {
         if (!companyName || transactions.length === 0) return;
         const doc = new jsPDF();
     
-        // Header
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(41, 128, 185);
@@ -134,12 +150,11 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(0, 0, 0);
         doc.text(`Company Ledger: ${companyName}`, 14, yPos);
-        doc.text(`Date: ${format(new Date(), 'dd-MMMM-yyyy')}`, 200, yPos, { align: 'right' });
+        const dateTitle = dateRange?.from ? `${format(dateRange.from, 'dd-MM-yyyy')} to ${format(dateRange.to || dateRange.from, 'dd-MM-yyyy')}` : 'All Time';
+        doc.text(`Date Range: ${dateTitle}`, 200, yPos, { align: 'right' });
         yPos += 15;
 
-        // Construct body with opening balance row first
-        const body = [
-            [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: 'Rs. 0.00', styles: { fontStyle: 'bold', halign: 'right' } }],
+        const body: (string|number)[][] = [
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
                 t.docNum,
@@ -150,7 +165,10 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             ])
         ];
 
-        // Construct footer rows
+        const openingRow = [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `Rs. ${openingBalance.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } }];
+        
+        body.unshift(openingRow as any);
+
         const foot = [
             [
                 { content: 'Totals', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
@@ -198,6 +216,11 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     </div>
                     <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={transactions.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                 </div>
+                 <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="space-y-2">
+                        <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
+                    </div>
+                 </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -214,13 +237,13 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     <TableBody>
                         <TableRow className="font-bold bg-muted/20">
                             <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
-                            <TableCell className="text-right">Rs. 0.00</TableCell>
+                            <TableCell className="text-right">Rs. {openingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                         {transactions.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="text-center h-24">No transactions found.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={6} className="text-center h-24">No transactions found for the selected period.</TableCell></TableRow>
                         ) : (
                             transactions.map((t, index) => (
-                                <TableRow key={index}>
+                                <TableRow key={`${t.docNum}-${index}`}>
                                     <TableCell>{format(t.docDate, 'PP')}</TableCell>
                                     <TableCell>{t.docNum}</TableCell>
                                     <TableCell>{t.description}</TableCell>
@@ -233,7 +256,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     </TableBody>
                     <TableFooter>
                         <TableRow className="font-bold bg-muted/50">
-                            <TableCell colSpan={3} className="text-right">Totals</TableCell>
+                            <TableCell colSpan={3} className="text-right">Totals for Period</TableCell>
                             <TableCell className="text-right text-red-600">Rs. {totalDebit.toFixed(2)}</TableCell>
                             <TableCell className="text-right text-green-600">Rs. {totalCredit.toFixed(2)}</TableCell>
                             <TableCell></TableCell>
