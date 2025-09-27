@@ -155,7 +155,6 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         yPos += 15;
 
         const tableBody: (string|number)[][] = [
-            ['Opening Balance', '', '', '', '', `Rs. ${openingBalance.toFixed(2)}`],
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
                 t.docNum,
@@ -164,6 +163,10 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                 t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
                 `Rs. ${t.balance.toFixed(2)}`
             ]),
+        ];
+        
+        const tableFoot: (string|number)[][] = [
+            ['Opening Balance', '', '', '', '', `Rs. ${openingBalance.toFixed(2)}`],
             ['Totals', '', '', `Rs. ${totalDebit.toFixed(2)}`, `Rs. ${totalCredit.toFixed(2)}`, ''],
             ['Closing Balance', '', '', '', '', `Rs. ${closingBalance.toFixed(2)}`]
         ];
@@ -171,6 +174,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         (doc as any).autoTable({
             head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
             body: tableBody,
+            foot: tableFoot,
             startY: yPos,
             headStyles: getHeadStyles(),
             theme: 'striped',
@@ -180,24 +184,21 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                 5: { halign: 'right' },
             },
             didParseCell: function (data: any) {
-                const rowIndex = data.row.index;
-                if (rowIndex === 0 || rowIndex === tableBody.length - 1 || rowIndex === tableBody.length - 2) {
+                if (data.section === 'foot') {
                     data.cell.styles.fontStyle = 'bold';
                     data.cell.styles.fillColor = [240, 240, 240];
-                    if (rowIndex === 0) {
+                    const rowIndex = data.row.index;
+                    if (rowIndex === 0) { // Opening Balance
                         data.cell.colSpan = 5;
                         data.cell.styles.halign = 'right';
-                        if (data.column.index > 0) {
-                            // This is a bit of a hack to hide the merged cells
-                            data.cell.text = '';
-                        }
+                        if (data.column.index > 0) data.cell.text = '';
                     }
-                     if (rowIndex === tableBody.length - 2) { // Totals row
+                    if (rowIndex === 1) { // Totals row
                         data.cell.colSpan = 3;
                         data.cell.styles.halign = 'right';
                         if (data.column.index > 0 && data.column.index < 3) data.cell.text = '';
                     }
-                    if (rowIndex === tableBody.length - 1) { // Closing Balance row
+                    if (rowIndex === 2) { // Closing Balance row
                         data.cell.colSpan = 5;
                         data.cell.styles.halign = 'right';
                          if (data.column.index > 0) data.cell.text = '';
@@ -223,7 +224,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                         <CardTitle className="text-xl font-headline flex items-center"><BookOpen className="mr-2 h-5 w-5 text-primary" /> Company Ledger: {companyName}</CardTitle>
                         <CardDescription>A summary of invoices and payments for this company.</CardDescription>
                     </div>
-                    <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={transactions.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
+                    <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={allTransactions.length === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
                 </div>
                  <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                      <div className="space-y-2">
