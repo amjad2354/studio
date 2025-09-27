@@ -1,50 +1,74 @@
 
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { collection, getDocs, query, where, runTransaction, doc } from 'firebase/firestore';
-import { endOfDay, startOfDay, isWithinInterval } from 'date-fns';
-import { db } from '@/lib/firebase';
-import type { DeliveryMan, DeliveryManAssignment, Order, ReturnedItem, Product, SubDistributor } from '@/types';
-import { Loader2, UserSquare, ArrowLeftRight, ShoppingBag, GitCommitVertical } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { collection, getDocs, query, where, doc, runTransaction, getDoc, Timestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { SubDistributor, Order, Product, DeliveryMan, ReturnedItem } from '@/types';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, UserSquare, ArrowLeftRight, Search } from 'lucide-react';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Check, ChevronsUpDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
-type ReturnData = Record<string, Record<string, number>>; // { [orderId]: { [productId]: quantity } }
+const returnItemSchema = z.object({
+  orderId: z.string().min(1, "Order ID is required."),
+  order: z.custom<Order>().optional(),
+  productId: z.string().min(1, "Product is required."),
+  boxQuantity: z.coerce.number().int().min(1, "At least one box is required."),
+  fetchedPrice: z.number().min(0),
+  maxReturnable: z.number().min(0),
+}).refine(data => data.boxQuantity <= data.maxReturnable, {
+  message: "Cannot return more than what was ordered.",
+  path: ["boxQuantity"],
+});
+
+const returnSchema = z.object({
+  sdId: z.string().min(1, "Sub Distributor is required."),
+  deliveryManId: z.string().min(1, "Delivery Man is required."),
+  date: z.date({ required_error: "Date is required." }),
+  items: z.array(returnItemSchema).min(1, "At least one return item is required."),
+});
+
+type ReturnFormValues = z.infer<typeof returnSchema>;
 
 export default function ReturnManagement() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
+  const [sds, setSds] = useState<SubDistributor[]>([]);
   const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
-  const [selectedDeliveryManId, setSelectedDeliveryManId] = useState<string>('');
-  const [assignments, setAssignments] = useState<DeliveryManAssignment[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isOrderIdChecking, setIsOrderIdChecking] = useState<number | null>(null);
 
-  // Dialog state
-  const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
-  const [selectedAssignment, setSelectedAssignment] = useState<DeliveryManAssignment | null>(null);
-  const [ordersForAssignment, setOrdersForAssignment] = useState<Order[]>([]);
-  const [returns, setReturns] = useState<ReturnData>({});
+  const form = useForm<ReturnFormValues>({
+    resolver: zodResolver(returnSchema),
+    defaultValues: { sdId: '', deliveryManId: '', date: new Date(), items: [] },
+  });
+  const { control, watch, setValue, getValues, trigger } = form;
+  const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
+  const watchedItems = watch('items');
 
   const fetchInitialData = useCallback(async () => {
-    if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [deliveryMenSnap, productsSnap] = await Promise.all([
+      const [sdsSnap, deliveryMenSnap] = await Promise.all([
+        getDocs(query(collection(db, 'sds'), where('tsoId', '==', currentUser!.uid))),
         getDocs(collection(db, 'deliveryMen')),
-        getDocs(collection(db, 'products')),
       ]);
+      setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setDeliveryMen(deliveryMenSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryMan)));
-      setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
     }
@@ -55,347 +79,197 @@ export default function ReturnManagement() {
     fetchInitialData();
   }, [fetchInitialData]);
 
-  useEffect(() => {
-    if (!selectedDeliveryManId || !currentUser) {
-      setAssignments([]);
+  const handleOrderIdBlur = async (index: number) => {
+    const orderIdValue = getValues(`items.${index}.orderId`);
+    const sdId = getValues('sdId');
+    if (!orderIdValue || !sdId) {
+      toast({ title: "Missing Info", description: "Please select an SD and enter an Order ID.", variant: "destructive" });
       return;
     }
-    const fetchAssignments = async () => {
-      setIsLoading(true);
-      try {
-        const q = query(
-          collection(db, 'deliveryManAssignments'),
-          where('deliveryManId', '==', selectedDeliveryManId)
-        );
-        const assignmentsSnap = await getDocs(q);
-        const fetchedAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryManAssignment));
-        
-        fetchedAssignments.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        
-        setAssignments(fetchedAssignments);
-      } catch (error) {
-        console.error("Error fetching assignments:", error);
-        toast({ title: 'Error', description: 'Could not fetch delivery man assignments.', variant: 'destructive' });
-      }
-      setIsLoading(false);
-    };
-    fetchAssignments();
-  }, [selectedDeliveryManId, toast, currentUser]);
-
-  const handleOpenReturnDialog = async (assignment: DeliveryManAssignment) => {
-    setSelectedAssignment(assignment);
-    setIsLoading(true);
-    setIsReturnDialogOpen(true);
-    setReturns({});
-
+    setIsOrderIdChecking(index);
     try {
-      const assignmentStartUTC = startOfDay(new Date(assignment.date));
-      const assignmentEndUTC = endOfDay(new Date(assignment.date));
+      const q = query(collection(db, 'orders'), where('orderId', '==', orderIdValue.trim()), where('sdId', '==', sdId));
+      const orderSnap = await getDocs(q);
 
-      const ordersQuery = query(
-        collection(db, 'orders'),
-        where('tsoId', 'in', assignment.assignedTsoIds)
-      );
-      const ordersSnap = await getDocs(ordersQuery);
-      
-      const filteredOrders = ordersSnap.docs
-        .map(doc => ({ id: doc.id, ...doc.data() } as Order))
-        .filter(order => {
-            const orderDateUTC = new Date(order.date);
-            return isWithinInterval(orderDateUTC, {start: assignmentStartUTC, end: assignmentEndUTC});
-        });
-
-      setOrdersForAssignment(filteredOrders);
-    } catch (error) {
-      toast({ title: 'Error', description: 'Failed to fetch orders for this assignment.', variant: 'destructive' });
-      setIsReturnDialogOpen(false);
-    } finally {
-      setIsLoading(false);
+      if (orderSnap.empty) {
+        throw new Error("No matching order found for this SD.");
+      }
+      const orderData = { id: orderSnap.docs[0].id, ...orderSnap.docs[0].data() } as Order;
+      update(index, { ...watchedItems[index], order: orderData, productId: '', boxQuantity: 0 });
+    } catch (error: any) {
+      toast({ title: "Order Not Found", description: error.message, variant: "destructive" });
+      update(index, { ...watchedItems[index], order: undefined, productId: '', boxQuantity: 0 });
     }
+    setIsOrderIdChecking(null);
   };
   
-  const handleReturnQuantityChange = (orderId: string, productId: string, value: string) => {
-    const quantity = parseInt(value, 10) || 0;
-    setReturns(prev => ({
-        ...prev,
-        [orderId]: {
-            ...prev[orderId],
-            [productId]: quantity,
-        },
-    }));
+  const handleProductSelection = (index: number, productId: string) => {
+    const order = getValues(`items.${index}.order`);
+    const orderItem = order?.items.find(item => item.productId === productId);
+    if (!orderItem || !order) return;
+
+    const unitPrice = (orderItem.netAmount || 0) / (orderItem.totalBoxes || 1);
+    const previouslyReturned = order.returnedItems?.find(ri => ri.productId === productId)?.returnedQuantity || 0;
+    const maxReturnable = (orderItem.totalBoxes || 0) - previouslyReturned;
+
+    update(index, {
+        ...watchedItems[index],
+        productId: productId,
+        fetchedPrice: unitPrice,
+        maxReturnable: maxReturnable,
+        boxQuantity: 1, // Default to 1
+    });
+    trigger(`items.${index}.boxQuantity`);
   };
 
-  const calculateMaxReturnable = (orderItem: Order['items'][0], order: Order) => {
-    const previouslyReturned = order.returnedItems?.find(ri => ri.productId === orderItem.productId)?.returnedQuantity || 0;
-    const totalOrdered = orderItem.totalBoxes || 0;
-    return totalOrdered - previouslyReturned;
-  };
-  
-  const handleSubmitReturns = async () => {
-    if (!currentUser || !selectedAssignment || totalReturnValue <= 0) {
-      toast({ title: 'No Returns', description: 'Please enter a quantity for at least one item to return.', variant: 'default' });
+  const totalReturnValue = useMemo(() => {
+    return watchedItems.reduce((total, item) => {
+      return total + (item.boxQuantity * item.fetchedPrice);
+    }, 0);
+  }, [watchedItems]);
+
+  const onSubmit = async (data: ReturnFormValues) => {
+    if (totalReturnValue <= 0) {
+      toast({ title: "No return value", description: "Total return value must be greater than zero.", variant: "destructive" });
       return;
     }
-    
     setIsSubmitting(true);
 
     try {
       await runTransaction(db, async (transaction) => {
-        const docsToRead = {
-          products: new Map<string, any>(),
-          sds: new Map<string, any>(),
-          orders: new Map<string, any>(),
-        };
+        const sdRef = doc(db, "sds", data.sdId);
+        const sdDoc = await transaction.get(sdRef);
+        if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+        const sdData = sdDoc.data() as SubDistributor;
 
-        for (const order of ordersForAssignment) {
-          const orderReturns = returns[order.id] || {};
-          if (Object.keys(orderReturns).some(productId => orderReturns[productId] > 0)) {
-            docsToRead.orders.set(order.id, doc(db, 'orders', order.id));
-            docsToRead.sds.set(order.sdId, doc(db, 'sds', order.sdId));
-            for (const productId of Object.keys(orderReturns)) {
-              if (orderReturns[productId] > 0) {
-                docsToRead.products.set(productId, doc(db, 'products', productId));
-              }
-            }
+        for (const item of data.items) {
+          const orderRef = doc(db, 'orders', item.order!.id);
+          const productRef = doc(db, 'products', item.productId);
+
+          const [orderDoc, productDoc] = await Promise.all([
+            transaction.get(orderRef),
+            transaction.get(productRef),
+          ]);
+          if (!orderDoc.exists()) throw new Error(`Order ${item.orderId} not found.`);
+          if (!productDoc.exists()) throw new Error(`Product ID ${item.productId} not found.`);
+
+          const orderData = orderDoc.data() as Order;
+          const productData = productDoc.data() as Product;
+
+          // Update stock
+          const newStock = (productData.currentStock || 0) + item.boxQuantity;
+          transaction.update(productRef, { currentStock: newStock });
+
+          // Update order's returned items
+          const newReturnedItems: ReturnedItem[] = [...(orderData.returnedItems || [])];
+          const existingReturnIndex = newReturnedItems.findIndex(ri => ri.productId === item.productId);
+          if (existingReturnIndex > -1) {
+            newReturnedItems[existingReturnIndex].returnedQuantity += item.boxQuantity;
+          } else {
+            newReturnedItems.push({ productId: item.productId, returnedQuantity: item.boxQuantity, unitPrice: item.fetchedPrice });
           }
+          transaction.update(orderRef, { returnedItems: newReturnedItems });
         }
-
-        const productRefs = Array.from(docsToRead.products.values());
-        const sdRefs = Array.from(docsToRead.sds.values());
-        const orderRefs = Array.from(docsToRead.orders.values());
-
-        const readProductSnaps = productRefs.length > 0 ? await Promise.all(productRefs.map(ref => transaction.get(ref))) : [];
-        const readSdSnaps = sdRefs.length > 0 ? await Promise.all(sdRefs.map(ref => transaction.get(ref))) : [];
-        const readOrderSnaps = orderRefs.length > 0 ? await Promise.all(orderRefs.map(ref => transaction.get(ref))) : [];
         
-        const readProducts = new Map(Array.from(docsToRead.products.keys()).map((id, i) => [id, readProductSnaps[i]]));
-        const readSds = new Map(Array.from(docsToRead.sds.keys()).map((id, i) => [id, readSdSnaps[i]]));
-        const readOrders = new Map(Array.from(docsToRead.orders.keys()).map((id, i) => [id, readOrderSnaps[i]]));
-
-        for (const order of ordersForAssignment) {
-          const orderReturns = returns[order.id] || {};
-          if (!Object.keys(orderReturns).some(productId => orderReturns[productId] > 0)) continue;
-
-          const orderRef = docsToRead.orders.get(order.id);
-          const originalOrderSnap = readOrders.get(order.id);
-          if (!originalOrderSnap?.exists()) throw new Error(`Order ${order.id} not found.`);
-          const originalOrderData = originalOrderSnap.data() as Order;
-
-          const sdRef = docsToRead.sds.get(order.sdId);
-          const sdDoc = readSds.get(order.sdId);
-
-          if (!sdDoc || !sdDoc.exists()) throw new Error(`SD ${order.sdId} not found.`);
-          const sdData = sdDoc.data() as SubDistributor;
-          
-          let totalReturnValueForOrder = 0;
-          const newReturnedItemsForOrder: ReturnedItem[] = [...(originalOrderData.returnedItems || [])];
-
-          for (const [productId, returnedQuantity] of Object.entries(orderReturns)) {
-            if (returnedQuantity <= 0) continue;
-
-            const productDoc = readProducts.get(productId);
-            if (!productDoc || !productDoc.exists()) throw new Error(`Product ${productId} not found.`);
-            const productData = productDoc.data() as Product;
-
-            const originalOrderItem = originalOrderData.items.find(i => i.productId === productId);
-            if (!originalOrderItem) throw new Error(`Product ${productId} not in order ${originalOrderData.orderId}.`);
-            
-            const maxReturnable = calculateMaxReturnable(originalOrderItem, originalOrderData);
-            if (returnedQuantity > maxReturnable) {
-              throw new Error(`Cannot return ${returnedQuantity} of ${productData.name}. Max is ${maxReturnable}.`);
-            }
-
-            const newStock = (productData.currentStock || 0) + returnedQuantity;
-            transaction.update(docsToRead.products.get(productId), { currentStock: newStock });
-
-            if (!originalOrderItem.totalBoxes || originalOrderItem.totalBoxes === 0) {
-              throw new Error(`Original order item for ${productData.name} has zero boxes. Cannot calculate return price.`);
-            }
-            const unitPrice = originalOrderItem.netAmount / originalOrderItem.totalBoxes;
-
-            if (isNaN(unitPrice)) {
-                throw new Error(`Net price for product ${productData.name} could not be calculated.`);
-            }
-
-            const returnValue = unitPrice * returnedQuantity;
-            totalReturnValueForOrder += returnValue;
-
-            const existingReturnIndex = newReturnedItemsForOrder.findIndex(ri => ri.productId === productId);
-            if (existingReturnIndex > -1) {
-              newReturnedItemsForOrder[existingReturnIndex].returnedQuantity += returnedQuantity;
-            } else {
-              newReturnedItemsForOrder.push({ productId, returnedQuantity, unitPrice });
-            }
-          }
-
-          if (totalReturnValueForOrder > 0) {
-            const newOutstandingAmount = (sdData.outstandingAmount || 0) - totalReturnValueForOrder;
-            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
-            transaction.update(orderRef, { returnedItems: newReturnedItemsForOrder });
-          }
-        }
+        // Update SD balance
+        const newOutstandingAmount = (sdData.outstandingAmount || 0) - totalReturnValue;
+        transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
       });
-
-      toast({ title: 'Success', description: 'Returns processed successfully. Stock and SD balances are updated.' });
-      setIsReturnDialogOpen(false);
+      toast({ title: "Success!", description: `Return processed. Rs. ${totalReturnValue.toFixed(2)} credited to SD balance.` });
+      form.reset({ sdId: '', deliveryManId: '', date: new Date(), items: [] });
       fetchInitialData();
     } catch (error: any) {
       toast({ title: 'Transaction Failed', description: error.message, variant: 'destructive' });
-    } finally {
-      setIsSubmitting(false);
     }
+    setIsSubmitting(false);
   };
-
-  const totalReturnValue = useMemo(() => {
-    return ordersForAssignment.reduce((total, order) => {
-        const orderReturns = returns[order.id] || {};
-        return total + Object.entries(orderReturns).reduce((orderTotal, [productId, quantity]) => {
-            const orderItem = order.items.find(i => i.productId === productId);
-            if (!orderItem || !orderItem.totalBoxes) return orderTotal;
-            const unitPrice = orderItem.netAmount / orderItem.totalBoxes;
-            return orderTotal + (unitPrice * quantity);
-        }, 0);
-    }, 0);
-  }, [returns, ordersForAssignment]);
-
-
+  
   return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <CardTitle className="text-2xl font-headline flex items-center">
-          <ArrowLeftRight className="mr-2 h-6 w-6 text-primary" /> Return Management from SD
-        </CardTitle>
-        <CardDescription>Process returns from delivery men based on their daily assignments and orders.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="max-w-sm">
-          <Label>Select Delivery Man</Label>
-          <Select onValueChange={setSelectedDeliveryManId} value={selectedDeliveryManId}>
-            <SelectTrigger>
-              <UserSquare className="mr-2 h-4 w-4 text-muted-foreground" />
-              <SelectValue placeholder="Choose a delivery man..." />
-            </SelectTrigger>
-            <SelectContent>
-              {deliveryMen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {isLoading && selectedDeliveryManId ? (
-          <div className="flex justify-center items-center h-40">
-            <Loader2 className="animate-spin h-8 w-8 text-primary" />
+    <form onSubmit={form.handleSubmit(onSubmit)}>
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-xl font-headline flex items-center"><ArrowLeftRight className="mr-2 h-5 w-5 text-primary" /> Returns from SD</CardTitle>
+          <CardDescription>Process returns from SDs by linking them to a specific past order.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Controller name="sdId" control={control} render={({ field }) => (
+              <Select onValueChange={field.onChange} value={field.value}>
+                <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4" /><SelectValue placeholder="Select SD..." /></SelectTrigger>
+                <SelectContent>{sds.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+              </Select>
+            )} />
+            <Controller name="deliveryManId" control={control} render={({ field }) => (
+              <Select onValueChange={field.onChange} value={field.value}>
+                <SelectTrigger><UserSquare className="mr-2 h-4 w-4" /><SelectValue placeholder="Select Delivery Man..." /></SelectTrigger>
+                <SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
+              </Select>
+            )} />
+            <Controller name="date" control={control} render={({ field }) => (
+                <Input type="date" value={format(field.value, 'yyyy-MM-dd')} onChange={e => field.onChange(new Date(e.target.value))} />
+            )} />
           </div>
-        ) : selectedDeliveryManId && assignments.length === 0 ? (
-          <p className="text-center text-muted-foreground py-4">No assignments found for this delivery man.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Assignment Date</TableHead>
-                <TableHead>Assigned TSOs</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {assignments.map(a => (
-                <TableRow key={a.id}>
-                  <TableCell>{new Date(a.date).toLocaleDateString()}</TableCell>
-                  <TableCell>{(a.assignedTsoNames || []).join(', ')}</TableCell>
-                  <TableCell className="text-right">
-                    <Button onClick={() => handleOpenReturnDialog(a)}>Process Returns</Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
+          {form.formState.errors.sdId && <p className="text-sm text-destructive">{form.formState.errors.sdId.message}</p>}
+          {form.formState.errors.deliveryManId && <p className="text-sm text-destructive">{form.formState.errors.deliveryManId.message}</p>}
 
-      <Dialog open={isReturnDialogOpen} onOpenChange={setIsReturnDialogOpen}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>Process Returns for {selectedAssignment?.deliveryManName}</DialogTitle>
-            <DialogDescription>
-              Assignment Date: {selectedAssignment ? new Date(selectedAssignment.date).toLocaleDateString() : ''}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto p-1">
-            {isLoading ? (
-                <div className="flex justify-center items-center h-40">
-                    <Loader2 className="animate-spin h-8 w-8 text-primary" />
-                </div>
-            ) : ordersForAssignment.length === 0 ? (
-                <p className="text-center text-muted-foreground py-4">No orders found for this assignment.</p>
-            ) : (
-              <Accordion type="multiple" className="w-full">
-                {ordersForAssignment.map(order => (
-                  <AccordionItem key={order.id} value={order.id}>
-                    <AccordionTrigger>
-                        <div className='flex items-center gap-2'>
-                           <ShoppingBag className='h-4 w-4' />
-                           <span>{order.sdName} - Order: {order.orderId}</span>
+          <Card className="border-dashed">
+            <CardHeader className="flex flex-row justify-between items-center">
+              <CardTitle className="text-lg">Return Items</CardTitle>
+              <Button type="button" size="sm" onClick={() => append({ orderId: '', productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0 })}><PlusCircle className="mr-2 h-4 w-4"/>Add Item</Button>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader><TableRow><TableHead>Order ID</TableHead><TableHead>Product</TableHead><TableHead>Boxes to Return</TableHead><TableHead className="text-right">Return Price/Box</TableHead><TableHead className="text-right">Item Total</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {fields.length === 0 ? (
+                    <TableRow><TableCell colSpan={6} className="text-center h-24">No items added.</TableCell></TableRow>
+                  ) : fields.map((field, index) => {
+                    const item = watchedItems[index];
+                    return (
+                    <TableRow key={field.id}>
+                      <TableCell className="w-48">
+                        <div className="flex items-center gap-2">
+                          <Input {...form.register(`items.${index}.orderId`)} onBlur={() => handleOrderIdBlur(index)} placeholder="ORD-123456" />
+                          {isOrderIdChecking === index && <Loader2 className="animate-spin h-4 w-4" />}
                         </div>
-                    </AccordionTrigger>
-                    <AccordionContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Product</TableHead>
-                                    <TableHead className='text-center'>Ordered (Boxes)</TableHead>
-                                    <TableHead className='text-center'>Net Price/Box</TableHead>
-                                    <TableHead className='text-center'>Returned Previously</TableHead>
-                                    <TableHead className="w-40 text-center">Return Quantity (Boxes)</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {order.items.map(item => {
-                                    const maxReturnable = calculateMaxReturnable(item, order);
-                                    const previouslyReturned = order.returnedItems?.find(ri => ri.productId === item.productId)?.returnedQuantity || 0;
-                                    const unitPrice = item.totalBoxes && item.totalBoxes > 0 ? item.netAmount / item.totalBoxes : 0;
-
-                                    return(
-                                        <TableRow key={item.productId}>
-                                            <TableCell>{item.productName}</TableCell>
-                                            <TableCell className='text-center capitalize'>{item.totalBoxes}</TableCell>
-                                            <TableCell className='text-center'>Rs. {unitPrice.toFixed(2)}</TableCell>
-                                            <TableCell className='text-center'>{previouslyReturned}</TableCell>
-                                            <TableCell>
-                                                <Input 
-                                                    type="number"
-                                                    min={0}
-                                                    max={maxReturnable}
-                                                    className="text-center"
-                                                    value={returns[order.id]?.[item.productId] || ''}
-                                                    onChange={(e) => handleReturnQuantityChange(order.id, item.productId, e.target.value)}
-                                                    disabled={maxReturnable === 0}
-                                                    placeholder="0"
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            )}
-          </div>
-          <DialogFooter className="sm:justify-between items-center gap-4">
+                        {form.formState.errors.items?.[index]?.orderId && <p className="text-xs text-destructive mt-1">{form.formState.errors.items[index]?.orderId?.message}</p>}
+                      </TableCell>
+                      <TableCell className="w-64">
+                        <Select onValueChange={(val) => handleProductSelection(index, val)} value={item.productId} disabled={!item.order}>
+                          <SelectTrigger><SelectValue placeholder="Select a product..." /></SelectTrigger>
+                          <SelectContent>
+                            {item.order?.items.map(orderItem => (
+                              <SelectItem key={orderItem.productId} value={orderItem.productId}>{orderItem.productName}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {form.formState.errors.items?.[index]?.productId && <p className="text-xs text-destructive mt-1">{form.formState.errors.items[index]?.productId?.message}</p>}
+                      </TableCell>
+                      <TableCell className="w-48">
+                        <Input type="number" {...form.register(`items.${index}.boxQuantity`)} min={1} max={item.maxReturnable} />
+                        <p className="text-xs text-muted-foreground mt-1">Max: {item.maxReturnable || 0} boxes</p>
+                        {form.formState.errors.items?.[index]?.boxQuantity && <p className="text-xs text-destructive mt-1">{form.formState.errors.items[index]?.boxQuantity?.message}</p>}
+                      </TableCell>
+                      <TableCell className="text-right">Rs. {item.fetchedPrice.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-semibold">Rs. {(item.boxQuantity * item.fetchedPrice).toFixed(2)}</TableCell>
+                      <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button></TableCell>
+                    </TableRow>
+                  )})}
+                </TableBody>
+              </Table>
+              {form.formState.errors.items && <p className="text-sm text-destructive mt-2">{form.formState.errors.items.message}</p>}
+            </CardContent>
+          </Card>
+        </CardContent>
+        <CardFooter className="flex justify-end items-center gap-4">
             <div className="text-lg font-bold">
                 Total Return Value: <span className="text-destructive">Rs. {totalReturnValue.toFixed(2)}</span>
             </div>
-            <div className="flex gap-2">
-                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-                <Button onClick={handleSubmitReturns} disabled={isSubmitting || isLoading || totalReturnValue <= 0}>
-                    {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <GitCommitVertical className='mr-2' />}
-                    Submit Returns
-                </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
+          <Button type="submit" disabled={isSubmitting || fields.length === 0}>
+            {isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Process Return & Adjust Balance
+          </Button>
+        </CardFooter>
+      </Card>
+    </form>
   );
 }
