@@ -419,79 +419,88 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const storeForOrder = allProducts.find(p => p.id === data.items[0]?.productId)?.assignedStoreId;
     if (!storeForOrder) throw new Error("Could not determine store for this order. Ensure products are assigned to stores.");
 
-    const amountToPay = Number(data.amountPaid) || 0;
-    
-    if (data.paymentType === 'full_payment' && (sd.walletBalance || 0) < summary.netAmount) {
-      throw new Error(`Insufficient wallet balance for full payment. Required: Rs. ${summary.netAmount.toFixed(2)}, Available: Rs. ${(sd.walletBalance || 0).toFixed(2)}`);
-    }
-    if (data.paymentType === 'credit' && amountToPay > 0 && (sd.walletBalance || 0) < amountToPay) {
-      throw new Error(`Insufficient wallet balance for partial payment. Required: Rs. ${amountToPay.toFixed(2)}, Available: Rs. ${(sd.walletBalance || 0).toFixed(2)}`);
-    }
-
     const orderToCreate = await runTransaction(db, async (transaction) => {
-      const productRefs = data.items.map(item => doc(db, "products", item.productId));
-      const sdRef = doc(db, "sds", sd.id);
+        const productRefs = data.items.map(item => doc(db, "products", item.productId));
+        const sdRef = doc(db, "sds", sd.id);
 
-      const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
-      const sdDoc = await transaction.get(sdRef);
-      if (!sdDoc.exists()) throw new Error("Sub Distributor not found in transaction.");
-      
-      const sdData = sdDoc.data() as SubDistributor;
-      const previousSDBalance = sdData.outstandingAmount || 0;
-      const previousWalletBalance = sdData.walletBalance || 0;
+        const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+        const sdDoc = await transaction.get(sdRef);
+        if (!sdDoc.exists()) throw new Error("Sub Distributor not found in transaction.");
+        
+        const sdData = sdDoc.data() as SubDistributor;
+        const previousSDBalance = sdData.outstandingAmount || 0;
+        const previousWalletBalance = sdData.walletBalance || 0;
 
-      for (let i = 0; i < data.items.length; i++) {
-        const item = data.items[i];
-        const productDoc = productDocs[i];
-        if (!productDoc.exists()) throw new Error(`Product ${item.productName} not found.`);
-        const productData = productDoc.data() as Product;
-        const boxesToDeduct = item.boxQuantity;
-        if (productData.currentStock < boxesToDeduct) {
-          throw new Error(`Not enough stock for ${productData.name}. Available: ${Math.floor(productData.currentStock / productData.boxesPerCarton)} cartons.`);
+        for (let i = 0; i < data.items.length; i++) {
+            const item = data.items[i];
+            const productDoc = productDocs[i];
+            if (!productDoc.exists()) throw new Error(`Product ${item.productName} not found.`);
+            const productData = productDoc.data() as Product;
+            const boxesToDeduct = item.boxQuantity;
+            if (productData.currentStock < boxesToDeduct) {
+                throw new Error(`Not enough stock for ${productData.name}. Available: ${Math.floor(productData.currentStock / productData.boxesPerCarton)} cartons.`);
+            }
+            transaction.update(productRefs[i], { currentStock: productData.currentStock - boxesToDeduct });
         }
-        transaction.update(productRefs[i], { currentStock: productData.currentStock - boxesToDeduct });
-      }
 
-      let newOutstanding = previousSDBalance + summary.outstandingAmountForThisOrder;
-      let newWalletBalance = previousWalletBalance;
-      if (data.paymentType === 'full_payment') {
-        newWalletBalance -= summary.netAmount;
-      } else if (data.paymentType === 'credit' && amountToPay > 0) {
-        newWalletBalance -= amountToPay;
-      }
+        let amountToPay = Number(data.amountPaid) || 0;
+        let finalPaymentType = data.paymentType;
+        let outstandingForThisOrder = summary.netAmount - amountToPay;
+        
+        // Automatic wallet deduction logic
+        if (data.paymentType === 'credit' && (sdData.walletBalance || 0) >= summary.netAmount) {
+            finalPaymentType = 'full_payment'; // Treat as full payment from wallet
+            amountToPay = summary.netAmount;
+            outstandingForThisOrder = 0;
+        }
 
-      transaction.update(sdRef, { outstandingAmount: newOutstanding, walletBalance: newWalletBalance });
-      
-      const orderDocRef = doc(collection(db, "orders"));
-      const finalOrder: Omit<Order, 'id'> = {
-        orderId: `ORD-${orderDocRef.id.substring(0, 6).toUpperCase()}`,
-        tsoId: currentUser.uid,
-        tsoName: currentUser.displayName || '',
-        sdId: sd.id,
-        sdName: sd.name,
-        storeId: storeForOrder,
-        date: new Date().toISOString(),
-        items: summary.processedItems,
-        paymentType: data.paymentType,
-        taxStatus: data.taxStatus,
-        subtotal: summary.subtotal,
-        discountAmount: summary.totalDiscount,
-        totalTaxAmount: summary.totalGst + summary.advanceTax,
-        totalAmount: summary.netAmount,
-        amountPaid: Number(data.amountPaid) || 0,
-        outstandingAmountForThisOrder: summary.outstandingAmountForThisOrder,
-        previousSDBalance: previousSDBalance,
-        walletBalanceAfter: newWalletBalance,
-      };
-      transaction.set(orderDocRef, finalOrder);
-      return { id: orderDocRef.id, ...finalOrder };
+        let newOutstanding = previousSDBalance + outstandingForThisOrder;
+        let newWalletBalance = previousWalletBalance;
+
+        if (finalPaymentType === 'full_payment') {
+            if (previousWalletBalance < summary.netAmount) {
+                throw new Error(`Insufficient wallet balance for full payment. Required: Rs. ${summary.netAmount.toFixed(2)}, Available: Rs. ${previousWalletBalance.toFixed(2)}`);
+            }
+            newWalletBalance -= summary.netAmount;
+        } else if (finalPaymentType === 'credit' && amountToPay > 0) {
+            if (previousWalletBalance < amountToPay) {
+                 throw new Error(`Insufficient wallet balance for partial payment. Required: Rs. ${amountToPay.toFixed(2)}, Available: Rs. ${previousWalletBalance.toFixed(2)}`);
+            }
+            newWalletBalance -= amountToPay;
+        }
+        
+        transaction.update(sdRef, { outstandingAmount: newOutstanding, walletBalance: newWalletBalance });
+        
+        const orderDocRef = doc(collection(db, "orders"));
+        const finalOrder: Omit<Order, 'id'> = {
+            orderId: `ORD-${orderDocRef.id.substring(0, 6).toUpperCase()}`,
+            tsoId: currentUser.uid,
+            tsoName: currentUser.displayName || '',
+            sdId: sd.id,
+            sdName: sd.name,
+            storeId: storeForOrder,
+            date: new Date().toISOString(),
+            items: summary.processedItems,
+            paymentType: finalPaymentType,
+            taxStatus: data.taxStatus,
+            subtotal: summary.subtotal,
+            discountAmount: summary.totalDiscount,
+            totalTaxAmount: summary.totalGst + summary.advanceTax,
+            totalAmount: summary.netAmount,
+            amountPaid: amountToPay,
+            outstandingAmountForThisOrder: outstandingForThisOrder,
+            previousSDBalance: previousSDBalance,
+            walletBalanceAfter: newWalletBalance,
+        };
+        transaction.set(orderDocRef, finalOrder);
+        return { id: orderDocRef.id, ...finalOrder };
     });
 
     toast({ title: "Success", description: `Order for ${sd.name} has been created.` });
     setFinalizedOrderForBill(orderToCreate);
     setIsSuccessDialogOpen(true);
     form.reset();
-  };
+};
 
   const handleUpdateOrder = async (data: NewOrderFormValues) => {
     if (!orderIdToEdit || !currentUser) throw new Error("Missing data for update.");
@@ -533,16 +542,24 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         }
         
         // 2. Apply new transaction's impact on SD and stock
-        const amountToPay = Number(data.amountPaid) || 0;
-        const newOutstandingForThisOrder = summary.netAmount - amountToPay;
+        let amountToPay = Number(data.amountPaid) || 0;
+        let finalPaymentType = data.paymentType;
+        let newOutstandingForThisOrder = summary.netAmount - amountToPay;
+
+        if (data.paymentType === 'credit' && currentWalletBalance >= summary.netAmount) {
+            finalPaymentType = 'full_payment';
+            amountToPay = summary.netAmount;
+            newOutstandingForThisOrder = 0;
+        }
+        
         currentOutstanding += newOutstandingForThisOrder;
 
-        if (data.paymentType === 'full_payment') {
+        if (finalPaymentType === 'full_payment') {
             if (currentWalletBalance < summary.netAmount) {
                 throw new Error("Insufficient wallet balance for this updated order.");
             }
             currentWalletBalance -= summary.netAmount;
-        } else if (data.paymentType === 'credit' && amountToPay > 0) {
+        } else if (finalPaymentType === 'credit' && amountToPay > 0) {
             if (currentWalletBalance < amountToPay) {
                 throw new Error("Insufficient wallet balance for this partial payment.");
             }
@@ -569,13 +586,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const finalUpdatedOrder: Omit<Order, 'id'> = {
             ...originalOrder,
             items: summary.processedItems,
-            paymentType: data.paymentType,
+            paymentType: finalPaymentType,
             taxStatus: data.taxStatus,
             subtotal: summary.subtotal,
             discountAmount: summary.totalDiscount,
             totalTaxAmount: summary.totalGst + summary.advanceTax,
             totalAmount: summary.netAmount,
-            amountPaid: Number(data.amountPaid) || 0,
+            amountPaid: amountToPay,
             outstandingAmountForThisOrder: newOutstandingForThisOrder,
             walletBalanceAfter: currentWalletBalance,
         };
@@ -988,6 +1005,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
 
 
 
