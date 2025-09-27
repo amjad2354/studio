@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -146,31 +145,31 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     try {
         await runTransaction(db, async (transaction) => {
             const orderRef = doc(db, "orders", orderToDelete.id);
+            
+            // ---- READS ----
             const orderDoc = await transaction.get(orderRef);
-
             if (!orderDoc.exists()) {
                 throw new Error("Order does not exist anymore.");
             }
             const orderData = orderDoc.data() as Order;
-
             const sdRef = doc(db, "sds", orderData.sdId);
-            const productRefs = orderData.items.map(item => doc(db, "products", item.productId));
-
-            // ---- READS ----
             const sdDoc = await transaction.get(sdRef);
-            const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
-            
             if (!sdDoc.exists()) {
                 throw new Error("Sub Distributor not found for this order.");
             }
+            const sdData = sdDoc.data() as SubDistributor;
+            
+            const productRefs = orderData.items.map(item => doc(db, "products", item.productId));
+            const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
             
             // ---- WRITES ----
             // 1. Adjust SD's outstanding balance
-            const sdData = sdDoc.data() as SubDistributor;
             const newOutstandingAmount = sdData.outstandingAmount - orderData.outstandingAmountForThisOrder;
             let newWalletBalance = sdData.walletBalance || 0;
             if (orderData.paymentType === 'full_payment') {
                 newWalletBalance += orderData.totalAmount;
+            } else if (orderData.paymentType === 'credit' && orderData.amountPaid > 0) {
+                newWalletBalance += orderData.amountPaid;
             }
             transaction.update(sdRef, { outstandingAmount: newOutstandingAmount, walletBalance: newWalletBalance });
 
@@ -520,5 +519,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     </>
   );
 }
+
+    
 
     
