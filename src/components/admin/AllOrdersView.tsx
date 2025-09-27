@@ -158,10 +158,11 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
 
             // ---- READS ----
             const sdDoc = await transaction.get(sdRef);
+            const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+            
             if (!sdDoc.exists()) {
                 throw new Error("Sub Distributor not found for this order.");
             }
-            const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
             
             // ---- WRITES ----
             // 1. Adjust SD's outstanding balance
@@ -180,8 +181,9 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 const productRef = productRefs[i];
                 if (productDoc.exists()) {
                     const productData = productDoc.data() as Product;
-                    const quantityToRestore = item.boxQuantity; // We store quantity in boxes
-                    const newStock = productData.currentStock + quantityToRestore;
+                    const quantityToRestore = Number(item.boxQuantity) || 0;
+                    const currentStock = Number(productData.currentStock) || 0;
+                    const newStock = currentStock + quantityToRestore;
                     transaction.update(productRef, { currentStock: newStock });
                 }
             }
