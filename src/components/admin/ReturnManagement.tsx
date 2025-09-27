@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -14,15 +14,13 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, getDocs, query, where, doc, runTransaction, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { SubDistributor, Order, Product, DeliveryMan, ReturnedItem } from '@/types';
-import { Loader2, PlusCircle, Trash2, ShoppingCart, UserSquare, ArrowLeftRight, Search } from 'lucide-react';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import type { SubDistributor, Order, Product, DeliveryMan, ReturnedItem, ReceiverAccount } from '@/types';
+import { Loader2, PlusCircle, Trash2, ShoppingCart, UserSquare, ArrowLeftRight, Search, CalendarIcon, Wallet } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '../ui/calendar';
-import { CalendarIcon } from 'lucide-react';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { receiverAccounts as receiverAccountConstants } from '@/lib/constants';
 
 const returnItemSchema = z.object({
   orderId: z.string().min(1, "Order ID is required."),
@@ -40,6 +38,7 @@ const returnSchema = z.object({
   sdId: z.string().min(1, "Sub Distributor is required."),
   deliveryManId: z.string().min(1, "Delivery Man is required."),
   date: z.date({ required_error: "Date is required." }),
+  sourceAccountId: z.string().min(1, "A source account must be selected."),
   items: z.array(returnItemSchema).min(1, "At least one return item is required."),
 });
 
@@ -51,13 +50,14 @@ export default function ReturnManagement() {
   const [sds, setSds] = useState<SubDistributor[]>([]);
   const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [receiverAccounts, setReceiverAccounts] = useState<ReceiverAccount[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderIdChecking, setIsOrderIdChecking] = useState<number | null>(null);
 
   const form = useForm<ReturnFormValues>({
     resolver: zodResolver(returnSchema),
-    defaultValues: { sdId: '', deliveryManId: '', date: new Date(), items: [] },
+    defaultValues: { sdId: '', deliveryManId: '', date: new Date(), sourceAccountId: '', items: [] },
   });
   const { control, watch, setValue, getValues, trigger } = form;
   const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
@@ -66,14 +66,16 @@ export default function ReturnManagement() {
   const fetchInitialData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [sdsSnap, deliveryMenSnap, productsSnap] = await Promise.all([
+      const [sdsSnap, deliveryMenSnap, productsSnap, accountsSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(query(collection(db, 'deliveryMen'), orderBy('name'))),
         getDocs(collection(db, 'products')),
+        getDocs(collection(db, 'receiverAccounts')),
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setDeliveryMen(deliveryMenSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryMan)));
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
+      setReceiverAccounts(accountsSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiverAccount)));
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
     }
@@ -100,10 +102,10 @@ export default function ReturnManagement() {
         throw new Error("No matching order found for this SD.");
       }
       const orderData = { id: orderSnap.docs[0].id, ...orderSnap.docs[0].data() } as Order;
-      update(index, { ...watchedItems[index], order: orderData, productId: '', boxQuantity: 0 });
+      update(index, { ...watchedItems[index], order: orderData, productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0 });
     } catch (error: any) {
       toast({ title: "Order Not Found", description: error.message, variant: "destructive" });
-      update(index, { ...watchedItems[index], order: undefined, productId: '', boxQuantity: 0 });
+      update(index, { ...watchedItems[index], order: undefined, productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0 });
     }
     setIsOrderIdChecking(null);
   };
@@ -143,9 +145,22 @@ export default function ReturnManagement() {
     try {
       await runTransaction(db, async (transaction) => {
         const sdRef = doc(db, "sds", data.sdId);
-        const sdDoc = await transaction.get(sdRef);
+        const sourceAccountRef = doc(db, "receiverAccounts", data.sourceAccountId);
+
+        const [sdDoc, sourceAccountDoc] = await Promise.all([
+            transaction.get(sdRef),
+            transaction.get(sourceAccountRef)
+        ]);
+        
         if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+        if (!sourceAccountDoc.exists()) throw new Error("Source KM Account not found.");
+        
         const sdData = sdDoc.data() as SubDistributor;
+        const sourceAccountData = sourceAccountDoc.data() as ReceiverAccount;
+        
+        if ((sourceAccountData.balance || 0) < totalReturnValue) {
+            throw new Error(`Insufficient funds in ${data.sourceAccountId}. Available: Rs. ${sourceAccountData.balance.toFixed(2)}`);
+        }
 
         for (const item of data.items) {
           const orderRef = doc(db, 'orders', item.order!.id);
@@ -176,12 +191,15 @@ export default function ReturnManagement() {
           transaction.update(orderRef, { returnedItems: newReturnedItems });
         }
         
-        // Update SD balance
-        const newOutstandingAmount = (sdData.outstandingAmount || 0) - totalReturnValue;
-        transaction.update(sdRef, { outstandingAmount: newOutstandingAmount });
+        // Update SD Wallet and KM Account balances
+        const newSdWalletBalance = (sdData.walletBalance || 0) + totalReturnValue;
+        const newSourceAccountBalance = sourceAccountData.balance - totalReturnValue;
+        
+        transaction.update(sdRef, { walletBalance: newSdWalletBalance });
+        transaction.update(sourceAccountRef, { balance: newSourceAccountBalance });
       });
-      toast({ title: "Success!", description: `Return processed. Rs. ${totalReturnValue.toFixed(2)} credited to SD balance.` });
-      form.reset({ sdId: '', deliveryManId: '', date: new Date(), items: [] });
+      toast({ title: "Success!", description: `Return processed. Rs. ${totalReturnValue.toFixed(2)} transferred to SD wallet.` });
+      form.reset({ sdId: '', deliveryManId: '', date: new Date(), sourceAccountId: '', items: [] });
       fetchInitialData();
     } catch (error: any) {
       toast({ title: 'Transaction Failed', description: error.message, variant: 'destructive' });
@@ -197,7 +215,7 @@ export default function ReturnManagement() {
           <CardDescription>Process returns from SDs by linking them to a specific past order.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
             <Controller name="sdId" control={control} render={({ field }) => (
               <Select onValueChange={field.onChange} value={field.value}>
                 <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4" /><SelectValue placeholder="Select SD..." /></SelectTrigger>
@@ -218,14 +236,21 @@ export default function ReturnManagement() {
                             {field.value ? format(field.value, 'PPP') : <span>Pick a date</span>}
                         </Button>
                     </PopoverTrigger>
-                    <PopoverContent>
+                    <PopoverContent className="w-auto p-0">
                         <Calendar mode="single" selected={field.value} onSelect={field.onChange} />
                     </PopoverContent>
                 </Popover>
             )} />
+            <Controller name="sourceAccountId" control={control} render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger><Wallet className="mr-2 h-4 w-4" /><SelectValue placeholder="Select KM Account..." /></SelectTrigger>
+                    <SelectContent>{receiverAccounts.map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.id} (Rs. {acc.balance.toFixed(2)})</SelectItem>)}</SelectContent>
+                </Select>
+            )} />
           </div>
           {form.formState.errors.sdId && <p className="text-sm text-destructive">{form.formState.errors.sdId.message}</p>}
           {form.formState.errors.deliveryManId && <p className="text-sm text-destructive">{form.formState.errors.deliveryManId.message}</p>}
+          {form.formState.errors.sourceAccountId && <p className="text-sm text-destructive">{form.formState.errors.sourceAccountId.message}</p>}
 
           <Card className="border-dashed">
             <CardHeader className="flex flex-row justify-between items-center">
@@ -294,7 +319,7 @@ export default function ReturnManagement() {
                 Total Return Value: <span className="text-destructive">Rs. {totalReturnValue.toFixed(2)}</span>
             </div>
           <Button type="submit" disabled={isSubmitting || fields.length === 0}>
-            {isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Process Return & Adjust Balance
+            {isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Process Return & Adjust Wallet
           </Button>
         </CardFooter>
       </Card>
