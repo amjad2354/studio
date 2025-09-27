@@ -109,7 +109,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
     }, [transactions]);
     
     const handleDownloadPdf = () => {
-        if (!companyName) return;
+        if (!companyName || transactions.length === 0) return;
         const doc = new jsPDF();
     
         // Header
@@ -138,9 +138,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         yPos += 15;
 
         const body = [
-            // Manually add opening balance row to the body
             [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: 'Rs. 0.00', styles: { fontStyle: 'bold', halign: 'right' } }],
-            // Map through transactions for the rest of the body
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
                 t.docNum,
