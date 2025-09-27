@@ -22,12 +22,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 const returnItemSchema = z.object({
   productId: z.string().min(1, "Product is required."),
   productName: z.string(),
-  cartonQuantity: z.coerce.number().int().min(0).default(0),
-  boxQuantity: z.coerce.number().int().min(0).default(0),
+  boxQuantity: z.coerce.number().int().min(1, "At least one box must be returned.").default(0),
   purchasePrice: z.coerce.number().default(0),
-}).refine(data => data.cartonQuantity > 0 || data.boxQuantity > 0, {
-  message: "At least one carton or box must be returned.",
-  path: ["cartonQuantity"],
 });
 
 const companyReturnSchema = z.object({
@@ -101,24 +97,11 @@ export default function CompanyReturnManagement() {
       return items.reduce((acc, item) => {
           const product = products.find(p => p.id === item.productId);
           if (!product) return acc;
-          const totalBoxes = (Number(item.cartonQuantity) * (product.boxesPerCarton || 1)) + (Number(item.boxQuantity) || 0);
+          const totalBoxes = Number(item.boxQuantity) || 0;
           return acc + (totalBoxes * (product.purchasePrice || 0));
       }, 0);
   }, [products]);
   
-  const handleCartonQuantityChange = (index: number, cartonQty: number) => {
-    const item = getValues(`items.${index}`);
-    const product = products.find(p => p.id === item.productId);
-    if (!product) return;
-    
-    // Set carton quantity
-    setValue(`items.${index}.cartonQuantity`, cartonQty, { shouldValidate: true });
-    
-    // The `boxQuantity` field is now for *additional* boxes, so we don't auto-fill it.
-    // Users can add extra boxes manually.
-  };
-
-
   const totalReturnValue = useMemo(() => {
     return calculateTotalValue(watchedItems);
   }, [watchedItems, calculateTotalValue]);
@@ -142,17 +125,24 @@ export default function CompanyReturnManagement() {
     append({ 
         productId: product.id, 
         productName: product.name, 
-        cartonQuantity: 0, 
-        boxQuantity: 0,
+        boxQuantity: 1,
         purchasePrice: product.purchasePrice || 0,
     });
     setIsDialogOpen(false);
   };
 
   const onSubmit = async (data: CompanyReturnFormValues) => {
+    const finalTotalReturnValue = calculateTotalValue(data.items);
+    if (finalTotalReturnValue <= 0) {
+      toast({ title: "No return value", description: "Total must be greater than zero.", variant: "destructive" });
+      return;
+    }
     setIsSubmitting(true);
     try {
         await runTransaction(db, async (transaction) => {
+            const companyRef = doc(db, "companies", data.companyId);
+            const companyDoc = await transaction.get(companyRef);
+            
             const company = companies.find(c => c.id === data.companyId);
             const store = stores.find(s => s.id === data.storeId);
             if (!company || !store) throw new Error("Company or store not found.");
@@ -163,12 +153,15 @@ export default function CompanyReturnManagement() {
                 if (!productDoc.exists()) throw new Error(`Product ${item.productName} not found.`);
                 const productData = productDoc.data() as Product;
 
-                const boxesToReturn = (item.cartonQuantity * (productData.boxesPerCarton || 1)) + item.boxQuantity;
+                const boxesToReturn = item.boxQuantity;
                 if (boxesToReturn > productData.currentStock) {
                     throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} boxes.`);
                 }
                 transaction.update(productRef, { currentStock: productData.currentStock - boxesToReturn });
             }
+            
+            // This assumes the company collection has an 'outstanding' field. If not, this part needs adjustment.
+            // For now, let's create a record of the return. A separate process would handle the ledger.
             
             const returnDocRef = doc(collection(db, "companyReturns"));
             const newReturn: Omit<CompanyReturn, 'id'> = {
@@ -178,15 +171,22 @@ export default function CompanyReturnManagement() {
                 companyName: company.name,
                 storeId: data.storeId,
                 storeName: store.name,
-                items: data.items.map(i => ({...i, totalBoxes: (i.cartonQuantity * (products.find(p=>p.id===i.productId)?.boxesPerCarton || 1)) + i.boxQuantity })),
-                totalReturnValue,
+                items: data.items.map(i => {
+                    const product = products.find(p=>p.id===i.productId);
+                    return {
+                        ...i, 
+                        cartonQuantity: product ? Math.floor(i.boxQuantity / (product.boxesPerCarton || 1)) : 0,
+                        totalBoxes: i.boxQuantity 
+                    }
+                }),
+                totalReturnValue: finalTotalReturnValue,
                 recordedById: currentUser!.uid,
                 recordedByName: currentUser!.displayName || 'Admin',
             };
             transaction.set(returnDocRef, newReturn);
         });
 
-        toast({ title: "Success", description: `Return processed. Rs. ${totalReturnValue.toFixed(2)} will be debited from the company's ledger.` });
+        toast({ title: "Success", description: `Return processed. Rs. ${finalTotalReturnValue.toFixed(2)} should be debited from the company's ledger.` });
         form.reset();
     } catch (error: any) {
         toast({ title: "Transaction Failed", description: error.message, variant: "destructive" });
@@ -231,15 +231,16 @@ export default function CompanyReturnManagement() {
               </CardHeader>
               <CardContent>
                 <Table>
-                  <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Stock</TableHead><TableHead>Cartons</TableHead><TableHead>Boxes</TableHead><TableHead className="text-right">Return Value</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Stock</TableHead><TableHead>Boxes to Return</TableHead><TableHead>Cartons (Calculated)</TableHead><TableHead className="text-right">Return Value</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {fields.length === 0 ? (
                       <TableRow><TableCell colSpan={6} className="text-center h-24">No products added for return.</TableCell></TableRow>
                     ) : (
                       fields.map((field, index) => {
                         const product = products.find(p => p.id === field.productId);
-                        const totalBoxes = ((Number(watchedItems[index].cartonQuantity) || 0) * (product?.boxesPerCarton || 1)) + (Number(watchedItems[index].boxQuantity) || 0);
-                        const returnValue = totalBoxes * (field.purchasePrice || 0);
+                        const boxQty = Number(watchedItems[index]?.boxQuantity) || 0;
+                        const cartons = product && product.boxesPerCarton > 0 ? Math.floor(boxQty / product.boxesPerCarton) : 0;
+                        const returnValue = boxQty * (field.purchasePrice || 0);
                         return (
                           <TableRow key={field.id}>
                             <TableCell>{field.productName}</TableCell>
@@ -247,14 +248,15 @@ export default function CompanyReturnManagement() {
                             <TableCell>
                               <Input 
                                 type="number" 
-                                {...form.register(`items.${index}.cartonQuantity`)}
-                                onChange={(e) => handleCartonQuantityChange(index, parseInt(e.target.value) || 0)}
+                                {...form.register(`items.${index}.boxQuantity`)}
                               />
                             </TableCell>
                             <TableCell>
                               <Input 
                                 type="number" 
-                                {...form.register(`items.${index}.boxQuantity`)} 
+                                value={cartons} 
+                                readOnly
+                                className="bg-muted"
                               />
                             </TableCell>
                             <TableCell className="text-right font-semibold">Rs. {returnValue.toFixed(2)}</TableCell>
@@ -305,3 +307,5 @@ export default function CompanyReturnManagement() {
     </>
   );
 }
+
+    
