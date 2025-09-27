@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Loader2, Download, BookOpen } from 'lucide-react';
-import type { CompanyInvoice, Voucher } from '@/types';
+import type { CompanyInvoice, Voucher, CompanyReturn } from '@/types';
 import { collection, getDocs, query, where, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -53,10 +53,12 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         try {
             const invoicesQuery = query(collection(db, 'companyInvoices'), where('companyId', '==', companyId));
             const vouchersQuery = query(collection(db, 'vouchers'), where('companyId', '==', companyId), where('type', '==', 'Company Payment'));
-            
-            const [invoicesSnap, vouchersSnap] = await Promise.all([
+            const returnsQuery = query(collection(db, 'companyReturns'), where('companyId', '==', companyId));
+
+            const [invoicesSnap, vouchersSnap, returnsSnap] = await Promise.all([
                 getDocs(invoicesQuery),
-                getDocs(vouchersQuery)
+                getDocs(vouchersQuery),
+                getDocs(returnsQuery),
             ]);
 
             const allTransactionsRaw: RawTransaction[] = [];
@@ -79,6 +81,17 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     docNum: voucher.voucherId?.slice(-5) || d.id.substring(0, 6),
                     description: `Payment Voucher #${voucher.voucherId || d.id.substring(0, 6)}`,
                     debit: voucher.amount,
+                    credit: 0,
+                });
+            });
+
+            returnsSnap.forEach(d => {
+                const returnData = d.data() as CompanyReturn;
+                allTransactionsRaw.push({
+                    date: new Date(returnData.date),
+                    docNum: returnData.returnId?.slice(-5) || d.id.substring(0, 6),
+                    description: `Return to Company #${returnData.returnId}`,
+                    debit: returnData.totalReturnValue,
                     credit: 0,
                 });
             });
@@ -129,7 +142,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
     }, [allTransactions, dateRange]);
     
     const handleDownloadPdf = () => {
-        if (!companyName) return;
+        if (!companyName || !companyId) return;
         const doc = new jsPDF();
     
         doc.setFontSize(22);
@@ -155,6 +168,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         yPos += 15;
         
         const tableBody: (string|number)[][] = [
+             ['', '', { content: 'Opening Balance', styles: { fontStyle: 'bold', halign: 'right' } }, '', '', `Rs. ${openingBalance.toFixed(2)}`],
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
                 t.docNum,
@@ -166,10 +180,9 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         ];
 
         (doc as any).autoTable({
-            head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
+            head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid/Returned)', 'Credit (Invoiced)', 'Balance (Payable)']],
             body: tableBody,
             foot: [
-                ['', '', 'Opening Balance', '', '', `Rs. ${openingBalance.toFixed(2)}`],
                 ['', '', 'Totals for Period', `Rs. ${totalDebit.toFixed(2)}`, `Rs. ${totalCredit.toFixed(2)}`, ''],
                 ['', '', 'Closing Balance', '', '', `Rs. ${closingBalance.toFixed(2)}`],
             ],
@@ -178,7 +191,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
             theme: 'striped',
             columnStyles: {
-                2: { halign: 'right' },
+                2: { halign: 'left' },
                 3: { halign: 'right' },
                 4: { halign: 'right' },
                 5: { halign: 'right' },
@@ -219,7 +232,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                             <TableHead>Document Date</TableHead>
                             <TableHead>Doc Num</TableHead>
                             <TableHead>Description</TableHead>
-                            <TableHead className="text-right">Debit (Paid)</TableHead>
+                            <TableHead className="text-right">Debit (Paid/Returned)</TableHead>
                             <TableHead className="text-right">Credit (Invoiced)</TableHead>
                             <TableHead className="text-right">Balance (Payable)</TableHead>
                         </TableRow>

@@ -24,6 +24,7 @@ const returnItemSchema = z.object({
   productName: z.string(),
   cartonQuantity: z.coerce.number().int().min(0).default(0),
   boxQuantity: z.coerce.number().int().min(0).default(0),
+  purchasePrice: z.coerce.number().default(0),
 }).refine(data => data.cartonQuantity > 0 || data.boxQuantity > 0, {
   message: "At least one carton or box must be returned.",
   path: ["cartonQuantity"],
@@ -61,6 +62,7 @@ export default function CompanyReturnManagement() {
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   
   const watchedCompanyId = watch('companyId');
+  const watchedItems = watch('items');
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -93,13 +95,28 @@ export default function CompanyReturnManagement() {
       (p.sku || '').toLowerCase().includes(productSearchTerm.toLowerCase())
     );
   }, [availableProducts, productSearchTerm]);
+  
+  const totalReturnValue = useMemo(() => {
+    return watchedItems.reduce((acc, item) => {
+        const product = products.find(p => p.id === item.productId);
+        if (!product) return acc;
+        const totalBoxes = (item.cartonQuantity * (product.boxesPerCarton || 1)) + item.boxQuantity;
+        return acc + (totalBoxes * (item.purchasePrice || 0));
+    }, 0);
+  }, [watchedItems, products]);
 
   const handleSelectProduct = (product: Product) => {
     if (getValues('items').some(item => item.productId === product.id)) {
       toast({ title: "Product already added.", variant: "destructive" });
       return;
     }
-    append({ productId: product.id, productName: product.name, cartonQuantity: 0, boxQuantity: 0 });
+    append({ 
+        productId: product.id, 
+        productName: product.name, 
+        cartonQuantity: 0, 
+        boxQuantity: 0,
+        purchasePrice: product.purchasePrice || 0,
+    });
     setIsDialogOpen(false);
   };
 
@@ -111,8 +128,6 @@ export default function CompanyReturnManagement() {
             const store = stores.find(s => s.id === data.storeId);
             if (!company || !store) throw new Error("Company or store not found.");
 
-            let totalReturnValue = 0;
-
             for (const item of data.items) {
                 const productRef = doc(db, "products", item.productId);
                 const productDoc = await transaction.get(productRef);
@@ -123,8 +138,6 @@ export default function CompanyReturnManagement() {
                 if (boxesToReturn > productData.currentStock) {
                     throw new Error(`Not enough stock for ${productData.name}. Available: ${productData.currentStock} boxes.`);
                 }
-
-                totalReturnValue += boxesToReturn * (productData.purchasePrice || 0);
                 transaction.update(productRef, { currentStock: productData.currentStock - boxesToReturn });
             }
             
@@ -144,7 +157,7 @@ export default function CompanyReturnManagement() {
             transaction.set(returnDocRef, newReturn);
         });
 
-        toast({ title: "Success", description: "Return processed and stock updated." });
+        toast({ title: "Success", description: `Return processed. Rs. ${totalReturnValue.toFixed(2)} will be debited from the company's ledger.` });
         form.reset();
     } catch (error: any) {
         toast({ title: "Transaction Failed", description: error.message, variant: "destructive" });
@@ -189,19 +202,22 @@ export default function CompanyReturnManagement() {
               </CardHeader>
               <CardContent>
                 <Table>
-                  <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Stock</TableHead><TableHead>Cartons</TableHead><TableHead>Boxes</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Stock</TableHead><TableHead>Cartons</TableHead><TableHead>Boxes</TableHead><TableHead className="text-right">Return Value</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {fields.length === 0 ? (
-                      <TableRow><TableCell colSpan={5} className="text-center h-24">No products added for return.</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={6} className="text-center h-24">No products added for return.</TableCell></TableRow>
                     ) : (
                       fields.map((field, index) => {
                         const product = products.find(p => p.id === field.productId);
+                        const totalBoxes = (field.cartonQuantity * (product?.boxesPerCarton || 1)) + field.boxQuantity;
+                        const returnValue = totalBoxes * (field.purchasePrice || 0);
                         return (
                           <TableRow key={field.id}>
                             <TableCell>{field.productName}</TableCell>
                             <TableCell>{product?.currentStock || 0} Boxes</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.cartonQuantity`)} /></TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
+                            <TableCell className="text-right font-semibold">Rs. {returnValue.toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button></TableCell>
                           </TableRow>
                         );
@@ -213,7 +229,10 @@ export default function CompanyReturnManagement() {
               </CardContent>
             </Card>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex justify-between items-center">
+            <div className="text-lg font-bold">
+                Total Return Value: <span className="text-destructive">Rs. {totalReturnValue.toFixed(2)}</span>
+            </div>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Process Return
             </Button>
