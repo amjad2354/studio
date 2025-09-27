@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target } from 'lucide-react'; 
+import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2 } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { ColoredIcon } from '../shared/ColoredIcon';
@@ -27,6 +27,7 @@ const adminNavItems = [
   { id: 'assignments', label: 'Daily Assignments', icon: Route, color: 'pink' },
   { id: 'orders', label: 'All Orders', icon: ShoppingBag, color: 'yellow' },
   { id: 'payments', label: 'Payments', icon: CreditCard, color: 'lime' },
+  { id: 'returns', label: 'Returns', icon: Undo2, color: 'blue' },
   { id: 'sd-ledger', label: 'SD Payments', icon: BookOpen, color: 'blue' },
   { id: 'reports', label: 'Reports', icon: FileText, color: 'blue-gray' },
   { id: 'sales-summary', label: 'Sales Summary', icon: BarChart, color: 'orange' },

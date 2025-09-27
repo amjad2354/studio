@@ -17,6 +17,7 @@ import SdLedgerGenerator from './SdLedgerGenerator';
 import SalesSummary from './SalesSummary';
 import TargetManagement from './TargetManagement';
 import CompanyLedger from './CompanyLedger';
+import ReturnsDashboard from './ReturnsDashboard';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -66,6 +67,8 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <SalesSummary />;
       case 'targets':
         return <TargetManagement />;
+      case 'returns':
+        return <ReturnsDashboard />;
       default:
         return <AdminOverview setActiveView={handleSetActiveView} />; 
     }
