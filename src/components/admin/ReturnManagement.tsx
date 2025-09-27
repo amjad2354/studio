@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -59,7 +59,7 @@ export default function ReturnManagement() {
     resolver: zodResolver(returnSchema),
     defaultValues: { sdId: '', deliveryManId: '', date: new Date(), sourceAccountId: '', items: [] },
   });
-  const { control, watch, setValue, getValues, trigger } = form;
+  const { control, watch, setValue, getValues, trigger, formState: {errors} } = form;
   const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
   const watchedItems = watch('items');
 
@@ -131,7 +131,7 @@ export default function ReturnManagement() {
 
   const totalReturnValue = useMemo(() => {
     return watchedItems.reduce((total, item) => {
-      return total + (item.boxQuantity * item.fetchedPrice);
+      return total + ((item.boxQuantity || 0) * (item.fetchedPrice || 0));
     }, 0);
   }, [watchedItems]);
 
@@ -248,9 +248,9 @@ export default function ReturnManagement() {
                 </Select>
             )} />
           </div>
-          {form.formState.errors.sdId && <p className="text-sm text-destructive">{form.formState.errors.sdId.message}</p>}
-          {form.formState.errors.deliveryManId && <p className="text-sm text-destructive">{form.formState.errors.deliveryManId.message}</p>}
-          {form.formState.errors.sourceAccountId && <p className="text-sm text-destructive">{form.formState.errors.sourceAccountId.message}</p>}
+          {errors.sdId && <p className="text-sm text-destructive">{errors.sdId.message}</p>}
+          {errors.deliveryManId && <p className="text-sm text-destructive">{errors.deliveryManId.message}</p>}
+          {errors.sourceAccountId && <p className="text-sm text-destructive">{errors.sourceAccountId.message}</p>}
 
           <Card className="border-dashed">
             <CardHeader className="flex flex-row justify-between items-center">
@@ -282,7 +282,7 @@ export default function ReturnManagement() {
                           <Input {...form.register(`items.${index}.orderId`)} onBlur={() => handleOrderIdBlur(index)} placeholder="ORD-123456" />
                           {isOrderIdChecking === index && <Loader2 className="animate-spin h-4 w-4" />}
                         </div>
-                        {form.formState.errors.items?.[index]?.orderId && <p className="text-xs text-destructive mt-1">{form.formState.errors.items[index]?.orderId?.message}</p>}
+                        {errors.items?.[index]?.orderId && <p className="text-xs text-destructive mt-1">{errors.items[index]?.orderId?.message}</p>}
                       </TableCell>
                       <TableCell className="w-64">
                         <Select onValueChange={(val) => handleProductSelection(index, val)} value={item.productId} disabled={!item.order}>
@@ -293,12 +293,12 @@ export default function ReturnManagement() {
                             ))}
                           </SelectContent>
                         </Select>
-                        {form.formState.errors.items?.[index]?.productId && <p className="text-xs text-destructive mt-1">{form.formState.errors.items[index]?.productId?.message}</p>}
+                        {errors.items?.[index]?.productId && <p className="text-xs text-destructive mt-1">{errors.items[index]?.productId?.message}</p>}
                       </TableCell>
                       <TableCell className="w-48">
                         <Input type="number" {...form.register(`items.${index}.boxQuantity`)} min={1} max={item.maxReturnable} />
                         <p className="text-xs text-muted-foreground mt-1">Max: {item.maxReturnable || 0} boxes</p>
-                        {form.formState.errors.items?.[index]?.boxQuantity && <p className="text-xs text-destructive mt-1">{form.formState.errors.items[index]?.boxQuantity?.message}</p>}
+                        {errors.items?.[index]?.boxQuantity && <p className="text-xs text-destructive mt-1">{errors.items[index]?.boxQuantity?.message}</p>}
                       </TableCell>
                       <TableCell>
                           <Input value={cartons} readOnly className="w-24 text-center bg-muted" />
@@ -310,7 +310,7 @@ export default function ReturnManagement() {
                   )})}
                 </TableBody>
               </Table>
-              {form.formState.errors.items && <p className="text-sm text-destructive mt-2">{form.formState.errors.items.message}</p>}
+              {errors.items && <p className="text-sm text-destructive mt-2">{errors.items.message || (errors.items.root && errors.items.root.message)}</p>}
             </CardContent>
           </Card>
         </CardContent>
