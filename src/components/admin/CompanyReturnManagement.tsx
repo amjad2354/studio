@@ -60,7 +60,7 @@ export default function CompanyReturnManagement() {
     },
   });
   const { control, watch, setValue, getValues, handleSubmit, formState: { errors } } = form;
-  const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  const { fields, append, remove, update } = useFieldArray({ control, name: "items" });
   
   const watchedCompanyId = watch('companyId');
   const watchedItems = watch('items');
@@ -101,10 +101,23 @@ export default function CompanyReturnManagement() {
       return items.reduce((acc, item) => {
           const product = products.find(p => p.id === item.productId);
           if (!product) return acc;
-          const totalBoxes = (item.cartonQuantity * (product.boxesPerCarton || 1)) + item.boxQuantity;
+          const totalBoxes = (Number(item.cartonQuantity) * (product.boxesPerCarton || 1)) + (Number(item.boxQuantity) || 0);
           return acc + (totalBoxes * (product.purchasePrice || 0));
       }, 0);
   }, [products]);
+  
+  const handleCartonQuantityChange = (index: number, cartonQty: number) => {
+    const item = getValues(`items.${index}`);
+    const product = products.find(p => p.id === item.productId);
+    if (!product) return;
+    
+    // Set carton quantity
+    setValue(`items.${index}.cartonQuantity`, cartonQty, { shouldValidate: true });
+    
+    // The `boxQuantity` field is now for *additional* boxes, so we don't auto-fill it.
+    // Users can add extra boxes manually.
+  };
+
 
   const totalReturnValue = useMemo(() => {
     return calculateTotalValue(watchedItems);
@@ -121,16 +134,6 @@ export default function CompanyReturnManagement() {
       toast({ title: "Total Refreshed", description: "The total return value has been recalculated." });
   };
   
-  const handleCartonQuantityChange = (index: number, cartonValue: number) => {
-    const product = products.find(p => p.id === getValues(`items.${index}.productId`));
-    if (product) {
-      const newBoxQuantity = (cartonValue || 0) * (product.boxesPerCarton || 1);
-      setValue(`items.${index}.boxQuantity`, newBoxQuantity, { shouldValidate: true });
-    }
-    // Manually set carton quantity as it won't be part of the register call
-    setValue(`items.${index}.cartonQuantity`, cartonValue, { shouldValidate: true });
-  };
-
   const handleSelectProduct = (product: Product) => {
     if (getValues('items').some(item => item.productId === product.id)) {
       toast({ title: "Product already added.", variant: "destructive" });
@@ -235,7 +238,7 @@ export default function CompanyReturnManagement() {
                     ) : (
                       fields.map((field, index) => {
                         const product = products.find(p => p.id === field.productId);
-                        const totalBoxes = ((Number(field.cartonQuantity) || 0) * (product?.boxesPerCarton || 1)) + (Number(field.boxQuantity) || 0);
+                        const totalBoxes = ((Number(watchedItems[index].cartonQuantity) || 0) * (product?.boxesPerCarton || 1)) + (Number(watchedItems[index].boxQuantity) || 0);
                         const returnValue = totalBoxes * (field.purchasePrice || 0);
                         return (
                           <TableRow key={field.id}>
@@ -244,7 +247,7 @@ export default function CompanyReturnManagement() {
                             <TableCell>
                               <Input 
                                 type="number" 
-                                {...form.register(`items.${index}.cartonQuantity`)} 
+                                {...form.register(`items.${index}.cartonQuantity`)}
                                 onChange={(e) => handleCartonQuantityChange(index, parseInt(e.target.value) || 0)}
                               />
                             </TableCell>
