@@ -120,6 +120,16 @@ export default function CompanyReturnManagement() {
       setManualTotalReturnValue(refreshedTotal);
       toast({ title: "Total Refreshed", description: "The total return value has been recalculated." });
   };
+  
+  const handleCartonQuantityChange = (index: number, cartonValue: number) => {
+    const product = products.find(p => p.id === getValues(`items.${index}.productId`));
+    if (product) {
+      const newBoxQuantity = (cartonValue || 0) * (product.boxesPerCarton || 1);
+      setValue(`items.${index}.boxQuantity`, newBoxQuantity, { shouldValidate: true });
+    }
+    // Manually set carton quantity as it won't be part of the register call
+    setValue(`items.${index}.cartonQuantity`, cartonValue, { shouldValidate: true });
+  };
 
   const handleSelectProduct = (product: Product) => {
     if (getValues('items').some(item => item.productId === product.id)) {
@@ -231,8 +241,19 @@ export default function CompanyReturnManagement() {
                           <TableRow key={field.id}>
                             <TableCell>{field.productName}</TableCell>
                             <TableCell>{product?.currentStock || 0} Boxes</TableCell>
-                            <TableCell><Input type="number" {...form.register(`items.${index}.cartonQuantity`)} /></TableCell>
-                            <TableCell><Input type="number" {...form.register(`items.${index}.boxQuantity`)} /></TableCell>
+                            <TableCell>
+                              <Input 
+                                type="number" 
+                                {...form.register(`items.${index}.cartonQuantity`)} 
+                                onChange={(e) => handleCartonQuantityChange(index, parseInt(e.target.value) || 0)}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input 
+                                type="number" 
+                                {...form.register(`items.${index}.boxQuantity`)} 
+                              />
+                            </TableCell>
                             <TableCell className="text-right font-semibold">Rs. {returnValue.toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button></TableCell>
                           </TableRow>
