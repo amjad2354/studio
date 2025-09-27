@@ -210,7 +210,7 @@ export default function ReturnManagement() {
         
         // Update SD Wallet and KM Account balances
         const newSdWalletBalance = (sdData.walletBalance || 0) + totalReturnValue;
-        const newSourceAccountBalance = sourceAccountData.balance - totalReturnValue;
+        const newSourceAccountBalance = (sourceAccountData.balance || 0) - totalReturnValue;
         
         transaction.update(sdRef, { walletBalance: newSdWalletBalance });
         transaction.update(sourceAccountRef, { balance: newSourceAccountBalance });
