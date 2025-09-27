@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, where, doc, runTransaction, getDoc, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, runTransaction, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { SubDistributor, Order, Product, DeliveryMan, ReturnedItem } from '@/types';
 import { Loader2, PlusCircle, Trash2, ShoppingCart, UserSquare, ArrowLeftRight, Search } from 'lucide-react';
@@ -68,7 +68,7 @@ export default function ReturnManagement() {
     try {
       const [sdsSnap, deliveryMenSnap, productsSnap] = await Promise.all([
         getDocs(query(collection(db, 'sds'), orderBy('name'))),
-        getDocs(collection(db, 'deliveryMen')),
+        getDocs(query(collection(db, 'deliveryMen'), orderBy('name'))),
         getDocs(collection(db, 'products')),
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
@@ -78,7 +78,7 @@ export default function ReturnManagement() {
       toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
     }
     setIsLoading(false);
-  }, [toast, currentUser]);
+  }, [toast]);
 
   useEffect(() => {
     fetchInitialData();
