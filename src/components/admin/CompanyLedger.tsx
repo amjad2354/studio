@@ -155,7 +155,6 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         yPos += 15;
         
         const tableBody: (string|number)[][] = [
-            [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `Rs. ${openingBalance.toFixed(2)}`, styles: { fontStyle: 'bold' } }],
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
                 t.docNum,
@@ -166,43 +165,23 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             ]),
         ];
 
-        const tableFoot: (string|number)[][] = [
-             ['Totals', '', '', `Rs. ${totalDebit.toFixed(2)}`, `Rs. ${totalCredit.toFixed(2)}`, ''],
-            ['Closing Balance', '', '', '', '', `Rs. ${closingBalance.toFixed(2)}`]
-        ];
-
         (doc as any).autoTable({
             head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
             body: tableBody,
-            foot: tableFoot,
+            foot: [
+                ['', '', 'Opening Balance', '', '', `Rs. ${openingBalance.toFixed(2)}`],
+                ['', '', 'Totals for Period', `Rs. ${totalDebit.toFixed(2)}`, `Rs. ${totalCredit.toFixed(2)}`, ''],
+                ['', '', 'Closing Balance', '', '', `Rs. ${closingBalance.toFixed(2)}`],
+            ],
             startY: yPos,
             headStyles: getHeadStyles(),
+            footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
             theme: 'striped',
             columnStyles: {
+                2: { halign: 'right' },
                 3: { halign: 'right' },
                 4: { halign: 'right' },
                 5: { halign: 'right' },
-            },
-            didParseCell: function (data: any) {
-                if (data.row.section === 'body' && data.row.index === 0) { // Opening Balance Row
-                    data.cell.styles.fillColor = [240, 240, 240];
-                    if (data.column.index > 0) data.cell.text = '';
-                }
-                if (data.row.section === 'foot') {
-                    data.cell.styles.fontStyle = 'bold';
-                    data.cell.styles.fillColor = [240, 240, 240];
-                    const rowIndex = data.row.index;
-                    if (rowIndex === 0) { // Totals row
-                        data.cell.colSpan = 3;
-                        data.cell.styles.halign = 'right';
-                        if (data.column.index > 0 && data.column.index < 3) data.cell.text = '';
-                    }
-                    if (rowIndex === 1) { // Closing Balance row
-                        data.cell.colSpan = 5;
-                        data.cell.styles.halign = 'right';
-                         if (data.column.index > 0) data.cell.text = '';
-                    }
-                }
             },
             didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
         });
@@ -223,7 +202,9 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                         <CardTitle className="text-xl font-headline flex items-center"><BookOpen className="mr-2 h-5 w-5 text-primary" /> Company Ledger: {companyName}</CardTitle>
                         <CardDescription>A summary of invoices and payments for this company.</CardDescription>
                     </div>
-                    <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={transactions.length === 0 && openingBalance === 0}><Download className="mr-2 h-4 w-4"/> Download PDF</Button>
+                    <Button onClick={handleDownloadPdf} size="sm" variant="outline" disabled={!companyId}>
+                        <Download className="mr-2 h-4 w-4"/> Download PDF
+                    </Button>
                 </div>
                  <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                      <div className="space-y-2">
