@@ -42,6 +42,7 @@ type LedgerTransaction = {
     credit: number;
     balance: number;
     originalDocId: string;
+    orderObject?: Order;
 };
 
 const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'recordedById' | 'recordedByName' | 'balanceAfter' | 'companyName' | 'productName'> = {
@@ -62,7 +63,7 @@ const initialTransactionData: Omit<LedgerEntry, 'id' | 'sdId' | 'sdName' | 'reco
     bankName: '',
     bankPaymentMethod: 'Online Transfer',
     mobileService: 'JazzCash',
-    receiverAccount: 'Bank Acc#1',
+    receiverAccount: 'Bank-A - Bank Acc#1',
     slipNo: '',
     chequeNo: '',
     dbNumber: '',
@@ -107,6 +108,9 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     const [sdLoanDeliveryManId, setSdLoanDeliveryManId] = useState('');
     const [sdLoanRepayAccountId, setSdLoanRepayAccountId] = useState('');
     const [sdLoanDetails, setSdLoanDetails] = useState('');
+
+    const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+    const [selectedOrderBill, setSelectedOrderBill] = useState<Order | null>(null);
 
     const fetchData = useCallback(async () => {
         setIsLoading(true);
@@ -159,7 +163,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 getDocs(vouchersQuery)
             ]);
             
-            type RawTransaction = { date: Date; docNum: string; description: string; debit: number; credit: number; originalDocId: string; };
+            type RawTransaction = { date: Date; docNum: string; description: string; debit: number; credit: number; originalDocId: string; orderObject?: Order };
             let allRawTransactions: RawTransaction[] = [];
             
             ordersSnap.docs.forEach(doc => {
@@ -170,7 +174,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     description: `Based on Sales Orders ${order.orderId}`,
                     debit: order.totalAmount,
                     credit: 0,
-                    originalDocId: doc.id
+                    originalDocId: doc.id,
+                    orderObject: order
                 });
                 const totalReturnValue = (order.returnedItems || []).reduce((acc, item) => acc + (item.unitPrice * item.returnedQuantity), 0);
                 if (totalReturnValue > 0) {
@@ -555,6 +560,11 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         return ledgerData[ledgerData.length - 1].balance;
     }, [ledgerData, openingBalance]);
 
+    const handleViewBill = (order: Order) => {
+      setSelectedOrderBill(order);
+      setIsBillDialogOpen(true);
+    };
+
     return (
         <>
             <Card>
@@ -636,7 +646,15 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                 <TableRow key={t.originalDocId}>
                                     <TableCell>{format(t.docDate, 'dd-MMMM-yyyy')}</TableCell>
                                     <TableCell>{t.docNum}</TableCell>
-                                    <TableCell>{t.description}</TableCell>
+                                    <TableCell>
+                                        {t.orderObject ? (
+                                            <Button variant="link" className="p-0 h-auto" onClick={() => handleViewBill(t.orderObject!)}>
+                                                {t.description}
+                                            </Button>
+                                        ) : (
+                                            t.description
+                                        )}
+                                    </TableCell>
                                     <TableCell className="text-right">{t.debit > 0 ? t.debit.toFixed(2) : '0.00'}</TableCell>
                                     <TableCell className="text-right">{t.credit > 0 ? t.credit.toFixed(2) : '0.00'}</TableCell>
                                     <TableCell className="text-right font-semibold">{t.balance.toFixed(2)}</TableCell>
@@ -671,10 +689,20 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleTransactionSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Add Transaction"}</Button></DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
+                <DialogContent className="max-w-4xl">
+                    <DialogHeader><DialogTitle className="font-headline flex items-center"><Printer className="mr-2 h-6 w-6 text-primary"/>Order Bill</DialogTitle></DialogHeader>
+                    <ScrollArea className="max-h-[70vh]">
+                        {selectedOrderBill && <OrderBillView order={selectedOrderBill} products={products} />}
+                    </ScrollArea>
+                    <DialogFooter className="gap-2 sm:justify-end">
+                        <DialogClose asChild>
+                        <Button type="button" variant="outline">Close</Button>
+                        </DialogClose>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }
-
-    
-
-    
