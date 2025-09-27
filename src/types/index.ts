@@ -1,18 +1,4 @@
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -285,8 +271,8 @@ export interface Voucher {
   slipNo?: string;
   payOrderNo?: string;
   dbNumber?: string;
-  companyPaymentMethod?: 'Bank' | 'Mobile' | 'Cash';
-  bankPaymentMethod?: 'Cheque' | 'Bank Draft' | 'Online Transfer';
+  companyPaymentMethod?: 'Bank' | 'Mobile';
+  bankPaymentMethod?: 'Online Transfer' | 'Cheque' | 'Bank Draft' | 'Pay Order';
   mobileService?: string;
   
   // Miscellaneous Expense Fields
