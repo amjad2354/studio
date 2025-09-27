@@ -253,7 +253,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     <TableBody>
                         <TableRow className="font-bold bg-muted/20">
                             <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
-                            <TableCell className="text-right">Rs. ${openingBalance.toFixed(2)}</TableCell>
+                            <TableCell className="text-right">Rs. {openingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                         {transactions.length === 0 ? (
                             <TableRow><TableCell colSpan={6} className="text-center h-24">No transactions found for the selected period.</TableCell></TableRow>
@@ -265,7 +265,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                                     <TableCell>{t.description}</TableCell>
                                     <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
                                     <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
-                                    <TableCell className="text-right font-semibold">Rs. ${t.balance.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right font-semibold">Rs. {t.balance.toFixed(2)}</TableCell>
                                 </TableRow>
                             ))
                         )}
@@ -273,13 +273,13 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     <TableFooter>
                         <TableRow className="font-bold bg-muted/50">
                             <TableCell colSpan={3} className="text-right">Totals for Period</TableCell>
-                            <TableCell className="text-right text-red-600">Rs. ${totalDebit.toFixed(2)}</TableCell>
-                            <TableCell className="text-right text-green-600">Rs. ${totalCredit.toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-red-600">Rs. {totalDebit.toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-green-600">Rs. {totalCredit.toFixed(2)}</TableCell>
                             <TableCell></TableCell>
                         </TableRow>
                         <TableRow className="font-bold text-lg bg-muted">
                             <TableCell colSpan={5} className="text-right">Closing Balance</TableCell>
-                            <TableCell className="text-right">Rs. ${closingBalance.toFixed(2)}</TableCell>
+                            <TableCell className="text-right">Rs. {closingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                     </TableFooter>
                 </Table>
