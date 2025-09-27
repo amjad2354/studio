@@ -716,6 +716,16 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                 <TableHead>SD Code</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
+                <TableHead>Location</TableHead>
+                <TableHead>Contact Person</TableHead>
+                <TableHead>Contact Phone</TableHead>
+                <TableHead>SD Type</TableHead>
+                <TableHead>CNIC</TableHead>
+                <TableHead>NTN</TableHead>
+                <TableHead>Sales Tax #</TableHead>
+                <TableHead>Customer Status</TableHead>
+                <TableHead>STRN Status</TableHead>
+                <TableHead>STRN #</TableHead>
                 <TableHead>Added By</TableHead>
                 <TableHead className="text-right">Wallet Balance</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
@@ -730,6 +740,16 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                     <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
                     <TableCell className="font-medium">{sd.name}</TableCell>
                     <TableCell>{sd.areaName || '-'}</TableCell>
+                    <TableCell>{sd.location}</TableCell>
+                    <TableCell>{sd.contactPerson}</TableCell>
+                    <TableCell>{sd.contactPhone}</TableCell>
+                    <TableCell>{sd.sdType}</TableCell>
+                    <TableCell>{sd.cnic || 'N/A'}</TableCell>
+                    <TableCell>{sd.ntnNumber || 'N/A'}</TableCell>
+                    <TableCell>{sd.salesTaxNumber || 'N/A'}</TableCell>
+                    <TableCell>{sd.customerStatus || 'N/A'}</TableCell>
+                    <TableCell>{sd.strnStatus || 'N/A'}</TableCell>
+                    <TableCell>{sd.strnNumber || 'N/A'}</TableCell>
                     <TableCell>{sd.tsoName || 'N/A'}</TableCell>
                     <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
                     <TableCell className="text-right">
