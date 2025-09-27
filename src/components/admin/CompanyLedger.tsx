@@ -129,7 +129,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
     }, [allTransactions, dateRange]);
     
     const handleDownloadPdf = () => {
-        if (!companyName || transactions.length === 0) return;
+        if (!companyName) return;
         const doc = new jsPDF();
     
         doc.setFontSize(22);
@@ -154,7 +154,8 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         doc.text(`Date Range: ${dateTitle}`, 200, yPos, { align: 'right' });
         yPos += 15;
 
-        const body: (string|number)[][] = [
+        const tableBody: (string|number)[][] = [
+            ['Opening Balance', '', '', '', '', `Rs. ${openingBalance.toFixed(2)}`],
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
                 t.docNum,
@@ -162,38 +163,46 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                 t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-',
                 t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
                 `Rs. ${t.balance.toFixed(2)}`
-            ])
-        ];
-
-        const openingRow = [{ content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `Rs. ${openingBalance.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } }];
-        
-        body.unshift(openingRow as any);
-
-        const foot = [
-            [
-                { content: 'Totals', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
-                { content: `Rs. ${totalDebit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
-                { content: `Rs. ${totalCredit.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } },
-                ''
-            ],
-            [
-                { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
-                { content: `Rs. ${closingBalance.toFixed(2)}`, styles: { fontStyle: 'bold', halign: 'right' } }
-            ]
+            ]),
+            ['Totals', '', '', `Rs. ${totalDebit.toFixed(2)}`, `Rs. ${totalCredit.toFixed(2)}`, ''],
+            ['Closing Balance', '', '', '', '', `Rs. ${closingBalance.toFixed(2)}`]
         ];
 
         (doc as any).autoTable({
             head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid)', 'Credit (Invoiced)', 'Balance (Payable)']],
-            body: body,
-            foot: foot,
+            body: tableBody,
             startY: yPos,
             headStyles: getHeadStyles(),
-            footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'right' },
             theme: 'striped',
             columnStyles: {
                 3: { halign: 'right' },
                 4: { halign: 'right' },
                 5: { halign: 'right' },
+            },
+            didParseCell: function (data: any) {
+                const rowIndex = data.row.index;
+                if (rowIndex === 0 || rowIndex === tableBody.length - 1 || rowIndex === tableBody.length - 2) {
+                    data.cell.styles.fontStyle = 'bold';
+                    data.cell.styles.fillColor = [240, 240, 240];
+                    if (rowIndex === 0) {
+                        data.cell.colSpan = 5;
+                        data.cell.styles.halign = 'right';
+                        if (data.column.index > 0) {
+                            // This is a bit of a hack to hide the merged cells
+                            data.cell.text = '';
+                        }
+                    }
+                     if (rowIndex === tableBody.length - 2) { // Totals row
+                        data.cell.colSpan = 3;
+                        data.cell.styles.halign = 'right';
+                        if (data.column.index > 0 && data.column.index < 3) data.cell.text = '';
+                    }
+                    if (rowIndex === tableBody.length - 1) { // Closing Balance row
+                        data.cell.colSpan = 5;
+                        data.cell.styles.halign = 'right';
+                         if (data.column.index > 0) data.cell.text = '';
+                    }
+                }
             },
             didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
         });
