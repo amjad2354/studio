@@ -28,7 +28,8 @@ import { addReportFooter, addReportHeader, getHeadStyles } from '@/lib/pdfUtils'
 import { cn } from '@/lib/utils';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
-import { receiverAccounts as receiverAccountConstants } from '@/lib/constants';
+import { receiverAccounts as receiverAccountConstants, banks, mobileServices } from '@/lib/constants';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 
 const paymentSchema = z.object({
@@ -50,12 +51,18 @@ const voucherSchema = z.object({
   description: z.string().optional(),
   miscPaymentMethod: z.string().optional(),
 
+  // Company Payment Fields
+  companyPaymentMethod: z.string().optional(),
+  bankPaymentMethod: z.string().optional(),
+  mobileService: z.string().optional(),
+
   details: z.string().optional(),
   slipNo: z.string().optional(),
   payOrderNo: z.string().optional(),
   chequeNo: z.string().optional(),
   bankName: z.string().optional(),
   transactionId: z.string().optional(),
+  dbNumber: z.string().optional(),
   
   // Fuel Payment Fields
   valueUnit: z.string().optional(),
@@ -166,6 +173,8 @@ export default function PaymentManagement() {
   const watchedMaintenancePaymentMethod = watchVoucherType('maintenancePaymentMethod');
   const watchedUtilityPaymentMethod = watchVoucherType('billPaymentMethod');
   const watchedMiscPaymentMethod = watchVoucherType('miscPaymentMethod');
+  const watchedCompanyPaymentMethod = watchVoucherType('companyPaymentMethod');
+  const watchedBankPaymentMethod = watchVoucherType('bankPaymentMethod');
   
   const netSalary = useMemo(() => {
     const basic = Number(watchedBasicSalary) || 0;
@@ -307,8 +316,8 @@ export default function PaymentManagement() {
         const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
           amount: data.amount,
           type: data.type,
-          paidFromAccountId: data.paidFromAccountId,
-          paidFromAccountName: data.paidFromAccountId,
+          paidFromAccountId: data.paidFromAccountId || '',
+          paidFromAccountName: data.paidFromAccountId || '',
           date: new Date().toISOString(),
           recordedById: currentUser.uid,
           recordedByName: currentUser.displayName || 'Admin',
@@ -319,6 +328,10 @@ export default function PaymentManagement() {
           payOrderNo: data.payOrderNo || '',
           chequeNo: data.chequeNo || '',
           bankName: data.bankName || '',
+          dbNumber: data.dbNumber || '',
+          companyPaymentMethod: data.companyPaymentMethod || '',
+          bankPaymentMethod: data.bankPaymentMethod || '',
+          mobileService: data.mobileService || '',
 
           payeeName: data.payeeName || '',
           purpose: data.purpose || '',
@@ -339,7 +352,7 @@ export default function PaymentManagement() {
           allowances: data.allowances || 0,
           deductions: data.deductions || 0,
           deductionDetails: data.deductionDetails || '',
-          netSalary: netSalary,
+          netSalary: netSalary || 0,
           salaryPaymentMethod: data.salaryPaymentMethod || '',
 
           utilityType: data.utilityType || '',
@@ -358,7 +371,7 @@ export default function PaymentManagement() {
           partsCost: data.partsCost || 0,
           laborCost: data.laborCost || 0,
           otherCharges: data.otherCharges || 0,
-          subtotal: maintenanceSubtotal,
+          subtotal: maintenanceSubtotal || 0,
           maintenancePaymentMethod: data.maintenancePaymentMethod || '',
 
           details: data.details || '',
@@ -763,11 +776,16 @@ export default function PaymentManagement() {
             <div className="space-y-1"><Label>Paid From Account</Label><Controller name="paidFromAccountId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select source account..."/></SelectTrigger><SelectContent>{receiverAccountConstants.map(acc => <SelectItem key={acc} value={acc}>{acc}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.paidFromAccountId && <p className="text-sm text-destructive">{voucherErrors.paidFromAccountId.message}</p>}</div>
 
             {voucherType === 'Company Payment' && (
-              <>
+              <div className="space-y-4 border-t pt-4">
                 <div className="space-y-1"><Label htmlFor="companyId">Company</Label><Controller name="companyId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}</div>
+                <div><Label>Payment Channel</Label><Controller name="companyPaymentMethod" control={voucherControl} render={({ field }) => (<RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="bank"/><Label htmlFor="bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="mobile" /><Label htmlFor="mobile">Mobile</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Cash" id="cash"/><Label htmlFor="cash">Cash</Label></div></RadioGroup>)} /></div>
+                
+                {watchedCompanyPaymentMethod === 'Bank' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Bank Details</h4><Controller name="bankPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select bank method..."/></SelectTrigger><SelectContent><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Bank Draft">Bank Draft</SelectItem><SelectItem value="Online Transfer">Online Transfer</SelectItem></SelectContent></Select>)} /><Controller name="bankName" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Banknote className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Bank..."/></SelectTrigger><SelectContent>{banks.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>)} />{watchedBankPaymentMethod === 'Cheque' && <div><Label className="text-xs">Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div>}{watchedBankPaymentMethod === 'Bank Draft' && <div><Label className="text-xs">DB No.</Label><Input {...registerVoucher('dbNumber')}/></div>}{watchedBankPaymentMethod === 'Online Transfer' && <div><Label className="text-xs">Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div>}</div>)}
+                {watchedCompanyPaymentMethod === 'Mobile' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Mobile Payment Details</h4><Controller name="mobileService" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select mobile service..."/></SelectTrigger><SelectContent>{mobileServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>)} /><div><Label className="text-xs">Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div></div>)}
+                
+                <div><Label>Description / Details</Label><Textarea {...registerVoucher("details")} placeholder="Payment details..."/></div>
                 <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="slipNo">Slip No.</Label><Input id="slipNo" {...registerVoucher("slipNo")} /></div><div><Label htmlFor="payOrderNo">Pay Order No.</Label><Input id="payOrderNo" {...registerVoucher("payOrderNo")} /></div></div>
-                <div className="grid grid-cols-2 gap-4"><div><Label htmlFor="chequeNo">Cheque No.</Label><Input id="chequeNo" {...registerVoucher("chequeNo")} /></div><div><Label htmlFor="bankName">Bank Name</Label><Input id="bankName" {...registerVoucher("bankName")} /></div></div>
-              </>
+              </div>
             )}
 
              {voucherType === 'Miscellaneous Expense' && (
