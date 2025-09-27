@@ -21,6 +21,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Calendar } from '../ui/calendar';
+import { CalendarIcon } from 'lucide-react';
 
 const returnItemSchema = z.object({
   orderId: z.string().min(1, "Order ID is required."),
@@ -48,6 +50,7 @@ export default function ReturnManagement() {
   const { toast } = useToast();
   const [sds, setSds] = useState<SubDistributor[]>([]);
   const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderIdChecking, setIsOrderIdChecking] = useState<number | null>(null);
@@ -63,12 +66,14 @@ export default function ReturnManagement() {
   const fetchInitialData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [sdsSnap, deliveryMenSnap] = await Promise.all([
-        getDocs(query(collection(db, 'sds'), where('tsoId', '==', currentUser!.uid))),
+      const [sdsSnap, deliveryMenSnap, productsSnap] = await Promise.all([
+        getDocs(query(collection(db, 'sds'), orderBy('name'))),
         getDocs(collection(db, 'deliveryMen')),
+        getDocs(collection(db, 'products')),
       ]);
       setSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setDeliveryMen(deliveryMenSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryMan)));
+      setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
     }
@@ -205,8 +210,18 @@ export default function ReturnManagement() {
                 <SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
               </Select>
             )} />
-            <Controller name="date" control={control} render={({ field }) => (
-                <Input type="date" value={format(field.value, 'yyyy-MM-dd')} onChange={e => field.onChange(new Date(e.target.value))} />
+             <Controller name="date" control={control} render={({ field }) => (
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}>
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {field.value ? format(field.value, 'PPP') : <span>Pick a date</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent>
+                        <Calendar mode="single" selected={field.value} onSelect={field.onChange} />
+                    </PopoverContent>
+                </Popover>
             )} />
           </div>
           {form.formState.errors.sdId && <p className="text-sm text-destructive">{form.formState.errors.sdId.message}</p>}
@@ -219,12 +234,22 @@ export default function ReturnManagement() {
             </CardHeader>
             <CardContent>
               <Table>
-                <TableHeader><TableRow><TableHead>Order ID</TableHead><TableHead>Product</TableHead><TableHead>Boxes to Return</TableHead><TableHead className="text-right">Return Price/Box</TableHead><TableHead className="text-right">Item Total</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow>
+                    <TableHead>Order ID</TableHead>
+                    <TableHead>Product</TableHead>
+                    <TableHead>Boxes to Return</TableHead>
+                    <TableHead>Cartons to Return</TableHead>
+                    <TableHead className="text-right">Return Price/Box</TableHead>
+                    <TableHead className="text-right">Item Total</TableHead>
+                    <TableHead>Action</TableHead>
+                </TableRow></TableHeader>
                 <TableBody>
                   {fields.length === 0 ? (
-                    <TableRow><TableCell colSpan={6} className="text-center h-24">No items added.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={7} className="text-center h-24">No items added.</TableCell></TableRow>
                   ) : fields.map((field, index) => {
                     const item = watchedItems[index];
+                    const product = products.find(p => p.id === item.productId);
+                    const cartons = product && product.boxesPerCarton > 0 ? (item.boxQuantity / product.boxesPerCarton).toFixed(2) : 0;
                     return (
                     <TableRow key={field.id}>
                       <TableCell className="w-48">
@@ -249,6 +274,9 @@ export default function ReturnManagement() {
                         <Input type="number" {...form.register(`items.${index}.boxQuantity`)} min={1} max={item.maxReturnable} />
                         <p className="text-xs text-muted-foreground mt-1">Max: {item.maxReturnable || 0} boxes</p>
                         {form.formState.errors.items?.[index]?.boxQuantity && <p className="text-xs text-destructive mt-1">{form.formState.errors.items[index]?.boxQuantity?.message}</p>}
+                      </TableCell>
+                      <TableCell>
+                          <Input value={cartons} readOnly className="w-24 text-center bg-muted" />
                       </TableCell>
                       <TableCell className="text-right">Rs. {item.fetchedPrice.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">Rs. {(item.boxQuantity * item.fetchedPrice).toFixed(2)}</TableCell>
