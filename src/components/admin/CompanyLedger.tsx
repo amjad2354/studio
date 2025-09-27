@@ -68,7 +68,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                 allTransactionsRaw.push({
                     date: new Date(invoice.date),
                     docNum: invoice.invoiceNumber?.slice(-5) || d.id.slice(-5),
-                    description: `Invoice #${invoice.invoiceNumber}`,
+                    description: `On base of Order Place: ${invoice.invoiceNumber}`,
                     debit: 0,
                     credit: invoice.totalAmount,
                 });
@@ -76,10 +76,23 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
 
             vouchersSnap.forEach(d => {
                 const voucher = d.data() as Voucher;
+                let paymentDetail = '';
+                if (voucher.companyPaymentMethod === 'Bank') {
+                    switch (voucher.bankPaymentMethod) {
+                        case 'Online Transfer': paymentDetail = `Slip No: ${voucher.slipNo}`; break;
+                        case 'Cheque': paymentDetail = `Cheque No: ${voucher.chequeNo}`; break;
+                        case 'Bank Draft': paymentDetail = `DB No: ${voucher.dbNumber}`; break;
+                        case 'Pay Order': paymentDetail = `Pay Order No: ${voucher.payOrderNo}`; break;
+                    }
+                } else if (voucher.companyPaymentMethod === 'Mobile') {
+                    paymentDetail = `Transaction ID: ${voucher.transactionId}`;
+                }
+                const description = `Payment via ${voucher.companyPaymentMethod} (${paymentDetail})`;
+
                 allTransactionsRaw.push({
                     date: new Date(voucher.date),
                     docNum: voucher.voucherId?.slice(-5) || d.id.substring(0, 6),
-                    description: `Payment Voucher #${voucher.voucherId || d.id.substring(0, 6)}`,
+                    description: description,
                     debit: voucher.amount,
                     credit: 0,
                 });
@@ -240,7 +253,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     <TableBody>
                         <TableRow className="font-bold bg-muted/20">
                             <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
-                            <TableCell className="text-right">Rs. {openingBalance.toFixed(2)}</TableCell>
+                            <TableCell className="text-right">Rs. ${openingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                         {transactions.length === 0 ? (
                             <TableRow><TableCell colSpan={6} className="text-center h-24">No transactions found for the selected period.</TableCell></TableRow>
@@ -252,7 +265,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                                     <TableCell>{t.description}</TableCell>
                                     <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
                                     <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
-                                    <TableCell className="text-right font-semibold">Rs. {t.balance.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right font-semibold">Rs. ${t.balance.toFixed(2)}</TableCell>
                                 </TableRow>
                             ))
                         )}
@@ -260,13 +273,13 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     <TableFooter>
                         <TableRow className="font-bold bg-muted/50">
                             <TableCell colSpan={3} className="text-right">Totals for Period</TableCell>
-                            <TableCell className="text-right text-red-600">Rs. {totalDebit.toFixed(2)}</TableCell>
-                            <TableCell className="text-right text-green-600">Rs. {totalCredit.toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-red-600">Rs. ${totalDebit.toFixed(2)}</TableCell>
+                            <TableCell className="text-right text-green-600">Rs. ${totalCredit.toFixed(2)}</TableCell>
                             <TableCell></TableCell>
                         </TableRow>
                         <TableRow className="font-bold text-lg bg-muted">
                             <TableCell colSpan={5} className="text-right">Closing Balance</TableCell>
-                            <TableCell className="text-right">Rs. {closingBalance.toFixed(2)}</TableCell>
+                            <TableCell className="text-right">Rs. ${closingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                     </TableFooter>
                 </Table>
