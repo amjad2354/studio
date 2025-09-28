@@ -9,7 +9,6 @@ import InventoryReportTab from './reports/InventoryReportTab';
 import OrderReportTab from './reports/OrderReportTab';
 import PaymentReportTab from './reports/PaymentReportTab';
 import BillingReportTab from './reports/BillingReportTab';
-import SdLedgerTab from './reports/SdLedgerTab';
 import AccountLedgerReportTab from './reports/AccountLedgerReportTab';
 import GraphicalReportsTab from './reports/GraphicalReportsTab';
 import { collection, getDocs } from 'firebase/firestore';
@@ -107,12 +106,11 @@ export default function AdminReportsView() {
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-7 mb-6">
+            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-6 mb-6">
               <TabsTrigger value="inventory" className="flex items-center gap-2"><PackageSearch className="h-4 w-4" /> Inventory</TabsTrigger>
               <TabsTrigger value="orders" className="flex items-center gap-2"><ShoppingBag className="h-4 w-4" /> Orders</TabsTrigger>
               <TabsTrigger value="payments" className="flex items-center gap-2"><DollarSign className="h-4 w-4" /> Payments</TabsTrigger>
               <TabsTrigger value="billing" className="flex items-center gap-2"><BarChart className="h-4 w-4" /> Billing</TabsTrigger>
-              <TabsTrigger value="sd-ledger" className="flex items-center gap-2"><BookOpen className="h-4 w-4" /> SD Ledger</TabsTrigger>
               <TabsTrigger value="accounts" className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Accounts</TabsTrigger>
               <TabsTrigger value="graphical" className="flex items-center gap-2"><AreaChart className="h-4 w-4" /> Graphical</TabsTrigger>
             </TabsList>
@@ -128,9 +126,6 @@ export default function AdminReportsView() {
             </TabsContent>
             <TabsContent value="billing">
               {!selectedStoreId ? <InfoBox /> : <BillingReportTab storeId={selectedStoreId} dateRange={dateRange} />}
-            </TabsContent>
-            <TabsContent value="sd-ledger">
-              <SdLedgerTab />
             </TabsContent>
             <TabsContent value="accounts">
               <AccountLedgerReportTab dateRange={dateRange} />
