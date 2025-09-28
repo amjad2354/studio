@@ -85,17 +85,17 @@ export default function SalesSummary() {
                 const product = productMap.get(item.productId);
                 if (!product) continue;
 
-                totalSoldCartons += item.cartonQuantity || 0;
-                totalSoldBoxes += item.totalBoxes || 0;
+                totalSoldCartons += Number(item.cartonQuantity) || 0;
+                totalSoldBoxes += Number(item.totalBoxes) || 0;
                 
                 const companyId = product.companyId;
                 companySales[companyId] = (companySales[companyId] || 0) + item.netAmount;
                 
                 if (!productSales[product.id]) productSales[product.id] = { netSale: 0, boxesSold: 0, profit: 0 };
                 productSales[product.id].netSale += item.netAmount;
-                productSales[product.id].boxesSold += item.totalBoxes || 0;
+                productSales[product.id].boxesSold += Number(item.totalBoxes) || 0;
                 
-                const purchasePriceForItems = (product.purchasePrice || 0) * (item.totalBoxes || 0);
+                const purchasePriceForItems = (product.purchasePrice || 0) * (Number(item.totalBoxes) || 0);
                 const itemProfit = item.netAmount - purchasePriceForItems;
                 productSales[product.id].profit += itemProfit;
                 orderProfit += itemProfit;
