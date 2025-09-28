@@ -532,7 +532,9 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             head: [['Document Date', 'Doc Num', 'Description', 'Debit', 'Credit', 'Balance']],
             body: [openingRow, ...body, totalRow, closingRow],
             theme: 'plain',
-            headStyles: { ...getHeadStyles(), halign: 'center', lineWidth: { top: 0.5, bottom: 0.5 }, lineColor: 0 },
+            headStyles: { ...getHeadStyles(), fontSize: 8, halign: 'center', lineWidth: { top: 0.5, bottom: 0.5 }, lineColor: 0 },
+            bodyStyles: { fontSize: 8 },
+            footStyles: { fontSize: 8, fontStyle: 'bold' },
             columnStyles: {
                 0: { halign: 'left' },
                 1: { halign: 'left' },
