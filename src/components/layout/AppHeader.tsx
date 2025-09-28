@@ -48,7 +48,7 @@ export default function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-20 items-center justify-between bg-background/95 backdrop-blur-sm px-4 sm:px-6">
       <div className="flex items-center gap-4">
         {isMobile && (
           <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Toggle sidebar">
