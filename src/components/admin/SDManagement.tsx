@@ -716,7 +716,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                 <TableHead>SD Code</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
-                <TableHead>Location</TableHead>
                 <TableHead>Contact Person</TableHead>
                 <TableHead>Contact Phone</TableHead>
                 <TableHead>SD Type</TableHead>
@@ -740,7 +739,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                     <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
                     <TableCell className="font-medium">{sd.name}</TableCell>
                     <TableCell>{sd.areaName || '-'}</TableCell>
-                    <TableCell>{sd.location}</TableCell>
                     <TableCell>{sd.contactPerson}</TableCell>
                     <TableCell>{sd.contactPhone}</TableCell>
                     <TableCell>{sd.sdType}</TableCell>
