@@ -9,16 +9,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PlusCircle, Edit3, Trash2, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2, Info } from 'lucide-react';
+import { PlusCircle, Edit3, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2, Info, Download } from 'lucide-react';
 import type { Product, Store, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
@@ -283,6 +286,52 @@ export default function ProductListTab() {
     form.reset();
     setIsDialogOpen(true);
   };
+  
+  const handleDownloadPdf = () => {
+      const doc = new jsPDF('l', 'mm', 'a4');
+      addReportHeader(doc, 'Full Product List');
+
+      const body = filteredProducts.map((p) => {
+          const salePrice = (p.purchasePrice || 0) + ((p.purchasePrice || 0) * ((p.salePricePercentage || 0) / 100));
+          const stockInCartons = p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0;
+          const totalPurchaseValue = (p.currentStock || 0) * (p.purchasePrice || 0);
+          const totalSaleValue = (p.currentStock || 0) * salePrice;
+          return [
+              p.name, p.sku || '-', p.companyName || '-', p.productType || 'Non-TS',
+              (p.purchasePrice || 0).toFixed(2), (p.basePrice || 0).toFixed(2), salePrice.toFixed(2),
+              (p.tradePrice || 0).toFixed(2), (p.retailPrice || 0).toFixed(2),
+              stockInCartons, p.currentStock, totalPurchaseValue.toFixed(2), totalSaleValue.toFixed(2)
+          ];
+      });
+
+      const totalStockCartons = filteredProducts.reduce((sum, p) => sum + (p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0), 0);
+      const totalStockBoxes = filteredProducts.reduce((sum, p) => sum + p.currentStock, 0);
+      const grandTotalPurchaseValue = filteredProducts.reduce((sum, p) => sum + (p.currentStock || 0) * (p.purchasePrice || 0), 0);
+      const grandTotalSaleValue = filteredProducts.reduce((sum, p) => {
+          const salePrice = (p.purchasePrice || 0) + ((p.purchasePrice || 0) * ((p.salePricePercentage || 0) / 100));
+          return sum + ((p.currentStock || 0) * salePrice);
+      }, 0);
+
+      (doc as any).autoTable({
+          head: [['Name', 'SKU', 'Company', 'Type', 'PP/Box', 'BP/Box', 'SP/Box', 'TP/Box', 'RP/Box', 'Stock (C)', 'Stock (B)', 'Purchase Val', 'Sale Val']],
+          body: body,
+          foot: [[
+              { content: 'Grand Total', colSpan: 9, styles: { halign: 'right', fontStyle: 'bold' } },
+              { content: totalStockCartons, styles: { fontStyle: 'bold' } },
+              { content: totalStockBoxes, styles: { fontStyle: 'bold' } },
+              { content: grandTotalPurchaseValue.toFixed(2), styles: { fontStyle: 'bold' } },
+              { content: grandTotalSaleValue.toFixed(2), styles: { fontStyle: 'bold' } }
+          ]],
+          startY: 35,
+          headStyles: { ...getHeadStyles(), fontSize: 7, halign: 'center' },
+          bodyStyles: { fontSize: 6, halign: 'center' },
+          footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 7, halign: 'center' },
+          didDrawPage: () => addReportFooter(doc),
+      });
+
+      addReportFooter(doc);
+      doc.save('Product_List.pdf');
+  };
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading products and stores...</p></div>;
@@ -295,195 +344,200 @@ export default function ProductListTab() {
           <CardTitle className="text-2xl font-headline flex items-center"><Package className="mr-2 h-6 w-6 text-primary" /> Product List</CardTitle>
           <CardDescription>Add, edit, or remove products from the system.</CardDescription>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={openAddDialog}>
-              <PlusCircle className="mr-2 h-5 w-5" /> Add New Product
+        <div className="flex gap-2">
+            <Button variant="outline" onClick={handleDownloadPdf} disabled={filteredProducts.length === 0}>
+                <Download className="mr-2 h-4 w-4" /> Download PDF
             </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle className="font-headline flex items-center"><PackagePlus className="mr-2 h-6 w-6 text-primary"/>{editingProduct ? 'Edit Product' : 'Add New Product'}</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-              <div>
-                <Label htmlFor="name">Product Name</Label>
-                <Input id="name" {...form.register("name")} placeholder="e.g., Super Soda" />
-                {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="sku">SKU</Label>
-                  <Input id="sku" {...form.register("sku")} placeholder="e.g., SS-001" />
-                  {form.formState.errors.sku && <p className="text-sm text-destructive">{form.formState.errors.sku.message}</p>}
-                </div>
-                <div>
-                  <Label htmlFor="category">Category</Label>
-                  <Input id="category" {...form.register("category")} placeholder="e.g., Beverages" />
-                  {form.formState.errors.category && <p className="text-sm text-destructive">{form.formState.errors.category.message}</p>}
-                </div>
-              </div>
-
-               <div>
-                <Label htmlFor="companyId">Company</Label>
-                <Select
-                  value={form.watch("companyId")}
-                  onValueChange={(value) => form.setValue("companyId", value, { shouldValidate: true })}
-                >
-                  <SelectTrigger id="companyId">
-                     <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <SelectValue placeholder="Select a company" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {companies.map(company => (
-                      <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
-              </div>
-              
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                    <Label htmlFor="productType">Product Type</Label>
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            <Button type="button" variant="ghost" size="icon" className="h-5 w-5">
-                                <Info className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Third Schedule (TS) Products List</DialogTitle>
-                                <DialogDescription>
-                                    This is a reference list of items that fall under the Third Schedule as per tax regulations.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <ScrollArea className="h-72 w-full rounded-md border p-4">
-                                <ul className="list-disc pl-5 space-y-2">
-                                    {tsProductsList.map((item, index) => <li key={index}>{item}</li>)}
-                                </ul>
-                            </ScrollArea>
-                            <DialogFooter>
-                                <DialogClose asChild><Button type="button">Close</Button></DialogClose>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
-                </div>
-                <Select
-                  value={form.watch("productType")}
-                  onValueChange={(value) => form.setValue("productType", value as 'TS' | 'Non-TS', { shouldValidate: true })}
-                >
-                  <SelectTrigger id="productType">
-                     <Package className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <SelectValue placeholder="Select a product type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="TS">TS Product</SelectItem>
-                    <SelectItem value="Non-TS">Non-TS Product</SelectItem>
-                  </SelectContent>
-                </Select>
-                {form.formState.errors.productType && <p className="text-sm text-destructive">{form.formState.errors.productType.message}</p>}
-              </div>
-
-              <div>
-                <Label htmlFor="assignedStoreId">Assign to Store</Label>
-                <Select
-                  value={form.watch("assignedStoreId")}
-                  onValueChange={(value) => form.setValue("assignedStoreId", value, { shouldValidate: true })}
-                >
-                  <SelectTrigger id="assignedStoreId">
-                    <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <SelectValue placeholder="Select a store" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {stores.map(store => (
-                      <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {form.formState.errors.assignedStoreId && <p className="text-sm text-destructive">{form.formState.errors.assignedStoreId.message}</p>}
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                  <div>
-                      <Label htmlFor="boxesPerCarton">Boxes Per Carton</Label>
-                      <Input id="boxesPerCarton" type="number" {...form.register("boxesPerCarton")} placeholder="e.g., 12" />
-                      {form.formState.errors.boxesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.boxesPerCarton.message}</p>}
-                  </div>
-                  <div>
-                    <Label htmlFor="unitOfMeasure">Unit of Measure</Label>
-                    <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., box, pack" />
-                    {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
-                  </div>
-              </div>
-
-              <Card className="p-4 bg-muted/50">
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="purchasePricePerCarton">Purchase Price / Carton</Label>
-                        <Input id="purchasePricePerCarton" type="number" step="0.01" {...form.register("purchasePricePerCarton")} />
-                        {form.formState.errors.purchasePricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.purchasePricePerCarton.message}</p>}
-                      </div>
-                      <div>
-                          <Label htmlFor="purchasePrice">PP/Box</Label>
-                          <Input id="purchasePrice" value={calculatedPurchasePricePerBox.toFixed(2)} readOnly className="font-bold bg-background/50" />
-                          {form.formState.errors.purchasePrice && <p className="text-sm text-destructive">{form.formState.errors.purchasePrice.message}</p>}
-                      </div>
-                  </div>
-                   <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <Label htmlFor="basePrice">BP/Box</Label>
-                        <Input id="basePrice" type="number" step="0.01" {...form.register("basePrice")} />
-                        {form.formState.errors.basePrice && <p className="text-sm text-destructive">{form.formState.errors.basePrice.message}</p>}
-                    </div>
-                     <div>
-                        <Label htmlFor="salePricePercentage">Add % for Sale Price</Label>
-                        <Input id="salePricePercentage" type="number" step="0.01" {...form.register("salePricePercentage")} placeholder="e.g., 10 for 10%" />
-                        {form.formState.errors.salePricePercentage && <p className="text-sm text-destructive">{form.formState.errors.salePricePercentage.message}</p>}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <Label>SP/Box</Label>
-                        <Input value={calculatedSalePrice.toFixed(2)} readOnly className="font-bold bg-background/50" />
-                    </div>
-                    <div>
-                        <Label>Sale Price/Carton</Label>
-                        <Input value={(calculatedSalePrice * watchedBoxesPerCarton).toFixed(2)} readOnly className="font-bold bg-background/50" />
-                    </div>
-                   </div>
-                   <div className="grid grid-cols-2 gap-4">
-                     <div>
-                        <Label htmlFor="tradePrice">TP/Box</Label>
-                        <Input id="tradePrice" type="number" step="0.01" {...form.register("tradePrice")} />
-                        {form.formState.errors.tradePrice && <p className="text-sm text-destructive">{form.formState.errors.tradePrice.message}</p>}
-                    </div>
-                    <div>
-                        <Label htmlFor="retailPrice">RP/Box</Label>
-                        <Input id="retailPrice" type="number" step="0.01" {...form.register("retailPrice")} />
-                        {form.formState.errors.retailPrice && <p className="text-sm text-destructive">{form.formState.errors.retailPrice.message}</p>}
-                    </div>
-                   </div>
-                </div>
-              </Card>
-              
-              <div>
-                <Label htmlFor="description">Description (Optional)</Label>
-                <Textarea id="description" {...form.register("description")} placeholder="Brief description of the product" />
-              </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button type="button" variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit" disabled={isSubmitting || form.formState.isSubmitting}>
-                  {isSubmitting || form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : (editingProduct ? 'Save Changes' : 'Add Product')}
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button onClick={openAddDialog}>
+                  <PlusCircle className="mr-2 h-5 w-5" /> Add New Product
                 </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                  <DialogTitle className="font-headline flex items-center"><PackagePlus className="mr-2 h-6 w-6 text-primary"/>{editingProduct ? 'Edit Product' : 'Add New Product'}</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
+                  <div>
+                    <Label htmlFor="name">Product Name</Label>
+                    <Input id="name" {...form.register("name")} placeholder="e.g., Super Soda" />
+                    {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="sku">SKU</Label>
+                      <Input id="sku" {...form.register("sku")} placeholder="e.g., SS-001" />
+                      {form.formState.errors.sku && <p className="text-sm text-destructive">{form.formState.errors.sku.message}</p>}
+                    </div>
+                    <div>
+                      <Label htmlFor="category">Category</Label>
+                      <Input id="category" {...form.register("category")} placeholder="e.g., Beverages" />
+                      {form.formState.errors.category && <p className="text-sm text-destructive">{form.formState.errors.category.message}</p>}
+                    </div>
+                  </div>
+
+                   <div>
+                    <Label htmlFor="companyId">Company</Label>
+                    <Select
+                      value={form.watch("companyId")}
+                      onValueChange={(value) => form.setValue("companyId", value, { shouldValidate: true })}
+                    >
+                      <SelectTrigger id="companyId">
+                         <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <SelectValue placeholder="Select a company" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {companies.map(company => (
+                          <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
+                  </div>
+                  
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                        <Label htmlFor="productType">Product Type</Label>
+                        <Dialog>
+                            <DialogTrigger asChild>
+                                <Button type="button" variant="ghost" size="icon" className="h-5 w-5">
+                                    <Info className="h-4 w-4 text-muted-foreground" />
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Third Schedule (TS) Products List</DialogTitle>
+                                    <DialogDescription>
+                                        This is a reference list of items that fall under the Third Schedule as per tax regulations.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <ScrollArea className="h-72 w-full rounded-md border p-4">
+                                    <ul className="list-disc pl-5 space-y-2">
+                                        {tsProductsList.map((item, index) => <li key={index}>{item}</li>)}
+                                    </ul>
+                                </ScrollArea>
+                                <DialogFooter>
+                                    <DialogClose asChild><Button type="button">Close</Button></DialogClose>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
+                    <Select
+                      value={form.watch("productType")}
+                      onValueChange={(value) => form.setValue("productType", value as 'TS' | 'Non-TS', { shouldValidate: true })}
+                    >
+                      <SelectTrigger id="productType">
+                         <Package className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <SelectValue placeholder="Select a product type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="TS">TS Product</SelectItem>
+                        <SelectItem value="Non-TS">Non-TS Product</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {form.formState.errors.productType && <p className="text-sm text-destructive">{form.formState.errors.productType.message}</p>}
+                  </div>
+
+                  <div>
+                    <Label htmlFor="assignedStoreId">Assign to Store</Label>
+                    <Select
+                      value={form.watch("assignedStoreId")}
+                      onValueChange={(value) => form.setValue("assignedStoreId", value, { shouldValidate: true })}
+                    >
+                      <SelectTrigger id="assignedStoreId">
+                        <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <SelectValue placeholder="Select a store" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {stores.map(store => (
+                          <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {form.formState.errors.assignedStoreId && <p className="text-sm text-destructive">{form.formState.errors.assignedStoreId.message}</p>}
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                      <div>
+                          <Label htmlFor="boxesPerCarton">Boxes Per Carton</Label>
+                          <Input id="boxesPerCarton" type="number" {...form.register("boxesPerCarton")} placeholder="e.g., 12" />
+                          {form.formState.errors.boxesPerCarton && <p className="text-sm text-destructive">{form.formState.errors.boxesPerCarton.message}</p>}
+                      </div>
+                      <div>
+                        <Label htmlFor="unitOfMeasure">Unit of Measure</Label>
+                        <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., box, pack" />
+                        {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
+                      </div>
+                  </div>
+
+                  <Card className="p-4 bg-muted/50">
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="purchasePricePerCarton">Purchase Price / Carton</Label>
+                            <Input id="purchasePricePerCarton" type="number" step="0.01" {...form.register("purchasePricePerCarton")} />
+                            {form.formState.errors.purchasePricePerCarton && <p className="text-sm text-destructive">{form.formState.errors.purchasePricePerCarton.message}</p>}
+                          </div>
+                          <div>
+                              <Label htmlFor="purchasePrice">PP/Box</Label>
+                              <Input id="purchasePrice" value={calculatedPurchasePricePerBox.toFixed(2)} readOnly className="font-bold bg-background/50" />
+                              {form.formState.errors.purchasePrice && <p className="text-sm text-destructive">{form.formState.errors.purchasePrice.message}</p>}
+                          </div>
+                      </div>
+                       <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <Label htmlFor="basePrice">BP/Box</Label>
+                            <Input id="basePrice" type="number" step="0.01" {...form.register("basePrice")} />
+                            {form.formState.errors.basePrice && <p className="text-sm text-destructive">{form.formState.errors.basePrice.message}</p>}
+                        </div>
+                         <div>
+                            <Label htmlFor="salePricePercentage">Add % for Sale Price</Label>
+                            <Input id="salePricePercentage" type="number" step="0.01" {...form.register("salePricePercentage")} placeholder="e.g., 10 for 10%" />
+                            {form.formState.errors.salePricePercentage && <p className="text-sm text-destructive">{form.formState.errors.salePricePercentage.message}</p>}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <Label>SP/Box</Label>
+                            <Input value={calculatedSalePrice.toFixed(2)} readOnly className="font-bold bg-background/50" />
+                        </div>
+                        <div>
+                            <Label>Sale Price/Carton</Label>
+                            <Input value={(calculatedSalePrice * watchedBoxesPerCarton).toFixed(2)} readOnly className="font-bold bg-background/50" />
+                        </div>
+                       </div>
+                       <div className="grid grid-cols-2 gap-4">
+                         <div>
+                            <Label htmlFor="tradePrice">TP/Box</Label>
+                            <Input id="tradePrice" type="number" step="0.01" {...form.register("tradePrice")} />
+                            {form.formState.errors.tradePrice && <p className="text-sm text-destructive">{form.formState.errors.tradePrice.message}</p>}
+                        </div>
+                        <div>
+                            <Label htmlFor="retailPrice">RP/Box</Label>
+                            <Input id="retailPrice" type="number" step="0.01" {...form.register("retailPrice")} />
+                            {form.formState.errors.retailPrice && <p className="text-sm text-destructive">{form.formState.errors.retailPrice.message}</p>}
+                        </div>
+                       </div>
+                    </div>
+                  </Card>
+                  
+                  <div>
+                    <Label htmlFor="description">Description (Optional)</Label>
+                    <Textarea id="description" {...form.register("description")} placeholder="Brief description of the product" />
+                  </div>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button type="button" variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <Button type="submit" disabled={isSubmitting || form.formState.isSubmitting}>
+                      {isSubmitting || form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : (editingProduct ? 'Save Changes' : 'Add Product')}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="mb-4">
@@ -554,6 +608,19 @@ export default function ProductListTab() {
                 )
               })}
             </TableBody>
+            <TableFooter>
+                <TableRow>
+                    <TableCell colSpan={9} className="text-right font-bold">Grand Totals</TableCell>
+                    <TableCell className="text-right font-bold">{filteredProducts.reduce((acc, p) => acc + (p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0), 0)}</TableCell>
+                    <TableCell className="text-right font-bold">{filteredProducts.reduce((acc, p) => acc + p.currentStock, 0)}</TableCell>
+                    <TableCell className="text-right font-bold">Rs. {filteredProducts.reduce((acc, p) => acc + (p.currentStock || 0) * (p.purchasePrice || 0), 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-bold text-green-600">Rs. {filteredProducts.reduce((acc, p) => {
+                        const salePrice = (p.purchasePrice || 0) + ((p.purchasePrice || 0) * ((p.salePricePercentage || 0) / 100));
+                        return acc + ((p.currentStock || 0) * salePrice);
+                    }, 0).toFixed(2)}</TableCell>
+                    <TableCell></TableCell>
+                </TableRow>
+            </TableFooter>
           </Table>
         </div>
         )}
@@ -564,6 +631,7 @@ export default function ProductListTab() {
     
 
     
+
 
 
 
