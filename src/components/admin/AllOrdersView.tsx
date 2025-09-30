@@ -65,7 +65,7 @@ const numberToWords = (num: number): string => {
 export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
+  const [tsos, setTsos] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -77,7 +77,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedOrderBooker, setSelectedOrderBooker] = useState('all');
+  const [selectedTso, setSelectedTso] = useState('all');
   const [selectedPaymentType, setSelectedPaymentType] = useState('all');
   const [selectedStore, setSelectedStore] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
@@ -95,7 +95,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
       ]);
       
       setOrders(ordersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
-      setOrderBookers(tsoSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
+      setTsos(tsoSnapshot.docs.map(d => ({ uid: d.id, ...d.data() } as UserProfile)));
       setStores(storesSnapshot.docs.map(s => ({ id: s.id, ...s.data() } as Store)));
       setProducts(productsSnapshot.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
 
@@ -117,7 +117,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                           (order.sdName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (order.orderId || '').toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesTso = selectedOrderBooker === 'all' || order.tsoId === selectedOrderBooker;
+    const matchesTso = selectedTso === 'all' || order.tsoId === selectedTso;
     
     const matchesPaymentType = selectedPaymentType === 'all' || order.paymentType === selectedPaymentType;
     
@@ -377,7 +377,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     const totalAmount = filteredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
 
     (doc as any).autoTable({
-      head: [['S.No.', 'Order ID', 'Date', 'Order Booker', 'SD', 'Total Amount', 'Payment Type']],
+      head: [['S.No.', 'Order ID', 'Date', 'TSO', 'SD', 'Total Amount', 'Payment Type']],
       body: tableData,
       foot: [[
         { content: 'Grand Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
@@ -438,14 +438,14 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 ))}
             </SelectContent>
           </Select>
-          <Select value={selectedOrderBooker} onValueChange={setSelectedOrderBooker}>
+          <Select value={selectedTso} onValueChange={setSelectedTso}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by Order Booker" />
+                <SelectValue placeholder="Filter by TSO" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All Order Bookers</SelectItem>
-                {orderBookers.map(d => (
+                <SelectItem value="all">All TSOs</SelectItem>
+                {tsos.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
                 ))}
             </SelectContent>
@@ -480,7 +480,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 <TableHead>S.No.</TableHead>
                 <TableHead>Order ID</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead>Order Booker</TableHead>
+                <TableHead>TSO</TableHead>
                 <TableHead>SD</TableHead>
                 <TableHead className="text-right">Total Amount</TableHead>
                 <TableHead className="text-center">Payment Type</TableHead>
@@ -567,4 +567,5 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
 
     
+
 
