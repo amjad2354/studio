@@ -160,10 +160,10 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
     
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(41, 128, 185);
+        doc.setTextColor("#0000ff");
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
-        doc.setFillColor(41, 128, 185);
+        doc.setFillColor("#0000ff");
         doc.circle(187.5, 15.5, 7.5, 'F');
         
         doc.setFontSize(16);
