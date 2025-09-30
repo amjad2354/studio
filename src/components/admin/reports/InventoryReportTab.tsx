@@ -1,8 +1,8 @@
 
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { PackageSearch, Loader2, Download, Search } from 'lucide-react';
 import type { Product } from '@/types';
 import { collection, getDocs, query, where, QueryConstraint } from 'firebase/firestore';
@@ -57,29 +57,42 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
            (product.sku || '').toLowerCase().includes(searchTerm.toLowerCase());
   });
 
+  const totalStockValue = useMemo(() => {
+    return filteredProducts.reduce((acc, product) => {
+      const value = (product.currentStock || 0) * (product.purchasePrice || 0);
+      return acc + value;
+    }, 0);
+  }, [filteredProducts]);
+
   const handleDownloadPdf = () => {
-    const doc = new jsPDF('p', 'mm', 'a4');
+    const doc = new jsPDF('l', 'mm', 'a4');
     addReportHeader(doc, 'Inventory Report');
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Product Name', 'SKU', 'Box Price (Rs.)', 'Carton Price (Rs.)', 'Boxes/Carton', 'Stock (Cartons)', 'Stock (Boxes)']],
+        head: [['S.No.', 'Product Name', 'SKU', 'PP/Box (Rs.)', 'Boxes/Carton', 'Stock (Cartons)', 'Stock (Boxes)', 'Total Stock Value (Rs.)']],
         body: filteredProducts.map((p, i) => {
             const boxesPerCarton = p.boxesPerCarton || 1;
             const stockInCartons = Math.floor(p.currentStock / boxesPerCarton);
+            const totalValue = (p.currentStock || 0) * (p.purchasePrice || 0);
             return [
                 i + 1,
                 p.name,
                 p.sku || '-',
-                (p.pricePerBox || 0).toFixed(2),
-                (p.pricePerCarton || 0).toFixed(2),
+                (p.purchasePrice || 0).toFixed(2),
                 p.boxesPerCarton || '-',
                 stockInCartons,
-                p.currentStock // This now correctly shows total boxes
+                p.currentStock,
+                totalValue.toFixed(2)
             ]
         }),
+        foot: [[
+            { content: 'Grand Total', colSpan: 7, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: `Rs. ${totalStockValue.toFixed(2)}`, styles: { fontStyle: 'bold' } }
+        ]],
         startY: 35,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center' },
         columnStyles: {
             0: { cellWidth: 10 },
         },
@@ -127,11 +140,11 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
                 <TableRow>
                   <TableHead>Product Name</TableHead>
                   <TableHead>SKU</TableHead>
-                  <TableHead className="text-right">Box Price</TableHead>
-                  <TableHead className="text-right">Carton Price</TableHead>
+                  <TableHead className="text-right">PP/Box</TableHead>
                   <TableHead className="text-right">Boxes/Carton</TableHead>
                   <TableHead className="text-right">Stock (Cartons)</TableHead>
                   <TableHead className="text-right">Stock (Boxes)</TableHead>
+                  <TableHead className="text-right">Total Stock Value</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -139,6 +152,7 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
                   const boxesPerCarton = product.boxesPerCarton || 1;
                   const stockInCartons = Math.floor(product.currentStock / boxesPerCarton);
                   const stockInBoxes = product.currentStock;
+                  const stockValue = (product.currentStock || 0) * (product.purchasePrice || 0);
                   const lowStockThresholdCartons = 5;
                   const mediumStockThresholdCartons = 10;
                   
@@ -150,8 +164,7 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.sku || '-'}</TableCell>
-                      <TableCell className="text-right">Rs. {(product.pricePerBox || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right">Rs. {(product.pricePerCarton || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">Rs. {(product.purchasePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">{product.boxesPerCarton || '-'}</TableCell>
                       <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
                         {stockInCartons}
@@ -159,10 +172,17 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
                       <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
                         {stockInBoxes}
                       </TableCell>
+                      <TableCell className="text-right font-bold">Rs. {stockValue.toFixed(2)}</TableCell>
                     </TableRow>
                   );
                 })}
               </TableBody>
+              <TableFooter>
+                <TableRow className="font-bold text-lg bg-muted">
+                  <TableCell colSpan={6} className="text-right">Grand Total Stock Value</TableCell>
+                  <TableCell className="text-right">Rs. {totalStockValue.toFixed(2)}</TableCell>
+                </TableRow>
+              </TableFooter>
             </Table>
           </div>
         )}
