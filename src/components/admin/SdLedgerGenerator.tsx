@@ -532,7 +532,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             startY: yPos,
             head: [['Document Date', 'Doc Num', 'Description', 'Debit', 'Credit', 'Balance']],
             body: [openingRow, ...body, totalRow, closingRow],
-            theme: 'plain',
+            theme: 'striped',
             headStyles: { ...getHeadStyles(), fontSize: 8, halign: 'center', lineWidth: { top: 0.5, bottom: 0.5 }, lineColor: 0 },
             bodyStyles: { fontSize: 7 },
             footStyles: { fontSize: 8, fontStyle: 'bold' },
@@ -544,12 +544,6 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 4: { halign: 'right' },
                 5: { halign: 'right' },
             },
-            didParseCell: function (data: any) {
-                if (data.row.section === 'body' && (data.cell.raw === 'Opening Balance' || data.cell.raw === 'Closing Balance' || data.cell.raw === 'Total')) {
-                    data.cell.styles.lineWidth = { top: 0.5, bottom: 0.5 };
-                    data.cell.styles.lineColor = 0;
-                }
-            }
         });
         
         addReportFooter(doc);
@@ -585,7 +579,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                             <Label>Select Sub Distributor</Label>
                             <Select onValueChange={(v) => setSelectedSdId(v)} value={selectedSdId} disabled={isLoading}>
                                 <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} /></SelectTrigger>
-                                <SelectContent><>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</></SelectContent>
+                                <SelectContent><>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</>
+                                </SelectContent>
                             </Select>
                         </div>
                          <div className="space-y-2">
