@@ -66,7 +66,6 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
         body: filteredProducts.map((p, i) => {
             const boxesPerCarton = p.boxesPerCarton || 1;
             const stockInCartons = Math.floor(p.currentStock / boxesPerCarton);
-            const stockInBoxes = p.currentStock % boxesPerCarton;
             return [
                 i + 1,
                 p.name,
@@ -75,7 +74,7 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
                 (p.pricePerCarton || 0).toFixed(2),
                 p.boxesPerCarton || '-',
                 stockInCartons,
-                stockInBoxes
+                p.currentStock // This now correctly shows total boxes
             ]
         }),
         startY: 35,
@@ -139,7 +138,7 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
                 {filteredProducts.map((product) => {
                   const boxesPerCarton = product.boxesPerCarton || 1;
                   const stockInCartons = Math.floor(product.currentStock / boxesPerCarton);
-                  const stockInBoxes = product.currentStock % boxesPerCarton;
+                  const stockInBoxes = product.currentStock;
                   const lowStockThresholdCartons = 5;
                   const mediumStockThresholdCartons = 10;
                   
