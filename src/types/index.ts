@@ -242,6 +242,7 @@ export interface Employee {
   salary: number;
   contactPhone: string;
   cnic: string;
+  dob?: string; // Date of Birth
   age: number;
   address: string;
   joiningDate: string; // ISO string

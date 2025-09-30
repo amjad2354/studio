@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
-import { format } from 'date-fns';
+import { format, differenceInYears } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Calendar } from '../ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -26,6 +26,7 @@ const initialFormData: Omit<Employee, 'id'> = {
     salary: 0,
     contactPhone: "",
     cnic: "",
+    dob: new Date().toISOString(),
     age: 0,
     address: "",
     joiningDate: new Date().toISOString(),
@@ -79,9 +80,17 @@ export default function EmployeeManagement() {
     setFormData(prev => ({ ...prev, [name]: value }));
   }
 
-  const handleDateChange = (date: Date | undefined) => {
+  const handleDateChange = (date: Date | undefined, field: 'joiningDate' | 'dob') => {
     if(date) {
-        setFormData(prev => ({ ...prev, joiningDate: date.toISOString() }));
+        setFormData(prev => {
+            const newDob = field === 'dob' ? date.toISOString() : prev.dob;
+            const age = newDob ? differenceInYears(new Date(), new Date(newDob)) : 0;
+            return { 
+                ...prev, 
+                [field]: date.toISOString(),
+                age: age
+            };
+        });
     }
   }
 
@@ -165,7 +174,18 @@ export default function EmployeeManagement() {
               <div><Label>Salary</Label><Input name="salary" type="number" value={formData.salary} onChange={handleInputChange} placeholder="e.g., 50000" /></div>
               <div><Label>Contact Phone</Label><Input name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 03001234567" /></div>
               <div><Label>CNIC</Label><Input name="cnic" value={formData.cnic} onChange={handleInputChange} placeholder="e.g., 12345-1234567-1" /></div>
-              <div><Label>Age</Label><Input name="age" type="number" value={formData.age} onChange={handleInputChange} /></div>
+              <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Date of Birth</Label>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !formData.dob && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{formData.dob ? format(new Date(formData.dob), "PPP") : <span>Pick a date</span>}</Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0"><Calendar mode="single" captionLayout="dropdown-nav" fromYear={1950} toYear={new Date().getFullYear()} selected={formData.dob ? new Date(formData.dob) : undefined} onSelect={(d) => handleDateChange(d, 'dob')} initialFocus /></PopoverContent>
+                    </Popover>
+                  </div>
+                  <div><Label>Age (Calculated)</Label><Input name="age" type="number" value={formData.age} readOnly disabled /></div>
+              </div>
               <div><Label>Address</Label><Textarea name="address" value={formData.address} onChange={handleInputChange} placeholder="Full address" /></div>
               <div>
                 <Label>Joining Date</Label>
@@ -173,7 +193,7 @@ export default function EmployeeManagement() {
                     <PopoverTrigger asChild>
                       <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !formData.joiningDate && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{formData.joiningDate ? format(new Date(formData.joiningDate), "PPP") : <span>Pick a date</span>}</Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={new Date(formData.joiningDate)} onSelect={handleDateChange} initialFocus /></PopoverContent>
+                    <PopoverContent className="w-auto p-0"><Calendar mode="single" captionLayout="dropdown-nav" fromYear={2000} toYear={new Date().getFullYear()} selected={new Date(formData.joiningDate)} onSelect={(d) => handleDateChange(d, 'joiningDate')} initialFocus /></PopoverContent>
                   </Popover>
               </div>
               <div className="grid grid-cols-2 gap-4">
