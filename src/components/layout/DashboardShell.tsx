@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2 } from 'lucide-react'; 
+import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2, Users } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { ColoredIcon } from '../shared/ColoredIcon';
@@ -19,6 +19,7 @@ const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
   { id: 'companies', label: 'Companies', icon: Building2, color: 'blue' },
   { id: 'products', label: 'Products', icon: Package, color: 'green' },
+  { id: 'employees', label: 'Employees', icon: Users, color: 'pink' },
   { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare, color: 'teal' },
   { id: 'tsos', label: 'TSOs', icon: UserCheck, color: 'orange' },
   { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'indigo' },

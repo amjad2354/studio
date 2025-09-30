@@ -235,6 +235,22 @@ export interface DeliveryMan {
   vehicleNumber?: string;
 }
 
+export interface Employee {
+  id: string;
+  name: string;
+  designation: string;
+  salary: number;
+  contactPhone: string;
+  cnic: string;
+  age: number;
+  address: string;
+  joiningDate: string; // ISO string
+  status: 'active' | 'inactive';
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+}
+
+
 export interface Payment {
   id: string;
   sdId: string;

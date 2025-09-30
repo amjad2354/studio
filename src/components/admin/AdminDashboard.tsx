@@ -10,6 +10,7 @@ import AllOrdersView from './AllOrdersView';
 import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
 import DeliveryManManagement from './DeliveryManManagement';
+import EmployeeManagement from './EmployeeManagement';
 import TSOManagement from './TSOManagement';
 import PaymentManagement from './PaymentManagement';
 import CompanyManagement from './CompanyManagement';
@@ -41,6 +42,8 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <CompanyManagement setActiveView={handleSetActiveView} />;
       case 'products':
         return <ProductManagement />;
+      case 'employees':
+        return <EmployeeManagement />;
       case 'delivery-men':
         return <DeliveryManManagement />;
       case 'tsos':
