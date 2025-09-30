@@ -1,5 +1,4 @@
 
-
 'use client';
 import type { Order, Product, SubDistributor } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -86,6 +85,8 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
     netAmount: 0,
     tradeOfferFixed: 0,
   });
+
+  const balanceAmount = order.totalAmount - order.amountPaid;
 
   return (
     <div id={`bill-${order.id}`} className="p-4 bg-white text-black font-sans text-[10px] printable-area">
@@ -219,9 +220,11 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
                 </div>
             </div>
         </div>
-        <div className="mt-2">
+        <div className="mt-2 space-y-1">
             <p><strong>Rupees in Words:</strong> {numberToWords(totals.netAmount)}</p>
-            <p className="mt-2"><strong>Bilty No Against Invoice:</strong> ________________</p>
+            <p><strong>Amount Paid:</strong> Rs. {order.amountPaid.toFixed(2)}</p>
+            <p><strong>Balance Amount:</strong> Rs. {balanceAmount.toFixed(2)}</p>
+            <p className="mt-1"><strong>Bilty No Against Invoice:</strong> ________________</p>
         </div>
         <div className="mt-8">
             <p><strong>Signature:</strong> ________________</p>

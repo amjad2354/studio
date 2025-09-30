@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -745,10 +744,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     finalY += 12;
 
     // -- Footer --
+    const balanceAmount = order.totalAmount - order.amountPaid;
     pdfDoc.setFontSize(8);
     pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
-    pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 8);
-    pdfDoc.text(`Signature: ________________`, leftColX, finalY + 20);
+    pdfDoc.text(`Amount Paid: Rs. ${order.amountPaid.toFixed(2)}`, leftColX, finalY + 4);
+    pdfDoc.text(`Balance Amount: Rs. ${balanceAmount.toFixed(2)}`, leftColX, finalY + 8);
+    pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 16);
+    pdfDoc.text(`Signature: ________________`, leftColX, finalY + 28);
     
     addReportFooter(pdfDoc);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
@@ -984,6 +986,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
 
 
 
