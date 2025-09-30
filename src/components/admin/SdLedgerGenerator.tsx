@@ -187,7 +187,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                         description: `Sales Return for Order ${order.orderId}`,
                         debit: 0,
                         credit: totalReturnValue,
-                        originalDocId: `${doc.id}-return`
+                        originalDocId: `${doc.id}-return`,
+                        orderObject: order
                     });
                 }
             });
@@ -467,10 +468,10 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor('#0000ff');
+        doc.setTextColor("#0000ff");
         doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
     
-        doc.setFillColor(66, 133, 244);
+        doc.setFillColor(0, 0, 255);
         doc.circle(187.5, 15.5, 7.5, 'F');
         
         doc.setFontSize(14);
@@ -537,16 +538,17 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             bodyStyles: { fontSize: 7 },
             footStyles: { fontSize: 8, fontStyle: 'bold' },
             columnStyles: {
-                0: { halign: 'left' },
-                1: { halign: 'left' },
-                2: { halign: 'left', cellWidth: 80 },
-                3: { halign: 'right' },
-                4: { halign: 'right' },
-                5: { halign: 'right' },
+                0: { halign: 'left', cellWidth: 25 },
+                1: { halign: 'left', cellWidth: 20 },
+                2: { halign: 'left', cellWidth: 'auto' },
+                3: { halign: 'right', cellWidth: 25 },
+                4: { halign: 'right', cellWidth: 25 },
+                5: { halign: 'right', cellWidth: 25 },
             },
         });
         
-        addReportFooter(doc);
+        let finalY = (doc as any).lastAutoTable.finalY + 10;
+        addReportFooter(doc, finalY);
         doc.save(`ledger_${sd.name}.pdf`);
     };
     
@@ -641,7 +643,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                 <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
                                 <TableCell className="text-right">{openingBalance.toFixed(2)}</TableCell>
                             </TableRow>
-                            {ledgerData.map(t => (
+                            {ledgerData.length > 0 ? ledgerData.map(t => (
                                 <TableRow key={t.originalDocId}>
                                     <TableCell>{format(t.docDate, 'dd-MMMM-yyyy')}</TableCell>
                                     <TableCell>{t.docNum}</TableCell>
@@ -658,10 +660,10 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                     <TableCell className="text-right">{t.credit > 0 ? t.credit.toFixed(2) : '0.00'}</TableCell>
                                     <TableCell className="text-right font-semibold">{t.balance.toFixed(2)}</TableCell>
                                 </TableRow>
-                            ))}
+                            )) : <TableRow><TableCell colSpan={6} className="h-24 text-center">No transactions for this period.</TableCell></TableRow>}
                         </TableBody>
                          <TableFooter>
-                             <TableRow className="font-bold bg-muted/50">
+                             <TableRow className="font-bold bg-muted/50 text-lg">
                                 <TableCell colSpan={5} className="text-right">Closing Balance</TableCell>
                                 <TableCell className="text-right">{closingBalance.toFixed(2)}</TableCell>
                             </TableRow>
@@ -705,3 +707,5 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
+
+    
