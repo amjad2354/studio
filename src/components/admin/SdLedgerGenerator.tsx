@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -7,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Loader2, Download, BookOpen, Info, Printer, ShoppingCart, Wallet, PlusCircle, CalendarIcon, Building2, Package, Search, Banknote, User } from 'lucide-react';
-import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company, DeliveryMan, Voucher } from '@/types';
+import type { SubDistributor, Order, Payment, Transaction, LedgerEntry, Product, Company, DeliveryMan, Voucher, ReceiverAccount } from '@/types';
 import { collection, getDocs, query, orderBy, where, runTransaction, doc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -499,7 +500,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.setTextColor(0, 0, 0);
     
         const body = ledgerData.map(t => [
-            format(t.docDate, 'dd-MMMM-yyyy'),
+            format(t.docDate, 'dd-MM-yyyy'),
             t.docNum,
             t.description,
             t.debit > 0 ? t.debit.toFixed(2) : '0.00',
@@ -533,7 +534,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             body: [openingRow, ...body, totalRow, closingRow],
             theme: 'plain',
             headStyles: { ...getHeadStyles(), fontSize: 8, halign: 'center', lineWidth: { top: 0.5, bottom: 0.5 }, lineColor: 0 },
-            bodyStyles: { fontSize: 8 },
+            bodyStyles: { fontSize: 7 },
             footStyles: { fontSize: 8, fontStyle: 'bold' },
             columnStyles: {
                 0: { halign: 'left' },
