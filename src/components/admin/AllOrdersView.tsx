@@ -360,6 +360,40 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
+  const handleDownloadSummaryPdf = () => {
+    const doc = new jsPDF();
+    addReportHeader(doc, 'All Orders Report', dateRange);
+
+    const tableData = filteredOrders.map((order, index) => [
+      index + 1,
+      order.orderId || order.id,
+      new Date(order.date).toLocaleDateString(),
+      order.tsoName || order.tsoId,
+      order.sdName || order.sdId,
+      `Rs. ${order.totalAmount.toFixed(2)}`,
+      order.paymentType.replace('_', ' '),
+    ]);
+
+    const totalAmount = filteredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+
+    (doc as any).autoTable({
+      head: [['S.No.', 'Order ID', 'Date', 'Order Booker', 'SD', 'Total Amount', 'Payment Type']],
+      body: tableData,
+      foot: [[
+        { content: 'Grand Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+        { content: `Rs. ${totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+        ''
+      ]],
+      startY: 45,
+      headStyles: getHeadStyles(),
+      footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
+      didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
+    });
+    
+    addReportFooter(doc);
+    doc.save(`Orders_Summary_${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
   const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'outline' => {
     switch (paymentType) {
         case 'credit': return 'destructive';
@@ -377,8 +411,15 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     <>
     <Card className="shadow-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> All Orders Log</CardTitle>
-        <CardDescription>View and filter records of all orders made across the system.</CardDescription>
+        <div className="flex justify-between items-start">
+            <div className="flex-1">
+                <CardTitle className="text-2xl font-headline flex items-center"><ShoppingBag className="mr-2 h-6 w-6 text-primary" /> All Orders Log</CardTitle>
+                <CardDescription>View and filter records of all orders made across the system.</CardDescription>
+            </div>
+            <Button onClick={handleDownloadSummaryPdf} variant="outline" size="sm" disabled={filteredOrders.length === 0}>
+                <Download className="mr-2 h-4 w-4" /> Download PDF
+            </Button>
+        </div>
          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
           <Input 
             placeholder="Search by SD or Order ID..."
@@ -526,3 +567,4 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
 
     
+
