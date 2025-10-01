@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
-import { format, differenceInYears } from 'date-fns';
+import { format, differenceInYears, getYear } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Calendar } from '../ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -182,11 +182,11 @@ export default function EmployeeManagement() {
                           <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !formData.dob && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{formData.dob ? format(new Date(formData.dob), "PPP") : <span>Pick a date</span>}</Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0">
-                           <Calendar
+                          <Calendar
                             mode="single"
                             captionLayout="dropdown-nav"
-                            fromYear={1950}
-                            toYear={new Date().getFullYear()}
+                            fromYear={getYear(new Date()) - 70}
+                            toYear={getYear(new Date()) - 18}
                             selected={formData.dob ? new Date(formData.dob) : undefined}
                             onSelect={(d) => handleDateChange(d, 'dob')}
                             initialFocus
@@ -207,8 +207,8 @@ export default function EmployeeManagement() {
                       <Calendar
                         mode="single"
                         captionLayout="dropdown-nav"
-                        fromYear={2000}
-                        toYear={new Date().getFullYear()}
+                        fromYear={getYear(new Date()) - 20}
+                        toYear={getYear(new Date())}
                         selected={new Date(formData.joiningDate)}
                         onSelect={(d) => handleDateChange(d, 'joiningDate')}
                         initialFocus
