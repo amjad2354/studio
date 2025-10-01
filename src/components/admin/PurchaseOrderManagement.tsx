@@ -24,6 +24,10 @@ import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Badge } from '@/components/ui/badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ChevronsUpDown } from 'lucide-react';
 
 const purchaseOrderItemSchema = z.object({
   productId: z.string(),
@@ -56,6 +60,8 @@ export default function PurchaseOrderManagement() {
   const [viewingPo, setViewingPo] = useState<PurchaseOrder | null>(null);
   const [isViewPoDialogOpen, setIsViewPoDialogOpen] = useState(false);
   const [editingPo, setEditingPo] = useState<PurchaseOrder | null>(null);
+  
+  const [isSdPickerOpen, setIsSdPickerOpen] = useState(false);
 
   const form = useForm<PurchaseOrderFormValues>({
     resolver: zodResolver(purchaseOrderSchema),
@@ -229,12 +235,25 @@ export default function PurchaseOrderManagement() {
     let finalY = (doc as any).lastAutoTable.finalY + 25;
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text('Created By: ____________________', 14, finalY);
-    doc.text('Verified By: ____________________', doc.internal.pageSize.getWidth() - 14, finalY, { align: 'right' });
-    finalY += 4;
-    doc.text('(Name & Sign)', 14 + 18, finalY);
-    doc.text('(Name & Sign)', doc.internal.pageSize.getWidth() - 14 - 18, finalY, { align: 'right' });
 
+    const createdByText = 'Created By: ____________________';
+    const verifiedByText = 'Verified By: ____________________';
+    const nameSignText = '(Name & Sign)';
+
+    const createdByWidth = doc.getTextWidth(createdByText);
+    const verifiedByWidth = doc.getTextWidth(verifiedByText);
+    const nameSignWidth = doc.getTextWidth(nameSignText);
+
+    doc.text(createdByText, 14, finalY);
+    doc.text(verifiedByText, doc.internal.pageSize.getWidth() - 14, finalY, { align: 'right' });
+    
+    finalY += 5;
+
+    const createdByX = 14 + (createdByWidth / 2) - (nameSignWidth / 2);
+    const verifiedByX = (doc.internal.pageSize.getWidth() - 14 - verifiedByWidth) + (verifiedByWidth / 2) - (nameSignWidth / 2);
+    
+    doc.text(nameSignText, createdByX, finalY);
+    doc.text(nameSignText, verifiedByX, finalY);
 
     addReportFooter(doc);
     doc.save(`PurchaseOrder_${po.poId}.pdf`);
