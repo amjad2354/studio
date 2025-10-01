@@ -105,6 +105,7 @@ export interface OrderItem {
   applyFurtherTax: boolean; 
   tradeOfferType: 'none' | 'fixed' | 'percentage';
   tradeOfferValue: number;
+  tradeOfferBasis?: 'SP' | 'TP'; // Sale Price or Trade Price
   tradeOfferFixed: number; 
 
   // Calculated fields stored with the order

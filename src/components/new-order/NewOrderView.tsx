@@ -37,6 +37,7 @@ const orderItemSchema = z.object({
   applyFurtherTax: z.boolean().default(false),
   tradeOfferType: z.enum(['none', 'fixed', 'percentage']).default('none'),
   tradeOfferValue: z.coerce.number().min(0).default(0),
+  tradeOfferBasis: z.enum(['SP', 'TP']).optional().default('SP'),
   tradeOfferFixed: z.coerce.number().min(0).default(0),
 });
 
@@ -171,6 +172,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               applyFurtherTax: item.applyFurtherTax || false,
               tradeOfferType: item.tradeOfferType || 'none',
               tradeOfferValue: item.tradeOfferValue || 0,
+              tradeOfferBasis: item.tradeOfferBasis || 'SP',
               tradeOfferFixed: item.tradeOfferFixed || 0,
             }))
           });
@@ -221,6 +223,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                   applyFurtherTax: item.applyFurtherTax || false,
                   tradeOfferType: item.tradeOfferType || 'none',
                   tradeOfferValue: item.tradeOfferValue || 0,
+                  tradeOfferBasis: item.tradeOfferBasis || 'SP',
                   tradeOfferFixed: item.tradeOfferFixed || 0,
                 }))
               });
@@ -301,7 +304,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         if (item.tradeOfferType === 'fixed') {
             tradeOfferValue = tradeOfferInputValue * totalBoxes;
         } else if (item.tradeOfferType === 'percentage') {
-            tradeOfferValue = (product.tradePrice * (tradeOfferInputValue / 100)) * totalBoxes;
+            const basisPrice = item.tradeOfferBasis === 'TP' ? product.tradePrice : salePricePerBox;
+            tradeOfferValue = (basisPrice * (tradeOfferInputValue / 100)) * totalBoxes;
         }
         tradeOfferValue += Number(item.tradeOfferFixed) || 0;
 
@@ -332,7 +336,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             itemDiscount: tradeOfferValue,
             discountType: item.tradeOfferType,
             discountValue: item.tradeOfferValue,
-            quantity: totalBoxes,
             gst18PerBox,
             furtherTax4PerBox,
         };
@@ -407,6 +410,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       applyFurtherTax: isNonStrn,
       tradeOfferType: 'none',
       tradeOfferValue: 0,
+      tradeOfferBasis: 'SP',
       tradeOfferFixed: 0,
     });
     setIsProductSelectorOpen(false);
@@ -851,7 +855,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <TableHead>Total GST</TableHead>
                         <TableHead>Gross Value</TableHead>
                         <TableHead>Advance Tax</TableHead>
-                        <TableHead className="w-64">Trade Offer (Per Box)</TableHead>
+                        <TableHead className="w-72">Trade Offer (Per Box)</TableHead>
                         <TableHead>Trader Offer (Fixed)</TableHead>
                         <TableHead>Net Amount</TableHead>
                         <TableHead>Retail Price/Box</TableHead>
@@ -888,7 +892,13 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell>
                                 <div className="flex items-center gap-2">
                                 <Controller name={`items.${index}.tradeOfferType`} control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger className="w-[120px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="fixed">Fixed/Box</SelectItem><SelectItem value="percentage">%/Box</SelectItem></SelectContent></Select>)}/>
-                                <Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferValue`)} className="w-24 text-center" disabled={item.tradeOfferType === 'none'}/>
+                                <Controller name={`items.${index}.tradeOfferBasis`} control={control} render={({field}) => (
+                                  <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-2">
+                                    <div className="flex items-center space-x-1"><RadioGroupItem value="SP" id={`sp-${index}`}/><Label htmlFor={`sp-${index}`}>SP</Label></div>
+                                    <div className="flex items-center space-x-1"><RadioGroupItem value="TP" id={`tp-${index}`}/><Label htmlFor={`tp-${index}`}>TP</Label></div>
+                                  </RadioGroup>
+                                )}/>
+                                <Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferValue`)} className="w-24 text-center" disabled={item.tradeOfferType !== 'percentage'}/>
                                 </div>
                             </TableCell>
                             <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferFixed`)} className="w-24 text-center"/></TableCell>
@@ -986,6 +996,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
 
 
 
