@@ -690,7 +690,6 @@ export default function PaymentManagement() {
     if (!currentUser) return;
   
     const {
-        transactionType,
         target, // SD or Company
         sdId,
         companyId,
@@ -1172,7 +1171,3 @@ export default function PaymentManagement() {
     </div>
   );
 }
-
-    
-
-    
