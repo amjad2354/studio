@@ -13,12 +13,9 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
-import { format, differenceInYears, getYear } from 'date-fns';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
-import { Calendar } from '../ui/calendar';
+import { format, differenceInYears, getYear, getMonth, getDate, isValid, set } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Textarea } from '../ui/textarea';
-import { cn } from '@/lib/utils';
 
 const initialFormData: Omit<Employee, 'id'> = {
     name: "",
@@ -34,6 +31,51 @@ const initialFormData: Omit<Employee, 'id'> = {
     emergencyContactName: "",
     emergencyContactPhone: "",
 };
+
+const DateSelector = ({ date, onDateChange, yearRange }: { date: Date, onDateChange: (date: Date) => void, yearRange: number[] }) => {
+    const day = getDate(date);
+    const month = getMonth(date);
+    const year = getYear(date);
+
+    const handleDayChange = (value: string) => {
+        const newDate = set(date, { date: parseInt(value) });
+        if(isValid(newDate)) onDateChange(newDate);
+    };
+    const handleMonthChange = (value: string) => {
+        const newDate = set(date, { month: parseInt(value) });
+        if(isValid(newDate)) onDateChange(newDate);
+    };
+    const handleYearChange = (value: string) => {
+        const newDate = set(date, { year: parseInt(value) });
+        if(isValid(newDate)) onDateChange(newDate);
+    };
+
+    const days = Array.from({ length: 31 }, (_, i) => i + 1);
+    const months = Array.from({ length: 12 }, (_, i) => ({ value: i, name: format(new Date(0, i), 'MMMM') }));
+
+    return (
+        <div className="grid grid-cols-3 gap-2">
+            <Select value={String(day)} onValueChange={handleDayChange}>
+                <SelectTrigger><SelectValue/></SelectTrigger>
+                <SelectContent>
+                    {days.map(d => <SelectItem key={d} value={String(d)}>{d}</SelectItem>)}
+                </SelectContent>
+            </Select>
+            <Select value={String(month)} onValueChange={handleMonthChange}>
+                <SelectTrigger><SelectValue/></SelectTrigger>
+                <SelectContent>
+                    {months.map(m => <SelectItem key={m.value} value={String(m.value)}>{m.name}</SelectItem>)}
+                </SelectContent>
+            </Select>
+            <Select value={String(year)} onValueChange={handleYearChange}>
+                <SelectTrigger><SelectValue/></SelectTrigger>
+                <SelectContent>
+                    {yearRange.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                </SelectContent>
+            </Select>
+        </div>
+    );
+}
 
 export default function EmployeeManagement() {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -81,7 +123,7 @@ export default function EmployeeManagement() {
   }
 
   const handleDateChange = (date: Date | undefined, field: 'joiningDate' | 'dob') => {
-    if(date) {
+    if(date && isValid(date)) {
         setFormData(prev => {
             const newDob = field === 'dob' ? date.toISOString() : prev.dob;
             const age = newDob ? differenceInYears(new Date(), new Date(newDob)) : 0;
@@ -147,6 +189,9 @@ export default function EmployeeManagement() {
     }
   };
   
+  const dobYears = Array.from({ length: 70 }, (_, i) => getYear(new Date()) - 18 - i);
+  const joiningYears = Array.from({ length: 20 }, (_, i) => getYear(new Date()) - i);
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading employees...</p></div>;
   }
@@ -174,47 +219,25 @@ export default function EmployeeManagement() {
               <div><Label>Salary</Label><Input name="salary" type="number" value={formData.salary} onChange={handleInputChange} placeholder="e.g., 50000" /></div>
               <div><Label>Contact Phone</Label><Input name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 03001234567" /></div>
               <div><Label>CNIC</Label><Input name="cnic" value={formData.cnic} onChange={handleInputChange} placeholder="e.g., 12345-1234567-1" /></div>
-              <div className="grid grid-cols-2 gap-4">
-                  <div>
+              <div className="grid grid-cols-1 gap-4">
+                  <div className="space-y-2">
                     <Label>Date of Birth</Label>
-                    <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !formData.dob && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{formData.dob ? format(new Date(formData.dob), "PPP") : <span>Pick a date</span>}</Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <Calendar
-                            mode="single"
-                            captionLayout="dropdown-nav"
-                            fromYear={getYear(new Date()) - 70}
-                            toYear={getYear(new Date()) - 18}
-                            selected={formData.dob ? new Date(formData.dob) : undefined}
-                            onSelect={(d) => handleDateChange(d, 'dob')}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                    </Popover>
+                    <DateSelector 
+                        date={formData.dob ? new Date(formData.dob) : new Date()} 
+                        onDateChange={(d) => handleDateChange(d, 'dob')}
+                        yearRange={dobYears}
+                    />
                   </div>
                   <div><Label>Age (Calculated)</Label><Input name="age" type="number" value={formData.age} readOnly disabled /></div>
               </div>
               <div><Label>Address</Label><Textarea name="address" value={formData.address} onChange={handleInputChange} placeholder="Full address" /></div>
-              <div>
+              <div className="space-y-2">
                 <Label>Joining Date</Label>
-                <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !formData.joiningDate && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{formData.joiningDate ? format(new Date(formData.joiningDate), "PPP") : <span>Pick a date</span>}</Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        captionLayout="dropdown-nav"
-                        fromYear={getYear(new Date()) - 20}
-                        toYear={getYear(new Date())}
-                        selected={new Date(formData.joiningDate)}
-                        onSelect={(d) => handleDateChange(d, 'joiningDate')}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+                 <DateSelector 
+                    date={formData.joiningDate ? new Date(formData.joiningDate) : new Date()}
+                    onDateChange={(d) => handleDateChange(d, 'joiningDate')}
+                    yearRange={joiningYears}
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
