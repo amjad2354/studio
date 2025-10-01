@@ -686,7 +686,7 @@ export default function PaymentManagement() {
     }
   };
 
-  const handleManualTransactionSubmit = useCallback(async (formData: any) => {
+  const handleManualTransactionSubmit = async (formData: any) => {
     if (!currentUser) return;
   
     const {
@@ -772,7 +772,8 @@ export default function PaymentManagement() {
         toast({ title: 'Error', description: `Failed to create voucher: ${error.message}`, variant: 'destructive' });
     }
     setIsSubmitting(false);
-  }, [currentUser, companies, toast, fetchData]);
+  };
+  
 
   return (
     <div className="space-y-6">
@@ -849,7 +850,7 @@ export default function PaymentManagement() {
                             <CardTitle className="text-xl font-headline">Record Transactions</CardTitle>
                             <CardDescription>Log company expenses or manually adjust SD/Company ledgers.</CardDescription>
                         </CardHeader>
-                        <CardContent className="grid grid-cols-2 gap-4 h-full">
+                        <CardContent className="grid grid-cols-1 gap-4 h-full">
                             <Button className="w-full" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Standard Voucher</Button>
                             <Button className="w-full" variant="outline" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Add Debit/Credit Voucher</Button>
                         </CardContent>
@@ -1161,7 +1162,7 @@ export default function PaymentManagement() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSubmitting}>Cancel</Button></AlertDialogCancel>
+            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteVoucher} className={cn(buttonVariants({ variant: "destructive" }))} disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : "Delete"}
             </AlertDialogAction>
