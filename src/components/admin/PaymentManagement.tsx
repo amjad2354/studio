@@ -153,6 +153,26 @@ export default function PaymentManagement() {
   const [isVoucherViewOpen, setIsVoucherViewOpen] = useState(false);
   const [isVoucherDeleteOpen, setIsVoucherDeleteOpen] = useState(false);
   const [isDebitCreditDialogOpen, setIsDebitCreditDialogOpen] = useState(false);
+  
+  // State for the new Debit/Credit form
+  const [manualVoucherData, setManualVoucherData] = useState({
+      target: 'SD',
+      sdId: '',
+      companyId: '',
+      debitOrCredit: 'Debit',
+      amount: 0,
+      paidFromAccountId: '',
+      notes: '',
+      paymentChannel: 'Bank',
+      bankPaymentMethod: 'Online Transfer',
+      mobileService: 'JazzCash',
+      bankName: '',
+      chequeNo: '',
+      slipNo: '',
+      dbNumber: '',
+      transactionId: '',
+      payOrderNo: '',
+  });
 
   const [voucherDateRange, setVoucherDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   const [voucherTypeFilter, setVoucherTypeFilter] = useState('all');
@@ -686,94 +706,93 @@ export default function PaymentManagement() {
     }
   };
 
-  const handleManualTransactionSubmit = async (formData: any) => {
-    if (!currentUser) return;
-  
-    const {
-        target, // SD or Company
-        sdId,
-        companyId,
-        debitOrCredit,
-        amount,
-        paidFromAccountId, // KM account
-        notes,
-        paymentChannel,
-        ...paymentDetails
-    } = formData;
-  
-    setIsSubmitting(true);
-    try {
-        await runTransaction(db, async (transaction) => {
-            if (target === 'SD') {
-                if (!sdId) throw new Error("Please select a Sub Distributor.");
-                const sdRef = doc(db, 'sds', sdId);
-                const sdDoc = await transaction.get(sdRef);
-                if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
-                const sdData = sdDoc.data() as SubDistributor;
-  
-                const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
-                const kmAccountDoc = await transaction.get(kmAccountRef);
-                if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
-                const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
-  
-                if (debitOrCredit === 'Debit') { // SD -> KM
-                    if ((sdData.walletBalance || 0) < amount) throw new Error("Insufficient SD wallet balance.");
-                    transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) - amount });
-                    transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) + amount });
-                } else { // Credit: KM -> SD
-                    if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
-                    transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
-                    transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) + amount });
+    const handleManualTransactionSubmit = async () => {
+        if (!currentUser) return;
+    
+        const {
+            target,
+            sdId,
+            companyId,
+            debitOrCredit,
+            amount,
+            paidFromAccountId,
+            notes,
+            paymentChannel,
+            ...paymentDetails
+        } = manualVoucherData;
+    
+        setIsSubmitting(true);
+        try {
+            await runTransaction(db, async (transaction) => {
+                if (target === 'SD') {
+                    if (!sdId) throw new Error("Please select a Sub Distributor.");
+                    const sdRef = doc(db, 'sds', sdId);
+                    const sdDoc = await transaction.get(sdRef);
+                    if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+                    const sdData = sdDoc.data() as SubDistributor;
+    
+                    const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
+                    const kmAccountDoc = await transaction.get(kmAccountRef);
+                    if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
+                    const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
+    
+                    if (debitOrCredit === 'Debit') { // SD -> KM
+                        if ((sdData.walletBalance || 0) < amount) throw new Error("Insufficient SD wallet balance.");
+                        transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) - amount });
+                        transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) + amount });
+                    } else { // Credit: KM -> SD
+                        if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
+                        transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
+                        transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) + amount });
+                    }
+    
+                    // Create ledger entry for SD
+                    const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
+                    transaction.set(ledgerEntryRef, {
+                        sdId, sdName: sdData.name,
+                        date: new Date().toISOString(),
+                        type: debitOrCredit === 'Debit' ? 'Amount Received' : 'Invoice',
+                        amount: amount,
+                        notes: `Manual ${debitOrCredit} Voucher: ${notes}`,
+                        recordedById: currentUser.uid, recordedByName: currentUser.displayName,
+                        paymentChannel, ...paymentDetails
+                    });
+    
+                } else { // Company
+                    if (!companyId) throw new Error("Please select a Company.");
+                    const companyRef = doc(db, 'companies', companyId);
+                    const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
+                    const kmAccountDoc = await transaction.get(kmAccountRef);
+                    if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
+                    const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
+    
+                    if (debitOrCredit === 'Debit') { // Payment to Company
+                        if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
+                        transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
+                    }
+    
+                    // Create a voucher for company transaction
+                    const voucherRef = doc(collection(db, 'vouchers'));
+                    transaction.set(voucherRef, {
+                        voucherId: `VCH-${voucherRef.id.substring(0, 6).toUpperCase()}`,
+                        companyId, companyName: companies.find(c => c.id === companyId)?.name || '',
+                        date: new Date().toISOString(),
+                        amount, type: 'Company Payment',
+                        details: `Manual ${debitOrCredit} Voucher: ${notes}`,
+                        paidFromAccountId,
+                        recordedById: currentUser.uid, recordedByName: currentUser.displayName,
+                        ...paymentDetails,
+                    });
                 }
-  
-                // Create ledger entry for SD
-                const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
-                transaction.set(ledgerEntryRef, {
-                    sdId, sdName: sdData.name,
-                    date: new Date().toISOString(),
-                    type: debitOrCredit === 'Debit' ? 'Amount Received' : 'Invoice', // Semantically this can be improved
-                    amount: amount,
-                    notes: `Manual ${debitOrCredit} Voucher: ${notes}`,
-                    recordedById: currentUser.uid, recordedByName: currentUser.displayName,
-                    paymentChannel, ...paymentDetails
-                });
-  
-            } else { // Company
-                if (!companyId) throw new Error("Please select a Company.");
-                const companyRef = doc(db, 'companies', companyId);
-                const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
-                const kmAccountDoc = await transaction.get(kmAccountRef);
-                if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
-                const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
-  
-                if (debitOrCredit === 'Debit') { // Payment to Company
-                    if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
-                    transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
-                }
-  
-                // Create a voucher for company transaction
-                const voucherRef = doc(collection(db, 'vouchers'));
-                transaction.set(voucherRef, {
-                    voucherId: `VCH-${voucherRef.id.substring(0, 6).toUpperCase()}`,
-                    companyId, companyName: companies.find(c => c.id === companyId)?.name || '',
-                    date: new Date().toISOString(),
-                    amount, type: 'Company Payment',
-                    details: `Manual ${debitOrCredit} Voucher: ${notes}`,
-                    paidFromAccountId,
-                    recordedById: currentUser.uid, recordedByName: currentUser.displayName,
-                    ...paymentDetails,
-                });
-            }
-        });
-        toast({ title: "Success", description: "Manual voucher created and balances updated." });
-        setIsDebitCreditDialogOpen(false);
-        fetchData();
-    } catch (error: any) {
-        toast({ title: 'Error', description: `Failed to create voucher: ${error.message}`, variant: 'destructive' });
-    }
-    setIsSubmitting(false);
-  };
-  
+            });
+            toast({ title: "Success", description: "Manual voucher created and balances updated." });
+            setIsDebitCreditDialogOpen(false);
+            fetchData();
+        } catch (error: any) {
+            toast({ title: 'Error', description: `Failed to create voucher: ${error.message}`, variant: 'destructive' });
+        }
+        setIsSubmitting(false);
+    };
 
   return (
     <div className="space-y-6">
@@ -1169,6 +1188,43 @@ export default function PaymentManagement() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+        <Dialog open={isDebitCreditDialogOpen} onOpenChange={setIsDebitCreditDialogOpen}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader><DialogTitle>Create Debit/Credit Voucher</DialogTitle></DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div>
+                        <Label>Transaction For</Label>
+                        <RadioGroup value={manualVoucherData.target} onValueChange={(v) => setManualVoucherData(p => ({...p, target: v}))} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="SD" id="sd"/><Label htmlFor="sd">Sub Distributor</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Company" id="company" /><Label htmlFor="company">Company</Label></div></RadioGroup>
+                    </div>
+
+                    {manualVoucherData.target === 'SD' ? (
+                        <Select onValueChange={(v) => setManualVoucherData(p => ({...p, sdId: v}))}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select SD..."/></SelectTrigger><SelectContent>{sds.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
+                    ) : (
+                        <Select onValueChange={(v) => setManualVoucherData(p => ({...p, companyId: v}))}><SelectTrigger><Building className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+                    )}
+
+                    <div>
+                        <Label>Transaction Type</Label>
+                        <RadioGroup value={manualVoucherData.debitOrCredit} onValueChange={(v) => setManualVoucherData(p => ({...p, debitOrCredit: v}))} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Debit" id="debit"/><Label htmlFor="debit">Debit</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Credit" id="credit" /><Label htmlFor="credit">Credit</Label></div></RadioGroup>
+                        <p className="text-xs text-muted-foreground mt-1">
+                            {manualVoucherData.target === 'SD' ? (manualVoucherData.debitOrCredit === 'Debit' ? 'Debit from SD Wallet, Credit to KM Account' : 'Credit to SD Wallet, Debit from KM Account') : (manualVoucherData.debitOrCredit === 'Debit' ? 'Payment TO Company (Debit from KM)' : 'Credit FROM Company')}
+                        </p>
+                    </div>
+
+                    <div><Label>Amount (Rs.)</Label><Input type="number" value={manualVoucherData.amount} onChange={e => setManualVoucherData(p => ({...p, amount: Number(e.target.value)}))} /></div>
+
+                    <div><Label>KM Account</Label><Select value={manualVoucherData.paidFromAccountId} onValueChange={(v) => setManualVoucherData(p => ({...p, paidFromAccountId: v}))}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select KM Account..."/></SelectTrigger><SelectContent>{receiverAccounts.map(acc => <SelectItem key={acc.id} value={acc.id}>{acc.id} (Rs. {acc.balance.toFixed(2)})</SelectItem>)}</SelectContent></Select></div>
+                    
+                    <div><Label>Notes / Details</Label><Textarea value={manualVoucherData.notes} onChange={e => setManualVoucherData(p => ({...p, notes: e.target.value}))}/></div>
+
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                    <Button onClick={handleManualTransactionSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Create Voucher"}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
