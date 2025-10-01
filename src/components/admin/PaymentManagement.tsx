@@ -721,6 +721,11 @@ export default function PaymentManagement() {
             ...paymentDetails
         } = manualVoucherData;
     
+        if(amount <= 0) {
+            toast({ title: "Validation Error", description: "Amount must be positive.", variant: "destructive" });
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             await runTransaction(db, async (transaction) => {
@@ -731,44 +736,55 @@ export default function PaymentManagement() {
                     if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
                     const sdData = sdDoc.data() as SubDistributor;
     
-                    const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
-                    const kmAccountDoc = await transaction.get(kmAccountRef);
-                    if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
-                    const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
-    
-                    if (debitOrCredit === 'Debit') { // SD -> KM
-                        if ((sdData.walletBalance || 0) < amount) throw new Error("Insufficient SD wallet balance.");
-                        transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) - amount });
-                        transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) + amount });
-                    } else { // Credit: KM -> SD
-                        if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
+                    if (debitOrCredit === 'Debit') { // Debit SD (charge them)
+                        const newOutstanding = (sdData.outstandingAmount || 0) + amount;
+                        transaction.update(sdRef, { outstandingAmount: newOutstanding });
+                        // Create a ledger entry for SD
+                        const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
+                        transaction.set(ledgerEntryRef, {
+                            sdId, sdName: sdData.name, date: new Date().toISOString(),
+                            type: 'Invoice', // Treat debit as manual invoice
+                            invoiceValue: amount, amount: amount,
+                            notes: `Manual Debit Voucher: ${notes}`,
+                            recordedById: currentUser.uid, recordedByName: currentUser.displayName,
+                            ...paymentDetails
+                        });
+                    } else { // Credit SD (pay them)
+                        if (!paidFromAccountId) throw new Error("Please select a KM Account to pay from.");
+                        const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
+                        const kmAccountDoc = await transaction.get(kmAccountRef);
+                        if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
+                        const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
+                        if ((kmAccountData.balance || 0) < amount) throw new Error(`Insufficient KM account balance in ${paidFromAccountId}.`);
+                        
                         transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
                         transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) + amount });
+
+                         // Create a ledger entry for SD
+                        const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
+                        transaction.set(ledgerEntryRef, {
+                            sdId, sdName: sdData.name, date: new Date().toISOString(),
+                            type: 'Amount Received', // Treat credit as payment TO SD wallet
+                            amount: amount,
+                            notes: `Manual Credit Voucher: ${notes}`,
+                            recordedById: currentUser.uid, recordedByName: currentUser.displayName,
+                            paymentChannel, receiverAccount: paidFromAccountId, ...paymentDetails
+                        });
                     }
-    
-                    // Create ledger entry for SD
-                    const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
-                    transaction.set(ledgerEntryRef, {
-                        sdId, sdName: sdData.name,
-                        date: new Date().toISOString(),
-                        type: debitOrCredit === 'Debit' ? 'Amount Received' : 'Invoice',
-                        amount: amount,
-                        notes: `Manual ${debitOrCredit} Voucher: ${notes}`,
-                        recordedById: currentUser.uid, recordedByName: currentUser.displayName,
-                        paymentChannel, ...paymentDetails
-                    });
-    
                 } else { // Company
                     if (!companyId) throw new Error("Please select a Company.");
-                    const companyRef = doc(db, 'companies', companyId);
+                     if (!paidFromAccountId) throw new Error("Please select a KM Account to pay from/to.");
+
                     const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
                     const kmAccountDoc = await transaction.get(kmAccountRef);
                     if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
                     const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
     
-                    if (debitOrCredit === 'Debit') { // Payment to Company
+                    if (debitOrCredit === 'Debit') { // Payment TO Company (Debit from KM)
                         if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
                         transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
+                    } else { // Credit FROM Company (Credit to KM)
+                        transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) + amount });
                     }
     
                     // Create a voucher for company transaction
@@ -1208,7 +1224,7 @@ export default function PaymentManagement() {
                         <Label>Transaction Type</Label>
                         <RadioGroup value={manualVoucherData.debitOrCredit} onValueChange={(v) => setManualVoucherData(p => ({...p, debitOrCredit: v}))} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Debit" id="debit"/><Label htmlFor="debit">Debit</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Credit" id="credit" /><Label htmlFor="credit">Credit</Label></div></RadioGroup>
                         <p className="text-xs text-muted-foreground mt-1">
-                            {manualVoucherData.target === 'SD' ? (manualVoucherData.debitOrCredit === 'Debit' ? 'Debit from SD Wallet, Credit to KM Account' : 'Credit to SD Wallet, Debit from KM Account') : (manualVoucherData.debitOrCredit === 'Debit' ? 'Payment TO Company (Debit from KM)' : 'Credit FROM Company')}
+                            {manualVoucherData.target === 'SD' ? (manualVoucherData.debitOrCredit === 'Debit' ? 'Debit to SD (charge/invoice), increasing their outstanding balance.' : 'Credit to SD Wallet from a KM Account.') : (manualVoucherData.debitOrCredit === 'Debit' ? 'Payment TO Company (Debit from KM)' : 'Credit FROM Company')}
                         </p>
                     </div>
 
@@ -1228,3 +1244,5 @@ export default function PaymentManagement() {
     </div>
   );
 }
+
+    

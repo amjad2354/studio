@@ -199,7 +199,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     allRawTransactions.push({
                         date: new Date(entry.date),
                         docNum: doc.id.slice(-5),
-                        description: `Payment received through ${entry.paymentChannel || 'Unknown'}. ${entry.notes || ''}`,
+                        description: `Payment received via ${entry.paymentChannel || 'Unknown'}. ${entry.notes || ''}`,
                         debit: 0,
                         credit: entry.amount,
                         originalDocId: doc.id
@@ -208,8 +208,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     allRawTransactions.push({
                         date: new Date(entry.date),
                         docNum: doc.id.slice(-5),
-                        description: `Manual Invoice: ${entry.notes || ''}`,
-                        debit: entry.invoiceValue || 0,
+                        description: `Manual Voucher (Debit): ${entry.notes || 'N/A'}`,
+                        debit: entry.invoiceValue || entry.amount || 0,
                         credit: 0,
                         originalDocId: doc.id
                     });
@@ -439,8 +439,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     recordedByName: currentUser.displayName || '',
                     companyName: selectedCompany?.name || '',
                     productName: selectedProduct?.name || '',
-                    claimAdjustment,
-                    invoiceValue,
+                    claimAdjustment: isPayment ? 0 : claimAdjustment,
+                    invoiceValue: isPayment ? 0 : invoiceValue,
                     balanceAfter: 0,
                 };
     
@@ -707,5 +707,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
+
+    
 
     
