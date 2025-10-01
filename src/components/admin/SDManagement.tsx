@@ -202,6 +202,26 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     formData.customerStatus?.toLowerCase() === 'unregistered',
     [formData.customerStatus]
   );
+  
+  useEffect(() => {
+    if (isUnregistered) {
+      setFormData(prev => ({
+        ...prev,
+        ntnNumber: "-",
+        salesTaxNumber: "-",
+        strnStatus: "NON STRN",
+        strnNumber: "-",
+      }));
+    } else {
+      // Clear fields if they were previously set to placeholder
+      setFormData(prev => ({
+        ...prev,
+        ntnNumber: prev.ntnNumber === '-' ? '' : prev.ntnNumber,
+        salesTaxNumber: prev.salesTaxNumber === '-' ? '' : prev.salesTaxNumber,
+        strnNumber: prev.strnNumber === '-' ? '' : prev.strnNumber,
+      }));
+    }
+  }, [isUnregistered, setFormData]);
 
 
   const fetchData = async () => {
@@ -657,7 +677,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <div className="grid grid-cols-2 gap-4 items-end">
                     <div>
                         <Label htmlFor="strnStatus">STRN Status</Label>
-                        <Select value={formData.strnStatus} onValueChange={(value) => handleSelectChange('strnStatus', value)} disabled={isUnregistered}>
+                        <Select value={formData.strnStatus} onValueChange={(value) => handleSelectChange('strnStatus', value as 'STRN' | 'NON STRN')} disabled={isUnregistered}>
                             <SelectTrigger id="strnStatus"><SelectValue /></SelectTrigger>
                             <SelectContent><SelectItem value="STRN">STRN</SelectItem><SelectItem value="NON STRN">NON STRN</SelectItem></SelectContent>
                         </Select>
