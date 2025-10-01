@@ -226,6 +226,16 @@ export default function PurchaseOrderManagement() {
         footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] }
     });
     
+    let finalY = (doc as any).lastAutoTable.finalY + 25;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Created By: ____________________', 14, finalY);
+    doc.text('Verified By: ____________________', doc.internal.pageSize.getWidth() - 14, finalY, { align: 'right' });
+    finalY += 4;
+    doc.text('(Name & Sign)', 14 + 18, finalY);
+    doc.text('(Name & Sign)', doc.internal.pageSize.getWidth() - 14 - 18, finalY, { align: 'right' });
+
+
     addReportFooter(doc);
     doc.save(`PurchaseOrder_${po.poId}.pdf`);
   };
