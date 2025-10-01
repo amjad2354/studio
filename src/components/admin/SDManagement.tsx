@@ -39,7 +39,7 @@ const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'wal
   tsoId: "",
   ntnNumber: "",
   salesTaxNumber: "",
-  customerStatus: "",
+  customerStatus: "Registered",
   cnic: "",
   strnStatus: "NON STRN",
   strnNumber: "",
@@ -199,7 +199,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [isSettlementDialogOpen, setIsSettlementDialogOpen] = useState(false);
 
   const isUnregistered = useMemo(() => 
-    formData.customerStatus?.toLowerCase() === 'non' || formData.customerStatus?.toLowerCase() === 'unregistered',
+    formData.customerStatus?.toLowerCase() === 'unregistered',
     [formData.customerStatus]
   );
 
@@ -244,7 +244,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     }));
   };
 
-  const handleSelectChange = (name: 'areaId' | 'strnStatus', value: string) => {
+  const handleSelectChange = (name: 'areaId' | 'strnStatus' | 'customerStatus', value: string) => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
@@ -343,7 +343,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       walletBalance: sd.walletBalance || 0,
       ntnNumber: sd.ntnNumber || "",
       salesTaxNumber: sd.salesTaxNumber || "",
-      customerStatus: sd.customerStatus || "",
+      customerStatus: sd.customerStatus || "Registered",
       cnic: sd.cnic || "",
       strnStatus: sd.strnStatus || "NON STRN",
       strnNumber: sd.strnNumber || "",
@@ -642,7 +642,16 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                     </Select>
                   </div>
                   <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
-                  <div><Label htmlFor="customerStatus">Customer Status</Label><Input id="customerStatus" name="customerStatus" value={formData.customerStatus} onChange={handleInputChange} placeholder="e.g., Registered, Unregistered" /></div>
+                  <div>
+                    <Label htmlFor="customerStatus">Customer Status</Label>
+                    <Select value={formData.customerStatus || "Registered"} onValueChange={(value) => handleSelectChange('customerStatus', value)}>
+                        <SelectTrigger id="customerStatus"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="Registered">Registered</SelectItem>
+                            <SelectItem value="Unregistered">Unregistered</SelectItem>
+                        </SelectContent>
+                    </Select>
+                  </div>
                   <div><Label htmlFor="ntnNumber">NTN No.</Label><Input id="ntnNumber" name="ntnNumber" value={formData.ntnNumber} onChange={handleInputChange} disabled={isUnregistered} /></div>
                   <div><Label htmlFor="salesTaxNumber">Sales Tax No.</Label><Input id="salesTaxNumber" name="salesTaxNumber" value={formData.salesTaxNumber} onChange={handleInputChange} disabled={isUnregistered}/></div>
                   <div className="grid grid-cols-2 gap-4 items-end">
