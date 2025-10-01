@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { collection, getDocs, query, where, doc, addDoc, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, addDoc, orderBy, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Company, Product, PurchaseOrder } from '@/types';
 import { Loader2, ShoppingCart, Building2, PackageSearch, PlusCircle, Download, Edit } from 'lucide-react';
@@ -167,7 +167,7 @@ export default function PurchaseOrderManagement() {
             createdBy: currentUser.uid,
             createdByName: currentUser.displayName || 'Admin',
         };
-        await addDoc(collection(db, "purchaseOrders"), purchaseOrderData);
+        await setDoc(poRef, purchaseOrderData);
         toast({ title: "Success!", description: `Purchase Order ${newPoId} created.` });
         
         setIsCreateDialogOpen(false);
@@ -200,7 +200,9 @@ export default function PurchaseOrderManagement() {
             `Rs. ${item.netPrice.toFixed(2)}`,
         ]),
         foot: [[
-            { content: 'Grand Total', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: 'Grand Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: po.totalCartons, styles: { fontStyle: 'bold', halign: 'center' } },
+            { content: '' },
             { content: `Rs. ${po.totalAmount.toFixed(2)}`, styles: { fontStyle: 'bold' } }
         ]],
         startY: 55,
@@ -214,8 +216,6 @@ export default function PurchaseOrderManagement() {
 
   const handleEditPo = (po: PurchaseOrder | null) => {
     if (!po) return;
-    // For now, edit just re-opens the create dialog with the same company.
-    // A full edit mode would be more complex.
     reset({ companyId: po.companyId, items: [] });
     setIsViewPoDialogOpen(false);
     setIsCreateDialogOpen(true);
@@ -309,7 +309,13 @@ export default function PurchaseOrderManagement() {
                                 <TableRow key={item.productId}><TableCell>{item.productName}</TableCell><TableCell className="text-center">{item.quantityRequiredCartons}</TableCell><TableCell className="text-right">Rs. {item.netPrice.toFixed(2)}</TableCell></TableRow>
                             ))}
                         </TableBody>
-                        <TableFooter><TableRow className="font-bold"><TableCell colSpan={2} className="text-right">Grand Total</TableCell><TableCell className="text-right">Rs. {viewingPo.totalAmount.toFixed(2)}</TableCell></TableRow></TableFooter>
+                        <TableFooter>
+                            <TableRow className="font-bold">
+                                <TableCell className="text-right">Grand Total</TableCell>
+                                <TableCell className="text-center">{viewingPo.totalCartons}</TableCell>
+                                <TableCell className="text-right">Rs. {viewingPo.totalAmount.toFixed(2)}</TableCell>
+                            </TableRow>
+                        </TableFooter>
                     </Table>
                 </div>
             )}
