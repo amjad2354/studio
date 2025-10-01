@@ -87,7 +87,11 @@ export default function PurchaseOrderManagement() {
       ]);
       setCompanies(companiesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Company)));
       setProducts(productsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product)));
-      setPurchaseOrders(poSnap.docs.map(d => ({ id: d.id, ...d.data() } as PurchaseOrder)));
+      setPurchaseOrders(poSnap.docs.map(d => ({
+        id: d.id,
+        ...d.data(),
+        date: (d.data().date as any).toDate ? (d.data().date as any).toDate().toISOString() : d.data().date
+      } as PurchaseOrder)));
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to fetch initial data.', variant: 'destructive' });
     }
@@ -240,14 +244,14 @@ export default function PurchaseOrderManagement() {
     const verifiedByText = 'Verified By: ____________________';
     const nameSignText = '(Name & Sign)';
 
-    const createdByWidth = doc.getTextWidth(createdByText);
-    const verifiedByWidth = doc.getTextWidth(verifiedByText);
-    const nameSignWidth = doc.getTextWidth(nameSignText);
-
     doc.text(createdByText, 14, finalY);
     doc.text(verifiedByText, doc.internal.pageSize.getWidth() - 14, finalY, { align: 'right' });
     
     finalY += 5;
+
+    const createdByWidth = doc.getTextWidth(createdByText);
+    const verifiedByWidth = doc.getTextWidth(verifiedByText);
+    const nameSignWidth = doc.getTextWidth(nameSignText);
 
     const createdByX = 14 + (createdByWidth / 2) - (nameSignWidth / 2);
     const verifiedByX = (doc.internal.pageSize.getWidth() - 14 - verifiedByWidth) + (verifiedByWidth / 2) - (nameSignWidth / 2);
