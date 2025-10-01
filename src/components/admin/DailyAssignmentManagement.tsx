@@ -265,26 +265,15 @@ export default function DailyAssignmentManagement() {
         
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
-          const product = products.find(p => p.id === item.productId);
-          if (!product) return;
-        
-          const boxesPerCarton = Number(product.boxesPerCarton) || 0;
-          if (boxesPerCarton <= 0) return;
-            
-          const cartonQty = Number(item.cartonQuantity) || 0;
-          const boxQty = Number(item.boxQuantity) || 0;
-        
-          const totalBoxesForItem = (cartonQty * boxesPerCarton) + boxQty;
-        
-          const existingLoad = productLoad.get(item.productId);
-          if (existingLoad) {
-            existingLoad.totalBoxes = (Number(existingLoad.totalBoxes) || 0) + totalBoxesForItem;
-          } else {
-            productLoad.set(item.productId, {
-              productName: item.productName,
-              totalBoxes: totalBoxesForItem,
-            });
-          }
+            const existingLoad = productLoad.get(item.productId);
+            if (existingLoad) {
+                existingLoad.totalBoxes += (item.totalBoxes || 0);
+            } else {
+                productLoad.set(item.productId, {
+                    productName: item.productName,
+                    totalBoxes: (item.totalBoxes || 0),
+                });
+            }
         });
       });
         
@@ -495,7 +484,7 @@ export default function DailyAssignmentManagement() {
         order.items.forEach(item => {
             const product = products.find(p => p.id === item.productId);
             if (product?.boxesPerCarton > 0) {
-                const totalBoxesForItem = (item.cartonQuantity * product.boxesPerCarton) + item.boxQuantity;
+                const totalBoxesForItem = item.totalBoxes || 0;
                 const existingLoad = productLoad.get(item.productId);
                 if (existingLoad) {
                     existingLoad.totalBoxes += totalBoxesForItem;
@@ -938,3 +927,4 @@ export default function DailyAssignmentManagement() {
     
 
     
+
