@@ -249,15 +249,8 @@ export default function PurchaseOrderManagement() {
     
     finalY += 5;
 
-    const createdByWidth = doc.getTextWidth(createdByText);
-    const verifiedByWidth = doc.getTextWidth(verifiedByText);
-    const nameSignWidth = doc.getTextWidth(nameSignText);
-
-    const createdByX = 14 + (createdByWidth / 2) - (nameSignWidth / 2);
-    const verifiedByX = (doc.internal.pageSize.getWidth() - 14 - verifiedByWidth) + (verifiedByWidth / 2) - (nameSignWidth / 2);
-    
-    doc.text(nameSignText, createdByX, finalY);
-    doc.text(nameSignText, verifiedByX, finalY);
+    doc.text(nameSignText, 14 + (doc.getTextWidth(createdByText) / 2), finalY, { align: 'center' });
+    doc.text(nameSignText, doc.internal.pageSize.getWidth() - 14 - (doc.getTextWidth(verifiedByText) / 2), finalY, { align: 'center' });
 
     addReportFooter(doc);
     doc.save(`PurchaseOrder_${po.poId}.pdf`);
