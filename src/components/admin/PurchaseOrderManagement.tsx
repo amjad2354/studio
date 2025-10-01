@@ -243,14 +243,20 @@ export default function PurchaseOrderManagement() {
     const createdByText = 'Created By: ____________________';
     const verifiedByText = 'Verified By: ____________________';
     const nameSignText = '(Name & Sign)';
+    const pageWidth = doc.internal.pageSize.getWidth();
 
-    doc.text(createdByText, 14, finalY);
-    doc.text(verifiedByText, doc.internal.pageSize.getWidth() - 14, finalY, { align: 'right' });
-    
-    finalY += 5;
+    // "Created By" section
+    const createdByX = 14;
+    doc.text(createdByText, createdByX, finalY);
+    const createdByTextWidth = doc.getTextWidth(createdByText);
+    doc.text(nameSignText, createdByX + (createdByTextWidth / 2), finalY + 5, { align: 'center' });
 
-    doc.text(nameSignText, 14 + (doc.getTextWidth(createdByText) / 2), finalY, { align: 'center' });
-    doc.text(nameSignText, doc.internal.pageSize.getWidth() - 14 - (doc.getTextWidth(verifiedByText) / 2), finalY, { align: 'center' });
+    // "Verified By" section
+    const verifiedByX = pageWidth - 14;
+    doc.text(verifiedByText, verifiedByX, finalY, { align: 'right' });
+    const verifiedByTextWidth = doc.getTextWidth(verifiedByText);
+    doc.text(nameSignText, verifiedByX - (verifiedByTextWidth / 2), finalY + 5, { align: 'center' });
+
 
     addReportFooter(doc);
     doc.save(`PurchaseOrder_${po.poId}.pdf`);
@@ -402,3 +408,5 @@ export default function PurchaseOrderManagement() {
     </>
   );
 }
+
+    
