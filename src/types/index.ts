@@ -411,16 +411,16 @@ export interface LedgerEntry {
   
   // Bank Payment Details
   bankName?: string;
-  bankPaymentMethod?: 'Cheque' | 'Bank Draft' | 'Online Transfer';
+  bankPaymentMethod?: 'Cheque' | 'Bank Draft' | 'Online Transfer' | 'Pay Order';
   chequeNo?: string;
   dbNumber?: string; // DB for Bank Draft
+  payOrderNo?: string;
   
   // Mobile Payment Details
-  mobileService?: 'JazzCash' | 'Easypaisa' | 'SimSim' | 'OneLoad' | 'UPaisa (Ufone)' | '1Bill' | 'PayPak';
+  mobileService?: string;
   transactionId?: string;
   slipNo?: string;
-  easypaisaId?: string;
-
+  
   // Cash Payment Details
   cashHandingOverPersonName?: string;
   cashHandingOverPersonCnic?: string;
