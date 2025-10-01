@@ -152,7 +152,8 @@ export default function PaymentManagement() {
   const [isVoucherFormOpen, setIsVoucherFormOpen] = useState(false);
   const [isVoucherViewOpen, setIsVoucherViewOpen] = useState(false);
   const [isVoucherDeleteOpen, setIsVoucherDeleteOpen] = useState(false);
-  
+  const [isDebitCreditDialogOpen, setIsDebitCreditDialogOpen] = useState(false);
+
   const [voucherDateRange, setVoucherDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   const [voucherTypeFilter, setVoucherTypeFilter] = useState('all');
   const [orderPaymentDateRange, setOrderPaymentDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
@@ -351,7 +352,7 @@ export default function PaymentManagement() {
                   mobileService: data.mobileService || '',
                   cashHandingOverPersonName: data.cashHandingOverPersonName || '',
                   cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
-                  cashHandedOverToPersonName: data.cashHandedOverToPersonName || '',
+                  cashHandedOverToPersonName: data.cashHandedOverToPersonCnic || '',
                   cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
                   transactionId: data.transactionId || '',
                   payeeName: data.payeeName || '',
@@ -685,6 +686,94 @@ export default function PaymentManagement() {
     }
   };
 
+  const handleManualTransactionSubmit = useCallback(async (formData: any) => {
+    if (!currentUser) return;
+  
+    const {
+        transactionType,
+        target, // SD or Company
+        sdId,
+        companyId,
+        debitOrCredit,
+        amount,
+        paidFromAccountId, // KM account
+        notes,
+        paymentChannel,
+        ...paymentDetails
+    } = formData;
+  
+    setIsSubmitting(true);
+    try {
+        await runTransaction(db, async (transaction) => {
+            if (target === 'SD') {
+                if (!sdId) throw new Error("Please select a Sub Distributor.");
+                const sdRef = doc(db, 'sds', sdId);
+                const sdDoc = await transaction.get(sdRef);
+                if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+                const sdData = sdDoc.data() as SubDistributor;
+  
+                const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
+                const kmAccountDoc = await transaction.get(kmAccountRef);
+                if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
+                const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
+  
+                if (debitOrCredit === 'Debit') { // SD -> KM
+                    if ((sdData.walletBalance || 0) < amount) throw new Error("Insufficient SD wallet balance.");
+                    transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) - amount });
+                    transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) + amount });
+                } else { // Credit: KM -> SD
+                    if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
+                    transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
+                    transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) + amount });
+                }
+  
+                // Create ledger entry for SD
+                const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
+                transaction.set(ledgerEntryRef, {
+                    sdId, sdName: sdData.name,
+                    date: new Date().toISOString(),
+                    type: debitOrCredit === 'Debit' ? 'Amount Received' : 'Invoice', // Semantically this can be improved
+                    amount: amount,
+                    notes: `Manual ${debitOrCredit} Voucher: ${notes}`,
+                    recordedById: currentUser.uid, recordedByName: currentUser.displayName,
+                    paymentChannel, ...paymentDetails
+                });
+  
+            } else { // Company
+                if (!companyId) throw new Error("Please select a Company.");
+                const companyRef = doc(db, 'companies', companyId);
+                const kmAccountRef = doc(db, "receiverAccounts", paidFromAccountId);
+                const kmAccountDoc = await transaction.get(kmAccountRef);
+                if (!kmAccountDoc.exists()) throw new Error("KM payment account not found.");
+                const kmAccountData = kmAccountDoc.data() as ReceiverAccount;
+  
+                if (debitOrCredit === 'Debit') { // Payment to Company
+                    if ((kmAccountData.balance || 0) < amount) throw new Error("Insufficient KM account balance.");
+                    transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
+                }
+  
+                // Create a voucher for company transaction
+                const voucherRef = doc(collection(db, 'vouchers'));
+                transaction.set(voucherRef, {
+                    voucherId: `VCH-${voucherRef.id.substring(0, 6).toUpperCase()}`,
+                    companyId, companyName: companies.find(c => c.id === companyId)?.name || '',
+                    date: new Date().toISOString(),
+                    amount, type: 'Company Payment',
+                    details: `Manual ${debitOrCredit} Voucher: ${notes}`,
+                    paidFromAccountId,
+                    recordedById: currentUser.uid, recordedByName: currentUser.displayName,
+                    ...paymentDetails,
+                });
+            }
+        });
+        toast({ title: "Success", description: "Manual voucher created and balances updated." });
+        setIsDebitCreditDialogOpen(false);
+        fetchData();
+    } catch (error: any) {
+        toast({ title: 'Error', description: `Failed to create voucher: ${error.message}`, variant: 'destructive' });
+    }
+    setIsSubmitting(false);
+  }, [currentUser, companies, toast, fetchData]);
 
   return (
     <div className="space-y-6">
@@ -757,9 +846,13 @@ export default function PaymentManagement() {
             <TabsContent value="vouchers" className="mt-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card>
-                        <CardHeader><CardTitle className="text-xl font-headline">Record Expense</CardTitle><CardDescription>Log payments to company or other daily expenses.</CardDescription></CardHeader>
-                        <CardContent className="flex justify-center items-center h-full">
-                        <Button onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create New Voucher</Button>
+                        <CardHeader>
+                            <CardTitle className="text-xl font-headline">Record Transactions</CardTitle>
+                            <CardDescription>Log company expenses or manually adjust SD/Company ledgers.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-2 gap-4 h-full">
+                            <Button className="w-full" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Standard Voucher</Button>
+                            <Button className="w-full" variant="outline" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Add Debit/Credit Voucher</Button>
                         </CardContent>
                     </Card>
                     <Card>
@@ -882,8 +975,8 @@ export default function PaymentManagement() {
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div><Label>Pay Period Start</Label><Controller name="payPeriodStartDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
-                        <div><Label>Pay Period End</Label><Controller name="payPeriodEndDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                        <div><Label>Pay Period Start</Label><Controller name="payPeriodStartDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                        <div><Label>Pay Period End</Label><Controller name="payPeriodEndDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                         <div><Label>Basic Salary</Label><Input type="number" {...registerVoucher("basicSalary")} placeholder="e.g., 50000"/></div>
@@ -1069,7 +1162,7 @@ export default function PaymentManagement() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSubmitting}>Cancel</Button></AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteVoucher} className={cn(buttonVariants({ variant: "destructive" }))} disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin" /> : "Delete"}
             </AlertDialogAction>
@@ -1079,3 +1172,7 @@ export default function PaymentManagement() {
     </div>
   );
 }
+
+    
+
+    
