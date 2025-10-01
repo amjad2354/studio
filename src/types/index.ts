@@ -314,9 +314,13 @@ export interface Voucher {
   slipNo?: string;
   payOrderNo?: string;
   dbNumber?: string;
-  companyPaymentMethod?: 'Bank' | 'Mobile';
+  companyPaymentMethod?: 'Bank' | 'Mobile' | 'Cash';
   bankPaymentMethod?: 'Online Transfer' | 'Cheque' | 'Bank Draft' | 'Pay Order';
   mobileService?: string;
+  cashHandingOverPersonName?: string;
+  cashHandingOverPersonCnic?: string;
+  cashHandedOverToPersonName?: string;
+  cashHandedOverToPersonCnic?: string;
   
   // Miscellaneous Expense Fields
   payeeName?: string;

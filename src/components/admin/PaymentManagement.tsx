@@ -57,6 +57,10 @@ const voucherSchema = z.object({
   companyPaymentMethod: z.string().optional(),
   bankPaymentMethod: z.string().optional(),
   mobileService: z.string().optional(),
+  cashHandingOverPersonName: z.string().optional(),
+  cashHandingOverPersonCnic: z.string().optional(),
+  cashHandedOverToPersonName: z.string().optional(),
+  cashHandedOverToPersonCnic: z.string().optional(),
 
   details: z.string().optional(),
   slipNo: z.string().optional(),
@@ -345,6 +349,10 @@ export default function PaymentManagement() {
                   companyPaymentMethod: data.companyPaymentMethod || '',
                   bankPaymentMethod: data.bankPaymentMethod || '',
                   mobileService: data.mobileService || '',
+                  cashHandingOverPersonName: data.cashHandingOverPersonName || '',
+                  cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
+                  cashHandedOverToPersonName: data.cashHandedOverToPersonName || '',
+                  cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
                   transactionId: data.transactionId || '',
                   payeeName: data.payeeName || '',
                   purpose: data.purpose || '',
@@ -811,7 +819,7 @@ export default function PaymentManagement() {
             {voucherType === 'Company Payment' && (
               <div className="space-y-4 border-t pt-4">
                 <div className="space-y-1"><Label htmlFor="companyId">Company</Label><Controller name="companyId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger id="companyId"><Building className="mr-2 h-4 w-4 inline-block"/><SelectValue placeholder="Select a company..."/></SelectTrigger><SelectContent>{companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.companyId && <p className="text-sm text-destructive">{voucherErrors.companyId.message}</p>}</div>
-                <div><Label>Payment Channel</Label><Controller name="companyPaymentMethod" control={voucherControl} render={({ field }) => (<RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="bank"/><Label htmlFor="bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="mobile" /><Label htmlFor="mobile">Mobile</Label></div></RadioGroup>)} /></div>
+                <div><Label>Payment Channel</Label><Controller name="companyPaymentMethod" control={voucherControl} render={({ field }) => (<RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="bank"/><Label htmlFor="bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="mobile" /><Label htmlFor="mobile">Mobile</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Cash" id="cash" /><Label htmlFor="cash">Cash</Label></div></RadioGroup>)} /></div>
                 
                 {watchedCompanyPaymentMethod === 'Bank' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Bank Details</h4><Controller name="bankPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select bank method..."/></SelectTrigger><SelectContent><SelectItem value="Online Transfer">Online Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Bank Draft">Bank Draft</SelectItem><SelectItem value="Pay Order">Pay Order</SelectItem></SelectContent></Select>)} /><Controller name="bankName" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Banknote className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Bank..."/></SelectTrigger><SelectContent>{banks.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>)} />
                   {watchedBankPaymentMethod === 'Online Transfer' && <div><Label className="text-xs">Slip No.</Label><Input {...registerVoucher('slipNo')}/></div>}
@@ -820,6 +828,15 @@ export default function PaymentManagement() {
                   {watchedBankPaymentMethod === 'Pay Order' && <div><Label className="text-xs">Pay Order No.</Label><Input {...registerVoucher('payOrderNo')}/></div>}
                 </div>)}
                 {watchedCompanyPaymentMethod === 'Mobile' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Mobile Payment Details</h4><Controller name="mobileService" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select mobile service..."/></SelectTrigger><SelectContent>{mobileServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>)} /><div><Label className="text-xs">Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div></div>)}
+                {watchedCompanyPaymentMethod === 'Cash' && (
+                  <div className="space-y-3 border-t pt-3">
+                    <h4 className="font-semibold text-sm">Cash Handover Details</h4>
+                    <div><Label>Handing Over Person Name</Label><Input {...registerVoucher("cashHandingOverPersonName")} /></div>
+                    <div><Label>Handing Over Person CNIC</Label><Input {...registerVoucher("cashHandingOverPersonCnic")} /></div>
+                    <div><Label>Handed Over To Person Name</Label><Input {...registerVoucher("cashHandedOverToPersonName")} /></div>
+                    <div><Label>Handed Over To Person CNIC</Label><Input {...registerVoucher("cashHandedOverToPersonCnic")} /></div>
+                  </div>
+                )}
                 
                 <div className="pt-2"><Label>Description / Details</Label><Textarea {...registerVoucher("details")} placeholder="Payment details..."/></div>
               </div>
