@@ -185,6 +185,31 @@ export interface CompanyReturn {
   recordedByName: string;
 }
 
+export interface PurchaseOrderItem {
+  productId: string;
+  productName: string;
+  purchasePricePerBox: number;
+  boxesPerCarton: number;
+  purchasePricePerCarton: number;
+  quantityRequiredCartons: number;
+  netPrice: number;
+  isSelected: boolean;
+}
+
+export interface PurchaseOrder {
+    id: string;
+    poId: string;
+    companyId: string;
+    companyName: string;
+    date: string; // ISO string
+    items: PurchaseOrderItem[];
+    totalCartons: number;
+    totalAmount: number;
+    status: 'pending' | 'fulfilled' | 'cancelled';
+    createdBy: string;
+    createdByName: string;
+}
+
 export interface ReturnedItem {
   productId: string;
   returnedQuantity: number;
