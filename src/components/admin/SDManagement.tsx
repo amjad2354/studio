@@ -198,6 +198,11 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [sdToSettle, setSdToSettle] = useState<SubDistributor | null>(null);
   const [isSettlementDialogOpen, setIsSettlementDialogOpen] = useState(false);
 
+  const isUnregistered = useMemo(() => 
+    formData.customerStatus?.toLowerCase() === 'non' || formData.customerStatus?.toLowerCase() === 'unregistered',
+    [formData.customerStatus]
+  );
+
 
   const fetchData = async () => {
     if (!currentUser) return;
@@ -621,74 +626,43 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <DialogTitle className="font-headline flex items-center"><StoreIconLucide className="mr-2 h-6 w-6 text-primary"/>{editingSd ? 'Edit SD' : 'Add New SD'}</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-                  <div>
-                    <Label htmlFor="name">SD Name</Label>
-                    <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., Corner Mart" />
-                  </div>
-                  <div>
-                    <Label htmlFor="location">Location / Address</Label>
-                    <Input id="location" name="location" value={formData.location} onChange={handleInputChange} placeholder="e.g., 123 Main St, Anytown" />
-                  </div>
-                  <div>
-                    <Label htmlFor="contactPerson">Contact Person</Label>
-                    <Input id="contactPerson" name="contactPerson" value={formData.contactPerson} onChange={handleInputChange} placeholder="e.g., Mr. John Doe" />
-                  </div>
-                  <div>
-                    <Label htmlFor="contactPhone">Contact Phone</Label>
-                    <Input id="contactPhone" name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 0300-1234567" />
-                  </div>
-                  <div>
-                    <Label htmlFor="sdType">SD Type</Label>
-                    <Input id="sdType" name="sdType" value={formData.sdType} onChange={handleInputChange} placeholder="e.g., General Store, Kiosk" />
-                  </div>
+                  <div><Label htmlFor="name">SD Name</Label><Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., Corner Mart" /></div>
+                  <div><Label htmlFor="location">Location / Address</Label><Input id="location" name="location" value={formData.location} onChange={handleInputChange} placeholder="e.g., 123 Main St, Anytown" /></div>
+                  <div><Label htmlFor="contactPerson">Contact Person</Label><Input id="contactPerson" name="contactPerson" value={formData.contactPerson} onChange={handleInputChange} placeholder="e.g., Mr. John Doe" /></div>
+                  <div><Label htmlFor="contactPhone">Contact Phone</Label><Input id="contactPhone" name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 0300-1234567" /></div>
+                  <div><Label htmlFor="sdType">SD Type</Label><Input id="sdType" name="sdType" value={formData.sdType} onChange={handleInputChange} placeholder="e.g., General Store, Kiosk" /></div>
                    <div>
                     <Label htmlFor="areaId">Assign Area</Label>
                     <Select 
                         value={formData.areaId || ""} 
                         onValueChange={(value) => handleSelectChange('areaId', value)}
                     >
-                      <SelectTrigger id="areaId">
-                        <SelectValue placeholder="Select an area" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {areas.map(area => (
-                            <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>
-                        ))}
-                      </SelectContent>
+                      <SelectTrigger id="areaId"><SelectValue placeholder="Select an area" /></SelectTrigger>
+                      <SelectContent>{areas.map(area => (<SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>))}</SelectContent>
                     </Select>
                   </div>
                   <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
-                  <div><Label htmlFor="ntnNumber">NTN No.</Label><Input id="ntnNumber" name="ntnNumber" value={formData.ntnNumber} onChange={handleInputChange} /></div>
-                  <div><Label htmlFor="salesTaxNumber">Sales Tax No.</Label><Input id="salesTaxNumber" name="salesTaxNumber" value={formData.salesTaxNumber} onChange={handleInputChange} /></div>
                   <div><Label htmlFor="customerStatus">Customer Status</Label><Input id="customerStatus" name="customerStatus" value={formData.customerStatus} onChange={handleInputChange} placeholder="e.g., Registered, Unregistered" /></div>
+                  <div><Label htmlFor="ntnNumber">NTN No.</Label><Input id="ntnNumber" name="ntnNumber" value={formData.ntnNumber} onChange={handleInputChange} disabled={isUnregistered} /></div>
+                  <div><Label htmlFor="salesTaxNumber">Sales Tax No.</Label><Input id="salesTaxNumber" name="salesTaxNumber" value={formData.salesTaxNumber} onChange={handleInputChange} disabled={isUnregistered}/></div>
                   <div className="grid grid-cols-2 gap-4 items-end">
                     <div>
                         <Label htmlFor="strnStatus">STRN Status</Label>
-                        <Select value={formData.strnStatus} onValueChange={(value) => handleSelectChange('strnStatus', value)}>
+                        <Select value={formData.strnStatus} onValueChange={(value) => handleSelectChange('strnStatus', value)} disabled={isUnregistered}>
                             <SelectTrigger id="strnStatus"><SelectValue /></SelectTrigger>
                             <SelectContent><SelectItem value="STRN">STRN</SelectItem><SelectItem value="NON STRN">NON STRN</SelectItem></SelectContent>
                         </Select>
                     </div>
-                    {formData.strnStatus === 'STRN' && (
+                    {formData.strnStatus === 'STRN' && !isUnregistered && (
                         <div><Label htmlFor="strnNumber">STRN No.</Label><Input id="strnNumber" name="strnNumber" value={formData.strnNumber} onChange={handleInputChange} /></div>
                     )}
                   </div>
-                  <div>
-                    <Label htmlFor="outstandingAmount">Initial Outstanding Amount (Rs.)</Label>
-                    <Input id="outstandingAmount" name="outstandingAmount" type="number" step="0.01" value={formData.outstandingAmount} onChange={handleInputChange} placeholder="0.00" disabled={!!editingSd} />
-                  </div>
-                   <div>
-                    <Label htmlFor="walletBalance">Initial Wallet Balance (Rs.)</Label>
-                    <Input id="walletBalance" name="walletBalance" type="number" step="0.01" value={formData.walletBalance || 0} onChange={handleInputChange} placeholder="0.00" />
-                  </div>
+                  <div><Label htmlFor="outstandingAmount">Initial Outstanding Amount (Rs.)</Label><Input id="outstandingAmount" name="outstandingAmount" type="number" step="0.01" value={formData.outstandingAmount} onChange={handleInputChange} placeholder="0.00" disabled={!!editingSd} /></div>
+                   <div><Label htmlFor="walletBalance">Initial Wallet Balance (Rs.)</Label><Input id="walletBalance" name="walletBalance" type="number" step="0.01" value={formData.walletBalance || 0} onChange={handleInputChange} placeholder="0.00" /></div>
                 </div>
                 <DialogFooter>
-                  <DialogClose asChild>
-                    <Button type="button" variant="outline">Cancel</Button>
-                  </DialogClose>
-                  <Button onClick={handleSubmit} disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="animate-spin" /> : (editingSd ? 'Save Changes' : 'Add SD')}
-                  </Button>
+                  <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+                  <Button onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : (editingSd ? 'Save Changes' : 'Add SD')}</Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
