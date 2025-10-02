@@ -229,7 +229,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
 
     // Left Column
     const leftColumn = [
-        `Sole Address: 84794333`,
+        `Sole Address: Plot # 1, Sher Shah Sori Road, Jhangi Syeden, Islamabad`,
         `Sole Cell #: 0315-5991902, 0333-5005112`,
         `N.T.N No: 84794333`,
         `Sales Tax #: 3277876301265`,
@@ -567,5 +567,6 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
 
     
+
 
 

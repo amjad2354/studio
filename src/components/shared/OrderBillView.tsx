@@ -109,7 +109,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
       
       <div className="grid grid-cols-2 gap-x-8 text-xs">
         <div>
-            <p><strong>Sole Address:</strong> 84794333</p>
+            <p><strong>Sole Address:</strong> Plot # 1, Sher Shah Sori Road, Jhangi Syeden, Islamabad</p>
             <p><strong>Sole Cell #:</strong> 0315-5991902, 0333-5005112</p>
             <p><strong>N.T.N No:</strong> 84794333</p>
             <p><strong>Sales Tax #:</strong> 3277876301265</p>
