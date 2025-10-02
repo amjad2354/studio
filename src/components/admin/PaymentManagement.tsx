@@ -338,142 +338,150 @@ export default function PaymentManagement() {
   };
   
   const onVoucherSubmit = async (data: VoucherFormValues) => {
-      if (!currentUser) return;
-      setIsSubmitting(true);
-      try {
-          await runTransaction(db, async (transaction) => {
-              const isInternalLoan = data.type === 'Internal Loan';
-              const isLoanReceived = isInternalLoan && data.loanDirection === 'Loan Received by KM';
-              
-              let accountId: string;
-              if (isInternalLoan) {
-                  accountId = isLoanReceived ? data.receivingKmAccount! : data.paidFromAccountId!;
-              } else {
-                  accountId = data.paidFromAccountId;
-              }
+    if (!currentUser) return;
+    setIsSubmitting(true);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const isInternalLoan = data.type === 'Internal Loan';
+            const isLoanReceived = isInternalLoan && data.loanDirection === 'Loan Received by KM';
+            
+            // Determine the account to be updated and the operation
+            let accountIdToUpdate: string;
+            let operation: 'credit' | 'debit';
   
-              const accountRef = doc(db, "receiverAccounts", accountId);
-              const accountDoc = await transaction.get(accountRef);
-  
-              if (!accountDoc.exists()) {
-                  throw new Error(`Account "${accountId}" not found.`);
-              }
-              const currentBalance = accountDoc.data().balance || 0;
-              let newBalance;
-
-              if (isLoanReceived) {
-                newBalance = currentBalance + data.amount;
-              } else {
-                if (currentBalance < data.amount) {
-                    throw new Error(`Insufficient balance in ${accountId}. Available: Rs. ${currentBalance.toFixed(2)}`);
+            if (isInternalLoan) {
+                if (isLoanReceived) {
+                    accountIdToUpdate = data.receivingKmAccount!;
+                    operation = 'credit'; // Add funds to KM account
+                } else { // Loan Repaid by KM
+                    accountIdToUpdate = data.paidFromAccountId!;
+                    operation = 'debit'; // Deduct funds from KM account
                 }
-                newBalance = currentBalance - data.amount;
-              }
-              
-              transaction.update(accountRef, { balance: newBalance });
+            } else { // Standard voucher (always a payment from KM)
+                accountIdToUpdate = data.paidFromAccountId;
+                operation = 'debit';
+            }
   
-              const selectedCompany = companies.find(c => c.id === data.companyId);
-              
-              let selectedEmployee: { id: string; name: string; vehicleNumber?: string } | undefined;
-              if (data.type === 'Fuel Payment') {
-                selectedEmployee = employeesForFuel.find(e => e.id === data.employeeId);
-              } else if (data.type === 'Employee Salary') {
-                selectedEmployee = employeesForSalary.find(e => e.id === data.employeeId);
-              }
-              
-              const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
-                  amount: data.amount || 0,
-                  type: data.type,
-                  date: new Date().toISOString(),
-                  recordedById: currentUser.uid,
-                  recordedByName: currentUser.displayName || 'Admin',
-                  paidFromAccountId: data.paidFromAccountId || '',
-                  paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
-                  companyId: data.companyId || '',
-                  companyName: selectedCompany?.name || '',
-                  slipNo: data.slipNo || '',
-                  payOrderNo: data.payOrderNo || '',
-                  chequeNo: data.chequeNo || '',
-                  bankName: data.bankName || '',
-                  dbNumber: data.dbNumber || '',
-                  companyPaymentMethod: data.companyPaymentMethod || '',
-                  bankPaymentMethod: data.bankPaymentMethod || '',
-                  mobileService: data.mobileService || '',
-                  cashHandingOverPersonName: data.cashHandingOverPersonName || '',
-                  cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
-                  cashHandedOverToPersonName: data.cashHandedOverToPersonCnic || '',
-                  cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
-                  transactionId: data.transactionId || '',
-                  payeeName: data.payeeName || '',
-                  purpose: data.purpose || '',
-                  description: data.description || '',
-                  miscPaymentMethod: data.miscPaymentMethod || '',
-                  valueUnit: data.valueUnit || '',
-                  fuelType: data.fuelType || '',
-                  employeeId: data.employeeId || '',
-                  employeeName: selectedEmployee?.name || '',
-                  vehicleNumber: selectedEmployee?.vehicleNumber || '',
-                  redemptionDate: data.redemptionDate?.toISOString() || '',
-                  fuelStationName: data.fuelStationName || '',
-                  payPeriodStartDate: data.payPeriodStartDate?.toISOString() || '',
-                  payPeriodEndDate: data.payPeriodEndDate?.toISOString() || '',
-                  basicSalary: data.basicSalary || 0,
-                  allowances: data.allowances || 0,
-                  deductions: data.deductions || 0,
-                  deductionDetails: data.deductionDetails || '',
-                  netSalary: netSalary || 0,
-                  salaryPaymentMethod: data.salaryPaymentMethod || '',
-                  utilityType: data.utilityType || '',
-                  billDueDate: data.billDueDate?.toISOString() || '',
-                  billPaymentDate: data.billPaymentDate?.toISOString() || '',
-                  billSubmittingPerson: data.billSubmittingPerson || '',
-                  billPaymentMethod: data.billPaymentMethod || '',
-                  serviceVendorName: data.serviceVendorName || '',
-                  vendorContact: data.vendorContact || '',
-                  assetName: data.assetName || '',
-                  serviceDescription: data.serviceDescription || '',
-                  vendorInvoiceNumber: data.vendorInvoiceNumber || '',
-                  invoiceDate: data.invoiceDate?.toISOString() || '',
-                  partsCost: data.partsCost || 0,
-                  laborCost: data.laborCost || 0,
-                  otherCharges: data.otherCharges || 0,
-                  subtotal: maintenanceSubtotal || 0,
-                  maintenancePaymentMethod: data.maintenancePaymentMethod || '',
-                  details: data.details || '',
-                  
-                  // New Loan Fields
-                  loanDirection: data.loanDirection,
-                  lenderName: data.lenderName,
-                  receivingKmAccount: data.receivingKmAccount,
-                  verifyingPersonName: data.verifyingPersonName,
-                  verifyingPersonRole: data.verifyingPersonRole,
-              };
+            const accountRef = doc(db, "receiverAccounts", accountIdToUpdate);
+            const accountDoc = await transaction.get(accountRef);
+
+            if (!accountDoc.exists()) {
+                throw new Error(`Account "${accountIdToUpdate}" not found.`);
+            }
+            const currentBalance = accountDoc.data().balance || 0;
+            
+            if (operation === 'debit') {
+                if (currentBalance < data.amount) {
+                    throw new Error(`Insufficient balance in ${accountIdToUpdate}. Available: Rs. ${currentBalance.toFixed(2)}`);
+                }
+                transaction.update(accountRef, { balance: currentBalance - data.amount });
+            } else { // credit
+                transaction.update(accountRef, { balance: currentBalance + data.amount });
+            }
   
-              if (editingVoucher) {
-                  const voucherRef = doc(db, "vouchers", editingVoucher.id);
-                  transaction.update(voucherRef, { ...voucherData });
-              } else {
-                  const voucherDocRef = doc(collection(db, "vouchers"));
-                  const finalVoucherData = {
-                      ...voucherData,
-                      voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
-                  };
-                  transaction.set(voucherDocRef, finalVoucherData);
-              }
-          });
+            const selectedCompany = companies.find(c => c.id === data.companyId);
+            
+            let selectedEmployee: { id: string; name: string; vehicleNumber?: string } | undefined;
+            if (data.type === 'Fuel Payment') {
+              selectedEmployee = employeesForFuel.find(e => e.id === data.employeeId);
+            } else if (data.type === 'Employee Salary') {
+              selectedEmployee = employeesForSalary.find(e => e.id === data.employeeId);
+            }
+            
+            const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
+                amount: data.amount || 0,
+                type: data.type,
+                date: new Date().toISOString(),
+                recordedById: currentUser.uid,
+                recordedByName: currentUser.displayName || 'Admin',
+                paidFromAccountId: data.paidFromAccountId || '',
+                paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
+                companyId: data.companyId || '',
+                companyName: selectedCompany?.name || '',
+                slipNo: data.slipNo || '',
+                payOrderNo: data.payOrderNo || '',
+                chequeNo: data.chequeNo || '',
+                bankName: data.bankName || '',
+                dbNumber: data.dbNumber || '',
+                companyPaymentMethod: data.companyPaymentMethod || '',
+                bankPaymentMethod: data.bankPaymentMethod || '',
+                mobileService: data.mobileService || '',
+                cashHandingOverPersonName: data.cashHandingOverPersonName || '',
+                cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
+                cashHandedOverToPersonName: data.cashHandedOverToPersonCnic || '',
+                cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
+                transactionId: data.transactionId || '',
+                payeeName: data.payeeName || '',
+                purpose: data.purpose || '',
+                description: data.description || '',
+                miscPaymentMethod: data.miscPaymentMethod || '',
+                valueUnit: data.valueUnit || '',
+                fuelType: data.fuelType || '',
+                employeeId: data.employeeId || '',
+                employeeName: selectedEmployee?.name || '',
+                vehicleNumber: selectedEmployee?.vehicleNumber || '',
+                redemptionDate: data.redemptionDate?.toISOString() || '',
+                fuelStationName: data.fuelStationName || '',
+                payPeriodStartDate: data.payPeriodStartDate?.toISOString() || '',
+                payPeriodEndDate: data.payPeriodEndDate?.toISOString() || '',
+                basicSalary: data.basicSalary || 0,
+                allowances: data.allowances || 0,
+                deductions: data.deductions || 0,
+                deductionDetails: data.deductionDetails || '',
+                netSalary: netSalary || 0,
+                salaryPaymentMethod: data.salaryPaymentMethod || '',
+                utilityType: data.utilityType || '',
+                billDueDate: data.billDueDate?.toISOString() || '',
+                billPaymentDate: data.billPaymentDate?.toISOString() || '',
+                billSubmittingPerson: data.billSubmittingPerson || '',
+                billPaymentMethod: data.billPaymentMethod || '',
+                serviceVendorName: data.serviceVendorName || '',
+                vendorContact: data.vendorContact || '',
+                assetName: data.assetName || '',
+                serviceDescription: data.serviceDescription || '',
+                vendorInvoiceNumber: data.vendorInvoiceNumber || '',
+                invoiceDate: data.invoiceDate?.toISOString() || '',
+                partsCost: data.partsCost || 0,
+                laborCost: data.laborCost || 0,
+                otherCharges: data.otherCharges || 0,
+                subtotal: maintenanceSubtotal || 0,
+                maintenancePaymentMethod: data.maintenancePaymentMethod || '',
+                details: data.details || '',
+                
+                // New Loan Fields
+                loanDirection: data.loanDirection,
+                lenderName: data.lenderName,
+                receivingKmAccount: data.receivingKmAccount,
+                verifyingPersonName: data.verifyingPersonName,
+                verifyingPersonRole: data.verifyingPersonRole,
+            };
   
-          toast({ title: 'Success', description: `Voucher ${editingVoucher ? 'updated' : 'recorded'} successfully.` });
-          fetchData();
-          resetVoucherForm();
-          setIsVoucherFormOpen(false);
-          setIsInternalLoanDialogOpen(false);
-          setEditingVoucher(null);
+            if (editingVoucher) {
+                const voucherRef = doc(db, "vouchers", editingVoucher.id);
+                transaction.update(voucherRef, { ...voucherData });
+            } else {
+                const voucherDocRef = doc(collection(db, "vouchers"));
+                const finalVoucherData = {
+                    ...voucherData,
+                    voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
+                };
+                transaction.set(voucherDocRef, finalVoucherData);
+            }
+        });
   
-      } catch (error: any) {
-          toast({ title: 'Error', description: `Failed to save voucher: ${error.message}`, variant: 'destructive' });
-      }
-      setIsSubmitting(false);
+        toast({ title: 'Success', description: `Voucher ${editingVoucher ? 'updated' : 'recorded'} successfully.` });
+        fetchData();
+        resetVoucherForm();
+        setIsVoucherFormOpen(false);
+        setIsInternalLoanDialogOpen(false);
+        setEditingVoucher(null);
+  
+    } catch (error: any) {
+        toast({ title: 'Error', description: `Failed to save voucher: ${error.message}`, variant: 'destructive' });
+    }
+    setIsSubmitting(false);
   };
+
 
   const handleOpenVoucherForm = (voucher?: Voucher) => {
     if (voucher) {
@@ -1060,8 +1068,8 @@ export default function PaymentManagement() {
               <>
                 <div><Label>Utility Type</Label><Input {...registerVoucher('utilityType')} placeholder="e.g., Electricity, Gas, Water"/></div>
                 <div className="grid grid-cols-2 gap-4">
-                    <div><Label>Due Date</Label><Controller name="billDueDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
-                    <div><Label>Payment Date</Label><Controller name="billPaymentDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                    <div><Label>Due Date</Label><Controller name="billDueDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                    <div><Label>Payment Date</Label><Controller name="billPaymentDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                 </div>
                 <div><Label>Bill Submitting Person</Label><Input {...registerVoucher('billSubmittingPerson')}/></div>
                 <div><Label>Payment Method</Label><Controller name="billPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Cash">Cash</SelectItem></SelectContent></Select>)} /></div>
@@ -1101,7 +1109,7 @@ export default function PaymentManagement() {
             {voucherType === 'SD Loan Repayment' && (
                 <>
                     <div><Label>Sub Distributor</Label><Controller name="sdId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><ShoppingCart className="mr-2 h-4 w-4"/><SelectValue placeholder="Select SD..."/></SelectTrigger><SelectContent>{sds.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>)} /></div>
-                    <div><Label>In Favor of (Delivery Man)</Label><Controller name="deliveryManId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger><SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select>)} /></div>
+                    <div><Label>In Favor of (Delivery Man)</Label><Controller name="deliveryManId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger><SelectContent>{employeesForFuel.filter(e=>e.type==='Delivery Man').map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select>)} /></div>
                     <div><Label>Loan Date</Label><Controller name="loanDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                     <div><Label>Details</Label><Textarea {...registerVoucher("details")} placeholder="Details about the loan repayment"/></div>
                 </>
@@ -1239,17 +1247,6 @@ export default function PaymentManagement() {
                             <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
                             {viewingVoucher.serviceDescription && <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Service Description:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.serviceDescription}</dd></div>}
                         </>
-                    )}
-                    {viewingVoucher.type === 'Miscellaneous Expense' && (
-                      <>
-                        <VoucherDetailRow label="Payee" value={viewingVoucher.payeeName} />
-                        <VoucherDetailRow label="Purpose" value={viewingVoucher.purpose} />
-                        <VoucherDetailRow label="Payment Method" value={viewingVoucher.miscPaymentMethod} />
-                        {viewingVoucher.description && <div className="text-sm py-1 border-b"><dt className="text-muted-foreground">Description:</dt><dd className="font-medium whitespace-pre-wrap">{viewingVoucher.description}</dd></div>}
-                        <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
-                        <VoucherDetailRow label="Cheque No." value={viewingVoucher.chequeNo} />
-                        <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
-                      </>
                     )}
                     {viewingVoucher.type === 'SD Loan Repayment' && (
                         <>
