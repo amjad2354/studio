@@ -24,6 +24,7 @@ const returnItemSchema = z.object({
   productName: z.string(),
   boxQuantity: z.coerce.number().int().min(1, "At least one box must be returned.").default(0),
   purchasePrice: z.coerce.number().default(0),
+  stockType: z.enum(['Damage', 'Expire', 'Fresh'], { required_error: "Stock type is required."}),
 });
 
 const companyReturnSchema = z.object({
@@ -109,7 +110,7 @@ export default function CompanyReturnManagement() {
   useEffect(() => {
       setManualTotalReturnValue(totalReturnValue);
   }, [totalReturnValue]);
-
+  
   const handleRefreshTotal = () => {
       const currentItems = getValues('items');
       const refreshedTotal = calculateTotalValue(currentItems);
@@ -127,6 +128,7 @@ export default function CompanyReturnManagement() {
         productName: product.name, 
         boxQuantity: 1,
         purchasePrice: product.purchasePrice || 0,
+        stockType: 'Fresh',
     });
     setIsDialogOpen(false);
   };
@@ -160,9 +162,6 @@ export default function CompanyReturnManagement() {
                 transaction.update(productRef, { currentStock: productData.currentStock - boxesToReturn });
             }
             
-            // This assumes the company collection has an 'outstanding' field. If not, this part needs adjustment.
-            // For now, let's create a record of the return. A separate process would handle the ledger.
-            
             const returnDocRef = doc(collection(db, "companyReturns"));
             const newReturn: Omit<CompanyReturn, 'id'> = {
                 returnId: `CRTN-${returnDocRef.id.slice(0, 6).toUpperCase()}`,
@@ -176,7 +175,8 @@ export default function CompanyReturnManagement() {
                     return {
                         ...i, 
                         cartonQuantity: product ? Math.floor(i.boxQuantity / (product.boxesPerCarton || 1)) : 0,
-                        totalBoxes: i.boxQuantity 
+                        totalBoxes: i.boxQuantity,
+                        stockType: i.stockType,
                     }
                 }),
                 totalReturnValue: finalTotalReturnValue,
@@ -231,7 +231,7 @@ export default function CompanyReturnManagement() {
               </CardHeader>
               <CardContent>
                 <Table>
-                  <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Stock</TableHead><TableHead>Boxes to Return</TableHead><TableHead>Cartons (Calculated)</TableHead><TableHead className="text-right">Return Value</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Stock</TableHead><TableHead>Boxes to Return</TableHead><TableHead>Stock Type</TableHead><TableHead className="text-right">Return Value</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {fields.length === 0 ? (
                       <TableRow><TableCell colSpan={6} className="text-center h-24">No products added for return.</TableCell></TableRow>
@@ -239,7 +239,6 @@ export default function CompanyReturnManagement() {
                       fields.map((field, index) => {
                         const product = products.find(p => p.id === field.productId);
                         const boxQty = Number(watchedItems[index]?.boxQuantity) || 0;
-                        const cartons = product && product.boxesPerCarton > 0 ? Math.floor(boxQty / product.boxesPerCarton) : 0;
                         const returnValue = boxQty * (field.purchasePrice || 0);
                         return (
                           <TableRow key={field.id}>
@@ -252,12 +251,20 @@ export default function CompanyReturnManagement() {
                               />
                             </TableCell>
                             <TableCell>
-                              <Input 
-                                type="number" 
-                                value={cartons} 
-                                readOnly
-                                className="bg-muted"
-                              />
+                                <Controller
+                                    name={`items.${index}.stockType`}
+                                    control={control}
+                                    render={({ field }) => (
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                            <SelectTrigger><SelectValue /></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Fresh">Fresh</SelectItem>
+                                                <SelectItem value="Damage">Damage</SelectItem>
+                                                <SelectItem value="Expire">Expire</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    )}
+                                />
                             </TableCell>
                             <TableCell className="text-right font-semibold">Rs. {returnValue.toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button></TableCell>
@@ -307,5 +314,3 @@ export default function CompanyReturnManagement() {
     </>
   );
 }
-
-    

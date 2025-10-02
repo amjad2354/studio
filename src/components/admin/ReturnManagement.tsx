@@ -27,6 +27,7 @@ const returnItemSchema = z.object({
   order: z.custom<Order>().optional(),
   productId: z.string().min(1, "Product is required."),
   boxQuantity: z.coerce.number().int().min(1, "At least one box is required."),
+  stockType: z.enum(['Damage', 'Expire', 'Fresh'], { required_error: "Stock type is required."}),
   fetchedPrice: z.number().min(0),
   maxReturnable: z.number().min(0),
 }).refine(data => data.boxQuantity <= data.maxReturnable, {
@@ -103,10 +104,10 @@ export default function ReturnManagement() {
         throw new Error("No matching order found for this SD.");
       }
       const orderData = { id: orderSnap.docs[0].id, ...orderSnap.docs[0].data() } as Order;
-      update(index, { ...watchedItems[index], order: orderData, productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0 });
+      update(index, { ...watchedItems[index], order: orderData, productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0, stockType: 'Fresh' });
     } catch (error: any) {
       toast({ title: "Order Not Found", description: error.message, variant: "destructive" });
-      update(index, { ...watchedItems[index], order: undefined, productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0 });
+      update(index, { ...watchedItems[index], order: undefined, productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0, stockType: 'Fresh' });
     }
     setIsOrderIdChecking(null);
   };
@@ -126,6 +127,7 @@ export default function ReturnManagement() {
         fetchedPrice: unitPrice,
         maxReturnable: maxReturnable,
         boxQuantity: 1, // Default to 1
+        stockType: 'Fresh'
     });
     trigger(`items.${index}.boxQuantity`);
   };
@@ -199,17 +201,19 @@ export default function ReturnManagement() {
           const orderData = orderDoc.data() as Order;
           const productData = productDoc.data() as Product;
 
-          // Update stock
-          const newStock = (productData.currentStock || 0) + item.boxQuantity;
-          transaction.update(productRef, { currentStock: newStock });
+          // Update stock only for fresh items
+          if (item.stockType === 'Fresh') {
+              const newStock = (productData.currentStock || 0) + item.boxQuantity;
+              transaction.update(productRef, { currentStock: newStock });
+          }
 
           // Update order's returned items
           const newReturnedItems: ReturnedItem[] = [...(orderData.returnedItems || [])];
-          const existingReturnIndex = newReturnedItems.findIndex(ri => ri.productId === item.productId);
+          const existingReturnIndex = newReturnedItems.findIndex(ri => ri.productId === item.productId && ri.stockType === item.stockType);
           if (existingReturnIndex > -1) {
             newReturnedItems[existingReturnIndex].returnedQuantity += item.boxQuantity;
           } else {
-            newReturnedItems.push({ productId: item.productId, returnedQuantity: item.boxQuantity, unitPrice: item.fetchedPrice });
+            newReturnedItems.push({ productId: item.productId, returnedQuantity: item.boxQuantity, unitPrice: item.fetchedPrice, stockType: item.stockType });
           }
           transaction.update(orderRef, { returnedItems: newReturnedItems });
         }
@@ -278,7 +282,7 @@ export default function ReturnManagement() {
           <Card className="border-dashed">
             <CardHeader className="flex flex-row justify-between items-center">
               <CardTitle className="text-lg">Return Items</CardTitle>
-              <Button type="button" size="sm" onClick={() => append({ orderId: '', productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0 })}><PlusCircle className="mr-2 h-4 w-4"/>Add Item</Button>
+              <Button type="button" size="sm" onClick={() => append({ orderId: '', productId: '', boxQuantity: 0, fetchedPrice: 0, maxReturnable: 0, stockType: 'Fresh' })}><PlusCircle className="mr-2 h-4 w-4"/>Add Item</Button>
             </CardHeader>
             <CardContent>
               <Table>
@@ -286,7 +290,7 @@ export default function ReturnManagement() {
                     <TableHead>Order ID</TableHead>
                     <TableHead>Product</TableHead>
                     <TableHead>Boxes to Return</TableHead>
-                    <TableHead>Cartons to Return</TableHead>
+                    <TableHead>Stock Type</TableHead>
                     <TableHead className="text-right">Return Price/Box</TableHead>
                     <TableHead className="text-right">Item Total</TableHead>
                     <TableHead>Action</TableHead>
@@ -297,7 +301,6 @@ export default function ReturnManagement() {
                   ) : fields.map((field, index) => {
                     const item = watchedItems[index];
                     const product = products.find(p => p.id === item.productId);
-                    const cartons = product && product.boxesPerCarton > 0 ? (item.boxQuantity / product.boxesPerCarton).toFixed(2) : 0;
                     const itemTotal = (Number(item.boxQuantity) || 0) * (Number(item.fetchedPrice) || 0);
                     return (
                     <TableRow key={field.id}>
@@ -325,7 +328,20 @@ export default function ReturnManagement() {
                         {errors.items?.[index]?.boxQuantity && <p className="text-xs text-destructive mt-1">{errors.items[index]?.boxQuantity?.message}</p>}
                       </TableCell>
                       <TableCell>
-                          <Input value={cartons} readOnly className="w-24 text-center bg-muted" />
+                        <Controller
+                            name={`items.${index}.stockType`}
+                            control={control}
+                            render={({ field }) => (
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Fresh">Fresh</SelectItem>
+                                        <SelectItem value="Damage">Damage</SelectItem>
+                                        <SelectItem value="Expire">Expire</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        />
                       </TableCell>
                       <TableCell className="text-right">Rs. {item.fetchedPrice.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">Rs. {itemTotal.toFixed(2)}</TableCell>

@@ -72,7 +72,7 @@ export interface SubDistributor {
   areaName?: string;
   ntnNumber?: string;
   salesTaxNumber?: string;
-  customerStatus?: string;
+  customerStatus?: 'Registered' | 'Unregistered';
   cnic?: string;
   strnStatus?: 'STRN' | 'NON STRN';
   strnNumber?: string;
@@ -170,6 +170,7 @@ export interface CompanyReturnItem {
   cartonQuantity: number;
   boxQuantity: number;
   totalBoxes: number;
+  stockType: 'Damage' | 'Expire' | 'Fresh';
 }
 
 export interface CompanyReturn {
@@ -215,6 +216,7 @@ export interface ReturnedItem {
   productId: string;
   returnedQuantity: number;
   unitPrice: number;
+  stockType: 'Damage' | 'Expire' | 'Fresh';
 }
 
 export type TaxStatus = 'filer' | 'non-filer' | 'exempted';
