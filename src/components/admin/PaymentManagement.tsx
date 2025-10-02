@@ -868,7 +868,7 @@ export default function PaymentManagement() {
                             <CardTitle className="text-xl font-headline">Record Transactions</CardTitle>
                             <CardDescription>Log company expenses or manually adjust SD/Company ledgers.</CardDescription>
                         </CardHeader>
-                        <CardContent className="flex items-center justify-center gap-4 h-full">
+                        <CardContent className="flex flex-col items-center justify-center gap-4 h-full p-6">
                             <Button className="w-full" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Standard Voucher</Button>
                             <Button className="w-full" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Add Debit/Credit Voucher</Button>
                         </CardContent>
