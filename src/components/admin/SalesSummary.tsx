@@ -107,20 +107,7 @@ export default function SalesSummary() {
                 if (order.taxStatus === 'filer') totalFilerTax += item.advanceTax || 0;
                 if (order.taxStatus === 'non-filer') totalNonFilerTax += item.advanceTax || 0;
                 
-                // Correct Trade Offer Calculation
-                let itemTradeOffer = 0;
-                const salePricePerBox = (product.purchasePrice || 0) + ((product.purchasePrice || 0) * (product.salePricePercentage / 100));
-                const tradeOfferInputValue = Number(item.tradeOfferValue) || 0;
-
-                if (item.tradeOfferType === 'fixed') {
-                    itemTradeOffer = tradeOfferInputValue * item.totalBoxes;
-                } else if (item.tradeOfferType === 'percentage') {
-                    const basisPrice = item.tradeOfferBasis === 'TP' ? product.tradePrice : salePricePerBox;
-                    itemTradeOffer = (basisPrice * (tradeOfferInputValue / 100)) * item.totalBoxes;
-                }
-                itemTradeOffer += Number(item.tradeOfferFixed) || 0;
-
-                totalTradeOffer += itemTradeOffer;
+                totalTradeOffer += item.itemDiscount || 0;
                 
                 if (product.productType === 'TS') tsSale += item.netAmount;
                 else nonTsSale += item.netAmount;
