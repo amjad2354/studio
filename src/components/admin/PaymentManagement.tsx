@@ -44,7 +44,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
   type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment', 'Internal Loan']),
-  paidFromAccountId: z.string().min(1, "Please select the source account for the payment."),
+  paidFromAccountId: z.string().optional(),
   companyId: z.string().optional(),
   
   // Misc Expense Fields
@@ -109,12 +109,12 @@ const voucherSchema = z.object({
   sdId: z.string().optional(),
   deliveryManId: z.string().optional(),
   loanDate: z.date().optional(),
-  verifyingPersonName: z.string().optional(),
   
   // Internal Loan
   loanDirection: z.enum(['Loan Received by KM', 'Loan Repaid by KM']).optional(),
   lenderName: z.string().optional(),
   receivingKmAccount: z.string().optional(),
+  verifyingPersonName: z.string().optional(),
   verifyingPersonRole: z.string().optional(),
 
 
@@ -351,13 +351,16 @@ export default function PaymentManagement() {
   
             if (isInternalLoan) {
                 if (isLoanReceived) {
-                    accountIdToUpdate = data.receivingKmAccount!;
+                    if (!data.receivingKmAccount) throw new Error("Receiving KM account is required for receiving a loan.");
+                    accountIdToUpdate = data.receivingKmAccount;
                     operation = 'credit'; // Add funds to KM account
                 } else { // Loan Repaid by KM
-                    accountIdToUpdate = data.paidFromAccountId!;
+                    if (!data.paidFromAccountId) throw new Error("Paying KM account is required for repaying a loan.");
+                    accountIdToUpdate = data.paidFromAccountId;
                     operation = 'debit'; // Deduct funds from KM account
                 }
             } else { // Standard voucher (always a payment from KM)
+                if (!data.paidFromAccountId) throw new Error("Paid From Account is required for this voucher type.");
                 accountIdToUpdate = data.paidFromAccountId;
                 operation = 'debit';
             }
@@ -380,6 +383,7 @@ export default function PaymentManagement() {
             }
   
             const selectedCompany = companies.find(c => c.id === data.companyId);
+            const selectedSd = sds.find(s => s.id === data.sdId);
             
             let selectedEmployee: { id: string; name: string; vehicleNumber?: string } | undefined;
             if (data.type === 'Fuel Payment') {
@@ -447,8 +451,11 @@ export default function PaymentManagement() {
                 subtotal: maintenanceSubtotal || 0,
                 maintenancePaymentMethod: data.maintenancePaymentMethod || '',
                 details: data.details || '',
-                
-                // New Loan Fields
+                sdId: data.sdId || '',
+                sdName: selectedSd?.name || '',
+                deliveryManId: data.deliveryManId || '',
+                deliveryManName: employeesForFuel.find(d => d.id === data.deliveryManId && d.type === 'Delivery Man')?.name || '',
+                loanDate: data.loanDate?.toISOString() || '',
                 loanDirection: data.loanDirection,
                 lenderName: data.lenderName,
                 receivingKmAccount: data.receivingKmAccount,
@@ -917,7 +924,7 @@ export default function PaymentManagement() {
                         </CardHeader>
                         <CardContent className="flex flex-col items-center justify-center gap-4 h-full p-6">
                             <Button className="w-full" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Standard Voucher</Button>
-                            <Button className="w-full" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Add Debit/Credit Voucher</Button>
+                            <Button className="w-full shadow-neumorphic-out active:shadow-neumorphic-in" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Add Debit/Credit Voucher</Button>
                             <Button className="w-full" onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }}><Repeat className="mr-2 h-4 w-4"/>Internal Loan / Repayment</Button>
                         </CardContent>
                     </Card>
@@ -1088,7 +1095,7 @@ export default function PaymentManagement() {
                     </div>
                      <div className="grid grid-cols-2 gap-4">
                         <div><Label>Vendor Invoice #</Label><Input {...registerVoucher('vendorInvoiceNumber')} /></div>
-                        <div><Label>Invoice Date</Label><Controller name="invoiceDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                        <div><Label>Invoice Date</Label><Controller name="invoiceDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                         <div><Label>Parts Cost</Label><Input type="number" {...registerVoucher("partsCost")} placeholder="0.00"/></div>
