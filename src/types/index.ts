@@ -1,4 +1,5 @@
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -39,6 +40,11 @@ export interface Product {
   pricePerBox: number;
   description?: string;
   currentStock: number; 
+  stock: {
+    fresh: number;
+    damage: number;
+    expire: number;
+  };
   category?: string;
   sku?: string;
   unitOfMeasure?: string;

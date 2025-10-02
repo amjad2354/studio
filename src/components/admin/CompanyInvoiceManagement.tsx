@@ -1,4 +1,5 @@
 
+
 "use client";
 import React,
 {
@@ -290,9 +291,13 @@ export default function CompanyInvoiceManagement() {
           }
           const productData = productDoc.data() as Product;
           const stockToAdd = item.totalBoxes;
-          const newStock = productData.currentStock + stockToAdd;
-          transaction.update(productRef, {
-            currentStock: newStock
+          
+          const currentStock = productData.stock || { fresh: 0, damage: 0, expire: 0 };
+          const newFreshStock = (currentStock.fresh || 0) + stockToAdd;
+          
+          transaction.update(productRef, { 
+            "stock.fresh": newFreshStock,
+            currentStock: (productData.currentStock || 0) + stockToAdd
           });
         }
         

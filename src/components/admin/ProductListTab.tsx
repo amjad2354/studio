@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
@@ -191,7 +192,7 @@ export default function ProductListTab() {
 
     try {
       if (editingProduct) {
-         const productData: Omit<Product, 'id' | 'currentStock' | 'pricePerCarton'> & { pricePerCarton?: number } = {
+         const productData: Omit<Product, 'id' | 'currentStock' | 'pricePerCarton' | 'stock'> & { pricePerCarton?: number, stock?: any } = {
             name: data.name,
             pricePerBox: data.tradePrice,
             tradePrice: data.tradePrice,
@@ -212,6 +213,8 @@ export default function ProductListTab() {
             productType: data.productType,
         };
         productData.pricePerCarton = data.tradePrice * data.boxesPerCarton;
+        productData.stock = editingProduct.stock; // Preserve existing stock levels
+        
         const productDocRef = doc(db, "products", editingProduct.id);
         await updateDoc(productDocRef, productData as any);
         toast({ title: "Success", description: "Product updated successfully." });
@@ -226,7 +229,8 @@ export default function ProductListTab() {
           purchasePrice: finalPurchasePrice,
           salePricePercentage: data.salePricePercentage,
           retailPrice: data.retailPrice,
-          currentStock: 0, // Initial stock is always 0
+          currentStock: 0,
+          stock: { fresh: 0, damage: 0, expire: 0 },
           description: data.description || '',
           category: data.category || '',
           sku: data.sku || '',
@@ -293,32 +297,30 @@ export default function ProductListTab() {
 
       const body = filteredProducts.map((p) => {
           const salePrice = (p.purchasePrice || 0) + ((p.purchasePrice || 0) * ((p.salePricePercentage || 0) / 100));
-          const stockInCartons = p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0;
-          const totalPurchaseValue = (p.currentStock || 0) * (p.purchasePrice || 0);
-          const totalSaleValue = (p.currentStock || 0) * salePrice;
+          const totalStock = (p.stock?.fresh || 0) + (p.stock?.damage || 0) + (p.stock?.expire || 0);
+          const stockInCartons = p.boxesPerCarton > 0 ? Math.floor(totalStock / p.boxesPerCarton) : 0;
+          const totalPurchaseValue = totalStock * (p.purchasePrice || 0);
+          const totalSaleValue = totalStock * salePrice;
           return [
               p.name, p.sku || '-', p.companyName || '-', p.productType || 'Non-TS',
               (p.purchasePrice || 0).toFixed(2), (p.basePrice || 0).toFixed(2), salePrice.toFixed(2),
               (p.tradePrice || 0).toFixed(2), (p.retailPrice || 0).toFixed(2),
-              stockInCartons, p.currentStock, totalPurchaseValue.toFixed(2), totalSaleValue.toFixed(2)
+              p.stock?.fresh || 0, p.stock?.damage || 0, p.stock?.expire || 0,
+              stockInCartons, totalStock, totalPurchaseValue.toFixed(2), totalSaleValue.toFixed(2)
           ];
       });
 
-      const totalStockCartons = filteredProducts.reduce((sum, p) => sum + (p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0), 0);
-      const totalStockBoxes = filteredProducts.reduce((sum, p) => sum + p.currentStock, 0);
-      const grandTotalPurchaseValue = filteredProducts.reduce((sum, p) => sum + (p.currentStock || 0) * (p.purchasePrice || 0), 0);
+      const grandTotalPurchaseValue = filteredProducts.reduce((sum, p) => sum + ((p.stock?.fresh || 0) + (p.stock?.damage || 0) + (p.stock?.expire || 0)) * (p.purchasePrice || 0), 0);
       const grandTotalSaleValue = filteredProducts.reduce((sum, p) => {
           const salePrice = (p.purchasePrice || 0) + ((p.purchasePrice || 0) * ((p.salePricePercentage || 0) / 100));
-          return sum + ((p.currentStock || 0) * salePrice);
+          return sum + (((p.stock?.fresh || 0) + (p.stock?.damage || 0) + (p.stock?.expire || 0)) * salePrice);
       }, 0);
 
       (doc as any).autoTable({
-          head: [['Name', 'SKU', 'Company', 'Type', 'PP/Box', 'BP/Box', 'SP/Box', 'TP/Box', 'RP/Box', 'Stock (C)', 'Stock (B)', 'Purchase Val', 'Sale Val']],
+          head: [['Name', 'SKU', 'Company', 'Type', 'PP/Box', 'BP/Box', 'SP/Box', 'TP/Box', 'RP/Box', 'Fresh', 'Damage', 'Expire', 'Stock(C)', 'Stock(B)', 'Purchase Val', 'Sale Val']],
           body: body,
           foot: [[
-              { content: 'Grand Total', colSpan: 9, styles: { halign: 'right', fontStyle: 'bold' } },
-              { content: totalStockCartons, styles: { fontStyle: 'bold' } },
-              { content: totalStockBoxes, styles: { fontStyle: 'bold' } },
+              { content: 'Grand Total', colSpan: 14, styles: { halign: 'right', fontStyle: 'bold' } },
               { content: grandTotalPurchaseValue.toFixed(2), styles: { fontStyle: 'bold' } },
               { content: grandTotalSaleValue.toFixed(2), styles: { fontStyle: 'bold' } }
           ]],
@@ -570,19 +572,17 @@ export default function ProductListTab() {
                 <TableHead className="text-right">SP/Box</TableHead>
                 <TableHead className="text-right">TP/Box</TableHead>
                 <TableHead className="text-right">RP/Box</TableHead>
-                <TableHead className="text-right">Stock (Cartons)</TableHead>
-                <TableHead className="text-right">Stock (Boxes)</TableHead>
-                <TableHead className="text-right">Total Purchase Value</TableHead>
-                <TableHead className="text-right">Total Sale Value</TableHead>
+                <TableHead className="text-right">Fresh</TableHead>
+                <TableHead className="text-right">Damage</TableHead>
+                <TableHead className="text-right">Expire</TableHead>
+                <TableHead className="text-right">Total Stock</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredProducts.map((product) => {
                  const salePrice = (product.purchasePrice || 0) + ((product.purchasePrice || 0) * ((product.salePricePercentage || 0) / 100));
-                 const stockInCartons = product.boxesPerCarton > 0 ? Math.floor(product.currentStock / product.boxesPerCarton) : 0;
-                 const totalPurchaseValue = (product.currentStock || 0) * (product.purchasePrice || 0);
-                 const totalSaleValue = (product.currentStock || 0) * salePrice;
+                 const totalStock = (product.stock?.fresh || 0) + (product.stock?.damage || 0) + (product.stock?.expire || 0);
                  
                 return (
                     <TableRow key={product.id}>
@@ -595,10 +595,10 @@ export default function ProductListTab() {
                       <TableCell className="text-right">Rs. {salePrice.toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.tradePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.retailPrice || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-semibold">{stockInCartons}</TableCell>
-                      <TableCell className="text-right font-semibold">{product.currentStock}</TableCell>
-                      <TableCell className="text-right font-bold">Rs. {totalPurchaseValue.toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-bold text-green-600">Rs. {totalSaleValue.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-semibold text-green-600">{product.stock?.fresh || 0}</TableCell>
+                      <TableCell className="text-right font-semibold text-orange-600">{product.stock?.damage || 0}</TableCell>
+                      <TableCell className="text-right font-semibold text-red-600">{product.stock?.expire || 0}</TableCell>
+                      <TableCell className="text-right font-bold">{totalStock}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
                           <Edit3 className="h-4 w-4" />
@@ -608,19 +608,6 @@ export default function ProductListTab() {
                 )
               })}
             </TableBody>
-            <TableFooter>
-                <TableRow>
-                    <TableCell colSpan={9} className="text-right font-bold">Grand Totals</TableCell>
-                    <TableCell className="text-right font-bold">{filteredProducts.reduce((acc, p) => acc + (p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0), 0)}</TableCell>
-                    <TableCell className="text-right font-bold">{filteredProducts.reduce((acc, p) => acc + p.currentStock, 0)}</TableCell>
-                    <TableCell className="text-right font-bold">Rs. {filteredProducts.reduce((acc, p) => acc + (p.currentStock || 0) * (p.purchasePrice || 0), 0).toFixed(2)}</TableCell>
-                    <TableCell className="text-right font-bold text-green-600">Rs. {filteredProducts.reduce((acc, p) => {
-                        const salePrice = (p.purchasePrice || 0) + ((p.purchasePrice || 0) * ((p.salePricePercentage || 0) / 100));
-                        return acc + ((p.currentStock || 0) * salePrice);
-                    }, 0).toFixed(2)}</TableCell>
-                    <TableCell></TableCell>
-                </TableRow>
-            </TableFooter>
           </Table>
         </div>
         )}
@@ -631,6 +618,7 @@ export default function ProductListTab() {
     
 
     
+
 
 
 

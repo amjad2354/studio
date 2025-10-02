@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -59,7 +60,8 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
 
   const totalStockValue = useMemo(() => {
     return filteredProducts.reduce((acc, product) => {
-      const value = (product.currentStock || 0) * (product.purchasePrice || 0);
+      const totalStock = (product.stock?.fresh || 0) + (product.stock?.damage || 0) + (product.stock?.expire || 0);
+      const value = totalStock * (product.purchasePrice || 0);
       return acc + value;
     }, 0);
   }, [filteredProducts]);
@@ -69,24 +71,25 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
     addReportHeader(doc, 'Inventory Report');
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Product Name', 'SKU', 'PP/Box (Rs.)', 'Boxes/Carton', 'Stock (Cartons)', 'Stock (Boxes)', 'Total Stock Value (Rs.)']],
+        head: [['S.No.', 'Product Name', 'SKU', 'PP/Box (Rs.)', 'Boxes/Carton', 'Fresh', 'Damage', 'Expire', 'Total Stock', 'Total Stock Value (Rs.)']],
         body: filteredProducts.map((p, i) => {
-            const boxesPerCarton = p.boxesPerCarton || 1;
-            const stockInCartons = Math.floor(p.currentStock / boxesPerCarton);
-            const totalValue = (p.currentStock || 0) * (p.purchasePrice || 0);
+            const totalStock = (p.stock?.fresh || 0) + (p.stock?.damage || 0) + (p.stock?.expire || 0);
+            const totalValue = totalStock * (p.purchasePrice || 0);
             return [
                 i + 1,
                 p.name,
                 p.sku || '-',
                 (p.purchasePrice || 0).toFixed(2),
                 p.boxesPerCarton || '-',
-                stockInCartons,
-                p.currentStock,
+                p.stock?.fresh || 0,
+                p.stock?.damage || 0,
+                p.stock?.expire || 0,
+                totalStock,
                 totalValue.toFixed(2)
             ]
         }),
         foot: [[
-            { content: 'Grand Total', colSpan: 7, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: 'Grand Total', colSpan: 9, styles: { halign: 'right', fontStyle: 'bold' } },
             { content: `Rs. ${totalStockValue.toFixed(2)}`, styles: { fontStyle: 'bold' } }
         ]],
         startY: 35,
@@ -141,37 +144,27 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
                   <TableHead>Product Name</TableHead>
                   <TableHead>SKU</TableHead>
                   <TableHead className="text-right">PP/Box</TableHead>
-                  <TableHead className="text-right">Boxes/Carton</TableHead>
-                  <TableHead className="text-right">Stock (Cartons)</TableHead>
-                  <TableHead className="text-right">Stock (Boxes)</TableHead>
+                  <TableHead className="text-right">Fresh</TableHead>
+                  <TableHead className="text-right">Damage</TableHead>
+                  <TableHead className="text-right">Expire</TableHead>
+                  <TableHead className="text-right">Total Stock</TableHead>
                   <TableHead className="text-right">Total Stock Value</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredProducts.map((product) => {
-                  const boxesPerCarton = product.boxesPerCarton || 1;
-                  const stockInCartons = Math.floor(product.currentStock / boxesPerCarton);
-                  const stockInBoxes = product.currentStock;
-                  const stockValue = (product.currentStock || 0) * (product.purchasePrice || 0);
-                  const lowStockThresholdCartons = 5;
-                  const mediumStockThresholdCartons = 10;
+                  const totalStock = (product.stock?.fresh || 0) + (product.stock?.damage || 0) + (product.stock?.expire || 0);
+                  const stockValue = totalStock * (product.purchasePrice || 0);
                   
-                  const stockLevelClass = stockInCartons < lowStockThresholdCartons ? 'text-destructive' : 
-                                          stockInCartons < mediumStockThresholdCartons ? 'text-orange-500' : 
-                                          'text-green-600';
-
                   return (
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
                       <TableCell>{product.sku || '-'}</TableCell>
                       <TableCell className="text-right">Rs. {(product.purchasePrice || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right">{product.boxesPerCarton || '-'}</TableCell>
-                      <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
-                        {stockInCartons}
-                      </TableCell>
-                      <TableCell className={`text-right font-semibold ${stockLevelClass}`}>
-                        {stockInBoxes}
-                      </TableCell>
+                      <TableCell className="text-right font-semibold text-green-600">{product.stock?.fresh || 0}</TableCell>
+                      <TableCell className="text-right font-semibold text-orange-500">{product.stock?.damage || 0}</TableCell>
+                      <TableCell className="text-right font-semibold text-red-600">{product.stock?.expire || 0}</TableCell>
+                      <TableCell className="text-right font-bold">{totalStock}</TableCell>
                       <TableCell className="text-right font-bold">Rs. {stockValue.toFixed(2)}</TableCell>
                     </TableRow>
                   );
@@ -179,7 +172,7 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
               </TableBody>
               <TableFooter>
                 <TableRow className="font-bold text-lg bg-muted">
-                  <TableCell colSpan={6} className="text-right">Grand Total Stock Value</TableCell>
+                  <TableCell colSpan={7} className="text-right">Grand Total Stock Value</TableCell>
                   <TableCell className="text-right">Rs. {totalStockValue.toFixed(2)}</TableCell>
                 </TableRow>
               </TableFooter>
