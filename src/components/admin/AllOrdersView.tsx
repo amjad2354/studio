@@ -218,7 +218,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 10);
     pdfDoc.setFontSize(14);
     pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 17);
+    pdfDoc.text('KM Company Islamabad', 14, 17);
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
@@ -303,7 +303,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
             item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
-            (item.tradeOfferFixed || 0).toFixed(2),
+            (Number(item.tradeOfferFixed) || 0).toFixed(2),
             (item.netAmount || 0).toFixed(2),
             (item.retailPrice || 0).toFixed(2),
         ]),
@@ -318,7 +318,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
             '',
-            order.items.reduce((sum, i) => sum + (i.tradeOfferFixed || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],
@@ -567,6 +567,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
 
     
+
 
 
 

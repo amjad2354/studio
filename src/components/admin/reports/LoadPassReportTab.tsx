@@ -91,7 +91,7 @@ export default function LoadPassReportTab() {
     const doc = new jsPDF();
     
     doc.setFontSize(18);
-    doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+    doc.text('KM Company Islamabad', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
     
     doc.setFontSize(12);
     doc.text('Load Pass Summary', doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });

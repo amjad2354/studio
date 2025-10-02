@@ -469,7 +469,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.setFontSize(22);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor("#0000ff");
-        doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
+        doc.text('KM Company Islamabad', 105, 15, { align: 'center' });
     
         doc.setFillColor(0, 0, 255);
         doc.circle(187.5, 15.5, 7.5, 'F');
@@ -603,7 +603,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                 <div className="flex items-center gap-4">
                                     <AppLogo className="h-16 w-16" />
                                     <div>
-                                        <h2 className="text-2xl font-bold text-primary">KM Company Pvt Ltd-Rwp/ISB-Sole</h2>
+                                        <h2 className="text-2xl font-bold text-primary">KM Company Islamabad</h2>
                                     </div>
                                 </div>
                                 <div className="text-right">

@@ -6,7 +6,7 @@ import type { DateRange } from 'react-day-picker';
 export const addReportHeader = (doc: jsPDF, title: string, dateRange?: DateRange) => {
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 15, { align: 'left' });
+    doc.text('KM Company Islamabad', 14, 15, { align: 'left' });
     
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');

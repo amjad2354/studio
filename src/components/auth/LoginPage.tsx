@@ -103,7 +103,7 @@ export default function LoginPage() {
         <CardHeader className="text-center items-center pt-8">
            <div className="p-4 rounded-lg shadow-neumorphic-out w-fit mb-4 flex items-center gap-3">
             <AppLogo />
-            <CardTitle className="text-xl font-bold text-foreground">KM Company Pvt Ltd-Rwp/ISB-Sole</CardTitle>
+            <CardTitle className="text-xl font-bold text-foreground">KM Company Islamabad</CardTitle>
           </div>
           <CardDescription className="text-muted-foreground pt-1">Manage your stock and orders effortlessly.</CardDescription>
         </CardHeader>
