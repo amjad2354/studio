@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet, BookOpen } from 'lucide-react';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet, BookOpen, Repeat } from 'lucide-react';
 import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile, ReceiverAccount, LedgerEntry, Employee } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -43,7 +43,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment']),
+  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment', 'Internal Loan']),
   paidFromAccountId: z.string().min(1, "Please select the source account for the payment."),
   companyId: z.string().optional(),
   
@@ -110,6 +110,12 @@ const voucherSchema = z.object({
   deliveryManId: z.string().optional(),
   loanDate: z.date().optional(),
   verifyingPersonName: z.string().optional(),
+  
+  // Internal Loan
+  loanDirection: z.enum(['Loan Received by KM', 'Loan Repaid by KM']).optional(),
+  lenderName: z.string().optional(),
+  receivingKmAccount: z.string().optional(),
+  verifyingPersonRole: z.string().optional(),
 
 
 }).refine(data => {
@@ -120,6 +126,10 @@ const voucherSchema = z.object({
     if (data.type === 'Utility Bill') return !!data.utilityType && !!data.billDueDate && !!data.billPaymentDate && !!data.billSubmittingPerson && !!data.billPaymentMethod;
     if (data.type === 'Maintenance') return !!data.assetName && !!data.serviceDescription;
     if (data.type === 'SD Loan Repayment') return !!data.sdId && !!data.deliveryManId && !!data.loanDate;
+    if (data.type === 'Internal Loan') {
+      if (data.loanDirection === 'Loan Received by KM') return !!data.lenderName && !!data.receivingKmAccount;
+      if (data.loanDirection === 'Loan Repaid by KM') return !!data.lenderName && !!data.paidFromAccountId;
+    }
     return true;
 }, {
     message: "Required fields are missing for the selected voucher type.",
@@ -153,6 +163,7 @@ export default function PaymentManagement() {
   const [isVoucherViewOpen, setIsVoucherViewOpen] = useState(false);
   const [isVoucherDeleteOpen, setIsVoucherDeleteOpen] = useState(false);
   const [isDebitCreditDialogOpen, setIsDebitCreditDialogOpen] = useState(false);
+  const [isInternalLoanDialogOpen, setIsInternalLoanDialogOpen] = useState(false);
   
   // State for the new Debit/Credit form
   const [manualVoucherData, setManualVoucherData] = useState({
@@ -207,6 +218,7 @@ export default function PaymentManagement() {
   const watchedMiscPaymentMethod = watchVoucherType('miscPaymentMethod');
   const watchedCompanyPaymentMethod = watchVoucherType('companyPaymentMethod');
   const watchedBankPaymentMethod = watchVoucherType('bankPaymentMethod');
+  const watchedLoanDirection = watchVoucherType('loanDirection');
   
   const netSalary = useMemo(() => {
     const basic = Number(watchedBasicSalary) || 0;
@@ -330,20 +342,34 @@ export default function PaymentManagement() {
       setIsSubmitting(true);
       try {
           await runTransaction(db, async (transaction) => {
-              // --- All READ operations must come first ---
-              const accountRef = doc(db, "receiverAccounts", data.paidFromAccountId);
+              const isInternalLoan = data.type === 'Internal Loan';
+              const isLoanReceived = isInternalLoan && data.loanDirection === 'Loan Received by KM';
+              
+              let accountId: string;
+              if (isInternalLoan) {
+                  accountId = isLoanReceived ? data.receivingKmAccount! : data.paidFromAccountId!;
+              } else {
+                  accountId = data.paidFromAccountId;
+              }
+  
+              const accountRef = doc(db, "receiverAccounts", accountId);
               const accountDoc = await transaction.get(accountRef);
   
               if (!accountDoc.exists()) {
-                  throw new Error("Source payment account not found.");
+                  throw new Error(`Account "${accountId}" not found.`);
               }
               const currentBalance = accountDoc.data().balance || 0;
-              if (currentBalance < data.amount) {
-                  throw new Error(`Insufficient balance in ${data.paidFromAccountId}. Available: Rs. ${currentBalance.toFixed(2)}`);
-              }
+              let newBalance;
 
-              // --- All WRITE operations come after all reads ---
-              const newBalance = currentBalance - data.amount;
+              if (isLoanReceived) {
+                newBalance = currentBalance + data.amount;
+              } else {
+                if (currentBalance < data.amount) {
+                    throw new Error(`Insufficient balance in ${accountId}. Available: Rs. ${currentBalance.toFixed(2)}`);
+                }
+                newBalance = currentBalance - data.amount;
+              }
+              
               transaction.update(accountRef, { balance: newBalance });
   
               const selectedCompany = companies.find(c => c.id === data.companyId);
@@ -414,6 +440,13 @@ export default function PaymentManagement() {
                   subtotal: maintenanceSubtotal || 0,
                   maintenancePaymentMethod: data.maintenancePaymentMethod || '',
                   details: data.details || '',
+                  
+                  // New Loan Fields
+                  loanDirection: data.loanDirection,
+                  lenderName: data.lenderName,
+                  receivingKmAccount: data.receivingKmAccount,
+                  verifyingPersonName: data.verifyingPersonName,
+                  verifyingPersonRole: data.verifyingPersonRole,
               };
   
               if (editingVoucher) {
@@ -433,6 +466,7 @@ export default function PaymentManagement() {
           fetchData();
           resetVoucherForm();
           setIsVoucherFormOpen(false);
+          setIsInternalLoanDialogOpen(false);
           setEditingVoucher(null);
   
       } catch (error: any) {
@@ -458,7 +492,12 @@ export default function PaymentManagement() {
         setEditingVoucher(null);
         resetVoucherForm();
     }
-    setIsVoucherFormOpen(true);
+    
+    if (voucher?.type === 'Internal Loan') {
+      setIsInternalLoanDialogOpen(true);
+    } else {
+      setIsVoucherFormOpen(true);
+    }
   };
   
   const handleViewVoucher = (voucher: Voucher) => {
@@ -866,11 +905,12 @@ export default function PaymentManagement() {
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-xl font-headline">Record Transactions</CardTitle>
-                            <CardDescription>Log company expenses or manually adjust SD/Company ledgers.</CardDescription>
+                            <CardDescription>Log company expenses or manually adjust ledgers.</CardDescription>
                         </CardHeader>
                         <CardContent className="flex flex-col items-center justify-center gap-4 h-full p-6">
                             <Button className="w-full" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Standard Voucher</Button>
                             <Button className="w-full" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Add Debit/Credit Voucher</Button>
+                            <Button className="w-full" onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }}><Repeat className="mr-2 h-4 w-4"/>Internal Loan / Repayment</Button>
                         </CardContent>
                     </Card>
                     <Card>
@@ -894,6 +934,7 @@ export default function PaymentManagement() {
                                 <SelectItem value="Utility Bill">Utility Bill</SelectItem>
                                 <SelectItem value="Maintenance">Maintenance</SelectItem>
                                 <SelectItem value="SD Loan Repayment">SD Loan Repayment</SelectItem>
+                                <SelectItem value="Internal Loan">Internal Loan</SelectItem>
                             </SelectContent>
                             </Select>
                             <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
@@ -1057,10 +1098,68 @@ export default function PaymentManagement() {
                 </>
             )}
             
-            {voucherType === 'Miscellaneous Expense' && (
-                <div className="space-y-1"><Label htmlFor="details">Details / Notes</Label><Textarea id="details" {...registerVoucher("details")} placeholder="e.g., Paid monthly utility bill" />{voucherErrors.details && <p className="text-sm text-destructive">{voucherErrors.details.message}</p>}</div>
+            {voucherType === 'SD Loan Repayment' && (
+                <>
+                    <div><Label>Sub Distributor</Label><Controller name="sdId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><ShoppingCart className="mr-2 h-4 w-4"/><SelectValue placeholder="Select SD..."/></SelectTrigger><SelectContent>{sds.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>)} /></div>
+                    <div><Label>In Favor of (Delivery Man)</Label><Controller name="deliveryManId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger><SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select>)} /></div>
+                    <div><Label>Loan Date</Label><Controller name="loanDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                    <div><Label>Details</Label><Textarea {...registerVoucher("details")} placeholder="Details about the loan repayment"/></div>
+                </>
             )}
              <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <FilePenLine className="mr-2 h-4 w-4"/>}{editingVoucher ? 'Update Voucher' : 'Record Voucher'}</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isInternalLoanDialogOpen} onOpenChange={setIsInternalLoanDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader><DialogTitle>Internal Loan / Repayment</DialogTitle></DialogHeader>
+          <form onSubmit={handleVoucherSubmit(onVoucherSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
+            <Controller name="loanDirection" control={voucherControl} render={({ field }) => (<RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Loan Received by KM" id="loan-received"/><Label htmlFor="loan-received">Loan Received by KM</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Loan Repaid by KM" id="loan-repaid" /><Label htmlFor="loan-repaid">Loan Repaid by KM</Label></div></RadioGroup>)} />
+            
+            <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" />{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
+            
+            {watchedLoanDirection === 'Loan Received by KM' && (
+              <>
+                <div><Label>Lender's Name</Label><Input {...registerVoucher("lenderName")} placeholder="Person giving loan to KM"/></div>
+                <div><Label>Receiving KM Account</Label><Controller name="receivingKmAccount" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select receiving account..."/></SelectTrigger><SelectContent>{receiverAccountConstants.map(acc => <SelectItem key={acc} value={acc}>{acc}</SelectItem>)}</SelectContent></Select>)} /></div>
+              </>
+            )}
+
+            {watchedLoanDirection === 'Loan Repaid by KM' && (
+               <>
+                <div><Label>Paying KM Account</Label><Controller name="paidFromAccountId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select paying account..."/></SelectTrigger><SelectContent>{receiverAccountConstants.map(acc => <SelectItem key={acc} value={acc}>{acc}</SelectItem>)}</SelectContent></Select>)} /></div>
+                <div><Label>Receiving Person (Lender)</Label><Input {...registerVoucher("lenderName")} placeholder="Person who gave the loan"/></div>
+              </>
+            )}
+
+            <div><Label>Channel</Label><Controller name="companyPaymentMethod" control={voucherControl} render={({ field }) => (<RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="loan-bank"/><Label htmlFor="loan-bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="loan-mobile" /><Label htmlFor="loan-mobile">Mobile</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Cash" id="loan-cash" /><Label htmlFor="loan-cash">Cash</Label></div></RadioGroup>)} /></div>
+            
+            {watchedCompanyPaymentMethod === 'Bank' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Bank Details</h4><Controller name="bankPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select bank method..."/></SelectTrigger><SelectContent><SelectItem value="Online Transfer">Online Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Bank Draft">Bank Draft</SelectItem><SelectItem value="Pay Order">Pay Order</SelectItem></SelectContent></Select>)} /><Controller name="bankName" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Banknote className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Bank..."/></SelectTrigger><SelectContent>{banks.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>)} />
+              {watchedBankPaymentMethod === 'Online Transfer' && <div><Label className="text-xs">Slip No.</Label><Input {...registerVoucher('slipNo')}/></div>}
+              {watchedBankPaymentMethod === 'Cheque' && <div><Label className="text-xs">Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div>}
+              {watchedBankPaymentMethod === 'Bank Draft' && <div><Label className="text-xs">DB No.</Label><Input {...registerVoucher('dbNumber')}/></div>}
+              {watchedBankPaymentMethod === 'Pay Order' && <div><Label className="text-xs">Pay Order No.</Label><Input {...registerVoucher('payOrderNo')}/></div>}
+            </div>)}
+            {watchedCompanyPaymentMethod === 'Mobile' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Mobile Payment Details</h4><Controller name="mobileService" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select mobile service..."/></SelectTrigger><SelectContent>{mobileServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>)} /><div><Label className="text-xs">Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div></div>)}
+            {watchedCompanyPaymentMethod === 'Cash' && (
+              <div className="space-y-3 border-t pt-3">
+                <h4 className="font-semibold text-sm">Cash Handover Details</h4>
+                <div><Label>Handing Over Person Name & CNIC</Label><div className="flex gap-2"><Input {...registerVoucher("cashHandingOverPersonName")} placeholder="Name"/><Input {...registerVoucher("cashHandingOverPersonCnic")} placeholder="CNIC"/></div></div>
+                <div><Label>Handed Over To Person Name & CNIC</Label><div className="flex gap-2"><Input {...registerVoucher("cashHandedOverToPersonName")} placeholder="Name"/><Input {...registerVoucher("cashHandedOverToPersonCnic")} placeholder="CNIC"/></div></div>
+              </div>
+            )}
+            
+             <div className="space-y-3 border-t pt-3">
+                <h4 className="font-semibold text-sm">Verification</h4>
+                <div><Label>Verifying Person Name</Label><Input {...registerVoucher("verifyingPersonName")} /></div>
+                <div><Label>Verifying Person Role in KM</Label><Input {...registerVoucher("verifyingPersonRole")} /></div>
+            </div>
+
+            <DialogFooter>
+                <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin"/> : "Save Voucher"}</Button>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
