@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
@@ -804,7 +805,7 @@ export default function PaymentManagement() {
     const handleManualTransactionSubmit = async () => {
         if (!currentUser) return;
 
-        const { target, sdId, companyId, debitOrCredit, amount, paidFromAccountId, notes, paymentChannel, bankPaymentMethod, mobileService, slipNo, chequeNo, dbNumber, transactionId, payOrderNo, cashHandingOverPersonName, cashHandingOverPersonCnic, cashHandedOverToPersonName, cashHandedOverToPersonCnic } = manualVoucherData;
+        const { target, sdId, companyId, debitOrCredit, amount, paidFromAccountId, notes, paymentChannel, bankPaymentMethod, mobileService, slipNo, chequeNo, dbNumber, transactionId, payOrderNo, cashHandingOverPersonName, cashHandingOverPersonCnic, cashHandedOverToPersonName, cashHandedOverToPersonCnic, bankName } = manualVoucherData;
 
         if (amount <= 0) {
             toast({ title: "Validation Error", description: "Amount must be positive.", variant: "destructive" });
