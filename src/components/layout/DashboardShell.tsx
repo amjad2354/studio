@@ -17,6 +17,7 @@ interface DashboardShellProps {
 
 const adminNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
+  { id: 'km-insights', label: 'KM Insights', icon: BarChart, color: 'blue' },
   { id: 'companies', label: 'Companies', icon: Building2, color: 'blue' },
   { id: 'products', label: 'Products', icon: Package, color: 'green' },
   { id: 'employees', label: 'Employees', icon: Users, color: 'pink' },

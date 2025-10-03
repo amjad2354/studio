@@ -22,6 +22,7 @@ import ReturnsDashboard from './ReturnsDashboard';
 import RegionManagement from './RegionManagement';
 import ZoneManagement from './ZoneManagement';
 import TerritoryManagement from './TerritoryManagement';
+import KmInsights from './KmInsights';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -41,6 +42,8 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
     switch (activeView) {
       case 'dashboard':
         return <AdminOverview setActiveView={handleSetActiveView} />;
+      case 'km-insights':
+        return <KmInsights setActiveView={handleSetActiveView} />;
       case 'companies':
         return <CompanyManagement setActiveView={handleSetActiveView} />;
       case 'products':
