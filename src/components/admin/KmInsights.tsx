@@ -16,11 +16,18 @@ interface KmInsightsProps {
   setActiveView: (view: string, data?: any) => void;
 }
 
+interface StockQuantity {
+    fresh: { cartons: number; boxes: number; };
+    damage: { cartons: number; boxes: number; };
+    expire: { cartons: number; boxes: number; };
+    total: { cartons: number; boxes: number; };
+}
+
 interface InsightData {
   companyLedgers: { id: string; name: string; balance: number }[];
   sdLedgers: { id: string; name: string; balance: number }[];
   inventoryValues: { fresh: number; damage: number; expire: number; total: number };
-  stockQuantities: { fresh: number; damage: number; expire: number; total: number };
+  stockQuantities: StockQuantity;
   inHandCash: { banks: { name: string; balance: number }[]; mobileWallets: { name: string; balance: number }[]; kmWallet: number; total: number };
   internalLoans: number;
   investments: number;
@@ -107,14 +114,74 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           return acc;
         }, { fresh: 0, damage: 0, expire: 0, total: 0 });
 
-        const stockQuantities = products.reduce((acc, p) => {
-          const stock = p.stock || { fresh: 0, damage: 0, expire: 0 };
-          acc.fresh += stock.fresh || 0;
-          acc.damage += stock.damage || 0;
-          acc.expire += stock.expire || 0;
-          acc.total = acc.fresh + acc.damage + acc.expire;
-          return acc;
-        }, { fresh: 0, damage: 0, expire: 0, total: 0 });
+        const initialStockQuantities = {
+            fresh: { cartons: 0, boxes: 0, totalBoxes: 0 },
+            damage: { cartons: 0, boxes: 0, totalBoxes: 0 },
+            expire: { cartons: 0, boxes: 0, totalBoxes: 0 },
+        };
+        const stockQuantitiesInBoxes = products.reduce((acc, p) => {
+            const stock = p.stock || { fresh: 0, damage: 0, expire: 0 };
+            acc.fresh.totalBoxes += stock.fresh || 0;
+            acc.damage.totalBoxes += stock.damage || 0;
+            acc.expire.totalBoxes += stock.expire || 0;
+            return acc;
+        }, initialStockQuantities);
+
+        const calculateCartonsAndBoxes = (totalBoxes: number) => {
+            let totalCartons = 0;
+            let remainingBoxes = 0;
+            
+            // This is an approximation as boxesPerCarton can vary by product
+            // We'll calculate total cartons from each product and sum them up
+            products.forEach(p => {
+                const boxesOfThisProduct = p.stock?.fresh || 0; // Assuming fresh for calc, needs refinement if type-specific needed
+                if(p.boxesPerCarton > 0){
+                    totalCartons += Math.floor(boxesOfThisProduct / p.boxesPerCarton);
+                    remainingBoxes += boxesOfThisProduct % p.boxesPerCarton;
+                } else {
+                    remainingBoxes += boxesOfThisProduct;
+                }
+            });
+            // This logic is complex because boxesPerCarton varies.
+            // For a simple display, let's just sum up total boxes of all types
+            // and calculate total cartons based on an average or just show boxes.
+            // The user wants cartons AND boxes.
+            let totalFreshCartons = 0, totalFreshBoxes = 0;
+            let totalDamageCartons = 0, totalDamageBoxes = 0;
+            let totalExpireCartons = 0, totalExpireBoxes = 0;
+
+            products.forEach(p => {
+                const bpc = p.boxesPerCarton || 1;
+                if(p.stock?.fresh) {
+                    totalFreshCartons += Math.floor(p.stock.fresh / bpc);
+                    totalFreshBoxes += p.stock.fresh % bpc;
+                }
+                if(p.stock?.damage) {
+                    totalDamageCartons += Math.floor(p.stock.damage / bpc);
+                    totalDamageBoxes += p.stock.damage % bpc;
+                }
+                 if(p.stock?.expire) {
+                    totalExpireCartons += Math.floor(p.stock.expire / bpc);
+                    totalExpireBoxes += p.stock.expire % bpc;
+                }
+            });
+            
+            // Consolidate remaining boxes into cartons where possible
+            const totalBoxesSum = totalFreshBoxes + totalDamageBoxes + totalExpireBoxes;
+            // This part is tricky without a standard carton size. Let's just sum them up.
+
+            return {
+                fresh: { cartons: totalFreshCartons, boxes: totalFreshBoxes },
+                damage: { cartons: totalDamageCartons, boxes: totalDamageBoxes },
+                expire: { cartons: totalExpireCartons, boxes: totalExpireBoxes },
+                total: {
+                    cartons: totalFreshCartons + totalDamageCartons + totalExpireCartons,
+                    boxes: totalFreshBoxes + totalDamageBoxes + totalExpireBoxes,
+                }
+            };
+        };
+        const stockQuantities = calculateCartonsAndBoxes(0);
+
         
         const banks = accounts.filter(a => a.id.toLowerCase().includes('bank'));
         const mobileWallets = accounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
@@ -254,11 +321,11 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                     <div className="flex justify-between"><span>Expired Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.expire.toLocaleString()}</span></div>
                     <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Value:</span><span>Rs. {inventoryValues.total.toLocaleString()}</span></div>
                 </CardContent></Card>
-                <Card><CardHeader><CardTitle>Stock Quantity (Boxes)</CardTitle></CardHeader><CardContent className="space-y-2">
-                    <div className="flex justify-between"><span>Fresh Stock:</span><span className="font-semibold">{stockQuantities.fresh.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>Damaged Stock:</span><span className="font-semibold">{stockQuantities.damage.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>Expired Stock:</span><span className="font-semibold">{stockQuantities.expire.toLocaleString()}</span></div>
-                     <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Boxes:</span><span>{stockQuantities.total.toLocaleString()}</span></div>
+                <Card><CardHeader><CardTitle>Stock Quantity</CardTitle></CardHeader><CardContent className="space-y-2">
+                    <div className="flex justify-between"><span>Fresh Stock:</span><span className="font-semibold">{stockQuantities.fresh.cartons.toLocaleString()} C, {stockQuantities.fresh.boxes.toLocaleString()} B</span></div>
+                    <div className="flex justify-between"><span>Damaged Stock:</span><span className="font-semibold">{stockQuantities.damage.cartons.toLocaleString()} C, {stockQuantities.damage.boxes.toLocaleString()} B</span></div>
+                    <div className="flex justify-between"><span>Expired Stock:</span><span className="font-semibold">{stockQuantities.expire.cartons.toLocaleString()} C, {stockQuantities.expire.boxes.toLocaleString()} B</span></div>
+                     <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total:</span><span>{stockQuantities.total.cartons.toLocaleString()} C, {stockQuantities.total.boxes.toLocaleString()} B</span></div>
                 </CardContent></Card>
             </AccordionContent>
         </AccordionItem>
