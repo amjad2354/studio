@@ -145,6 +145,7 @@ export default function PaymentManagement() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
   const [employeesForFuel, setEmployeesForFuel] = useState<{id: string, name: string, type: 'TSO' | 'Delivery Man', vehicleNumber?: string}[]>([]);
   const [employeesForSalary, setEmployeesForSalary] = useState<Employee[]>([]);
   const [receiverAccounts, setReceiverAccounts] = useState<ReceiverAccount[]>([]);
@@ -267,6 +268,7 @@ export default function PaymentManagement() {
         return { id: doc.id, name: data.displayName || 'Unnamed TSO', type: 'TSO' as const, vehicleNumber: '' };
       });
 
+      setDeliveryMen(deliveryMenList);
       setEmployeesForFuel([...deliveryMenList, ...tsoList].sort((a,b) => a.name.localeCompare(b.name)));
       setEmployeesForSalary(employeesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Employee)));
 
@@ -459,13 +461,13 @@ export default function PaymentManagement() {
                 sdId: data.sdId || '',
                 sdName: selectedSd?.name || '',
                 deliveryManId: data.deliveryManId || '',
-                deliveryManName: employeesForFuel.find(d => d.id === data.deliveryManId && d.type === 'Delivery Man')?.name || '',
+                deliveryManName: deliveryMen.find(d => d.id === data.deliveryManId)?.name || '',
                 loanDate: data.loanDate?.toISOString() || '',
                 loanDirection: data.loanDirection,
-                lenderName: data.lenderName,
-                receivingKmAccount: data.receivingKmAccount,
-                verifyingPersonName: data.verifyingPersonName,
-                verifyingPersonRole: data.verifyingPersonRole,
+                lenderName: data.lenderName || '',
+                receivingKmAccount: data.receivingKmAccount || '',
+                verifyingPersonName: data.verifyingPersonName || '',
+                verifyingPersonRole: data.verifyingPersonRole || '',
             };
   
             if (editingVoucher) {
@@ -1121,7 +1123,7 @@ export default function PaymentManagement() {
             {voucherType === 'SD Loan Repayment' && (
                 <>
                     <div><Label>Sub Distributor</Label><Controller name="sdId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><ShoppingCart className="mr-2 h-4 w-4"/><SelectValue placeholder="Select SD..."/></SelectTrigger><SelectContent>{sds.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>)} /></div>
-                    <div><Label>In Favor of (Delivery Man)</Label><Controller name="deliveryManId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger><SelectContent>{employeesForFuel.filter(e=>e.type==='Delivery Man').map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select>)} /></div>
+                    <div><Label>In Favor of (Delivery Man)</Label><Controller name="deliveryManId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger><SelectContent>{deliveryMen.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select>)} /></div>
                     <div><Label>Loan Date</Label><Controller name="loanDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                     <div><Label>Details</Label><Textarea {...registerVoucher("details")} placeholder="Details about the loan repayment"/></div>
                 </>
