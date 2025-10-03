@@ -19,6 +19,9 @@ import SalesSummary from './SalesSummary';
 import TargetManagement from './TargetManagement';
 import CompanyLedger from './CompanyLedger';
 import ReturnsDashboard from './ReturnsDashboard';
+import RegionManagement from './RegionManagement';
+import ZoneManagement from './ZoneManagement';
+import TerritoryManagement from './TerritoryManagement';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -52,8 +55,14 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <SDManagement setActiveView={handleSetActiveView} />;
       case 'stores':
         return <StoreManagement />;
+      case 'regions':
+        return <RegionManagement />;
+      case 'zones':
+        return <ZoneManagement />;
       case 'areas':
         return <AreaManagement />;
+      case 'territories':
+        return <TerritoryManagement />;
       case 'assignments':
         return <DailyAssignmentManagement />;
       case 'orders':

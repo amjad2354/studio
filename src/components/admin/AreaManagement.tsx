@@ -6,18 +6,20 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { PlusCircle, Edit3, Trash2, MapPin, MapPinned, Search, Loader2 } from 'lucide-react';
-import type { Area } from '@/types';
+import type { Area, Zone } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
-const initialFormData = { name: "" };
+const initialFormData: Omit<Area, 'id' | 'zoneName'> = { name: "", zoneId: "" };
 
 export default function AreaManagement() {
   const [areas, setAreas] = useState<Area[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -28,54 +30,70 @@ export default function AreaManagement() {
   const { currentUser } = useAuth();
 
   useEffect(() => {
-    const fetchAreas = async () => {
+    const fetchData = async () => {
       if (!currentUser) return;
       setIsLoading(true);
       try {
-        const areasCollection = collection(db, "areas");
-        const areaSnapshot = await getDocs(areasCollection);
-        const areaList = areaSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Area));
+        const [areasSnap, zonesSnap] = await Promise.all([
+          getDocs(collection(db, "areas")),
+          getDocs(collection(db, "zones"))
+        ]);
+        const areaList = areasSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Area));
+        const zoneList = zonesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Zone));
         setAreas(areaList);
+        setZones(zoneList);
       } catch (error) {
-        console.error("Error fetching areas:", error);
-        toast({ title: "Error", description: "Could not fetch areas.", variant: "destructive" });
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "Could not fetch areas or zones.", variant: "destructive" });
       }
       setIsLoading(false);
     };
-    fetchAreas();
+    fetchData();
   }, [toast, currentUser]);
 
   const filteredAreas = areas.filter(area =>
-    area.name.toLowerCase().includes(searchTerm.toLowerCase())
+    area.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (area.zoneName || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
+  
+  const handleSelectChange = (name: 'zoneId', value: string) => {
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
 
   const handleSubmit = async () => {
-    if (!formData.name) {
-      toast({ title: "Validation Error", description: "Area name is required.", variant: "destructive" });
+    if (!formData.name || !formData.zoneId) {
+      toast({ title: "Validation Error", description: "Area name and Zone are required.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
+    const selectedZone = zones.find(z => z.id === formData.zoneId);
+
     try {
+      const areaData = { 
+        ...formData,
+        zoneName: selectedZone?.name || ''
+      };
+
       if (editingArea) {
         const areaDocRef = doc(db, "areas", editingArea.id);
-        await updateDoc(areaDocRef, formData);
-        setAreas(areas.map(a => a.id === editingArea.id ? { ...a, ...formData } : a));
+        await updateDoc(areaDocRef, areaData);
+        setAreas(areas.map(a => a.id === editingArea.id ? { ...a, ...areaData } : a));
         toast({ title: "Success", description: "Area updated successfully." });
       } else {
-        const q = query(collection(db, "areas"), where("name", "==", formData.name));
+        const q = query(collection(db, "areas"), where("name", "==", formData.name), where("zoneId", "==", formData.zoneId));
         const existing = await getDocs(q);
         if (!existing.empty) {
-            toast({ title: "Error", description: `Area with name "${formData.name}" already exists.`, variant: "destructive" });
+            toast({ title: "Error", description: `Area "${formData.name}" already exists in this zone.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
-        const docRef = await addDoc(collection(db, "areas"), formData);
-        setAreas([...areas, { id: docRef.id, ...formData }]);
+        const docRef = await addDoc(collection(db, "areas"), areaData);
+        setAreas([...areas, { id: docRef.id, ...areaData }]);
         toast({ title: "Success", description: "Area added successfully." });
       }
       setFormData(initialFormData);
@@ -90,7 +108,7 @@ export default function AreaManagement() {
 
   const handleEdit = (area: Area) => {
     setEditingArea(area);
-    setFormData({ name: area.name });
+    setFormData({ name: area.name, zoneId: area.zoneId || "" });
     setIsDialogOpen(true);
   };
 
@@ -123,7 +141,7 @@ export default function AreaManagement() {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-2xl font-headline flex items-center"><MapPin className="mr-2 h-6 w-6 text-primary" /> Area Management</CardTitle>
-          <CardDescription>Define and manage geographical areas for sales routes.</CardDescription>
+          <CardDescription>Define and manage geographical areas within zones.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -137,8 +155,21 @@ export default function AreaManagement() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
+                <Label htmlFor="zoneId">Zone</Label>
+                 <Select value={formData.zoneId} onValueChange={(v) => handleSelectChange('zoneId', v)}>
+                    <SelectTrigger id="zoneId">
+                        <SelectValue placeholder="Select a zone" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {zones.map(zone => (
+                            <SelectItem key={zone.id} value={zone.id}>{zone.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+              </div>
+              <div>
                 <Label htmlFor="name">Area Name</Label>
-                <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., North Sector" />
+                <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., Sector I-9" />
               </div>
             </div>
             <DialogFooter>
@@ -157,7 +188,7 @@ export default function AreaManagement() {
           <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                  placeholder="Search by area name..."
+                  placeholder="Search by area or zone..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 w-full md:w-1/3"
@@ -167,7 +198,7 @@ export default function AreaManagement() {
         {filteredAreas.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>{areas.length === 0 ? "No areas found. Add a new area to get started." : "No areas found matching your search."}</p>
+            <p>{areas.length === 0 ? "No areas found. Add one to get started." : "No areas found matching your search."}</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -175,7 +206,8 @@ export default function AreaManagement() {
             <TableHeader>
               <TableRow>
                 <TableHead>S.No.</TableHead>
-                <TableHead>Name</TableHead>
+                <TableHead>Area Name</TableHead>
+                <TableHead>Zone Name</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -184,6 +216,7 @@ export default function AreaManagement() {
                 <TableRow key={area.id}>
                   <TableCell className="font-medium">{index + 1}</TableCell>
                   <TableCell className="font-medium">{area.name}</TableCell>
+                  <TableCell>{area.zoneName}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button size="icon" onClick={() => handleEdit(area)} aria-label="Edit area" disabled={isSubmitting}>
                       <Edit3 className="h-4 w-4" />

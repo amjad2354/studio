@@ -1,5 +1,6 @@
 
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -62,6 +63,32 @@ export interface Store {
   location: string;
 }
 
+export interface Region {
+  id: string;
+  name: string;
+}
+
+export interface Zone {
+  id: string;
+  name: string;
+  regionId: string;
+  regionName?: string;
+}
+
+export interface Area {
+  id: string;
+  name: string;
+  zoneId?: string;
+  zoneName?: string;
+}
+
+export interface Territory {
+  id: string;
+  name: string;
+  areaId: string;
+  areaName?: string;
+}
+
 export interface SubDistributor {
   id: string;
   sdCode?: string;
@@ -76,17 +103,14 @@ export interface SubDistributor {
   sdType?: string;
   areaId?: string;
   areaName?: string;
+  territoryId?: string;
+  territoryName?: string;
   ntnNumber?: string;
   salesTaxNumber?: string;
   customerStatus?: 'Registered' | 'Unregistered';
   cnic?: string;
   strnStatus?: 'STRN' | 'NON STRN';
   strnNumber?: string;
-}
-
-export interface Area {
-  id: string;
-  name: string;
 }
 
 export interface DeliveryManAssignment {
@@ -462,13 +486,18 @@ export interface ReceiverAccount {
   balance: number;
 }
 
+export type TargetLevel = 'KM' | 'Region' | 'Zone' | 'Area' | 'Territory' | 'SD';
+
 export interface Target {
   id: string;
-  sdIds: string[];
-  sdNames: string[];
-  companyId: string;
-  companyName: string;
-  targetAmount: number;
+  level: TargetLevel;
+  entityId: string; // ID of the Region, Zone, Area, SD, etc.
+  entityName: string;
+  parentTargetId?: string; // To link to the parent level
+  companyId?: string; // Optional: scope to a company
+  companyName?: string;
+  targetAmount?: number;
+  targetCartons?: number;
   startDate: Date;
   endDate: Date;
 }
