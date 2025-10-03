@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2, Users, Globe, Locate, Milestone } from 'lucide-react'; 
+import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2, Users } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { ColoredIcon } from '../shared/ColoredIcon';
@@ -25,10 +25,6 @@ const adminNavItems = [
   { id: 'tsos', label: 'TSOs', icon: UserCheck, color: 'orange' },
   { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'indigo' },
   { id: 'stores', label: 'Stores', icon: Landmark, color: 'red' },
-  { id: 'regions', label: 'Regions', icon: Globe, color: 'cyan' },
-  { id: 'zones', label: 'Zones', icon: Locate, color: 'pink' },
-  { id: 'areas', label: 'Areas', icon: MapPin, color: 'yellow' },
-  { id: 'territories', label: 'Territories', icon: Milestone, color: 'lime' },
   { id: 'assignments', label: 'Daily Assignments', icon: Route, color: 'blue' },
   { id: 'orders', label: 'All Orders', icon: ShoppingBag, color: 'green' },
   { id: 'payments', label: 'Payments', icon: CreditCard, color: 'teal' },
