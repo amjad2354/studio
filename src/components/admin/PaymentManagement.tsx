@@ -415,7 +415,7 @@ export default function PaymentManagement() {
 
             const paidFromAccountName = isLoanReceived ? '' : (receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || '');
             
-            const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
+            const voucherData: Partial<Voucher> = {
                 amount: data.amount || 0,
                 type: data.type,
                 date: new Date().toISOString(),
@@ -495,7 +495,7 @@ export default function PaymentManagement() {
   
             if (editingVoucher) {
                 const voucherRef = doc(db, "vouchers", editingVoucher.id);
-                transaction.update(voucherRef, { ...voucherData });
+                transaction.update(voucherRef, voucherData);
             } else {
                 const voucherDocRef = doc(collection(db, "vouchers"));
                 const finalVoucherData = {
