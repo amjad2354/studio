@@ -458,13 +458,11 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                     };
                     break;
                  case 'Investment':
-                     const selectedCompanyInvest = companies.find(c => c.id === data.companyId);
                      finalVoucherData = {
                          ...baseVoucherData,
                         paidFromAccountId: data.paidFromAccountId,
                         paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
-                        companyId: data.companyId,
-                        companyName: selectedCompanyInvest?.name,
+                        investmentType: data.investmentType,
                         companyPaymentMethod: data.companyPaymentMethod,
                         bankPaymentMethod: data.bankPaymentMethod,
                         mobileService: data.mobileService,
@@ -481,7 +479,6 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         details: data.details,
                         verifyingPersonName: data.verifyingPersonName,
                         verifyingPersonRole: data.verifyingPersonRole,
-                        investmentType: data.investmentType,
                         vehicleMake: data.vehicleMake,
                         vehicleModel: data.vehicleModel,
                         vehicleCapacity: data.vehicleCapacity,
@@ -493,6 +490,8 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         ...baseVoucherData,
                         paidFromAccountId: data.paidFromAccountId,
                         paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
+                        taxationType: data.taxationType,
+                        taxName: data.taxName,
                         companyPaymentMethod: data.companyPaymentMethod,
                         bankPaymentMethod: data.bankPaymentMethod,
                         mobileService: data.mobileService,
@@ -509,8 +508,6 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         details: data.details,
                         verifyingPersonName: data.verifyingPersonName,
                         verifyingPersonRole: data.verifyingPersonRole,
-                        taxationType: data.taxationType,
-                        taxName: data.taxName,
                      };
                     break;
                 case 'Miscellaneous Expense':
