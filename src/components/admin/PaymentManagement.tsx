@@ -372,7 +372,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                     if (!data.receivingKmAccount) throw new Error("Receiving KM account is required for receiving a loan.");
                     accountIdToUpdate = data.receivingKmAccount;
                     operation = 'credit';
-                } else {
+                } else { // Loan Repaid by KM
                     if (!data.paidFromAccountId) throw new Error("Paying KM account is required for repaying a loan.");
                     accountIdToUpdate = data.paidFromAccountId;
                     operation = 'debit';
@@ -394,7 +394,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 const newBalance = operation === 'debit' ? currentBalance - data.amount : currentBalance + data.amount;
                 transaction.update(accountRef, { balance: newBalance });
             }
-
+            
             const baseVoucherData = {
                 amount: data.amount,
                 type: data.type,
@@ -402,9 +402,9 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 recordedById: currentUser.uid,
                 recordedByName: currentUser.displayName || 'Admin',
             };
-            
-            let finalVoucherData: any;
 
+            let finalVoucherData: any;
+            
             switch (data.type) {
                 case 'Internal Loan':
                     finalVoucherData = {
@@ -412,7 +412,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         loanDirection: data.loanDirection,
                         lenderName: data.lenderName,
                         receivingKmAccount: data.receivingKmAccount,
-                        paidFromAccountId: data.paidFromAccountId,
+                        paidFromAccountId: isLoanReceived ? '' : data.paidFromAccountId,
                         paidFromAccountName: isLoanReceived ? '' : (receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || ''),
                         companyPaymentMethod: data.companyPaymentMethod,
                         bankPaymentMethod: data.bankPaymentMethod,
@@ -457,8 +457,8 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         verifyingPersonRole: data.verifyingPersonRole,
                     };
                     break;
-                case 'Investment':
-                    const selectedCompanyInvest = companies.find(c => c.id === data.companyId);
+                 case 'Investment':
+                     const selectedCompanyInvest = companies.find(c => c.id === data.companyId);
                      finalVoucherData = {
                          ...baseVoucherData,
                         paidFromAccountId: data.paidFromAccountId,
@@ -488,7 +488,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         vehicleInvestmentType: data.vehicleInvestmentType,
                      };
                     break;
-                 case 'Taxation':
+                case 'Taxation':
                      finalVoucherData = {
                         ...baseVoucherData,
                         paidFromAccountId: data.paidFromAccountId,
