@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet, BookOpen, Repeat, Car } from 'lucide-react';
+import { Loader2, DollarSign, Banknote, Landmark, Search, TrendingUp, TrendingDown, CreditCard, ReceiptText, ShoppingBag, ArrowRightLeft, HandCoins, Building, FilePenLine, Download, Fuel, CalendarIcon, User, WalletCards, View, Edit, Trash2, Filter, Zap, Wrench, Wallet, BookOpen, Repeat, Car, Landmark as TaxationIcon } from 'lucide-react';
 import type { SubDistributor, Payment, Order, Voucher, Company, DeliveryMan, UserProfile, ReceiverAccount, LedgerEntry, Employee } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -43,7 +43,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment', 'Internal Loan', 'Investment']),
+  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment', 'Internal Loan', 'Investment', 'Taxation']),
   paidFromAccountId: z.string().optional(),
   companyId: z.string().optional(),
   
@@ -124,6 +124,10 @@ const voucherSchema = z.object({
   verifyingPersonName: z.string().optional(),
   verifyingPersonRole: z.string().optional(),
 
+  // Taxation
+  taxationType: z.string().optional(),
+  taxName: z.string().optional(),
+
 
 }).refine(data => {
     if (data.type === 'Miscellaneous Expense') return !!data.payeeName && !!data.purpose;
@@ -138,6 +142,7 @@ const voucherSchema = z.object({
       if (data.loanDirection === 'Loan Repaid by KM') return !!data.lenderName && !!data.paidFromAccountId;
     }
     if (data.type === 'Investment') return !!data.investmentType && !!data.paidFromAccountId;
+    if (data.type === 'Taxation') return !!data.taxationType && !!data.paidFromAccountId;
     return true;
 }, {
     message: "Required fields are missing for the selected voucher type.",
@@ -229,6 +234,7 @@ export default function PaymentManagement() {
   const watchedBankPaymentMethod = watchVoucherType('bankPaymentMethod');
   const watchedLoanDirection = watchVoucherType('loanDirection');
   const watchedInvestmentType = watchVoucherType('investmentType');
+  const watchedTaxationType = watchVoucherType('taxationType');
   
   const netSalary = useMemo(() => {
     const basic = Number(watchedBasicSalary) || 0;
@@ -482,6 +488,8 @@ export default function PaymentManagement() {
                 vehicleModel: data.vehicleModel,
                 vehicleCapacity: data.vehicleCapacity,
                 vehicleInvestmentType: data.vehicleInvestmentType,
+                taxationType: data.taxationType || '',
+                taxName: data.taxName || '',
             };
   
             if (editingVoucher) {
@@ -981,6 +989,7 @@ export default function PaymentManagement() {
                                 <SelectItem value="SD Loan Repayment">SD Loan Repayment</SelectItem>
                                 <SelectItem value="Internal Loan">Internal Loan</SelectItem>
                                 <SelectItem value="Investment">Investment</SelectItem>
+                                <SelectItem value="Taxation">Taxation</SelectItem>
                             </SelectContent>
                             </Select>
                             <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
@@ -1019,6 +1028,7 @@ export default function PaymentManagement() {
                 <SelectItem value="Maintenance"><Wrench className="mr-2 h-4 w-4 inline-block" />Maintenance</SelectItem>
                 <SelectItem value="SD Loan Repayment"><ReceiptText className="mr-2 h-4 w-4 inline-block" />SD Loan Repayment</SelectItem>
                 <SelectItem value="Investment"><TrendingUp className="mr-2 h-4 w-4 inline-block" />Investment</SelectItem>
+                <SelectItem value="Taxation"><TaxationIcon className="mr-2 h-4 w-4 inline-block" />Taxation</SelectItem>
             </SelectContent></Select>)} />
             
             <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" disabled={voucherType === 'Employee Salary' || voucherType === 'Maintenance'}/>{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
@@ -1101,6 +1111,56 @@ export default function PaymentManagement() {
                 )}
                 
                 <div className="pt-2"><Label>Description / Details</Label><Textarea {...registerVoucher("details")} placeholder="Investment details..."/></div>
+                
+                <div className="space-y-3 border-t pt-3">
+                  <h4 className="font-semibold text-sm">Verification</h4>
+                  <div><Label>Verifying Person Name</Label><Input {...registerVoucher("verifyingPersonName")} /></div>
+                  <div><Label>Verifying Person Role in KM</Label><Input {...registerVoucher("verifyingPersonRole")} /></div>
+                </div>
+              </div>
+            )}
+
+            {voucherType === 'Taxation' && (
+              <div className="space-y-4 border-t pt-4">
+                <div className="space-y-1">
+                  <Label>Taxation Type</Label>
+                  <Controller name="taxationType" control={voucherControl} render={({ field }) => (
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <SelectTrigger><SelectValue placeholder="Select taxation type..."/></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Income Tax">Income Tax</SelectItem>
+                        <SelectItem value="Sales Tax">Sales Tax</SelectItem>
+                        <SelectItem value="Federal Excise Duty">Federal Excise Duty</SelectItem>
+                        <SelectItem value="Other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )} />
+                </div>
+
+                {watchedTaxationType === 'Other' && (
+                  <div><Label>Tax Name</Label><Input {...registerVoucher("taxName")} /></div>
+                )}
+                
+                <div><Label>Payment Channel</Label><Controller name="companyPaymentMethod" control={voucherControl} render={({ field }) => (<RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-4"><div className="flex items-center space-x-2"><RadioGroupItem value="Bank" id="tax-bank"/><Label htmlFor="tax-bank">Bank</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Mobile" id="tax-mobile" /><Label htmlFor="tax-mobile">Mobile</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="Cash" id="tax-cash" /><Label htmlFor="tax-cash">Cash</Label></div></RadioGroup>)} /></div>
+                
+                {watchedCompanyPaymentMethod === 'Bank' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Bank Details</h4><Controller name="bankPaymentMethod" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select bank method..."/></SelectTrigger><SelectContent><SelectItem value="Online Transfer">Online Transfer</SelectItem><SelectItem value="Cheque">Cheque</SelectItem><SelectItem value="Bank Draft">Bank Draft</SelectItem><SelectItem value="Pay Order">Pay Order</SelectItem></SelectContent></Select>)} /><Controller name="bankName" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Banknote className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Bank..."/></SelectTrigger><SelectContent>{banks.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>)} />
+                  {watchedBankPaymentMethod === 'Online Transfer' && <div><Label className="text-xs">Slip No.</Label><Input {...registerVoucher('slipNo')}/></div>}
+                  {watchedBankPaymentMethod === 'Cheque' && <div><Label className="text-xs">Cheque No.</Label><Input {...registerVoucher('chequeNo')}/></div>}
+                  {watchedBankPaymentMethod === 'Bank Draft' && <div><Label className="text-xs">DB No.</Label><Input {...registerVoucher('dbNumber')}/></div>}
+                  {watchedBankPaymentMethod === 'Pay Order' && <div><Label className="text-xs">Pay Order No.</Label><Input {...registerVoucher('payOrderNo')}/></div>}
+                </div>)}
+                {watchedCompanyPaymentMethod === 'Mobile' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Mobile Payment Details</h4><Controller name="mobileService" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select mobile service..."/></SelectTrigger><SelectContent>{mobileServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>)} /><div><Label className="text-xs">Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div></div>)}
+                {watchedCompanyPaymentMethod === 'Cash' && (
+                  <div className="space-y-3 border-t pt-3">
+                    <h4 className="font-semibold text-sm">Cash Handover Details</h4>
+                    <div><Label>Handing Over Person Name</Label><Input {...registerVoucher("cashHandingOverPersonName")} /></div>
+                    <div><Label>Handing Over Person CNIC</Label><Input {...registerVoucher("cashHandingOverPersonCnic")} /></div>
+                    <div><Label>Handed Over To Person Name</Label><Input {...registerVoucher("cashHandedOverToPersonName")} /></div>
+                    <div><Label>Handed Over To Person CNIC</Label><Input {...registerVoucher("cashHandedOverToPersonCnic")} /></div>
+                  </div>
+                )}
+                
+                <div className="pt-2"><Label>Description / Details</Label><Textarea {...registerVoucher("details")} placeholder="Taxation details..."/></div>
                 
                 <div className="space-y-3 border-t pt-3">
                   <h4 className="font-semibold text-sm">Verification</h4>
@@ -1317,6 +1377,17 @@ export default function PaymentManagement() {
                                 </>
                             )}
                             <VoucherDetailRow label="Verified By" value={`${viewingVoucher.verifyingPersonName} (${viewingVoucher.verifyingPersonRole})`} />
+                        </>
+                    )}
+                    {viewingVoucher.type === 'Taxation' && (
+                        <>
+                            <VoucherDetailRow label="Taxation Type" value={viewingVoucher.taxationType} />
+                            {viewingVoucher.taxationType === 'Other' && <VoucherDetailRow label="Tax Name" value={viewingVoucher.taxName} />}
+                            <VoucherDetailRow label="Payment Channel" value={viewingVoucher.companyPaymentMethod} />
+                            <VoucherDetailRow label="Bank Name" value={viewingVoucher.bankName} />
+                            <VoucherDetailRow label="Cheque/Slip/DD/PO No" value={viewingVoucher.chequeNo || viewingVoucher.slipNo || viewingVoucher.dbNumber || viewingVoucher.payOrderNo} />
+                            <VoucherDetailRow label="Transaction ID" value={viewingVoucher.transactionId} />
+                             <VoucherDetailRow label="Verified By" value={`${viewingVoucher.verifyingPersonName} (${viewingVoucher.verifyingPersonRole})`} />
                         </>
                     )}
                     {viewingVoucher.type === 'Fuel Payment' && (

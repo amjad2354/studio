@@ -304,7 +304,7 @@ export interface Voucher {
   voucherId?: string;
   date: string; // ISO String
   amount: number;
-  type: 'Company Payment' | 'Miscellaneous Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance' | 'SD Loan Repayment' | 'Internal Loan' | 'Investment';
+  type: 'Company Payment' | 'Miscellaneous Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance' | 'SD Loan Repayment' | 'Internal Loan' | 'Investment' | 'Taxation';
   recordedById: string;
   recordedByName: string;
   
@@ -397,6 +397,9 @@ export interface Voucher {
   verifyingPersonName?: string;
   verifyingPersonRole?: string;
 
+  // Taxation
+  taxationType?: string;
+  taxName?: string;
 
   // Other Expense Fields
   details?: string;
