@@ -114,13 +114,14 @@ export default function TargetSetting() {
             throw new Error("Selected entity not found.");
         }
         
-        const selectedCompany = companies.find(c => c.id === data.companyId);
+        const companyId = data.companyId === 'all' ? undefined : data.companyId;
+        const selectedCompany = companyId ? companies.find(c => c.id === companyId) : null;
 
         const newTarget: Omit<Target, 'id'> = {
             level: data.level,
             entityId: data.entityId || 'KM',
             entityName: entityName!,
-            companyId: data.companyId,
+            companyId: companyId,
             companyName: selectedCompany?.name,
             targetAmount: data.targetAmount,
             targetCartons: data.targetCartons,
@@ -203,7 +204,7 @@ export default function TargetSetting() {
                         <SelectValue placeholder="All Companies" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Companies</SelectItem>
+                        <SelectItem value="all">All Companies</SelectItem>
                         {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
