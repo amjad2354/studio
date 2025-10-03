@@ -24,20 +24,30 @@ interface InsightData {
   inHandCash: { banks: { name: string; balance: number }[]; mobileWallets: { name: string; balance: number }[]; kmWallet: number; total: number };
   internalLoans: number;
   investments: number;
-  expenses: { month: number; year: number };
+  expenses: { month: any; year: any };
   sales: { daily: number; monthly: number; yearly: number };
   profits: { daily: number; monthly: number; yearly: number };
   targets: Target[];
 }
 
-const InsightCard = ({ title, value, onClick, icon: Icon }: { title: string; value: string | number; onClick?: () => void; icon: React.ElementType }) => (
-    <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={onClick}>
+const InsightCard = ({ title, value, onClick, icon: Icon, details }: { title: string; value: string | number; onClick?: () => void; icon: React.ElementType; details?: { label: string; value: string | number }[] }) => (
+    <Card className="hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{title}</CardTitle>
             <Icon className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex-grow">
             <div className="text-2xl font-bold">{typeof value === 'number' ? `Rs. ${value.toLocaleString()}` : value}</div>
+            {details && (
+              <div className="mt-2 space-y-1">
+                {details.map(d => (
+                  <div key={d.label} className="text-xs text-muted-foreground flex justify-between">
+                    <span>{d.label}</span>
+                    <span className="font-medium">{typeof d.value === 'number' ? `Rs. ${d.value.toLocaleString()}` : d.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
         </CardContent>
     </Card>
 );
@@ -73,15 +83,15 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         const vouchers = vouchersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Voucher));
         const orders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
         const targets = targetsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Target));
-        const companyInvoices = companyInvoicesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        const companyReturns = companyReturnsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        const ledgerEntries = ledgerEntriesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const companyInvoices = companyInvoicesSnap.docs.map(d => d.data());
+        const companyReturns = companyReturnsSnap.docs.map(d => d.data());
+        const ledgerEntries = ledgerEntriesSnap.docs.map(d => d.data());
 
         // Calculations
         const companyLedgers = companies.map(c => {
-          const invoicesTotal = companyInvoices.filter(i => i.data().companyId === c.id).reduce((sum, i) => sum + i.data().totalAmount, 0);
+          const invoicesTotal = companyInvoices.filter(i => i.companyId === c.id).reduce((sum, i) => sum + i.totalAmount, 0);
           const paymentsTotal = vouchers.filter(v => v.companyId === c.id && v.type === 'Company Payment').reduce((sum, v) => sum + v.amount, 0);
-          const returnsTotal = companyReturns.filter(r => r.data().companyId === c.id).reduce((sum, r) => sum + r.data().totalReturnValue, 0);
+          const returnsTotal = companyReturns.filter(r => r.companyId === c.id).reduce((sum, r) => sum + r.totalReturnValue, 0);
           return { id: c.id, name: c.name, balance: invoicesTotal - paymentsTotal - returnsTotal };
         });
 
@@ -124,8 +134,8 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         const monthRange = { start: startOfMonth(now), end: endOfMonth(now) };
         const yearRange = { start: startOfYear(now), end: endOfYear(now) };
 
-        const getSumForPeriod = (data: (Order[] | Voucher[]), period: { start: Date, end: Date }, field: string) =>
-            data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item as any)[field], 0);
+        const getSumForPeriod = (data: Order[], period: { start: Date, end: Date }, field: 'totalAmount') =>
+            data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item[field] || 0), 0);
         
         const sales = {
             daily: getSumForPeriod(orders, todayRange, 'totalAmount'),
@@ -134,7 +144,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         };
 
         const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
-            const orderProfit = order.items.reduce((itemProfit, item) => {
+            const orderProfit = (order.items || []).reduce((itemProfit, item) => {
                 const product = products.find(p => p.id === item.productId);
                 const purchasePrice = (product?.purchasePrice || 0) * (item.totalBoxes || 0);
                 return itemProfit + (item.netAmount - purchasePrice);
@@ -196,8 +206,24 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} />
         <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} />
-        <InsightCard title="Total Sales (Yearly)" value={sales.yearly} icon={TrendingUp} />
-        <InsightCard title="Total Profit (Yearly)" value={profits.yearly} icon={TrendingUp} />
+        <InsightCard 
+          title="Total Sales (Yearly)" 
+          value={sales.yearly} 
+          icon={TrendingUp} 
+          details={[
+            { label: "Today", value: sales.daily },
+            { label: "This Month", value: sales.monthly }
+          ]}
+        />
+        <InsightCard 
+          title="Total Profit (Yearly)" 
+          value={profits.yearly} 
+          icon={TrendingUp} 
+          details={[
+            { label: "Today", value: profits.daily },
+            { label: "This Month", value: profits.monthly }
+          ]}
+        />
       </div>
 
       <Accordion type="multiple" className="w-full space-y-4">
