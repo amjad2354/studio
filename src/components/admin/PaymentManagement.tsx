@@ -355,54 +355,45 @@ export default function PaymentManagement() {
     setIsSubmitting(false);
   };
   
-  const onVoucherSubmit = async (data: VoucherFormValues) => {
+const onVoucherSubmit = async (data: VoucherFormValues) => {
     if (!currentUser) return;
     setIsSubmitting(true);
     try {
         await runTransaction(db, async (transaction) => {
             const isInternalLoan = data.type === 'Internal Loan';
             const isLoanReceived = isInternalLoan && data.loanDirection === 'Loan Received by KM';
-            
-            // Determine the account to be updated and the operation
+
             let accountIdToUpdate: string | undefined;
             let operation: 'credit' | 'debit' | 'none' = 'none';
-  
+
             if (isInternalLoan) {
                 if (isLoanReceived) {
                     if (!data.receivingKmAccount) throw new Error("Receiving KM account is required for receiving a loan.");
                     accountIdToUpdate = data.receivingKmAccount;
-                    operation = 'credit'; // Add funds to KM account
-                } else { // Loan Repaid by KM
+                    operation = 'credit';
+                } else {
                     if (!data.paidFromAccountId) throw new Error("Paying KM account is required for repaying a loan.");
-                    accountIdToUpdate = data.paidFromAccountId;
-                    operation = 'debit'; // Deduct funds from KM account
-                }
-            } else { // Standard voucher (always a payment from KM)
-                if (data.paidFromAccountId) {
                     accountIdToUpdate = data.paidFromAccountId;
                     operation = 'debit';
                 }
+            } else if (data.paidFromAccountId) {
+                accountIdToUpdate = data.paidFromAccountId;
+                operation = 'debit';
             }
-  
-            if (accountIdToUpdate && operation !== 'none') {
-              const accountRef = doc(db, "receiverAccounts", accountIdToUpdate);
-              const accountDoc = await transaction.get(accountRef);
 
-              if (!accountDoc.exists()) {
-                  throw new Error(`Account "${accountIdToUpdate}" not found.`);
-              }
-              const currentBalance = accountDoc.data().balance || 0;
-              
-              if (operation === 'debit') {
-                  if (currentBalance < data.amount) {
-                      throw new Error(`Insufficient balance in ${accountIdToUpdate}. Available: Rs. ${currentBalance.toFixed(2)}`);
-                  }
-                  transaction.update(accountRef, { balance: currentBalance - data.amount });
-              } else { // credit
-                  transaction.update(accountRef, { balance: currentBalance + data.amount });
-              }
+            if (accountIdToUpdate && operation !== 'none') {
+                const accountRef = doc(db, "receiverAccounts", accountIdToUpdate);
+                const accountDoc = await transaction.get(accountRef);
+                if (!accountDoc.exists()) throw new Error(`Account "${accountIdToUpdate}" not found.`);
+                const currentBalance = accountDoc.data().balance || 0;
+
+                if (operation === 'debit' && currentBalance < data.amount) {
+                    throw new Error(`Insufficient balance in ${accountIdToUpdate}. Available: Rs. ${currentBalance.toFixed(2)}`);
+                }
+                const newBalance = operation === 'debit' ? currentBalance - data.amount : currentBalance + data.amount;
+                transaction.update(accountRef, { balance: newBalance });
             }
-  
+
             let voucherData: Partial<Voucher> = {
                 amount: data.amount || 0,
                 type: data.type,
@@ -411,8 +402,6 @@ export default function PaymentManagement() {
                 recordedByName: currentUser.displayName || 'Admin',
             };
 
-            const paidFromAccountName = isLoanReceived ? '' : (receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || '');
-            
             if (data.type === 'Internal Loan') {
                 voucherData = {
                     ...voucherData,
@@ -420,7 +409,7 @@ export default function PaymentManagement() {
                     lenderName: data.lenderName,
                     receivingKmAccount: data.receivingKmAccount,
                     paidFromAccountId: data.paidFromAccountId,
-                    paidFromAccountName: paidFromAccountName,
+                    paidFromAccountName: isLoanReceived ? '' : (receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || ''),
                     companyPaymentMethod: data.companyPaymentMethod,
                     bankPaymentMethod: data.bankPaymentMethod,
                     mobileService: data.mobileService,
@@ -446,11 +435,11 @@ export default function PaymentManagement() {
                   } else if (data.type === 'Employee Salary') {
                     selectedEmployee = employeesForSalary.find(e => e.id === data.employeeId);
                   }
-                
+
                 voucherData = {
                     ...voucherData,
                     paidFromAccountId: data.paidFromAccountId || '',
-                    paidFromAccountName: paidFromAccountName,
+                    paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || '',
                     companyId: data.companyId || '',
                     companyName: selectedCompany?.name || '',
                     slipNo: data.slipNo || '',
@@ -516,34 +505,31 @@ export default function PaymentManagement() {
                     vehicleInvestmentType: data.vehicleInvestmentType,
                     taxationType: data.taxationType || '',
                     taxName: data.taxName || '',
-                }
+                };
             }
-  
+
             if (editingVoucher) {
                 const voucherRef = doc(db, "vouchers", editingVoucher.id);
                 transaction.update(voucherRef, voucherData);
             } else {
                 const voucherDocRef = doc(collection(db, "vouchers"));
-                const finalVoucherData = {
-                    ...voucherData,
-                    voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}`,
-                };
+                const finalVoucherData = { ...voucherData, voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}` };
                 transaction.set(voucherDocRef, finalVoucherData);
             }
         });
-  
+
         toast({ title: 'Success', description: `Voucher ${editingVoucher ? 'updated' : 'recorded'} successfully.` });
         fetchData();
         resetVoucherForm();
         setIsVoucherFormOpen(false);
         setIsInternalLoanDialogOpen(false);
         setEditingVoucher(null);
-  
+
     } catch (error: any) {
         toast({ title: 'Error', description: `Failed to save voucher: ${error.message}`, variant: 'destructive' });
     }
     setIsSubmitting(false);
-  };
+};
 
 
   const handleOpenVoucherForm = (voucher?: Voucher) => {
