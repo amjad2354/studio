@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
@@ -410,25 +409,25 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                     finalVoucherData = {
                         ...baseVoucherData,
                         loanDirection: data.loanDirection,
-                        lenderName: data.lenderName,
-                        receivingKmAccount: data.receivingKmAccount,
-                        paidFromAccountId: isLoanReceived ? '' : data.paidFromAccountId,
+                        lenderName: data.lenderName || '',
+                        receivingKmAccount: data.receivingKmAccount || '',
+                        paidFromAccountId: isLoanReceived ? '' : (data.paidFromAccountId || ''),
                         paidFromAccountName: isLoanReceived ? '' : (receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || ''),
-                        companyPaymentMethod: data.companyPaymentMethod,
-                        bankPaymentMethod: data.bankPaymentMethod,
-                        mobileService: data.mobileService,
-                        slipNo: data.slipNo,
-                        chequeNo: data.chequeNo,
-                        dbNumber: data.dbNumber,
-                        payOrderNo: data.payOrderNo,
-                        bankName: data.bankName,
-                        transactionId: data.transactionId,
-                        cashHandingOverPersonName: data.cashHandingOverPersonName,
-                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
-                        cashHandedOverToPersonName: data.cashHandedOverToPersonName,
-                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
-                        verifyingPersonName: data.verifyingPersonName,
-                        verifyingPersonRole: data.verifyingPersonRole,
+                        companyPaymentMethod: data.companyPaymentMethod || '',
+                        bankPaymentMethod: data.bankPaymentMethod || '',
+                        mobileService: data.mobileService || '',
+                        slipNo: data.slipNo || '',
+                        chequeNo: data.chequeNo || '',
+                        dbNumber: data.dbNumber || '',
+                        payOrderNo: data.payOrderNo || '',
+                        bankName: data.bankName || '',
+                        transactionId: data.transactionId || '',
+                        cashHandingOverPersonName: data.cashHandingOverPersonName || '',
+                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonName || '',
+                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
+                        verifyingPersonName: data.verifyingPersonName || '',
+                        verifyingPersonRole: data.verifyingPersonRole || '',
                     };
                     break;
                 case 'Company Payment':
@@ -448,10 +447,8 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         payOrderNo: data.payOrderNo,
                         bankName: data.bankName,
                         transactionId: data.transactionId,
-                        cashHandingOverPersonName: data.cashHandingOverPersonName,
-                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
-                        cashHandedOverToPersonName: data.cashHandedOverToPersonName,
-                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
+                        cashHandingOverPersonName: data.cashHandingOverPersonCnic,
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonCnic,
                         details: data.details,
                         verifyingPersonName: data.verifyingPersonName,
                         verifyingPersonRole: data.verifyingPersonRole,
@@ -472,10 +469,8 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         payOrderNo: data.payOrderNo,
                         bankName: data.bankName,
                         transactionId: data.transactionId,
-                        cashHandingOverPersonName: data.cashHandingOverPersonName,
-                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
-                        cashHandedOverToPersonName: data.cashHandedOverToPersonName,
-                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
+                        cashHandingOverPersonName: data.cashHandingOverPersonCnic,
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonCnic,
                         details: data.details,
                         verifyingPersonName: data.verifyingPersonName,
                         verifyingPersonRole: data.verifyingPersonRole,
@@ -501,10 +496,8 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         payOrderNo: data.payOrderNo,
                         bankName: data.bankName,
                         transactionId: data.transactionId,
-                        cashHandingOverPersonName: data.cashHandingOverPersonName,
-                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
-                        cashHandedOverToPersonName: data.cashHandedOverToPersonName,
-                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
+                        cashHandingOverPersonName: data.cashHandingOverPersonCnic,
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonCnic,
                         details: data.details,
                         verifyingPersonName: data.verifyingPersonName,
                         verifyingPersonRole: data.verifyingPersonRole,
@@ -1241,7 +1234,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 </div>
                 <div><Label>Employee Name</Label><Controller name="employeeId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><User className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Employee..."/></SelectTrigger><SelectContent>{employeesForFuel.map(dm => <SelectItem key={dm.id} value={dm.id}>{dm.name} ({dm.type})</SelectItem>)}</SelectContent></Select>)} /></div>
                 <div><Label>Vehicle Number</Label><Input value={selectedVehicleNumber} disabled /></div>
-                <div><Label>Redemption Date</Label><Controller name="redemptionDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
+                <div><Label>Redemption Date</Label><Controller name="redemptionDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                 <div><Label>Fuel Station Name</Label><Input {...registerVoucher('fuelStationName')} /></div>
               </>
             )}
@@ -1367,7 +1360,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
               {watchedBankPaymentMethod === 'Bank Draft' && <div><Label className="text-xs">DB No.</Label><Input {...registerVoucher('dbNumber')}/></div>}
               {watchedBankPaymentMethod === 'Pay Order' && <div><Label className="text-xs">Pay Order No.</Label><Input {...registerVoucher('payOrderNo')}/></div>}
             </div>)}
-            {watchedCompanyPaymentMethod === 'Mobile' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Mobile Payment Details</h4><Controller name="mobileService" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select mobile service..."/></SelectTrigger><SelectContent>{mobileServices.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>)} /><div><Label className="text-xs">Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div></div>)}
+            {watchedCompanyPaymentMethod === 'Mobile' && (<div className="space-y-2 border-t pt-2"><h4 className="font-semibold text-sm">Mobile Payment Details</h4><Controller name="mobileService" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="Select mobile service..."/></SelectTrigger><SelectContent>{mobileServices.map(s=><SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>)} /><div><Label className="text-xs">Transaction ID</Label><Input {...registerVoucher('transactionId')}/></div></div>)}
             {watchedCompanyPaymentMethod === 'Cash' && (
               <div className="space-y-3 border-t pt-3">
                 <h4 className="font-semibold text-sm">Cash Handover Details</h4>
@@ -1605,3 +1598,5 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     </div>
   );
 }
+
+    
