@@ -346,8 +346,8 @@ export default function PaymentManagement() {
             const isLoanReceived = isInternalLoan && data.loanDirection === 'Loan Received by KM';
             
             // Determine the account to be updated and the operation
-            let accountIdToUpdate: string;
-            let operation: 'credit' | 'debit';
+            let accountIdToUpdate: string | undefined;
+            let operation: 'credit' | 'debit' | 'none' = 'none';
   
             if (isInternalLoan) {
                 if (isLoanReceived) {
@@ -360,26 +360,29 @@ export default function PaymentManagement() {
                     operation = 'debit'; // Deduct funds from KM account
                 }
             } else { // Standard voucher (always a payment from KM)
-                if (!data.paidFromAccountId) throw new Error("Paid From Account is required for this voucher type.");
-                accountIdToUpdate = data.paidFromAccountId;
-                operation = 'debit';
+                if (data.paidFromAccountId) {
+                    accountIdToUpdate = data.paidFromAccountId;
+                    operation = 'debit';
+                }
             }
   
-            const accountRef = doc(db, "receiverAccounts", accountIdToUpdate);
-            const accountDoc = await transaction.get(accountRef);
+            if (accountIdToUpdate && operation !== 'none') {
+              const accountRef = doc(db, "receiverAccounts", accountIdToUpdate);
+              const accountDoc = await transaction.get(accountRef);
 
-            if (!accountDoc.exists()) {
-                throw new Error(`Account "${accountIdToUpdate}" not found.`);
-            }
-            const currentBalance = accountDoc.data().balance || 0;
-            
-            if (operation === 'debit') {
-                if (currentBalance < data.amount) {
-                    throw new Error(`Insufficient balance in ${accountIdToUpdate}. Available: Rs. ${currentBalance.toFixed(2)}`);
-                }
-                transaction.update(accountRef, { balance: currentBalance - data.amount });
-            } else { // credit
-                transaction.update(accountRef, { balance: currentBalance + data.amount });
+              if (!accountDoc.exists()) {
+                  throw new Error(`Account "${accountIdToUpdate}" not found.`);
+              }
+              const currentBalance = accountDoc.data().balance || 0;
+              
+              if (operation === 'debit') {
+                  if (currentBalance < data.amount) {
+                      throw new Error(`Insufficient balance in ${accountIdToUpdate}. Available: Rs. ${currentBalance.toFixed(2)}`);
+                  }
+                  transaction.update(accountRef, { balance: currentBalance - data.amount });
+              } else { // credit
+                  transaction.update(accountRef, { balance: currentBalance + data.amount });
+              }
             }
   
             const selectedCompany = companies.find(c => c.id === data.companyId);
@@ -391,6 +394,8 @@ export default function PaymentManagement() {
             } else if (data.type === 'Employee Salary') {
               selectedEmployee = employeesForSalary.find(e => e.id === data.employeeId);
             }
+
+            const paidFromAccountName = isLoanReceived ? '' : (receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || '');
             
             const voucherData: Omit<Voucher, 'id' | 'voucherId'> = {
                 amount: data.amount || 0,
@@ -399,7 +404,7 @@ export default function PaymentManagement() {
                 recordedById: currentUser.uid,
                 recordedByName: currentUser.displayName || 'Admin',
                 paidFromAccountId: data.paidFromAccountId || '',
-                paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
+                paidFromAccountName: paidFromAccountName,
                 companyId: data.companyId || '',
                 companyName: selectedCompany?.name || '',
                 slipNo: data.slipNo || '',
@@ -412,7 +417,7 @@ export default function PaymentManagement() {
                 mobileService: data.mobileService || '',
                 cashHandingOverPersonName: data.cashHandingOverPersonName || '',
                 cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
-                cashHandedOverToPersonName: data.cashHandedOverToPersonCnic || '',
+                cashHandedOverToPersonName: data.cashHandedOverToPersonName || '',
                 cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
                 transactionId: data.transactionId || '',
                 payeeName: data.payeeName || '',
