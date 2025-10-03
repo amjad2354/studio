@@ -1015,9 +1015,9 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                             <CardDescription>A log of all company payments and other expenses.</CardDescription>
                         </div>
                         <div className="flex gap-2">
-                            <Button variant="outline" size="sm" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Voucher</Button>
-                            <Button variant="outline" size="sm" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Debit/Credit</Button>
-                            <Button variant="outline" size="sm" onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }}><Repeat className="mr-2 h-4 w-4"/>Loan</Button>
+                            <Button onClick={() => handleOpenVoucherForm()} className="neumorphic-button-primary"><FilePenLine className="mr-2 h-4 w-4"/>Create Voucher</Button>
+                            <Button onClick={() => setIsDebitCreditDialogOpen(true)} className="neumorphic-button-secondary"><BookOpen className="mr-2 h-4 w-4"/>Debit/Credit</Button>
+                            <Button onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }} className="neumorphic-button-tertiary"><Repeat className="mr-2 h-4 w-4"/>Loan</Button>
                             <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
                         </div>
                     </div>

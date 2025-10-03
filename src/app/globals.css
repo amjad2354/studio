@@ -107,3 +107,18 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+@layer components {
+  .neumorphic-button {
+    @apply bg-background text-foreground shadow-neumorphic-out active:shadow-neumorphic-in active:scale-[0.98] hover:brightness-95 transition-all duration-150 ease-in-out;
+  }
+  .neumorphic-button-primary {
+    @apply bg-blue-500 text-white shadow-[5px_5px_10px_#3a75c4,-5px_-5px_10px_#58a5ff] active:shadow-[inset_5px_5px_10px_#3a75c4,inset_-5px_-5px_10px_#58a5ff] active:scale-[0.98] hover:brightness-105;
+  }
+  .neumorphic-button-secondary {
+    @apply bg-purple-500 text-white shadow-[5px_5px_10px_#7b2cbf,-5px_-5px_10px_#a445ff] active:shadow-[inset_5px_5px_10px_#7b2cbf,inset_-5px_-5px_10px_#a445ff] active:scale-[0.98] hover:brightness-105;
+  }
+  .neumorphic-button-tertiary {
+    @apply bg-emerald-500 text-white shadow-[5px_5px_10px_#047857,-5px_-5px_10px_#059669] active:shadow-[inset_5px_5px_10px_#047857,inset_-5px_-5px_10px_#059669] active:scale-[0.98] hover:brightness-105;
+  }
+}
