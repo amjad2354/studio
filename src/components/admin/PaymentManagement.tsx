@@ -1018,12 +1018,12 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                             <Button onClick={() => handleOpenVoucherForm()} className="neumorphic-button-primary"><FilePenLine className="mr-2 h-4 w-4"/>Create Voucher</Button>
                             <Button onClick={() => setIsDebitCreditDialogOpen(true)} className="neumorphic-button-secondary"><BookOpen className="mr-2 h-4 w-4"/>Debit/Credit</Button>
                             <Button onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }} className="neumorphic-button-tertiary"><Repeat className="mr-2 h-4 w-4"/>Loan</Button>
-                            <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
+                            <Button variant="outline" size="sm" onClick={handleDownloadVouchers} className="neumorphic-button"><Download className="mr-2 h-4 w-4"/>Download</Button>
                         </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
                         <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
-                        <SelectTrigger><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
+                        <SelectTrigger className="neumorphic-button"><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Voucher Types</SelectItem>
                             <SelectItem value="Company Payment">Company Payment</SelectItem>
@@ -1598,5 +1598,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     </div>
   );
 }
+
+    
 
     

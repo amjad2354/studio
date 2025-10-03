@@ -72,7 +72,7 @@ export default function UnifiedDateFilter({ dateRange, setDateRange, defaultFilt
                 <TabsContent value="day" className="pt-2">
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dateRange?.from && "text-muted-foreground")}>
+                            <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal neumorphic-button", !dateRange?.from && "text-muted-foreground")}>
                                 <CalendarIcon className="mr-2 h-4 w-4" />
                                 {dateRange?.from ? format(dateRange.from, "PPP") : <span>Pick a day</span>}
                             </Button>
@@ -90,7 +90,7 @@ export default function UnifiedDateFilter({ dateRange, setDateRange, defaultFilt
                 <TabsContent value="range" className="pt-2">
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dateRange && "text-muted-foreground")}>
+                            <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal neumorphic-button", !dateRange && "text-muted-foreground")}>
                                 <CalendarIcon className="mr-2 h-4 w-4" />
                                 {dateRange?.from ? (dateRange.to ? `${format(dateRange.from, "LLL dd, y")} - ${format(dateRange.to, "LLL dd, y")}` : format(dateRange.from, "LLL dd, y")) : <span>Pick a date range</span>}
                             </Button>
@@ -108,13 +108,13 @@ export default function UnifiedDateFilter({ dateRange, setDateRange, defaultFilt
 
                 <TabsContent value="month" className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
-                        <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+                        <SelectTrigger className="neumorphic-button"><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
                         <SelectContent>
                             {years.map(y => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
                         </SelectContent>
                     </Select>
                     <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(parseInt(v))}>
-                        <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+                        <SelectTrigger className="neumorphic-button"><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
                         <SelectContent>
                             {months.map(m => <SelectItem key={m.value} value={m.value.toString()}>{m.name}</SelectItem>)}
                         </SelectContent>
@@ -123,7 +123,7 @@ export default function UnifiedDateFilter({ dateRange, setDateRange, defaultFilt
 
                  <TabsContent value="year" className="grid grid-cols-1 gap-4 pt-2">
                      <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
-                        <SelectTrigger><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
+                        <SelectTrigger className="neumorphic-button"><CalendarIcon className="mr-2 h-4 w-4" /><SelectValue/></SelectTrigger>
                         <SelectContent>
                             {years.map(y => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
                         </SelectContent>
@@ -133,3 +133,5 @@ export default function UnifiedDateFilter({ dateRange, setDateRange, defaultFilt
         </div>
     );
 }
+
+    
