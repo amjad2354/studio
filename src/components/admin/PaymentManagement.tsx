@@ -954,56 +954,48 @@ export default function PaymentManagement() {
             </TabsContent>
 
             <TabsContent value="vouchers" className="mt-4">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-xl font-headline">Record Transactions</CardTitle>
-                            <CardDescription>Log company expenses or manually adjust ledgers.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex flex-col items-center justify-center gap-4 h-full p-6">
-                            <Button className="w-full" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Standard Voucher</Button>
-                            <Button className="w-full shadow-neumorphic-out active:shadow-neumorphic-in" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Add Debit/Credit Voucher</Button>
-                            <Button className="w-full" onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }}><Repeat className="mr-2 h-4 w-4"/>Internal Loan / Repayment</Button>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                        <div className="flex justify-between items-start">
-                            <div className="flex-1">
-                                <CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Recent Vouchers / Expenses</CardTitle>
-                                <CardDescription>A log of the most recent company payments and other expenses.</CardDescription>
-                            </div>
+                <Card>
+                    <CardHeader>
+                    <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                            <CardTitle className="text-xl font-headline flex items-center"><HandCoins className="mr-2 h-5 w-5" /> Vouchers & Expenses</CardTitle>
+                            <CardDescription>A log of all company payments and other expenses.</CardDescription>
+                        </div>
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="sm" onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Voucher</Button>
+                            <Button variant="outline" size="sm" onClick={() => setIsDebitCreditDialogOpen(true)}><BookOpen className="mr-2 h-4 w-4"/>Debit/Credit</Button>
+                            <Button variant="outline" size="sm" onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }}><Repeat className="mr-2 h-4 w-4"/>Loan</Button>
                             <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-                            <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
-                            <SelectTrigger><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Voucher Types</SelectItem>
-                                <SelectItem value="Company Payment">Company Payment</SelectItem>
-                                <SelectItem value="Miscellaneous Expense">Miscellaneous Expense</SelectItem>
-                                <SelectItem value="Fuel Payment">Fuel Payment</SelectItem>
-                                <SelectItem value="Employee Salary">Employee Salary</SelectItem>
-                                <SelectItem value="Utility Bill">Utility Bill</SelectItem>
-                                <SelectItem value="Maintenance">Maintenance</SelectItem>
-                                <SelectItem value="SD Loan Repayment">SD Loan Repayment</SelectItem>
-                                <SelectItem value="Internal Loan">Internal Loan</SelectItem>
-                                <SelectItem value="Investment">Investment</SelectItem>
-                                <SelectItem value="Taxation">Taxation</SelectItem>
-                            </SelectContent>
-                            </Select>
-                            <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+                        <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
+                        <SelectTrigger><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Voucher Types</SelectItem>
+                            <SelectItem value="Company Payment">Company Payment</SelectItem>
+                            <SelectItem value="Miscellaneous Expense">Miscellaneous Expense</SelectItem>
+                            <SelectItem value="Fuel Payment">Fuel Payment</SelectItem>
+                            <SelectItem value="Employee Salary">Employee Salary</SelectItem>
+                            <SelectItem value="Utility Bill">Utility Bill</SelectItem>
+                            <SelectItem value="Maintenance">Maintenance</SelectItem>
+                            <SelectItem value="SD Loan Repayment">SD Loan Repayment</SelectItem>
+                            <SelectItem value="Internal Loan">Internal Loan</SelectItem>
+                            <SelectItem value="Investment">Investment</SelectItem>
+                            <SelectItem value="Taxation">Taxation</SelectItem>
+                        </SelectContent>
+                        </Select>
+                        <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
+                    </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="overflow-x-auto">
+                            {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
+                            <Table><TableHeader><TableRow><TableHead className="w-48">Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                            <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : (v.type === 'Miscellaneous Expense' ? v.purpose : v.type === 'SD Loan Repayment' ? `${v.sdName} -> ${v.deliveryManName}` : v.details)))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
                         </div>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="overflow-x-auto">
-                                {filteredVouchers.length === 0 ? <p className="text-center text-muted-foreground py-4">No vouchers found for the selected filters.</p> :
-                                <Table><TableHeader><TableRow><TableHead className="w-48">Date</TableHead><TableHead>Voucher ID</TableHead><TableHead>Type</TableHead><TableHead>Details</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                                <TableBody>{filteredVouchers.map(v => (<TableRow key={v.id}><TableCell>{new Date(v.date).toLocaleString()}</TableCell><TableCell className="font-mono text-xs">{v.voucherId}</TableCell><TableCell>{v.type}</TableCell><TableCell>{v.type === 'Company Payment' ? v.companyName : (v.type === 'Fuel Payment' ? `${v.employeeName} - ${v.fuelType}`: (v.type === 'Employee Salary' ? v.employeeName : (v.type === 'Utility Bill' ? v.utilityType : (v.type === 'Maintenance' ? v.assetName : (v.type === 'Miscellaneous Expense' ? v.purpose : v.type === 'SD Loan Repayment' ? `${v.sdName} -> ${v.deliveryManName}` : v.details)))))}</TableCell><TableCell className="text-right font-medium">Rs. {(v.amount || 0).toFixed(2)}</TableCell><TableCell className="text-right space-x-1"><Button variant="ghost" size="icon" onClick={() => handleViewVoucher(v)}><View className="h-4 w-4"/></Button><Button variant="ghost" size="icon" onClick={() => handleOpenVoucherForm(v)}><Edit className="h-4 w-4"/></Button><Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => { setVoucherToDelete(v); setIsVoucherDeleteOpen(true); }}><Trash2 className="h-4 w-4"/></Button></TableCell></TableRow>))}</TableBody></Table>}
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
+                    </CardContent>
+                </Card>
             </TabsContent>
             
             <TabsContent value="balance-sheet" className="mt-4">
