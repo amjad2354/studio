@@ -395,19 +395,20 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 transaction.update(accountRef, { balance: newBalance });
             }
 
-            const baseVoucherData: Partial<Voucher> = {
-                amount: data.amount || 0,
+            const baseVoucherData = {
+                amount: data.amount,
                 type: data.type,
                 date: new Date().toISOString(),
                 recordedById: currentUser.uid,
                 recordedByName: currentUser.displayName || 'Admin',
             };
             
-            let specificVoucherData: Partial<Voucher> = {};
+            let finalVoucherData: any;
 
             switch (data.type) {
                 case 'Internal Loan':
-                    specificVoucherData = {
+                    finalVoucherData = {
+                        ...baseVoucherData,
                         loanDirection: data.loanDirection,
                         lenderName: data.lenderName,
                         receivingKmAccount: data.receivingKmAccount,
@@ -430,84 +431,140 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         verifyingPersonRole: data.verifyingPersonRole,
                     };
                     break;
-                
                 case 'Company Payment':
-                case 'Investment':
-                case 'Taxation':
-                    const selectedCompany = companies.find(c => c.id === data.companyId);
-                    specificVoucherData = {
-                      paidFromAccountId: data.paidFromAccountId || '',
-                      paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || '',
-                      companyId: data.companyId || '',
-                      companyName: selectedCompany?.name || '',
-                      companyPaymentMethod: data.companyPaymentMethod,
-                      bankPaymentMethod: data.bankPaymentMethod,
-                      mobileService: data.mobileService,
-                      slipNo: data.slipNo,
-                      chequeNo: data.chequeNo,
-                      dbNumber: data.dbNumber,
-                      payOrderNo: data.payOrderNo,
-                      bankName: data.bankName,
-                      transactionId: data.transactionId,
-                      cashHandingOverPersonName: data.cashHandingOverPersonName,
-                      cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
-                      cashHandedOverToPersonName: data.cashHandedOverToPersonName,
-                      cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
-                      details: data.details || '',
-                      verifyingPersonName: data.verifyingPersonName || '',
-                      verifyingPersonRole: data.verifyingPersonRole || '',
+                    const selectedCompanyPayment = companies.find(c => c.id === data.companyId);
+                    finalVoucherData = {
+                        ...baseVoucherData,
+                        paidFromAccountId: data.paidFromAccountId,
+                        paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
+                        companyId: data.companyId,
+                        companyName: selectedCompanyPayment?.name,
+                        companyPaymentMethod: data.companyPaymentMethod,
+                        bankPaymentMethod: data.bankPaymentMethod,
+                        mobileService: data.mobileService,
+                        slipNo: data.slipNo,
+                        chequeNo: data.chequeNo,
+                        dbNumber: data.dbNumber,
+                        payOrderNo: data.payOrderNo,
+                        bankName: data.bankName,
+                        transactionId: data.transactionId,
+                        cashHandingOverPersonName: data.cashHandingOverPersonName,
+                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonName,
+                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
+                        details: data.details,
+                        verifyingPersonName: data.verifyingPersonName,
+                        verifyingPersonRole: data.verifyingPersonRole,
                     };
-                    if (data.type === 'Investment') {
-                        specificVoucherData.investmentType = data.investmentType;
-                        specificVoucherData.vehicleMake = data.vehicleMake;
-                        specificVoucherData.vehicleModel = data.vehicleModel;
-                        specificVoucherData.vehicleCapacity = data.vehicleCapacity;
-                        specificVoucherData.vehicleInvestmentType = data.vehicleInvestmentType;
-                    }
-                    if (data.type === 'Taxation') {
-                      specificVoucherData.taxationType = data.taxationType;
-                      specificVoucherData.taxName = data.taxName;
-                    }
                     break;
-                
+                case 'Investment':
+                    const selectedCompanyInvest = companies.find(c => c.id === data.companyId);
+                     finalVoucherData = {
+                         ...baseVoucherData,
+                        paidFromAccountId: data.paidFromAccountId,
+                        paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
+                        companyId: data.companyId,
+                        companyName: selectedCompanyInvest?.name,
+                        companyPaymentMethod: data.companyPaymentMethod,
+                        bankPaymentMethod: data.bankPaymentMethod,
+                        mobileService: data.mobileService,
+                        slipNo: data.slipNo,
+                        chequeNo: data.chequeNo,
+                        dbNumber: data.dbNumber,
+                        payOrderNo: data.payOrderNo,
+                        bankName: data.bankName,
+                        transactionId: data.transactionId,
+                        cashHandingOverPersonName: data.cashHandingOverPersonName,
+                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonName,
+                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
+                        details: data.details,
+                        verifyingPersonName: data.verifyingPersonName,
+                        verifyingPersonRole: data.verifyingPersonRole,
+                        investmentType: data.investmentType,
+                        vehicleMake: data.vehicleMake,
+                        vehicleModel: data.vehicleModel,
+                        vehicleCapacity: data.vehicleCapacity,
+                        vehicleInvestmentType: data.vehicleInvestmentType,
+                     };
+                    break;
+                 case 'Taxation':
+                     finalVoucherData = {
+                        ...baseVoucherData,
+                        paidFromAccountId: data.paidFromAccountId,
+                        paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
+                        companyPaymentMethod: data.companyPaymentMethod,
+                        bankPaymentMethod: data.bankPaymentMethod,
+                        mobileService: data.mobileService,
+                        slipNo: data.slipNo,
+                        chequeNo: data.chequeNo,
+                        dbNumber: data.dbNumber,
+                        payOrderNo: data.payOrderNo,
+                        bankName: data.bankName,
+                        transactionId: data.transactionId,
+                        cashHandingOverPersonName: data.cashHandingOverPersonName,
+                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic,
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonName,
+                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic,
+                        details: data.details,
+                        verifyingPersonName: data.verifyingPersonName,
+                        verifyingPersonRole: data.verifyingPersonRole,
+                        taxationType: data.taxationType,
+                        taxName: data.taxName,
+                     };
+                    break;
                 case 'Miscellaneous Expense':
-                    specificVoucherData = { payeeName: data.payeeName, purpose: data.purpose, description: data.description, miscPaymentMethod: data.miscPaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId };
+                     finalVoucherData = {
+                        ...baseVoucherData,
+                        payeeName: data.payeeName, purpose: data.purpose, description: data.description, miscPaymentMethod: data.miscPaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
+                     };
                     break;
 
                 case 'Fuel Payment':
                     const fuelEmployee = employeesForFuel.find(e => e.id === data.employeeId);
-                    specificVoucherData = { valueUnit: data.valueUnit, fuelType: data.fuelType, employeeId: data.employeeId, employeeName: fuelEmployee?.name, vehicleNumber: fuelEmployee?.vehicleNumber, redemptionDate: data.redemptionDate?.toISOString(), fuelStationName: data.fuelStationName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId };
+                    finalVoucherData = {
+                        ...baseVoucherData,
+                        valueUnit: data.valueUnit, fuelType: data.fuelType, employeeId: data.employeeId, employeeName: fuelEmployee?.name, vehicleNumber: fuelEmployee?.vehicleNumber, redemptionDate: data.redemptionDate?.toISOString(), fuelStationName: data.fuelStationName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
+                    };
                     break;
-
                 case 'Employee Salary':
                     const salaryEmployee = employeesForSalary.find(e => e.id === data.employeeId);
-                    specificVoucherData = { employeeId: data.employeeId, employeeName: salaryEmployee?.name, payPeriodStartDate: data.payPeriodStartDate?.toISOString(), payPeriodEndDate: data.payPeriodEndDate?.toISOString(), basicSalary: data.basicSalary, allowances: data.allowances, deductions: data.deductions, deductionDetails: data.deductionDetails, netSalary: netSalary, salaryPaymentMethod: data.salaryPaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId };
+                    finalVoucherData = {
+                        ...baseVoucherData,
+                         employeeId: data.employeeId, employeeName: salaryEmployee?.name, payPeriodStartDate: data.payPeriodStartDate?.toISOString(), payPeriodEndDate: data.payPeriodEndDate?.toISOString(), basicSalary: data.basicSalary, allowances: data.allowances, deductions: data.deductions, deductionDetails: data.deductionDetails, netSalary: netSalary, salaryPaymentMethod: data.salaryPaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
+                    };
                     break;
-                
                 case 'Utility Bill':
-                    specificVoucherData = { utilityType: data.utilityType, billDueDate: data.billDueDate?.toISOString(), billPaymentDate: data.billPaymentDate?.toISOString(), billSubmittingPerson: data.billSubmittingPerson, billPaymentMethod: data.billPaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId };
+                    finalVoucherData = {
+                        ...baseVoucherData,
+                        utilityType: data.utilityType, billDueDate: data.billDueDate?.toISOString(), billPaymentDate: data.billPaymentDate?.toISOString(), billSubmittingPerson: data.billSubmittingPerson, billPaymentMethod: data.billPaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
+                    };
                     break;
-                
                 case 'Maintenance':
-                    specificVoucherData = { assetName: data.assetName, serviceDescription: data.serviceDescription, serviceVendorName: data.serviceVendorName, vendorContact: data.vendorContact, vendorInvoiceNumber: data.vendorInvoiceNumber, invoiceDate: data.invoiceDate?.toISOString(), partsCost: data.partsCost, laborCost: data.laborCost, otherCharges: data.otherCharges, subtotal: maintenanceSubtotal, maintenancePaymentMethod: data.maintenancePaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId };
+                    finalVoucherData = {
+                        ...baseVoucherData,
+                        assetName: data.assetName, serviceDescription: data.serviceDescription, serviceVendorName: data.serviceVendorName, vendorContact: data.vendorContact, vendorInvoiceNumber: data.vendorInvoiceNumber, invoiceDate: data.invoiceDate?.toISOString(), partsCost: data.partsCost, laborCost: data.laborCost, otherCharges: data.otherCharges, subtotal: maintenanceSubtotal, maintenancePaymentMethod: data.maintenancePaymentMethod, transactionId: data.transactionId, chequeNo: data.chequeNo, bankName: data.bankName, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
+                    };
                     break;
-
                 case 'SD Loan Repayment':
                     const loanSd = sds.find(s => s.id === data.sdId);
                     const loanDm = deliveryMen.find(d => d.id === data.deliveryManId);
-                    specificVoucherData = { sdId: data.sdId, sdName: loanSd?.name, deliveryManId: data.deliveryManId, deliveryManName: loanDm?.name, loanDate: data.loanDate?.toISOString(), details: data.details, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId };
+                    finalVoucherData = {
+                        ...baseVoucherData,
+                        sdId: data.sdId, sdName: loanSd?.name, deliveryManId: data.deliveryManId, deliveryManName: loanDm?.name, loanDate: data.loanDate?.toISOString(), details: data.details, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
+                    };
                     break;
+                default:
+                    finalVoucherData = baseVoucherData;
             }
-
-            const voucherData = { ...baseVoucherData, ...specificVoucherData };
             
             if (editingVoucher) {
                 const voucherRef = doc(db, "vouchers", editingVoucher.id);
-                transaction.update(voucherRef, voucherData);
+                transaction.update(voucherRef, finalVoucherData);
             } else {
                 const voucherDocRef = doc(collection(db, "vouchers"));
-                const finalVoucherData = { ...voucherData, voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}` };
-                transaction.set(voucherDocRef, finalVoucherData);
+                const completeVoucherData = { ...finalVoucherData, voucherId: `VCH-${voucherDocRef.id.substring(0, 6).toUpperCase()}` };
+                transaction.set(voucherDocRef, completeVoucherData);
             }
         });
 
