@@ -11,6 +11,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { cn } from '@/lib/utils';
 
 interface KmInsightsProps {
   setActiveView: (view: string, data?: any) => void;
@@ -37,27 +38,37 @@ interface InsightData {
   targets: Target[];
 }
 
-const InsightCard = ({ title, value, onClick, icon: Icon, details }: { title: string; value: string | number; onClick?: () => void; icon: React.ElementType; details?: { label: string; value: string | number }[] }) => (
-    <Card className="hover:shadow-lg transition-shadow cursor-pointer flex flex-col" onClick={onClick}>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{title}</CardTitle>
-            <Icon className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent className="flex-grow">
-            <div className="text-2xl font-bold">{typeof value === 'number' ? `Rs. ${value.toLocaleString()}` : value}</div>
-            {details && (
-              <div className="mt-2 space-y-1">
-                {details.map(d => (
-                  <div key={d.label} className="text-xs text-muted-foreground flex justify-between">
-                    <span>{d.label}</span>
-                    <span className="font-medium">{typeof d.value === 'number' ? `Rs. ${d.value.toLocaleString()}` : d.value}</span>
+const InsightCard = ({ title, value, onClick, icon: Icon, details, color }: { title: string; value: string | number; onClick?: () => void; icon: React.ElementType; details?: { label: string; value: string | number }[], color: string; }) => {
+    const colorClasses: Record<string, string> = {
+        purple: 'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/20',
+        blue: 'bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/20',
+        teal: 'bg-teal-50 dark:bg-teal-900/10 border-teal-100 dark:border-teal-900/20',
+        green: 'bg-green-50 dark:bg-green-900/10 border-green-100 dark:border-green-900/20',
+        orange: 'bg-orange-50 dark:bg-orange-900/10 border-orange-100 dark:border-orange-900/20',
+    };
+
+    return (
+        <Card className={cn("hover:shadow-lg transition-shadow cursor-pointer flex flex-col", colorClasses[color])} onClick={onClick}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">{title}</CardTitle>
+                <Icon className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="flex-grow">
+                <div className="text-2xl font-bold">{typeof value === 'number' ? `Rs. ${value.toLocaleString()}` : value}</div>
+                {details && (
+                  <div className="mt-2 space-y-1">
+                    {details.map(d => (
+                      <div key={d.label} className="text-xs text-muted-foreground flex justify-between">
+                        <span>{d.label}</span>
+                        <span className="font-medium">{typeof d.value === 'number' ? `Rs. ${d.value.toLocaleString()}` : d.value}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-        </CardContent>
-    </Card>
-);
+                )}
+            </CardContent>
+        </Card>
+    );
+};
 
 export default function KmInsights({ setActiveView }: KmInsightsProps) {
   const [data, setData] = useState<InsightData | null>(null);
@@ -271,12 +282,13 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </Card>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} />
-        <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} />
+        <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} color="purple" />
+        <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} color="blue" />
         <InsightCard 
           title="Total Sales (Yearly)" 
           value={sales.yearly} 
-          icon={TrendingUp} 
+          icon={TrendingUp}
+          color="green"
           details={[
             { label: "Today", value: sales.daily },
             { label: "This Month", value: sales.monthly }
@@ -286,6 +298,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           title="Total Profit (Yearly)" 
           value={profits.yearly} 
           icon={TrendingUp} 
+          color="teal"
           details={[
             { label: "Today", value: profits.daily },
             { label: "This Month", value: profits.monthly }
