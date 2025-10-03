@@ -4,12 +4,24 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, ListChecks, Target as TargetIcon, Trash2 } from 'lucide-react';
-import { collection, getDocs, deleteDoc, doc } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { Target } from '@/types';
 import { format } from 'date-fns';
 import { Button } from '../ui/button';
+
+// Helper function to safely convert Firestore Timestamp to Date
+const toDate = (date: any): Date | null => {
+  if (!date) return null;
+  if (date instanceof Date) return date;
+  if (date instanceof Timestamp) return date.toDate();
+  if (typeof date === 'string' || typeof date === 'number') {
+    const d = new Date(date);
+    if (!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
 
 export default function TargetList() {
   const [targets, setTargets] = useState<Target[]>([]);
@@ -22,7 +34,14 @@ export default function TargetList() {
       const targetsSnapshot = await getDocs(collection(db, "targets"));
       const targetList = targetsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Target));
       // Sort by end date, most recent first
-      targetList.sort((a, b) => new Date(b.endDate).getTime() - new Date(a.startDate).getTime());
+      targetList.sort((a, b) => {
+        const dateA = toDate(a.endDate);
+        const dateB = toDate(b.endDate);
+        if (dateA && dateB) {
+            return dateB.getTime() - dateA.getTime();
+        }
+        return 0;
+      });
       setTargets(targetList);
     } catch (error) {
       console.error("Error fetching targets:", error);
@@ -75,21 +94,29 @@ export default function TargetList() {
               {targets.length === 0 ? (
                 <TableRow><TableCell colSpan={7} className="text-center h-24">No targets have been set yet.</TableCell></TableRow>
               ) : (
-                targets.map(target => (
-                  <TableRow key={target.id}>
-                    <TableCell className="font-semibold">{target.level}</TableCell>
-                    <TableCell>{target.entityName}</TableCell>
-                    <TableCell>{target.companyName || 'All Companies'}</TableCell>
-                    <TableCell>{`${format(new Date(target.startDate), 'dd MMM yy')} - ${format(new Date(target.endDate), 'dd MMM yy')}`}</TableCell>
-                    <TableCell className="text-right">Rs. {target.targetAmount?.toLocaleString() || '-'}</TableCell>
-                    <TableCell className="text-right">{target.targetCartons?.toLocaleString() || '-'}</TableCell>
-                    <TableCell className="text-right">
-                        <Button variant="destructive" size="icon" onClick={() => handleDelete(target.id)}>
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
+                targets.map(target => {
+                  const startDate = toDate(target.startDate);
+                  const endDate = toDate(target.endDate);
+                  return (
+                    <TableRow key={target.id}>
+                      <TableCell className="font-semibold">{target.level}</TableCell>
+                      <TableCell>{target.entityName}</TableCell>
+                      <TableCell>{target.companyName || 'All Companies'}</TableCell>
+                      <TableCell>
+                        {startDate && endDate
+                          ? `${format(startDate, 'dd MMM yy')} - ${format(endDate, 'dd MMM yy')}`
+                          : 'Invalid Date'}
+                      </TableCell>
+                      <TableCell className="text-right">Rs. {target.targetAmount?.toLocaleString() || '-'}</TableCell>
+                      <TableCell className="text-right">{target.targetCartons?.toLocaleString() || '-'}</TableCell>
+                      <TableCell className="text-right">
+                          <Button variant="destructive" size="icon" onClick={() => handleDelete(target.id)}>
+                              <Trash2 className="h-4 w-4" />
+                          </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>
