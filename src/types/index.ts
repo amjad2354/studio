@@ -304,7 +304,7 @@ export interface Voucher {
   voucherId?: string;
   date: string; // ISO String
   amount: number;
-  type: 'Company Payment' | 'Miscellaneous Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance' | 'SD Loan Repayment' | 'Internal Loan';
+  type: 'Company Payment' | 'Miscellaneous Expense' | 'Fuel Payment' | 'Employee Salary' | 'Utility Bill' | 'Maintenance' | 'SD Loan Repayment' | 'Internal Loan' | 'Investment';
   recordedById: string;
   recordedByName: string;
   
@@ -387,6 +387,13 @@ export interface Voucher {
   loanDirection?: 'Loan Received by KM' | 'Loan Repaid by KM';
   lenderName?: string;
   receivingKmAccount?: string; // For receiving loans
+  
+  // Investment
+  investmentType?: string;
+  vehicleMake?: string;
+  vehicleModel?: string;
+  vehicleCapacity?: string;
+  vehicleInvestmentType?: string;
   verifyingPersonName?: string;
   verifyingPersonRole?: string;
 
