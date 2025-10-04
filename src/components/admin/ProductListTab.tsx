@@ -354,6 +354,14 @@ export default function ProductListTab() {
     const cartons = Math.floor(totalBoxes / boxesPerCarton);
     return `${cartons} C (${totalBoxes} B)`;
   };
+  
+  const formatGrandTotalStock = (totalBoxes: number) => {
+    // For grand total, we don't have a single "boxesPerCarton", so we can't calculate cartons.
+    // We will show the total number of boxes.
+    // To maintain format, we can show a placeholder for cartons or just show total boxes.
+    // Let's just show total boxes clearly.
+    return `${totalBoxes} B`;
+  };
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading products and stores...</p></div>;
@@ -634,10 +642,10 @@ export default function ProductListTab() {
             <TableFooter>
                 <TableRow className="font-bold bg-muted/50">
                     <TableCell colSpan={9} className="text-right">Grand Totals</TableCell>
-                    <TableCell className="text-right">{formatStock(grandTotals.fresh, 1)}</TableCell>
-                    <TableCell className="text-right">{formatStock(grandTotals.damage, 1)}</TableCell>
-                    <TableCell className="text-right">{formatStock(grandTotals.expire, 1)}</TableCell>
-                    <TableCell className="text-right">{formatStock(grandTotals.totalStock, 1)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.fresh)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.damage)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.expire)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.totalStock)}</TableCell>
                     <TableCell className="text-right">Rs. {grandTotals.totalValue.toFixed(2)}</TableCell>
                     <TableCell></TableCell>
                 </TableRow>
@@ -649,18 +657,4 @@ export default function ProductListTab() {
     </Card>
   );
 }
-    
-
-    
-
-
-
-
-
-
-
-
-
-
-
 
