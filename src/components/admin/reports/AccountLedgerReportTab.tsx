@@ -105,8 +105,7 @@ export default function AccountLedgerReportTab({ dateRange }: AccountLedgerRepor
   const handleDownloadPdf = async () => {
     if (!selectedAccountId) return;
     const doc = new jsPDF();
-    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    await addHeaderWithLogo(doc, `Account Ledger for ${selectedAccountId} - ${dateTitle}`);
+    await addHeaderWithLogo(doc, `Account Ledger for ${selectedAccountId}`, dateRange);
 
     (doc as any).autoTable({
         head: [['Date', 'Details', 'Debit (Rs.)', 'Credit (Rs.)', 'Balance (Rs.)']],

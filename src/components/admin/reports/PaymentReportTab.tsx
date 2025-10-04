@@ -83,8 +83,7 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
   const handleDownloadPdf = async () => {
     if (!summary) return;
     const doc = new jsPDF('p', 'mm', 'a4');
-    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    await addHeaderWithLogo(doc, `Payments Received from Orders - ${dateTitle}`);
+    await addHeaderWithLogo(doc, 'Payments Received from Orders', dateRange);
     
     const summaryText = [
         `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,

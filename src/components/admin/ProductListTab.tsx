@@ -22,7 +22,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
@@ -304,9 +304,9 @@ export default function ProductListTab() {
     setIsDialogOpen(true);
   };
   
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
       const doc = new jsPDF('l', 'mm', 'a4');
-      addReportHeader(doc, 'Full Product List');
+      await addHeaderWithLogo(doc, 'Full Product List');
 
       const body = filteredProducts.map((p) => {
           const salePrice = (p.purchasePrice || 0) + ((p.purchasePrice || 0) * ((p.salePricePercentage || 0) / 100));
@@ -332,7 +332,7 @@ export default function ProductListTab() {
               { content: grandTotals.totalStock, styles: { fontStyle: 'bold' } },
               { content: `Rs. ${grandTotals.totalValue.toFixed(2)}`, styles: { fontStyle: 'bold' } }
           ]],
-          startY: 35,
+          startY: 45,
           headStyles: { ...getHeadStyles(), fontSize: 8, halign: 'center' },
           bodyStyles: { fontSize: 7, halign: 'center' },
           footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 8, halign: 'center' },
@@ -640,6 +640,7 @@ export default function ProductListTab() {
     
 
     
+
 
 
 

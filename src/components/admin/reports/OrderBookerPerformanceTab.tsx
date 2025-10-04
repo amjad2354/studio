@@ -130,9 +130,7 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
   
   const handleDownloadPdf = async () => {
     const doc = new jsPDF('p', 'mm', 'a4');
-    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    const reportTitle = `Order Booker Performance - ${dateTitle}`;
-    await addHeaderWithLogo(doc, reportTitle);
+    await addHeaderWithLogo(doc, 'Order Booker Performance', dateRange);
     
     (doc as any).autoTable({
         head: [['S.No.', 'Booker Name', 'Orders', 'Items (Pcs)', 'Product-wise Load', 'Load (Cartons)', 'Billing (Rs.)']],

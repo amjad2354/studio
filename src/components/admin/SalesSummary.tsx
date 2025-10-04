@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import OrderBillView from '../shared/OrderBillView';
@@ -201,7 +201,7 @@ export default function SalesSummary() {
         lime: 'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
     };
 
-    const handleDownloadPdf = (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
+    const handleDownloadPdf = async (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
         if (!summaryData) return;
         const doc = new jsPDF();
         
@@ -228,7 +228,7 @@ export default function SalesSummary() {
             case 'exempted': reportTitle = 'Tax Exempted Orders'; break;
         }
         
-        addReportHeader(doc, reportTitle, dateRange);
+        await addHeaderWithLogo(doc, reportTitle, dateRange);
 
         if (section === 'all') {
             finalY = addSummaryData(50);
@@ -402,4 +402,3 @@ export default function SalesSummary() {
         </>
     );
 }
-

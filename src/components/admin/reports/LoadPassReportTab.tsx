@@ -18,6 +18,7 @@ import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
+import { addHeaderWithLogo, addReportFooter } from '@/lib/pdfUtils';
 
 export default function LoadPassReportTab() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -87,17 +88,10 @@ export default function LoadPassReportTab() {
     return loadByOrderBooker.reduce((sum, orderBooker) => sum + orderBooker.load, 0);
   }, [loadByOrderBooker]);
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     const doc = new jsPDF();
     
-    doc.setFontSize(18);
-    doc.text('KM Company Islamabad', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-    
-    doc.setFontSize(12);
-    doc.text('Load Pass Summary', doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
-    
-    doc.setFontSize(11);
-    doc.text(`Date Range: ${date?.from ? format(date.from, "PPP") : ''} - ${date?.to ? format(date.to, "PPP") : ''}`, 14, 35);
+    await addHeaderWithLogo(doc, 'Load Pass Summary', date);
     
     (doc as any).autoTable({
         startY: 40,
@@ -105,19 +99,10 @@ export default function LoadPassReportTab() {
         body: loadByOrderBooker.map(d => [d.name, d.load.toFixed(2)]),
         foot: [['Total', totalLoad.toFixed(2)]],
         footStyles: { fontStyle: 'bold' },
-        didDrawPage: (data: any) => {
-            const date = new Date();
-            const footerText1 = `Generated on: ${date.toLocaleString()}`;
-            const footerText2 = "This is a system-generated document.";
-            const pageHeight = doc.internal.pageSize.getHeight();
-            const pageWidth = doc.internal.pageSize.getWidth();
-            doc.setFontSize(8);
-            doc.setTextColor(150);
-            doc.text(footerText1, data.settings.margin.left, pageHeight - 10);
-            doc.text(footerText2, pageWidth / 2, pageHeight - 10, { align: 'center' });
-        }
+        didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y)
     });
 
+    addReportFooter(doc);
     doc.save('Load_Pass_Report.pdf');
   };
 
@@ -192,4 +177,3 @@ export default function LoadPassReportTab() {
     </Card>
   );
 }
-

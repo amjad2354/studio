@@ -79,8 +79,7 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
 
   const handleDownloadPdf = async () => {
     const doc = new jsPDF('l', 'mm', 'a4'); 
-    const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    await addHeaderWithLogo(doc, `Billing Log Report - ${dateTitle}`);
+    await addHeaderWithLogo(doc, 'Billing Log Report', dateRange);
 
     (doc as any).autoTable({
         head: [['S.No.', 'Order ID', 'Date', 'TSO', 'SD', 'Subtotal', 'Total', 'Paid', 'Outstanding']],

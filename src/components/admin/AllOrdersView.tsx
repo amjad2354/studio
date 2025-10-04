@@ -213,19 +213,14 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    // -- Header --
-    pdfDoc.setFontSize(8);
-    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 10);
-    pdfDoc.setFontSize(14);
-    pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Islamabad', 14, 17);
+    await addHeaderWithLogo(pdfDoc, 'Invoice');
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
     pdfDoc.setFont('helvetica', 'normal');
     const leftColX = 14;
     const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
-    let startY = 25;
+    let startY = 40;
 
     // Left Column
     const leftColumn = [
@@ -241,7 +236,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     });
 
     // Right Column
-    startY = 25;
+    startY = 40;
     const rightColumn = [
         `M/S: ${order.sdId}-${order.sdName}`,
         `SD Address: ${sdDetails?.location || 'N/A'}`,
@@ -267,7 +262,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     });
 
     // -- SD Tax Info Section --
-    let tableStartY = 25 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = 40 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -567,6 +562,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
 
     
+
 
 
 
