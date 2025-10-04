@@ -834,7 +834,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     const account = receiverAccounts.find(a => a.id === accountId);
     const dailyIncome = summary.dailyIncomeByAccount[accountId] || 0;
     return (
-        <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
+        <Card className="neumorphic-card-out" style={{ backgroundColor: '#e5e5e5' }}>
             <CardHeader className="pb-2">
                 <CardTitle className="text-base font-medium flex items-center"><Icon className="text-blue-500 mr-2"/>{title}</CardTitle>
             </CardHeader>
@@ -958,17 +958,17 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         <AccountCard title="Bank-B - Bank Acc#2" accountId="Bank-B - Bank Acc#2" icon={Banknote} />
                         <AccountCard title="Bank-C - Bank Acc#3" accountId="Bank-C - Bank Acc#3" icon={Banknote} />
                         <AccountCard title="KM Cash Wallet" accountId="KM Cash Wallet" icon={Wallet} />
-                        <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+                        <Card className="neumorphic-card-out col-span-1 lg:col-span-2" style={{ backgroundColor: '#fef9c3' }}><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
                     </CardContent>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
-                        <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
+                        <Card className="neumorphic-card-out" style={{ backgroundColor: '#f9a8d4' }}>
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
                             <CardContent>
                                 <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
                                 <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
                             </CardContent>
                         </Card>
-                        <Card className="bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800">
+                        <Card className="neumorphic-card-out" style={{ backgroundColor: '#d1fae5' }}>
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
                             <CardContent>
                                 <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
