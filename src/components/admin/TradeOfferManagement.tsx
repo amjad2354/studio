@@ -142,8 +142,8 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
                     <div className="space-y-2">
                         <Label>Offer Type</Label>
                         <RadioGroup value={offerType} onValueChange={(v) => setOfferType(v as any)} className="flex gap-4">
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="percentage" id="percentage" /><Label htmlFor="percentage">%</Label></div>
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="fixed" id="fixed" /><Label htmlFor="fixed">Fixed (Rs.)</Label></div>
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="percentage" id="percentage" /><Label htmlFor="percentage">% per Box</Label></div>
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="fixed" id="fixed" /><Label htmlFor="fixed">Fixed (Rs.) per Box</Label></div>
                         </RadioGroup>
                     </div>
                 </div>
