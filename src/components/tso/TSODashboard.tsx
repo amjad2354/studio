@@ -34,12 +34,10 @@ export default function TSODashboard({ activeView, setActiveView }: TSODashboard
       case 'dashboard':
         return <TSOOverview setActiveView={setActiveView} />;
       case 'new-order':
-        // Pass the order ID to edit and a callback for when processing is done
         return <NewOrderView orderIdToEdit={editingOrderId} onOrderProcessed={handleOrderProcessed} />;
       case 'my-sds':
         return <MySDsView />;
       case 'my-orders':
-        // Pass the handler to initiate editing
         return <MyOrdersView onEditOrder={handleEditOrder} />;
       default:
         return <TSOOverview setActiveView={setActiveView} />; 
