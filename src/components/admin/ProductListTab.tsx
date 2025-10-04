@@ -225,6 +225,8 @@ export default function ProductListTab() {
             companyId: data.companyId,
             companyName: selectedCompany.name,
             productType: data.productType,
+            piecesPerBox: 1, // Assuming 1 piece per box as default
+            pricePerPiece: data.tradePrice, // Assuming trade price is per piece
         };
         productData.pricePerCarton = data.tradePrice * data.boxesPerCarton;
         
@@ -254,6 +256,8 @@ export default function ProductListTab() {
           companyId: data.companyId,
           companyName: selectedCompany.name,
           productType: data.productType,
+          piecesPerBox: 1, // Assuming 1 piece per box as default
+          pricePerPiece: data.tradePrice, // Assuming trade price is per piece
         };
         const q = query(collection(db, "products"), where("sku", "==", productData.sku));
         const existingSku = await getDocs(q);
@@ -640,6 +644,8 @@ export default function ProductListTab() {
     
 
     
+
+
 
 
 

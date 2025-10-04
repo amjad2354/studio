@@ -292,6 +292,7 @@ export default function CompanyInvoiceManagement() {
 
         const productRefs = data.items.map(item => doc(db, "products", item.productId));
         const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+        const finalTotals = calculateTotals(data.items);
 
         for (let i = 0; i < data.items.length; i++) {
           const item = data.items[i];
@@ -304,14 +305,19 @@ export default function CompanyInvoiceManagement() {
           const productData = productDoc.data() as Product;
           const stockToAdd = item.totalBoxes;
           
-          const newStock = (productData.currentStock || 0) + stockToAdd;
+          const existingStock = productData.stock || { fresh: 0, damage: 0, expire: 0 };
+          const newStockObject = {
+              ...existingStock,
+              fresh: (existingStock.fresh || 0) + stockToAdd,
+          };
           
           transaction.update(productRef, { 
-            currentStock: newStock
+            stock: newStockObject,
+            currentStock: (productData.currentStock || 0) + stockToAdd
           });
         }
         
-        const totalAmountForInvoice = data.items.reduce((sum, item) => sum + item.totalAmount, 0);
+        const totalAmountForInvoice = finalTotals.totalAmount;
 
         const newInvoiceRef = doc(collection(db, "companyInvoices"));
         const newInvoice: Omit<CompanyInvoice, 'id'> = {
@@ -331,7 +337,18 @@ export default function CompanyInvoiceManagement() {
 
         if (poIdToFulfill) {
             const poRef = doc(db, 'purchaseOrders', poIdToFulfill);
-            transaction.update(poRef, { status: 'fulfilled' });
+            // Update PO with final fulfilled quantities and totals
+            transaction.update(poRef, { 
+                status: 'fulfilled',
+                items: data.items.map(item => ({
+                    ...item,
+                    isSelected: true, // Mark as selected in the final PO record
+                    quantityRequiredCartons: item.cartonQuantity,
+                    netPrice: item.totalAmount,
+                })),
+                totalCartons: finalTotals.cartonQuantity,
+                totalAmount: finalTotals.totalAmount,
+            });
         }
       });
 
