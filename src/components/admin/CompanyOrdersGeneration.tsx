@@ -6,7 +6,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Button } from '@/components/ui/button';
 import { Loader2, Building2, CalendarDays, Percent, Download } from 'lucide-react';
 import type { Company, Product, Order } from '@/types';
@@ -116,46 +115,47 @@ export default function CompanyOrdersGeneration() {
         <CardTitle>Company Orders Generation</CardTitle>
         <CardDescription>Generate suggested purchase orders based on average sales data.</CardDescription>
         
-        <div className="pt-4 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="company-select">Select Company</Label>
-                    <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId} disabled={isLoading}>
-                        <SelectTrigger id="company-select">
-                            <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
-                            <SelectValue placeholder={isLoading ? "Loading companies..." : "Choose a company"} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {companies.map(company => (
-                                <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="percentage-input">Required Stock Percentage of Average</Label>
-                    <div className="flex items-center gap-2">
-                        <Input 
-                            id="percentage-input" 
-                            type="number" 
-                            value={requiredStockPercentage} 
-                            onChange={(e) => setRequiredStockPercentage(parseInt(e.target.value, 10) || 0)}
-                            className="w-32"
-                        />
-                        <Percent className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                </div>
-            </div>
+        <div className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-                <Label>Select Period for Average Sale Calculation</Label>
-                <RadioGroup value={selectedPeriodMonths.toString()} onValueChange={(v) => setSelectedPeriodMonths(parseInt(v, 10))} className="flex flex-wrap gap-x-4 gap-y-2">
-                    {dateCheckOptions.map(opt => (
-                        <div key={opt.months} className="flex items-center space-x-2">
-                            <RadioGroupItem value={opt.months.toString()} id={`period-${opt.months}`} />
-                            <Label htmlFor={`period-${opt.months}`}>{opt.label}</Label>
-                        </div>
-                    ))}
-                </RadioGroup>
+                <Label htmlFor="company-select">Select Company</Label>
+                <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId} disabled={isLoading}>
+                    <SelectTrigger id="company-select">
+                        <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <SelectValue placeholder={isLoading ? "Loading companies..." : "Choose a company"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {companies.map(company => (
+                            <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="period-select">Select Period for Average</Label>
+                 <Select onValueChange={(v) => setSelectedPeriodMonths(parseInt(v, 10))} value={selectedPeriodMonths.toString()}>
+                    <SelectTrigger id="period-select">
+                        <CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <SelectValue placeholder="Choose a period" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {dateCheckOptions.map(opt => (
+                            <SelectItem key={opt.months} value={opt.months.toString()}>{opt.label}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="percentage-input">Required Stock % of Average</Label>
+                <div className="flex items-center gap-2">
+                    <Input 
+                        id="percentage-input" 
+                        type="number" 
+                        value={requiredStockPercentage} 
+                        onChange={(e) => setRequiredStockPercentage(parseInt(e.target.value, 10) || 0)}
+                        className="w-32"
+                    />
+                    <Percent className="h-5 w-5 text-muted-foreground" />
+                </div>
             </div>
         </div>
       </CardHeader>
