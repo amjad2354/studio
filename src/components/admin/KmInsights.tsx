@@ -10,8 +10,8 @@ import { collection, getDocs, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { cn } from '@/lib/utils';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface KmInsightsProps {
   setActiveView: (view: string, data?: any) => void;
@@ -125,38 +125,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           return acc;
         }, { fresh: 0, damage: 0, expire: 0, total: 0 });
 
-        const initialStockQuantities = {
-            fresh: { cartons: 0, boxes: 0, totalBoxes: 0 },
-            damage: { cartons: 0, boxes: 0, totalBoxes: 0 },
-            expire: { cartons: 0, boxes: 0, totalBoxes: 0 },
-        };
-        const stockQuantitiesInBoxes = products.reduce((acc, p) => {
-            const stock = p.stock || { fresh: 0, damage: 0, expire: 0 };
-            acc.fresh.totalBoxes += stock.fresh || 0;
-            acc.damage.totalBoxes += stock.damage || 0;
-            acc.expire.totalBoxes += stock.expire || 0;
-            return acc;
-        }, initialStockQuantities);
-
-        const calculateCartonsAndBoxes = (totalBoxes: number) => {
-            let totalCartons = 0;
-            let remainingBoxes = 0;
-            
-            // This is an approximation as boxesPerCarton can vary by product
-            // We'll calculate total cartons from each product and sum them up
-            products.forEach(p => {
-                const boxesOfThisProduct = p.stock?.fresh || 0; // Assuming fresh for calc, needs refinement if type-specific needed
-                if(p.boxesPerCarton > 0){
-                    totalCartons += Math.floor(boxesOfThisProduct / p.boxesPerCarton);
-                    remainingBoxes += boxesOfThisProduct % p.boxesPerCarton;
-                } else {
-                    remainingBoxes += boxesOfThisProduct;
-                }
-            });
-            // This logic is complex because boxesPerCarton varies.
-            // For a simple display, let's just sum up total boxes of all types
-            // and calculate total cartons based on an average or just show boxes.
-            // The user wants cartons AND boxes.
+        const calculateCartonsAndBoxes = (products: Product[]) => {
             let totalFreshCartons = 0, totalFreshBoxes = 0;
             let totalDamageCartons = 0, totalDamageBoxes = 0;
             let totalExpireCartons = 0, totalExpireBoxes = 0;
@@ -177,10 +146,6 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                 }
             });
             
-            // Consolidate remaining boxes into cartons where possible
-            const totalBoxesSum = totalFreshBoxes + totalDamageBoxes + totalExpireBoxes;
-            // This part is tricky without a standard carton size. Let's just sum them up.
-
             return {
                 fresh: { cartons: totalFreshCartons, boxes: totalFreshBoxes },
                 damage: { cartons: totalDamageCartons, boxes: totalDamageBoxes },
@@ -191,8 +156,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                 }
             };
         };
-        const stockQuantities = calculateCartonsAndBoxes(0);
-
+        const stockQuantities = calculateCartonsAndBoxes(products);
         
         const banks = accounts.filter(a => a.id.toLowerCase().includes('bank'));
         const mobileWallets = accounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
@@ -306,97 +270,93 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         />
       </div>
 
-      <Accordion type="multiple" className="w-full space-y-4">
-        <AccordionItem value="item-1">
-            <AccordionTrigger className="text-lg font-semibold p-4 bg-muted rounded-lg"><BookOpen className="mr-2 h-5 w-5 text-primary"/>Ledgers</AccordionTrigger>
-            <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-                 <Card><CardHeader><CardTitle>Company Ledgers</CardTitle></CardHeader><CardContent>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Card>
+              <CardHeader><CardTitle>Company Ledgers (Payable)</CardTitle></CardHeader>
+              <CardContent>
+                <ScrollArea className="h-64">
                     <Table>
-                        <TableHeader><TableRow><TableHead>Company</TableHead><TableHead className="text-right">Balance (Payable)</TableHead></TableRow></TableHeader>
                         <TableBody>{companyLedgers.map(l => <TableRow key={l.id} className="cursor-pointer hover:bg-muted" onClick={() => setActiveView('company-ledger', { companyId: l.id, companyName: l.name })}><TableCell>{l.name}</TableCell><TableCell className="text-right font-semibold">Rs. {l.balance.toLocaleString()}</TableCell></TableRow>)}</TableBody>
                     </Table>
-                 </CardContent></Card>
-                 <Card><CardHeader><CardTitle>SD Ledgers (Outstanding)</CardTitle></CardHeader><CardContent>
+                </ScrollArea>
+              </CardContent>
+          </Card>
+          <Card>
+              <CardHeader><CardTitle>SD Ledgers (Receivable)</CardTitle></CardHeader>
+              <CardContent>
+                 <ScrollArea className="h-64">
                     <Table>
-                        <TableHeader><TableRow><TableHead>Sub-Distributor</TableHead><TableHead className="text-right">Balance (Receivable)</TableHead></TableRow></TableHeader>
                         <TableBody>{sdLedgers.map(l => <TableRow key={l.id} className="cursor-pointer hover:bg-muted" onClick={() => setActiveView('sd-ledger', { sdId: l.id })}><TableCell>{l.name}</TableCell><TableCell className="text-right font-semibold">Rs. {l.balance.toLocaleString()}</TableCell></TableRow>)}</TableBody>
                     </Table>
-                 </CardContent></Card>
-            </AccordionContent>
-        </AccordionItem>
+                  </ScrollArea>
+              </CardContent>
+          </Card>
+      </div>
 
-        <AccordionItem value="item-2">
-            <AccordionTrigger className="text-lg font-semibold p-4 bg-muted rounded-lg"><Archive className="mr-2 h-5 w-5 text-primary"/>Inventory & Stock</AccordionTrigger>
-            <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card><CardHeader><CardTitle>Inventory Value</CardTitle></CardHeader><CardContent className="space-y-2">
-                    <div className="flex justify-between"><span>Fresh Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.fresh.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>Damaged Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.damage.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>Expired Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.expire.toLocaleString()}</span></div>
-                    <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Value:</span><span>Rs. {inventoryValues.total.toLocaleString()}</span></div>
-                </CardContent></Card>
-                <Card><CardHeader><CardTitle>Stock Quantity</CardTitle></CardHeader><CardContent className="space-y-2">
-                    <div className="flex justify-between"><span>Fresh Stock:</span><span className="font-semibold">{stockQuantities.fresh.cartons.toLocaleString()} C, {stockQuantities.fresh.boxes.toLocaleString()} B</span></div>
-                    <div className="flex justify-between"><span>Damaged Stock:</span><span className="font-semibold">{stockQuantities.damage.cartons.toLocaleString()} C, {stockQuantities.damage.boxes.toLocaleString()} B</span></div>
-                    <div className="flex justify-between"><span>Expired Stock:</span><span className="font-semibold">{stockQuantities.expire.cartons.toLocaleString()} C, {stockQuantities.expire.boxes.toLocaleString()} B</span></div>
-                     <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total:</span><span>{stockQuantities.total.cartons.toLocaleString()} C, {stockQuantities.total.boxes.toLocaleString()} B</span></div>
-                </CardContent></Card>
-            </AccordionContent>
-        </AccordionItem>
-        
-         <AccordionItem value="item-3">
-            <AccordionTrigger className="text-lg font-semibold p-4 bg-muted rounded-lg"><Wallet className="mr-2 h-5 w-5 text-primary"/>Cash & Loans</AccordionTrigger>
-            <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-                 <Card><CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader><CardContent>
-                    <div className="space-y-2">
-                        {inHandCash.banks.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
-                        {inHandCash.mobileWallets.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
-                        <div className="flex justify-between"><span>KM Wallet:</span><span className="font-semibold">Rs. {inHandCash.kmWallet.toLocaleString()}</span></div>
-                        <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Cash:</span><span>Rs. {inHandCash.total.toLocaleString()}</span></div>
-                    </div>
-                 </CardContent></Card>
-                 <Card><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
-                    <div className="flex justify-between"><span>Net Internal Loans:</span><span className="font-semibold">Rs. {internalLoans.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>Total Investments:</span><span className="font-semibold">Rs. {investments.toLocaleString()}</span></div>
-                 </CardContent></Card>
-            </AccordionContent>
-        </AccordionItem>
-        
-        <AccordionItem value="item-4">
-            <AccordionTrigger className="text-lg font-semibold p-4 bg-muted rounded-lg"><TrendingUp className="mr-2 h-5 w-5 text-primary"/>Sales, Profits & Expenses</AccordionTrigger>
-            <AccordionContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-6">
-                <Card><CardHeader><CardTitle>Sales</CardTitle></CardHeader><CardContent className="space-y-2">
-                    <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {sales.daily.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {sales.monthly.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {sales.yearly.toLocaleString()}</span></div>
-                </CardContent></Card>
-                 <Card><CardHeader><CardTitle>Profits</CardTitle></CardHeader><CardContent className="space-y-2">
-                    <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {profits.daily.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {profits.monthly.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {profits.yearly.toLocaleString()}</span></div>
-                </CardContent></Card>
-                 <Card><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-2">
-                    <p className="font-medium">This Month</p>
-                    <div className="flex justify-between text-sm"><span>Salaries:</span><span className="font-semibold">Rs. {expenses.month.salaries.toLocaleString()}</span></div>
-                    <div className="flex justify-between text-sm"><span>Taxes:</span><span className="font-semibold">Rs. {expenses.month.taxes.toLocaleString()}</span></div>
-                    <div className="flex justify-between text-sm"><span>Other:</span><span className="font-semibold">Rs. {expenses.month.other.toLocaleString()}</span></div>
-                    <p className="font-medium pt-2 border-t">This Year</p>
-                    <div className="flex justify-between text-sm"><span>Salaries:</span><span className="font-semibold">Rs. {expenses.year.salaries.toLocaleString()}</span></div>
-                    <div className="flex justify-between text-sm"><span>Taxes:</span><span className="font-semibold">Rs. {expenses.year.taxes.toLocaleString()}</span></div>
-                    <div className="flex justify-between text-sm"><span>Other:</span><span className="font-semibold">Rs. {expenses.year.other.toLocaleString()}</span></div>
-                 </CardContent></Card>
-            </AccordionContent>
-        </AccordionItem>
+       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card><CardHeader><CardTitle>Inventory Value</CardTitle></CardHeader><CardContent className="space-y-2">
+                <div className="flex justify-between"><span>Fresh Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.fresh.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>Damaged Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.damage.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>Expired Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.expire.toLocaleString()}</span></div>
+                <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Value:</span><span>Rs. {inventoryValues.total.toLocaleString()}</span></div>
+            </CardContent></Card>
+            <Card><CardHeader><CardTitle>Stock Quantity</CardTitle></CardHeader><CardContent className="space-y-2">
+                <div className="flex justify-between"><span>Fresh Stock:</span><span className="font-semibold">{stockQuantities.fresh.cartons.toLocaleString()} C, {stockQuantities.fresh.boxes.toLocaleString()} B</span></div>
+                <div className="flex justify-between"><span>Damaged Stock:</span><span className="font-semibold">{stockQuantities.damage.cartons.toLocaleString()} C, {stockQuantities.damage.boxes.toLocaleString()} B</span></div>
+                <div className="flex justify-between"><span>Expired Stock:</span><span className="font-semibold">{stockQuantities.expire.cartons.toLocaleString()} C, {stockQuantities.expire.boxes.toLocaleString()} B</span></div>
+                 <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total:</span><span>{stockQuantities.total.cartons.toLocaleString()} C, {stockQuantities.total.boxes.toLocaleString()} B</span></div>
+            </CardContent></Card>
+      </div>
+      
+       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card><CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader><CardContent>
+                <div className="space-y-2">
+                    {inHandCash.banks.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
+                    {inHandCash.mobileWallets.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
+                    <div className="flex justify-between"><span>KM Wallet:</span><span className="font-semibold">Rs. {inHandCash.kmWallet.toLocaleString()}</span></div>
+                    <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Cash:</span><span>Rs. {inHandCash.total.toLocaleString()}</span></div>
+                </div>
+            </CardContent></Card>
+            <Card><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
+                <div className="flex justify-between"><span>Net Internal Loans:</span><span className="font-semibold">Rs. {internalLoans.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>Total Investments:</span><span className="font-semibold">Rs. {investments.toLocaleString()}</span></div>
+            </CardContent></Card>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card><CardHeader><CardTitle>Sales</CardTitle></CardHeader><CardContent className="space-y-2">
+                <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {sales.daily.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {sales.monthly.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {sales.yearly.toLocaleString()}</span></div>
+            </CardContent></Card>
+             <Card><CardHeader><CardTitle>Profits</CardTitle></CardHeader><CardContent className="space-y-2">
+                <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {profits.daily.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {profits.monthly.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {profits.yearly.toLocaleString()}</span></div>
+            </CardContent></Card>
+             <Card><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-2">
+                <p className="font-medium">This Month</p>
+                <div className="flex justify-between text-sm"><span>Salaries:</span><span className="font-semibold">Rs. {expenses.month.salaries.toLocaleString()}</span></div>
+                <div className="flex justify-between text-sm"><span>Taxes:</span><span className="font-semibold">Rs. {expenses.month.taxes.toLocaleString()}</span></div>
+                <div className="flex justify-between text-sm"><span>Other:</span><span className="font-semibold">Rs. {expenses.month.other.toLocaleString()}</span></div>
+                <p className="font-medium pt-2 border-t">This Year</p>
+                <div className="flex justify-between text-sm"><span>Salaries:</span><span className="font-semibold">Rs. {expenses.year.salaries.toLocaleString()}</span></div>
+                <div className="flex justify-between text-sm"><span>Taxes:</span><span className="font-semibold">Rs. {expenses.year.taxes.toLocaleString()}</span></div>
+                <div className="flex justify-between text-sm"><span>Other:</span><span className="font-semibold">Rs. {expenses.year.other.toLocaleString()}</span></div>
+             </CardContent></Card>
+      </div>
 
-         <AccordionItem value="item-5">
-            <AccordionTrigger className="text-lg font-semibold p-4 bg-muted rounded-lg"><TargetIcon className="mr-2 h-5 w-5 text-primary"/>Targets</AccordionTrigger>
-            <AccordionContent className="pt-4">
-                 <Card>
-                    <CardHeader><CardTitle>Targets Summary</CardTitle></CardHeader>
-                    <CardContent><Button onClick={() => setActiveView('targets')}>Go to Targets Page</Button></CardContent>
-                 </Card>
-            </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+       <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center"><TargetIcon className="mr-2 h-5 w-5 text-primary"/>Targets</CardTitle>
+                <CardDescription>A summary of sales targets. Click to go to the main Targets page.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button onClick={() => setActiveView('targets')}>Go to Targets Page</Button>
+            </CardContent>
+       </Card>
     </div>
   );
 }
+
+    
