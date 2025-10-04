@@ -2,71 +2,80 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper functions to check user roles and ownership.
+
+    // Helper functions
     function isUserAuthenticated() {
       return request.auth != null;
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function isUserRole(role) {
+      return isUserAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    
+    function isTSO() {
+        return isUserRole('tso');
     }
 
     function isAdmin() {
-      return isUserAuthenticated() && getUserData().role == 'admin';
-    }
-
-    function isTso() {
-      return isUserAuthenticated() && getUserData().role == 'tso';
+      return isUserRole('admin');
     }
     
-    // TSOs can only read their own user document. Admins can read any.
+    function isOwner(userId) {
+        return request.auth.uid == userId;
+    }
+    
+    function isAssignedToStore(storeId) {
+        return storeId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreIds;
+    }
+
+    function isAssignedToArea(areaId) {
+         return areaId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedAreaIds;
+    }
+
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // User Profiles & Pending Signups
     match /users/{userId} {
-      allow read: if isAdmin() || (isTso() && request.auth.uid == userId);
-      allow write: if isAdmin();
-      // Allow creation for pending signups, but this is handled by backend logic.
-      allow create: if true; 
+      allow read, write: if isAdmin() || isOwner(userId);
+    }
+     match /pendingSignups/{signupId} {
+      allow create; // Anyone can request to sign up
+      allow read, write, delete: if isAdmin(); // Only admins can manage requests
     }
     
-    // Only Admins can manage pending signups.
-    match /pendingSignups/{signupId} {
-        allow read, write, delete: if isAdmin();
+    // Admins can read/write anything in these collections
+    match /(companies|stores|areas|zones|regions|territories|towns|tradeOffers|deliveryMen|employees|purchaseOrders|companyInvoices|companyReturns|receiverAccounts|vouchers)/{docId} {
+        allow read, write: if isAdmin();
     }
     
-    // TSOs need to read their assignments. Admins can manage all.
-    match /dailyAssignments/{assignmentId} {
-      allow read: if isAdmin() || (isTso() && getUserData().uid in get(/databases/$(database)/documents/dailyAssignments/$(assignmentId)).data.assignedTsoIds);
-      allow write: if isAdmin();
-    }
-    
-    // TSOs need to read product info for orders.
-    // They can only read from their assigned store(s).
-    match /products/{productId} {
-      allow read: if isAdmin() || (isTso() && resource.data.assignedStoreId in getUserData().assignedStoreIds);
-      // Stock updates happen within a transaction, checked by logic in the transaction rule.
-      allow write: if isAdmin();
-    }
-
-    // TSOs can create and manage SDs they own. Admins can manage all.
-    match /sds/{sdId} {
-      allow read: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-      allow create: if isTso(); // TSOs can create new SDs for themselves.
-      allow update: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-      allow delete: if isAdmin();
-    }
-    
-    // TSOs can create orders. Admins can manage all.
+    // Admins can read all orders, TSOs can only read their own
     match /orders/{orderId} {
-        allow read: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-        allow create: if isTso(); // A TSO can create an order for themselves.
-        allow update, delete: if isAdmin();
+      allow read: if isAdmin() || (isTSO() && resource.data.tsoId == request.auth.uid);
+      allow write: if isAdmin() || (isTSO() && request.resource.data.tsoId == request.auth.uid);
     }
     
-    // Generic collections that TSOs need read-only access to for creating orders
-    // and admins need full access to.
-    match /{collectionName}/{docId} where collectionName in ['companies', 'stores', 'areas', 'regions', 'zones', 'territories', 'towns', 'deliveryMen', 'employees', 'manualPayments', 'vouchers', 'receiverAccounts', 'targets', 'tradeOffers', 'companyInvoices', 'companyReturns', 'purchaseOrders', 'ledgerEntries'] {
-        allow read: if isUserAuthenticated();
-        allow write: if isAdmin();
+    // Admins can read all daily assignments, TSOs only their own
+    match /dailyAssignments/{assignmentId} {
+       allow read, write: if isAdmin() || (isTSO() && request.auth.uid in resource.data.assignedTsoIds);
+    }
+    
+    // Products can be read by Admins, or by TSOs if they are assigned to that product's store.
+    // Writes are more complex to handle stock updates and are managed via transactions.
+    match /products/{productId} {
+        allow read: if isAdmin() || (isTSO() && isAssignedToStore(resource.data.assignedStoreId));
+        allow write: if isAdmin(); // TSOs update stock via transactions in orders, not directly.
+    }
+    
+    // TSOs can read/write their own SDs. Admins can manage all SDs.
+    match /sds/{sdId} {
+      allow read, write: if isAdmin() || (isTSO() && resource.data.tsoId == request.auth.uid);
+    }
+    
+    match /ledgerEntries/{entryId} {
+        allow read, write: if isAdmin() || (isTSO() && get(/databases/$(database)/documents/sds/$(resource.data.sdId)).data.tsoId == request.auth.uid);
     }
   }
 }
