@@ -38,7 +38,7 @@ const orderItemSchema = z.object({
 });
 
 const newOrderSchema = z.object({
-  shopId: z.string().min(1, "Please select a shop."),
+  sdId: z.string().min(1, "Please select a shop."),
   items: z.array(orderItemSchema).min(1, "Please add at least one item to the order."),
   paymentType: z.string().min(1, "Payment type is required"),
   amountPaid: z.coerce.number().min(0).default(0),
@@ -48,7 +48,7 @@ type NewOrderFormValues = z.infer<typeof newOrderSchema>;
 
 interface NewOrderViewProps {
   orderIdToEdit?: string | null;
-  onOrderProcessed: () => void;
+  onOrderProcessed: (newOrderId?: string, action?: 'edit' | 'view') => void;
   isAdminEdit?: boolean;
 }
 
@@ -72,8 +72,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
   const [productSearchTerm, setProductSearchTerm] = useState('');
   
-  const [isShopSelectorOpen, setIsShopSelectorOpen] = useState(false);
-  const [shopSearchTerm, setShopSearchTerm] = useState('');
+  const [isSdSelectorOpen, setIsSdSelectorOpen] = useState(false);
+  const [sdSearchTerm, setSdSearchTerm] = useState('');
   const [selectedAreaId, setSelectedAreaId] = useState<string>('');
 
   const isEditMode = !!orderIdToEdit;
@@ -81,7 +81,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const form = useForm<NewOrderFormValues>({
     resolver: zodResolver(newOrderSchema),
     defaultValues: { 
-      shopId: '', 
+      sdId: '', 
       items: [], 
       paymentType: 'credit', 
       amountPaid: 0,
@@ -121,7 +121,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         if (orderSnap.exists()) {
           const orderData = orderSnap.data() as Order;
           form.reset({
-            shopId: orderData.shopId,
+            sdId: orderData.sdId,
             paymentType: orderData.paymentType,
             amountPaid: orderData.amountPaid,
             items: orderData.items.map(item => ({
@@ -136,7 +136,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           onOrderProcessed();
         }
 
-      } else { // Order Booker flow
+      } else { // TSO (Order Booker) flow
         const assignmentQuery = query(collection(db, "dailyAssignments"), where("assignedTsoIds", "array-contains", currentUser.uid));
         const assignmentsSnap = await getDocs(assignmentQuery);
         const allAssignments = assignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyAssignment));
@@ -155,8 +155,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
           setSelectedAreaId(areaIdsToFetch[0]);
         }
         
-        const [productsSnap, shopsSnap, areasSnap] = await Promise.all([
-            getDocs(query(collection(db, "products"), where("assignedStoreId", "==", todaysAssignment.storeId))),
+        const [productsSnap, sdsSnap, areasSnap] = await Promise.all([
+            getDocs(query(collection(db, "products"), where("assignedStoreId", "in", currentUser.assignedStoreIds))),
             getDocs(query(collection(db, "sds"), where("areaId", "in", areaIdsToFetch.length > 0 ? areaIdsToFetch : ["dummy-id-to-prevent-error"])) ),
             getDocs(collection(db, 'areas'))
         ]);
@@ -164,7 +164,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const fetchedProducts = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
         fetchedProducts.sort((a,b) => a.name.localeCompare(b.name));
         setAllProducts(fetchedProducts);
-        setAllSds(shopsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
+        setAllSds(sdsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
         setAllUsers([currentUser as UserProfile]);
         setAllAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
 
@@ -179,7 +179,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             if(shopInOrder?.areaId) setSelectedAreaId(shopInOrder.areaId);
 
             form.reset({
-              shopId: orderData.sdId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid,
+              sdId: orderData.sdId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid,
               items: orderData.items.map(item => ({
                 productId: item.productId, productName: item.productName, boxQuantity: item.boxQuantity, pieceQuantity: item.pieceQuantity, 
                 tradeOfferType: item.discountType as any || 'none', 
@@ -205,18 +205,18 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
   const availableProducts = allProducts;
   
-  const availableShopsForArea = useMemo(() => {
+  const availableSdsForArea = useMemo(() => {
     if (isAdminEdit) {
       return allSds; // Admins can see all shops
     }
     return allSds.filter(sd => sd.areaId === selectedAreaId);
   }, [allSds, selectedAreaId, isAdminEdit]);
   
-  const filteredModalShops = useMemo(() => {
-     return availableShopsForArea.filter(s =>
-        s.name.toLowerCase().includes(shopSearchTerm.toLowerCase())
+  const filteredModalSds = useMemo(() => {
+     return availableSdsForArea.filter(s =>
+        s.name.toLowerCase().includes(sdSearchTerm.toLowerCase())
      );
-  }, [availableShopsForArea, shopSearchTerm]);
+  }, [availableSdsForArea, sdSearchTerm]);
 
 
   const summary = useMemo(() => {
@@ -235,7 +235,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         
         let itemDiscount = 0;
         
-        const shop = allSds.find(s => s.id === watchedFormValues.shopId);
+        const shop = allSds.find(s => s.id === watchedFormValues.sdId);
         const townType = shop?.townType || 'Primary';
         const applicableOffer = tradeOffers.find(offer => 
             offer.companyId === product.companyId &&
@@ -286,7 +286,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     if (!currentUser) throw new Error("User not found.");
     if (!isAdminEdit && !assignment) throw new Error("Assignment not found.");
     
-    const selectedShop = allSds.find(s => s.id === data.shopId);
+    const selectedShop = allSds.find(s => s.id === data.sdId);
     if (!selectedShop) throw new Error("Selected shop not found.");
 
     const orderCreator = isAdminEdit ? (allUsers.find(u => u.uid === currentUser.uid) || currentUser) : currentUser;
@@ -470,7 +470,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         p.name.toLowerCase().includes(productSearchTerm.toLowerCase())
     ), [availableProducts, productSearchTerm]);
   
-  const shopForOrder = allSds.find(s => s.id === watchedFormValues.shopId);
+  const shopForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
@@ -484,12 +484,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
   if (!isAdminEdit && allSds.length === 0) {
     return (
-        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Shops Found in Area</CardTitle><CardDescription>There are no Sub-Distributors yet added in your assigned area(s).<br/>Please go to "My SDs" to add one, or contact your administrator if SDs should be available.</CardDescription></CardHeader></Card>
+        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No SDs Found in Area</CardTitle><CardDescription>There are no Sub-Distributors yet added in your assigned area(s).<br/>Please go to "My SDs" to add one, or contact your administrator if SDs should be available.</CardDescription></CardHeader></Card>
     );
   }
 
   const handleSelectShop = (shop: SubDistributor) => {
-    setValue('shopId', shop.id, { shouldValidate: true });
+    setValue('sdId', shop.id, { shouldValidate: true });
     setIsShopSelectorOpen(false);
   }
 
@@ -503,7 +503,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             {isEditMode ? 'Edit Order' : 'New Order'}
           </CardTitle>
           <CardDescription>
-            {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Your assignment for today is set. Select a shop to begin.')}
+            {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Your assignment for today is set. Select an SD to begin.')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -523,7 +523,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="areaId">Select Working Area</Label>
-                    <Select onValueChange={(v) => { setSelectedAreaId(v); setValue('shopId', ''); }} value={selectedAreaId} disabled={isEditMode}>
+                    <Select onValueChange={(v) => { setSelectedAreaId(v); setValue('sdId', ''); }} value={selectedAreaId} disabled={isEditMode}>
                       <SelectTrigger id="areaId">
                           <MapPin className="mr-2 h-4 w-4 text-muted-foreground"/>
                           <SelectValue placeholder="Choose an area..." />
@@ -553,7 +553,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
                 {shopForOrder ? shopForOrder.name : "Click to Select an SD"}
             </Button>
-             {errors.shopId && <p className="text-sm text-destructive mt-1">{errors.shopId.message}</p>}
+             {errors.sdId && <p className="text-sm text-destructive mt-1">{errors.sdId.message}</p>}
           </div>
 
           <Card className="mt-6 border-dashed">

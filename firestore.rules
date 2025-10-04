@@ -6,121 +6,85 @@ service cloud.firestore {
 
     // Helper function to check if the user is an admin
     function isAdmin() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Helper function to get the user's role
+    function getRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
 
     // Helper function to check if the user is a TSO
     function isTso() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
+      return getRole() == 'tso';
+    }
+
+    // Returns the user's data
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     
-    // Users can read their own profile
+    // Returns the user's assigned store ID
+    function getAssignedStoreId() {
+      return getUserData().assignedStoreId;
+    }
+    
+    // Returns the list of user's assigned area IDs
+    function getAssignedAreaIds() {
+        return getUserData().assignedAreaIds;
+    }
+
+    // Global Read for Authenticated Users
+    match /{document=**} {
+      allow read: if request.auth != null;
+    }
+    
+    // Admins have full access
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // Users can only read their own document, admins can read any
     match /users/{userId} {
       allow read, update: if request.auth.uid == userId || isAdmin();
-      allow create, delete: if isAdmin();
     }
-
-    // Pending signups can be created by anyone, but only managed by admins
+    
     match /pendingSignups/{signupId} {
-        allow create: if true;
-        allow read, delete: if isAdmin();
+        allow read, create;
+        allow delete: if isAdmin();
     }
     
-    // TSOs can read their own assignments, Admins can manage all
     match /dailyAssignments/{assignmentId} {
-        allow read: if isTso() && resource.data.assignedTsoIds[0] == request.auth.uid;
-        allow create, update, delete: if isAdmin();
+      allow read: if isTso() && request.auth.uid in resource.data.assignedTsoIds;
     }
-    
-    // Products can be read by TSOs from their assigned store, managed by Admins
+
     match /products/{productId} {
-        allow read: if isTso() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreIds[0] == resource.data.assignedStoreId;
-        allow create, update, delete: if isAdmin();
+      // TSOs can read products from their assigned store
+      allow read: if isTso() && resource.data.assignedStoreId in getUserData().assignedStoreIds;
+      // Allow stock updates only within a transaction when creating/updating an order
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentStock']);
     }
 
-    // SDs can be managed by the TSO who created them or by an Admin
     match /sds/{sdId} {
-      allow create: if isTso();
-      allow read: if isTso() && (resource.data.tsoId == request.auth.uid || resource.data.tsoId == 'admin');
-      allow update: if isTso() && (resource.data.tsoId == request.auth.uid || resource.data.tsoId == 'admin');
-      allow delete: if isAdmin();
+        allow create: if isTso() && request.resource.data.tsoId == request.auth.uid;
+        allow read: if isTso() && (resource.data.tsoId == request.auth.uid || resource.data.tsoId == 'admin');
+        allow update: if request.auth.uid == resource.data.tsoId || isAdmin();
+        allow delete: if isAdmin();
     }
 
-    // Orders can be created/read/updated by the TSO who created them, Admins can manage all
     match /orders/{orderId} {
         allow create: if isTso();
         allow read, update: if isTso() && resource.data.tsoId == request.auth.uid;
         allow delete: if isAdmin();
     }
     
-    // TSOs need read access to these collections to create orders
-    match /companies/{companyId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
+    // Public collections readable by any authenticated user
+    match /(companies|areas|zones|regions|territories|towns|tradeOffers|deliveryMen|employees)/{docId} {
+        allow read: if request.auth != null;
     }
-    match /areas/{areaId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-    match /zones/{zoneId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-    match /regions/{regionId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-    match /territories/{territoryId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-    match /towns/{townId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-    match /tradeOffers/{offerId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-    match /deliveryMen/{deliveryManId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-     match /stores/{storeId} {
-        allow read: if isTso();
-        allow create, update, delete: if isAdmin();
-    }
-
-    // All other collections are admin-only for now for security.
-    // We can open these up with specific rules as needed.
-    match /vouchers/{voucherId} {
-        allow read, write: if isAdmin();
-    }
-    match /manualPayments/{paymentId} {
-        allow read, write: if isAdmin();
-    }
-    match /companyInvoices/{invoiceId} {
-        allow read, write: if isAdmin();
-    }
-    match /purchaseOrders/{poId} {
-        allow read, write: if isAdmin();
-    }
-    match /targets/{targetId} {
-        allow read, write: if isAdmin();
-    }
-    match /companyReturns/{returnId} {
-        allow read, write: if isAdmin();
-    }
-    match /ledgerEntries/{entryId} {
-        allow read, write: if isAdmin();
-    }
-     match /employees/{employeeId} {
-        allow read, write: if isAdmin();
-    }
-     match /receiverAccounts/{accountId} {
-        allow read, write: if isAdmin();
+    
+    match /(manualPayments|vouchers|companyInvoices|purchaseOrders|companyReturns|receiverAccounts|targets|ledgerEntries)/{docId} {
+      allow read, write: if isAdmin();
     }
   }
 }

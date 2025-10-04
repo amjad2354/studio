@@ -20,11 +20,13 @@ export default function TSODashboard({ activeView, setActiveView }: TSODashboard
   };
   
   const handleOrderProcessed = (newOrderId?: string, action?: 'edit' | 'view') => {
-    if (action === 'edit' && newOrderId) {
+    setEditingOrderId(null); 
+    if (action === 'view') {
+        setActiveView('my-orders');
+    } else if (action === 'edit' && newOrderId) {
         setEditingOrderId(newOrderId);
         setActiveView('new-order');
     } else {
-        setEditingOrderId(null); 
         setActiveView('my-orders');
     }
   }
