@@ -211,7 +211,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
             const orderProfit = (order.items || []).reduce((itemProfit, item) => {
                 const product = products.find(p => p.id === item.productId);
-                const purchasePriceForItems = (product?.purchasePrice || 0) * (item.totalBoxes || 0);
+                const purchasePriceForItems = (product?.purchasePrice || 0) * (Number(item.totalBoxes) || 0);
                 return itemProfit + (item.netAmount - purchasePriceForItems);
             }, 0);
             return totalProfit + orderProfit;
@@ -261,7 +261,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className={cn(insightCardColor('dark-khaki'))}>
         <CardHeader>
           <CardTitle>KM Insights Dashboard</CardTitle>
           <CardDescription>A complete financial and operational overview of KM Company.</CardDescription>
@@ -294,7 +294,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card>
+          <Card className={cn(insightCardColor('rose'))}>
               <CardHeader><CardTitle>Company Ledgers (Payable)</CardTitle></CardHeader>
               <CardContent>
                 <ScrollArea className="h-64">
@@ -304,7 +304,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                 </ScrollArea>
               </CardContent>
           </Card>
-          <Card>
+          <Card className={cn(insightCardColor('light-pink'))}>
               <CardHeader><CardTitle>SD Ledgers (Receivable)</CardTitle></CardHeader>
               <CardContent>
                  <ScrollArea className="h-64">
@@ -317,13 +317,13 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </div>
 
        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card><CardHeader><CardTitle>Inventory Value</CardTitle></CardHeader><CardContent className="space-y-2">
+            <Card className={cn(insightCardColor('pale-pink'))}><CardHeader><CardTitle>Inventory Value</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Fresh Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.fresh.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>Damaged Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.damage.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>Expired Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.expire.toLocaleString()}</span></div>
                 <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Value:</span><span>Rs. {inventoryValues.total.toLocaleString()}</span></div>
             </CardContent></Card>
-            <Card><CardHeader><CardTitle>Stock Quantity</CardTitle></CardHeader><CardContent className="space-y-2">
+            <Card className={cn(insightCardColor('lavender'))}><CardHeader><CardTitle>Stock Quantity</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Fresh Stock:</span><span className="font-semibold">{stockQuantities.fresh.cartons.toLocaleString()} C, {stockQuantities.fresh.boxes.toLocaleString()} B</span></div>
                 <div className="flex justify-between"><span>Damaged Stock:</span><span className="font-semibold">{stockQuantities.damage.cartons.toLocaleString()} C, {stockQuantities.damage.boxes.toLocaleString()} B</span></div>
                 <div className="flex justify-between"><span>Expired Stock:</span><span className="font-semibold">{stockQuantities.expire.cartons.toLocaleString()} C, {stockQuantities.expire.boxes.toLocaleString()} B</span></div>
@@ -332,7 +332,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </div>
       
        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card><CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader><CardContent>
+            <Card className={cn(insightCardColor('khaki'))}><CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader><CardContent>
                 <div className="space-y-2">
                     {inHandCash.banks.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
                     {inHandCash.mobileWallets.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
@@ -340,24 +340,24 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                     <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Cash:</span><span>Rs. {inHandCash.total.toLocaleString()}</span></div>
                 </div>
             </CardContent></Card>
-            <Card><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
+            <Card className={cn(insightCardColor('dark-green'))}><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
                 <div className="flex justify-between"><span>Net Internal Loans:</span><span className="font-semibold">Rs. {internalLoans.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>Total Investments:</span><span className="font-semibold">Rs. {investments.toLocaleString()}</span></div>
             </CardContent></Card>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card><CardHeader><CardTitle>Sales</CardTitle></CardHeader><CardContent className="space-y-2">
+            <Card className={cn(insightCardColor('magenta'))}><CardHeader><CardTitle>Sales</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {sales.daily.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {sales.monthly.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {sales.yearly.toLocaleString()}</span></div>
             </CardContent></Card>
-             <Card><CardHeader><CardTitle>Profits</CardTitle></CardHeader><CardContent className="space-y-2">
+             <Card className={cn(insightCardColor('royal-blue'))}><CardHeader><CardTitle>Profits</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {profits.daily.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {profits.monthly.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {profits.yearly.toLocaleString()}</span></div>
             </CardContent></Card>
-             <Card><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-2">
+             <Card className={cn(insightCardColor('cyan'))}><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-2">
                 <p className="font-medium">This Month</p>
                 <div className="flex justify-between text-sm"><span>Salaries:</span><span className="font-semibold">Rs. {expenses.month.salaries.toLocaleString()}</span></div>
                 <div className="flex justify-between text-sm"><span>Taxes:</span><span className="font-semibold">Rs. {expenses.month.taxes.toLocaleString()}</span></div>
@@ -369,17 +369,51 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
              </CardContent></Card>
       </div>
 
-       <Card>
+       <Card className={cn(insightCardColor('mint'))}>
             <CardHeader>
                 <CardTitle className="flex items-center"><TargetIcon className="mr-2 h-5 w-5 text-primary"/>Targets</CardTitle>
                 <CardDescription>A summary of sales targets. Click to go to the main Targets page.</CardDescription>
             </CardHeader>
             <CardContent>
-                <Button onClick={() => setActiveView('targets')}>Go to Targets Page</Button>
+                <Button onClick={() => setActiveView('targets')} className={cn(insightCardColor('purple'))}>Go to Targets Page</Button>
             </CardContent>
        </Card>
     </div>
   );
 }
 
+function insightCardColor(color: string): string {
+    const colorClasses: Record<string, string> = {
+        amber: 'bg-[#ecca9a]/20 border-[#ecca9a]/30',
+        teal: 'bg-[#219ebc]/20 border-[#219ebc]/30',
+        orange: 'bg-[#fdba74]/20 border-[#fdba74]/30',
+        'soft-pink': 'bg-[#f8bbd0]/20 border-[#f8bbd0]/30',
+        rose: 'bg-[#ff80ab]/20 border-[#ff80ab]/30',
+        'light-pink': 'bg-[#ffadad]/20 border-[#ffadad]/30',
+        'pale-pink': 'bg-[#efcada]/20 border-[#efcada]/30',
+        lavender: 'bg-[#e1bee7]/20 border-[#e1bee7]/30',
+        khaki: 'bg-[#cdca9f]/20 border-[#cdca9f]/30',
+        'dark-green': 'bg-[#00796b]/20 border-[#00796b]/30',
+        magenta: 'bg-[#ff0090]/20 border-[#ff0090]/30',
+        'royal-blue': 'bg-[#0f52ba]/20 border-[#0f52ba]/30',
+        cyan: 'bg-[#00e5ff]/20 border-[#00e5ff]/30',
+        mint: 'bg-[#e5f4d5]/20 border-[#e5f4d5]/30',
+        purple: 'bg-[#bc13fe]/20 border-[#bc13fe]/30',
+        'hot-pink': 'bg-[#cf2d71]/20 border-[#cf2d71]/30',
+        gold: 'bg-[#ffaa33]/20 border-[#ffaa33]/30',
+        brown: 'bg-[#5e2912]/20 border-[#5e2912]/30',
+        mauve: 'bg-[#985672]/20 border-[#985672]/30',
+        lime: 'bg-[#a7c74f]/20 border-[#a7c74f]/30',
+        'light-green': 'bg-[#bcecac]/20 border-[#bcecac]/30',
+        'dark-orange': 'bg-[#ff9500]/20 border-[#ff9500]/30',
+        olive: 'bg-[#dddd9b]/20 border-[#dddd9b]/30',
+        emerald: 'bg-[#06d6a0]/20 border-[#06d6a0]/30',
+        'light-hot-pink': 'bg-[#ffb6c1]/20 border-[#ffb6c1]/30',
+        'bright-orange': 'bg-[#ff9900]/20 border-[#ff9900]/30',
+        grey: 'bg-[#b1b1b1]/20 border-[#b1b1b1]/30',
+        'dark-khaki': 'bg-[#c4b49c]/20 border-[#c4b49c]/30',
+    };
+    return colorClasses[color] || 'bg-card';
+}
     
+
