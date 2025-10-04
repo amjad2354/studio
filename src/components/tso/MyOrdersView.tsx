@@ -216,7 +216,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
-            item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            item.tradeOfferType !== 'none' && typeof item.tradeOfferValue === 'number' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
             (Number(item.tradeOfferFixed) || 0).toFixed(2),
             (item.netAmount || 0).toFixed(2),
             (item.retailPrice || 0).toFixed(2),
