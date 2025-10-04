@@ -3,17 +3,20 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, ListChecks, Target as TargetIcon, Trash2 } from 'lucide-react';
+import { Loader2, ListChecks, Target as TargetIcon, Trash2, Download } from 'lucide-react';
 import { collection, getDocs, deleteDoc, doc, Timestamp, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import type { Target, Order, Region, Zone, Area, Territory, SubDistributor } from '@/types';
+import type { Target, Order, Region, Zone, Area, Territory, SubDistributor, Product, Town } from '@/types';
 import { format, isWithinInterval, startOfDay, endOfDay, max, min } from 'date-fns';
 import { Button } from '../ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from "react-day-picker";
+import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 
 const toDate = (date: any): Date | null => {
   if (!date) return null;
@@ -26,11 +29,18 @@ const toDate = (date: any): Date | null => {
   return null;
 }
 
+interface SalesPerformance {
+    name: string;
+    value: number;
+    cartons: number;
+}
+
 export default function TargetList() {
   const [targets, setTargets] = useState<Target[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [entities, setEntities] = useState<{ id: string; name: string }[]>([]);
-  const [isLoading, setIsLoading] =useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
@@ -41,18 +51,21 @@ export default function TargetList() {
   const [allZones, setAllZones] = useState<Zone[]>([]);
   const [allAreas, setAllAreas] = useState<Area[]>([]);
   const [allTerritories, setAllTerritories] = useState<Territory[]>([]);
+  const [allTowns, setAllTowns] = useState<Town[]>([]);
   const [allSds, setAllSds] = useState<SubDistributor[]>([]);
 
   const fetchTargetsAndData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [targetsSnap, ordersSnap, regionsSnap, zonesSnap, areasSnap, territoriesSnap, sdsSnap] = await Promise.all([
+      const [targetsSnap, ordersSnap, productsSnap, regionsSnap, zonesSnap, areasSnap, territoriesSnap, townsSnap, sdsSnap] = await Promise.all([
         getDocs(collection(db, "targets")),
         getDocs(collection(db, "orders")),
+        getDocs(collection(db, "products")),
         getDocs(query(collection(db, "regions"))),
         getDocs(query(collection(db, "zones"))),
         getDocs(query(collection(db, "areas"))),
         getDocs(query(collection(db, "territories"))),
+        getDocs(query(collection(db, "towns"))),
         getDocs(query(collection(db, "sds"))),
       ]);
       
@@ -65,10 +78,12 @@ export default function TargetList() {
       
       setTargets(targetList);
       setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
+      setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
       setAllRegions(regionsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Region)));
       setAllZones(zonesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Zone)));
       setAllAreas(areasSnap.docs.map(d => ({ id: d.id, ...d.data() } as Area)));
       setAllTerritories(territoriesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Territory)));
+      setAllTowns(townsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Town)));
       setAllSds(sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor)));
 
     } catch (error) {
@@ -89,29 +104,62 @@ export default function TargetList() {
       case 'Zone': entityList = allZones; break;
       case 'Area': entityList = allAreas; break;
       case 'Territory': entityList = allTerritories; break;
-      case 'Town': entityList = allAreas; break;
+      case 'Town': entityList = allTowns; break;
       case 'SD': entityList = allSds; break;
       case 'KM': entityList = [{ id: 'KM', name: 'KM Company (Overall)' }]; break;
       default: entityList = [];
     }
     setEntities(entityList);
     setSelectedEntityId('all');
-  }, [selectedLevel, allRegions, allZones, allAreas, allTerritories, allSds]);
+  }, [selectedLevel, allRegions, allZones, allAreas, allTerritories, allTowns, allSds]);
 
-  const getSdsForEntity = (level: string, entityId: string): string[] => {
+  const getSdsForEntity = useCallback((level: string, entityId: string): string[] => {
       if (level === 'SD') return [entityId];
       if (level === 'KM') return allSds.map(s => s.id);
-      if (level === 'Territory') return allSds.filter(s => s.territoryId === entityId).map(s => s.id);
-
-      let areaIds: string[] = [];
-      if (level === 'Area' || level === 'Town') areaIds = [entityId];
-      if (level === 'Zone') areaIds = allAreas.filter(a => a.zoneId === entityId).map(a => a.id);
+      
+      let territoryIds: string[] = [];
+      if (level === 'Territory') territoryIds = [entityId];
+      if (level === 'Area') {
+          territoryIds = allTerritories.filter(t => t.areaId === entityId).map(t => t.id);
+      }
+      if (level === 'Zone') {
+          const areaIds = allAreas.filter(a => a.zoneId === entityId).map(a => a.id);
+          territoryIds = allTerritories.filter(t => areaIds.includes(t.areaId)).map(t => t.id);
+      }
       if (level === 'Region') {
           const zoneIds = allZones.filter(z => z.regionId === entityId).map(z => z.id);
-          areaIds = allAreas.filter(a => a.zoneId && zoneIds.includes(a.zoneId)).map(a => a.id);
+          const areaIds = allAreas.filter(a => a.zoneId && zoneIds.includes(a.zoneId)).map(a => a.id);
+          territoryIds = allTerritories.filter(t => areaIds.includes(t.areaId)).map(t => t.id);
       }
-      return allSds.filter(sd => sd.areaId && areaIds.includes(sd.areaId)).map(s => s.id);
-  };
+      
+      const townIds = allTowns.filter(t => territoryIds.includes(t.territoryId)).map(t => t.id);
+      return allSds.filter(sd => sd.townId && townIds.includes(sd.townId)).map(s => s.id);
+  }, [allSds, allRegions, allZones, allAreas, allTerritories, allTowns]);
+  
+  const calculateSalesForSds = useCallback((sdIds: string[], startDate: Date, endDate: Date, companyId?: string) => {
+    const relevantOrders = orders.filter(order => {
+        const orderDate = new Date(order.date);
+        return sdIds.includes(order.sdId) && isWithinInterval(orderDate, { start: startDate, end: endOfDay(endDate) });
+    });
+
+    return relevantOrders.reduce((acc, order) => {
+        let orderMatchesCompany = true;
+        let companyFilteredItems = order.items;
+
+        if (companyId) {
+            const companyProductIds = products.filter(p => p.companyId === companyId).map(p => p.id);
+            companyFilteredItems = order.items.filter(item => companyProductIds.includes(item.productId));
+            orderMatchesCompany = companyFilteredItems.length > 0;
+        }
+
+        if (orderMatchesCompany) {
+            acc.value += companyFilteredItems.reduce((sum, i) => sum + i.netAmount, 0);
+            acc.cartons += companyFilteredItems.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0);
+        }
+        return acc;
+    }, { value: 0, cartons: 0 });
+
+  }, [orders, products]);
   
   const calculateProgress = useCallback((target: Target) => {
       const startDate = toDate(target.startDate);
@@ -119,33 +167,13 @@ export default function TargetList() {
       if (!startDate || !endDate) return { achievedAmount: 0, achievedCartons: 0, amountProgress: 0, cartonsProgress: 0 };
       
       const relevantSdIds = getSdsForEntity(target.level, target.entityId);
-      
-      const relevantOrders = orders.filter(order => {
-        const orderDate = new Date(order.date);
-        const isInDateRange = isWithinInterval(orderDate, { start: startDate, end: endOfDay(endDate) });
-        return relevantSdIds.includes(order.sdId) && isInDateRange;
-      });
-
-      const { achievedAmount, achievedCartons } = relevantOrders.reduce((acc, order) => {
-          let orderMatchesCompany = true;
-          if (target.companyId) {
-              orderMatchesCompany = order.items.some(item => {
-                  const product = allProducts.find(p => p.id === item.productId);
-                  return product?.companyId === target.companyId;
-              });
-          }
-          if (orderMatchesCompany) {
-            acc.achievedAmount += order.totalAmount;
-            acc.achievedCartons += order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0);
-          }
-          return acc;
-      }, { achievedAmount: 0, achievedCartons: 0 });
+      const { value: achievedAmount, cartons: achievedCartons } = calculateSalesForSds(relevantSdIds, startDate, endDate, target.companyId);
 
       const amountProgress = target.targetAmount ? (achievedAmount / target.targetAmount) * 100 : 0;
       const cartonsProgress = target.targetCartons ? (achievedCartons / target.targetCartons) * 100 : 0;
 
       return { achievedAmount, achievedCartons, amountProgress, cartonsProgress };
-  }, [orders, allSds, allAreas, allZones]);
+  }, [orders, products, getSdsForEntity, calculateSalesForSds]);
 
   const filteredTargets = useMemo(() => {
     return targets.filter(target => {
@@ -176,9 +204,88 @@ export default function TargetList() {
         toast({ title: "Error", description: "Failed to delete target.", variant: "destructive" });
     }
   }
-  
-  // Dummy allProducts for progress calculation, as product info is not available yet.
-  const allProducts: any[] = [];
+
+  const handleDownload = (target: Target) => {
+    const doc = new jsPDF();
+    const startDate = toDate(target.startDate);
+    const endDate = toDate(target.endDate);
+    if (!startDate || !endDate) return;
+
+    addReportHeader(doc, `Target Performance Report: ${target.entityName}`);
+    let yPos = 40;
+
+    const hierarchyLevels = ['Region', 'Zone', 'Area', 'Territory', 'Town', 'SD'];
+    const targetLevelIndex = hierarchyLevels.indexOf(target.level);
+    if(targetLevelIndex === -1 && target.level !== 'KM') return;
+
+    const sections: {title: string; data: SalesPerformance[]}[] = [];
+
+    const getSalesDataForLevel = (level: string, parentId?: string): SalesPerformance[] => {
+      let entities: {id: string, name: string}[] = [];
+      if (level === 'Region') entities = parentId ? allRegions.filter(r => r.id === parentId) : allRegions;
+      if (level === 'Zone') entities = parentId ? allZones.filter(z => z.regionId === parentId) : allZones;
+      if (level === 'Area') entities = parentId ? allAreas.filter(a => a.zoneId === parentId) : allAreas;
+      if (level === 'Territory') entities = parentId ? allTerritories.filter(t => t.areaId === parentId) : allTerritories;
+      if (level === 'Town') entities = parentId ? allTowns.filter(t => t.territoryId === parentId) : allTowns;
+      if (level === 'SD') entities = parentId ? allSds.filter(s => s.townId === parentId) : allSds;
+
+      return entities.map(entity => {
+        const sdIds = getSdsForEntity(level, entity.id);
+        const sales = calculateSalesForSds(sdIds, startDate, endDate, target.companyId);
+        return { name: entity.name, value: sales.value, cartons: sales.cartons };
+      }).filter(d => d.value > 0 || d.cartons > 0);
+    };
+
+    if (target.level === 'KM') {
+      sections.push({ title: 'Region Sales', data: getSalesDataForLevel('Region') });
+    } else {
+      const parentEntities = [target.entityId];
+      for (let i = targetLevelIndex; i < hierarchyLevels.length - 1; i++) {
+        const currentLevel = hierarchyLevels[i];
+        const nextLevel = hierarchyLevels[i+1];
+        let nextLevelEntities: {id: string, name: string}[] = [];
+        
+        if (currentLevel === 'Region') nextLevelEntities = allZones.filter(z => parentEntities.includes(z.regionId));
+        else if (currentLevel === 'Zone') nextLevelEntities = allAreas.filter(a => a.zoneId && parentEntities.includes(a.zoneId));
+        else if (currentLevel === 'Area') nextLevelEntities = allTerritories.filter(t => parentEntities.includes(t.areaId));
+        else if (currentLevel === 'Territory') nextLevelEntities = allTowns.filter(t => parentEntities.includes(t.territoryId));
+        else if (currentLevel === 'Town') nextLevelEntities = allSds.filter(s => s.townId && parentEntities.includes(s.townId));
+        
+        const salesData = nextLevelEntities.map(entity => {
+            const sdIds = getSdsForEntity(nextLevel, entity.id);
+            const sales = calculateSalesForSds(sdIds, startDate, endDate, target.companyId);
+            return { name: entity.name, value: sales.value, cartons: sales.cartons };
+        }).filter(d => d.value > 0 || d.cartons > 0);
+        
+        if(salesData.length > 0) {
+            sections.push({ title: `${nextLevel} Sales`, data: salesData });
+        }
+      }
+    }
+    
+    doc.text(`Target Period: ${format(startDate, 'PP')} - ${format(endDate, 'PP')}`, 14, yPos);
+    yPos += 10;
+    
+    sections.forEach(section => {
+      if (yPos > 240) { doc.addPage(); yPos = 20; addReportHeader(doc, `Target Performance Report: ${target.entityName}`); }
+      
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.text(section.title, 14, yPos);
+      yPos += 7;
+      
+      (doc as any).autoTable({
+        startY: yPos,
+        head: [['Name', 'Sales Value (Rs.)', 'Sales Quantity (Cartons)']],
+        body: section.data.map(d => [d.name, d.value.toFixed(2), d.cartons.toFixed(2)]),
+        headStyles: getHeadStyles(),
+      });
+      yPos = (doc as any).lastAutoTable.finalY + 10;
+    });
+
+    addReportFooter(doc);
+    doc.save(`Target_Report_${target.entityName}.pdf`);
+  };
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading targets...</p></div>;
@@ -190,7 +297,7 @@ export default function TargetList() {
         <CardTitle className="flex items-center"><ListChecks className="mr-2 h-6 w-6 text-primary" /> Active Targets</CardTitle>
         <CardDescription>A list of all sales targets currently set across the organization.</CardDescription>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
-            <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} defaultFilterType="range"/>
+            <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
              <Select value={selectedLevel} onValueChange={setSelectedLevel}>
                 <SelectTrigger><SelectValue placeholder="Filter by Level..." /></SelectTrigger>
                 <SelectContent>
@@ -258,7 +365,10 @@ export default function TargetList() {
                             </div>
                           ) : '-'}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
+                          <Button variant="outline" size="sm" onClick={() => handleDownload(target)}>
+                            <Download className="h-4 w-4 mr-2" /> Report
+                          </Button>
                           <Button variant="destructive" size="icon" onClick={() => handleDelete(target.id)}>
                               <Trash2 className="h-4 w-4" />
                           </Button>
