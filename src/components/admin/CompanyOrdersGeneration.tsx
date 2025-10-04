@@ -119,7 +119,7 @@ export default function CompanyOrdersGeneration() {
         <div className="pt-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                    <Label htmlFor="company-select">1. Select Company</Label>
+                    <Label htmlFor="company-select">Select Company</Label>
                     <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId} disabled={isLoading}>
                         <SelectTrigger id="company-select">
                             <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
@@ -133,7 +133,7 @@ export default function CompanyOrdersGeneration() {
                     </Select>
                 </div>
                  <div className="space-y-2">
-                    <Label htmlFor="percentage-input">4. Required Stock Percentage of Average</Label>
+                    <Label htmlFor="percentage-input">Required Stock Percentage of Average</Label>
                     <div className="flex items-center gap-2">
                         <Input 
                             id="percentage-input" 
@@ -147,7 +147,7 @@ export default function CompanyOrdersGeneration() {
                 </div>
             </div>
             <div className="space-y-2">
-                <Label>2. Select Period for Average Sale Calculation</Label>
+                <Label>Select Period for Average Sale Calculation</Label>
                 <RadioGroup value={selectedPeriodMonths.toString()} onValueChange={(v) => setSelectedPeriodMonths(parseInt(v, 10))} className="flex flex-wrap gap-x-4 gap-y-2">
                     {dateCheckOptions.map(opt => (
                         <div key={opt.months} className="flex items-center space-x-2">
@@ -169,10 +169,10 @@ export default function CompanyOrdersGeneration() {
             <TableHeader>
               <TableRow>
                 <TableHead>Product</TableHead>
-                <TableHead className="text-right">3. Average Sale (Cartons)</TableHead>
-                <TableHead className="text-right">4. Current Stock (Cartons)</TableHead>
-                <TableHead className="text-right">5. Required Stock ({requiredStockPercentage}%)</TableHead>
-                <TableHead className="text-right font-bold text-primary">6. Required Stock (To Order)</TableHead>
+                <TableHead className="text-right">Average Sale (Cartons)</TableHead>
+                <TableHead className="text-right">Current Stock (Cartons)</TableHead>
+                <TableHead className="text-right">Required Stock ({requiredStockPercentage}%)</TableHead>
+                <TableHead className="text-right font-bold text-primary">Required Stock (To Order)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
