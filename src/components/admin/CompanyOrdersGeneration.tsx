@@ -111,15 +111,18 @@ export default function CompanyOrdersGeneration() {
   }, [reportData]);
   
   const getStockColorClass = (item: ProductReportData) => {
-    if (item.requiredStockToOrder > 0) { // Positive means surplus
-      return 'text-red-600'; // Surplus
+    if (item.requiredStockToOrder < 0) {
+        return 'text-red-600'; // Deficit
     }
-    // Negative means deficit
-    const ratio = item.currentStockCartons / item.requiredStockPercentage;
-    if (ratio < 0.75) {
-      return 'text-green-600'; // Needs ordering
+    if (item.requiredStockToOrder > 0) {
+        const ratio = item.requiredStockToOrder / item.currentStockCartons;
+        if (ratio >= 0.6 && ratio <= 1) {
+            return 'text-green-600'; // Surplus is 60-100% of current stock
+        } else if (ratio < 0.6) {
+            return 'text-yellow-600'; // Surplus is less than 60% of current stock
+        }
     }
-    return 'text-yellow-600'; // Close to required
+    return 'text-foreground'; // Neutral color if 0 or over 100%
   };
 
 
