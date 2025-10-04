@@ -269,3 +269,4 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
+
