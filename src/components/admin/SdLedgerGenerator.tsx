@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import OrderBillView from '@/components/shared/OrderBillView';
 import { format, startOfDay, endOfDay, isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
 import { Label } from '@/components/ui/label';
@@ -460,26 +460,16 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         setIsSubmitting(false);
     };
 
-    const handleDownloadLedger = () => {
+    const handleDownloadLedger = async () => {
         const sd = sds.find(s => s.id === selectedSdId);
         if (!sd) return;
     
         const doc = new jsPDF();
-    
-        doc.setFontSize(22);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor("#0000ff");
-        doc.text('KM Company Islamabad', 105, 15, { align: 'center' });
-    
-        doc.setFillColor(0, 0, 255);
-        doc.circle(187.5, 15.5, 7.5, 'F');
         
-        doc.setFontSize(14);
-        doc.setTextColor(255, 255, 255);
-        doc.setFont('helvetica', 'bold');
-        doc.text('KM', 187.5, 16, { align: 'center' });
+        // This is now an async function
+        await addHeaderWithLogo(doc, 'Customer Ledger');
     
-        let yPos = 35;
+        let yPos = 45; // Adjusted starting Y position after logo header
         
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -501,7 +491,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         doc.setTextColor(0, 0, 0);
     
         const body = ledgerData.map(t => [
-            format(t.docDate, 'dd-MM-yyyy'),
+            format(t.docDate, 'dd-MMM-yyyy'),
             t.docNum,
             t.description,
             t.debit > 0 ? t.debit.toFixed(2) : '0.00',
@@ -547,8 +537,8 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             },
         });
         
-        let finalY = (doc as any).lastAutoTable.finalY + 10;
-        addReportFooter(doc, finalY);
+        let finalYPos = (doc as any).lastAutoTable.finalY + 10;
+        addReportFooter(doc, finalYPos);
         doc.save(`ledger_${sd.name}.pdf`);
     };
     
