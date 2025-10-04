@@ -7,8 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw } from 'lucide-react';
-import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry, Town } from '@/types';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw, Globe, Locate, Milestone, Map } from 'lucide-react';
+import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry, Town, Region, Zone, Territory } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,12 +23,13 @@ import 'jspdf-autotable';
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 
 interface SDManagementProps {
   setActiveView: (view: string, data?: any) => void;
 }
 
-const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance' | 'sdCode' | 'townName'> = { 
+const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'> = { 
   name: "", 
   location: "", 
   outstandingAmount: 0,
@@ -44,6 +45,10 @@ const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'wal
   strnStatus: "NON STRN",
   strnNumber: "",
   townId: "",
+  regionId: "",
+  zoneId: "",
+  territoryId: "",
+  townType: "Primary",
 };
 
 const numberToWords = (num: number): string => {
@@ -182,7 +187,10 @@ const CreditHistoryPopover = ({ sdId, onOrderClick }: { sdId: string; onOrderCli
 
 export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [sds, setSds] = useState<SubDistributor[]>([]);
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
+  const [territories, setTerritories] = useState<Territory[]>([]);
   const [towns, setTowns] = useState<Town[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -190,7 +198,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSd, setEditingSd] = useState<SubDistributor | null>(null);
   const { toast } = useToast();
-  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName'>>(initialFormData);
+  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'>>(initialFormData);
   const { currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -230,14 +238,20 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnapshot, areasSnapshot, productsSnapshot, townsSnapshot] = await Promise.all([
+      const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, productsSnapshot] = await Promise.all([
         getDocs(collection(db, "sds")),
+        getDocs(collection(db, "regions")),
+        getDocs(collection(db, "zones")),
         getDocs(collection(db, "areas")),
-        getDocs(collection(db, "products")),
+        getDocs(collection(db, "territories")),
         getDocs(collection(db, "towns")),
+        getDocs(collection(db, "products")),
       ]);
       setSds(sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
+      setRegions(regionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Region)));
+      setZones(zonesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Zone)));
       setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+      setTerritories(territoriesSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Territory)));
       setTowns(townsSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Town)));
       setProducts(productsSnapshot.docs.map(p => ({id: p.id, ...p.data()} as Product)));
 
@@ -268,8 +282,26 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     }));
   };
 
-  const handleSelectChange = (name: 'areaId' | 'strnStatus' | 'customerStatus' | 'townId', value: string) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
+  const handleSelectChange = (name: 'regionId' | 'zoneId' | 'areaId' | 'territoryId' | 'townId' | 'strnStatus' | 'customerStatus' | 'townType', value: string) => {
+    setFormData(prev => {
+        const newState = { ...prev, [name]: value };
+        if (name === 'regionId') {
+            newState.zoneId = "";
+            newState.areaId = "";
+            newState.territoryId = "";
+            newState.townId = "";
+        } else if (name === 'zoneId') {
+            newState.areaId = "";
+            newState.territoryId = "";
+            newState.townId = "";
+        } else if (name === 'areaId') {
+            newState.territoryId = "";
+            newState.townId = "";
+        } else if (name === 'territoryId') {
+            newState.townId = "";
+        }
+        return newState;
+    });
   };
 
   const handleSubmit = async () => {
@@ -288,7 +320,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     }
 
     setIsSubmitting(true);
+    const selectedRegion = regions.find(r => r.id === formData.regionId);
+    const selectedZone = zones.find(z => z.id === formData.zoneId);
     const selectedArea = areas.find(a => a.id === formData.areaId);
+    const selectedTerritory = territories.find(t => t.id === formData.territoryId);
     const selectedTown = towns.find(t => t.id === formData.townId);
 
     try {
@@ -300,10 +335,17 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           contactPerson: formData.contactPerson,
           contactPhone: formData.contactPhone,
           sdType: formData.sdType,
+          regionId: formData.regionId || "",
+          regionName: selectedRegion?.name || "",
+          zoneId: formData.zoneId || "",
+          zoneName: selectedZone?.name || "",
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
+          territoryId: formData.territoryId || "",
+          territoryName: selectedTerritory?.name || "",
           townId: formData.townId || "",
           townName: selectedTown?.name || "",
+          townType: formData.townType || "Primary",
           walletBalance: formData.walletBalance || 0,
           ntnNumber: formData.ntnNumber,
           salesTaxNumber: formData.salesTaxNumber,
@@ -330,10 +372,17 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           contactPerson: formData.contactPerson,
           contactPhone: formData.contactPhone,
           sdType: formData.sdType,
+          regionId: formData.regionId || "",
+          regionName: selectedRegion?.name || "",
+          zoneId: formData.zoneId || "",
+          zoneName: selectedZone?.name || "",
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
+          territoryId: formData.territoryId || "",
+          territoryName: selectedTerritory?.name || "",
           townId: formData.townId || "",
           townName: selectedTown?.name || "",
+          townType: formData.townType || "Primary",
           tsoId: currentUser.uid,
           tsoName: currentUser.displayName || "Admin",
           walletBalance: formData.walletBalance || 0,
@@ -367,8 +416,12 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       contactPerson: sd.contactPerson || "",
       contactPhone: sd.contactPhone || "",
       sdType: sd.sdType || "",
+      regionId: sd.regionId || "",
+      zoneId: sd.zoneId || "",
       areaId: sd.areaId || "",
+      territoryId: sd.territoryId || "",
       townId: sd.townId || "",
+      townType: sd.townType || "Primary",
       tsoId: sd.tsoId,
       walletBalance: sd.walletBalance || 0,
       ntnNumber: sd.ntnNumber || "",
@@ -632,6 +685,26 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     }
   };
 
+  const availableZones = useMemo(() => {
+    if (!formData.regionId) return [];
+    return zones.filter(z => z.regionId === formData.regionId);
+  }, [formData.regionId, zones]);
+
+  const availableAreas = useMemo(() => {
+    if (!formData.zoneId) return [];
+    return areas.filter(a => a.zoneId === formData.zoneId);
+  }, [formData.zoneId, areas]);
+
+  const availableTerritories = useMemo(() => {
+    if (!formData.areaId) return [];
+    return territories.filter(t => t.areaId === formData.areaId);
+  }, [formData.areaId, territories]);
+
+  const availableTowns = useMemo(() => {
+    if (!formData.territoryId) return [];
+    return towns.filter(t => t.territoryId === formData.territoryId);
+  }, [formData.territoryId, towns]);
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading Sub Distributors...</p></div>;
   }
@@ -651,7 +724,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <PlusCircle className="mr-2 h-5 w-5" /> Add New SD
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-lg">
+              <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                   <DialogTitle className="font-headline flex items-center"><StoreIconLucide className="mr-2 h-6 w-6 text-primary"/>{editingSd ? 'Edit SD' : 'Add New SD'}</DialogTitle>
                 </DialogHeader>
@@ -661,26 +734,25 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <div><Label htmlFor="contactPerson">Contact Person</Label><Input id="contactPerson" name="contactPerson" value={formData.contactPerson} onChange={handleInputChange} placeholder="e.g., Mr. John Doe" /></div>
                   <div><Label htmlFor="contactPhone">Contact Phone</Label><Input id="contactPhone" name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 0300-1234567" /></div>
                   <div><Label htmlFor="sdType">SD Type</Label><Input id="sdType" name="sdType" value={formData.sdType} onChange={handleInputChange} placeholder="e.g., General Store, Kiosk" /></div>
-                   <div>
-                    <Label htmlFor="areaId">Assign Area</Label>
-                    <Select 
-                        value={formData.areaId || ""} 
-                        onValueChange={(value) => handleSelectChange('areaId', value)}
-                    >
-                      <SelectTrigger id="areaId"><SelectValue placeholder="Select an area" /></SelectTrigger>
-                      <SelectContent>{areas.map(area => (<SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>))}</SelectContent>
-                    </Select>
+                  
+                  <div className="p-4 border rounded-md space-y-4">
+                    <Label className="font-semibold text-base">Location Hierarchy</Label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       <div><Label>Region</Label><Select value={formData.regionId} onValueChange={(v) => handleSelectChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div>
+                       <div><Label>Zone</Label><Select value={formData.zoneId} onValueChange={(v) => handleSelectChange('zoneId', v)} disabled={!formData.regionId}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Zone"/></SelectTrigger><SelectContent>{availableZones.map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select></div>
+                       <div><Label>Area</Label><Select value={formData.areaId} onValueChange={(v) => handleSelectChange('areaId', v)} disabled={!formData.zoneId}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Area"/></SelectTrigger><SelectContent>{availableAreas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
+                       <div><Label>Territory</Label><Select value={formData.territoryId} onValueChange={(v) => handleSelectChange('territoryId', v)} disabled={!formData.areaId}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Territory"/></SelectTrigger><SelectContent>{availableTerritories.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+                       <div><Label>Town</Label><Select value={formData.townId} onValueChange={(v) => handleSelectChange('townId', v)} disabled={!formData.territoryId}><SelectTrigger><Map className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Town"/></SelectTrigger><SelectContent>{availableTowns.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+                        <div>
+                            <Label>Town Type</Label>
+                             <RadioGroup onValueChange={(v) => handleSelectChange('townType', v)} value={formData.townType} className="flex space-x-4 pt-2">
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="Primary" id="primary" /><Label htmlFor="primary">Primary</Label></div>
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="Secondary" id="secondary" /><Label htmlFor="secondary">Secondary</Label></div>
+                            </RadioGroup>
+                        </div>
+                    </div>
                   </div>
-                  <div>
-                    <Label htmlFor="townId">Assign Town</Label>
-                    <Select
-                        value={formData.townId || ""}
-                        onValueChange={(value) => handleSelectChange('townId', value)}
-                    >
-                      <SelectTrigger id="townId"><SelectValue placeholder="Select a town" /></SelectTrigger>
-                      <SelectContent>{towns.map(town => (<SelectItem key={town.id} value={town.id}>{town.name}</SelectItem>))}</SelectContent>
-                    </Select>
-                  </div>
+
                   <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
                   <div>
                     <Label htmlFor="customerStatus">Customer Status</Label>
@@ -741,7 +813,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
               <TableRow>
                 <TableHead>SD Code</TableHead>
                 <TableHead>Name</TableHead>
+                <TableHead>Region</TableHead>
+                <TableHead>Zone</TableHead>
                 <TableHead>Area</TableHead>
+                <TableHead>Territory</TableHead>
                 <TableHead>Town</TableHead>
                 <TableHead>Contact Person</TableHead>
                 <TableHead>Contact Phone</TableHead>
@@ -765,7 +840,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <TableRow key={sd.id}>
                     <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
                     <TableCell className="font-medium">{sd.name}</TableCell>
+                    <TableCell>{sd.regionName || '-'}</TableCell>
+                    <TableCell>{sd.zoneName || '-'}</TableCell>
                     <TableCell>{sd.areaName || '-'}</TableCell>
+                    <TableCell>{sd.territoryName || '-'}</TableCell>
                     <TableCell>{sd.townName || '-'}</TableCell>
                     <TableCell>{sd.contactPerson}</TableCell>
                     <TableCell>{sd.contactPhone}</TableCell>

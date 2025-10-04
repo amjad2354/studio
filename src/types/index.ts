@@ -1,5 +1,4 @@
 
-
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -107,12 +106,17 @@ export interface SubDistributor {
   contactPerson?: string;
   contactPhone?: string;
   sdType?: string;
+  regionId?: string;
+  regionName?: string;
+  zoneId?: string;
+  zoneName?: string;
   areaId?: string;
   areaName?: string;
   territoryId?: string;
   territoryName?: string;
   townId?: string;
   townName?: string;
+  townType?: 'Primary' | 'Secondary';
   ntnNumber?: string;
   salesTaxNumber?: string;
   customerStatus?: 'Registered' | 'Unregistered';
