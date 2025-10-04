@@ -520,7 +520,10 @@ export interface TradeOffer {
   targetTownType: 'Primary' | 'Secondary';
   offerType: 'percentage' | 'fixed';
   offerValue: number;
-  isExtended: boolean; // For manual extension to 20th
+  basis: 'SP' | 'TP'; // Sale Price or Trade Price
+  companyId: string;
+  productIds: string[]; // Empty array means all products of the company
+  extendedDateRange?: { from: string; to: string; };
   createdAt: string; // ISO Date
 }
 
@@ -555,4 +558,5 @@ export type Transaction = {
   paymentObject?: Payment;
   returnObject?: {amount: number, orderId: string};
 };
+
 
