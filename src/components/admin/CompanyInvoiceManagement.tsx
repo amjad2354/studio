@@ -89,7 +89,8 @@ import {
   query,
   orderBy,
   addDoc,
-  updateDoc
+  updateDoc,
+  where
 } from 'firebase/firestore';
 import {
   db
@@ -225,7 +226,7 @@ export default function CompanyInvoiceManagement() {
         getDocs(collection(db, "stores")),
         getDocs(collection(db, "companies")),
         getDocs(query(collection(db, "companyInvoices"), orderBy("date", "desc"))),
-        getDocs(query(collection(db, "purchaseOrders"), where("status", "==", "pending"), orderBy("date", "desc")))
+        getDocs(query(collection(db, "purchaseOrders"), where("status", "==", "pending")))
       ]);
       setProducts(productSnapshot.docs.map(doc => ({
         id: doc.id,
@@ -243,11 +244,13 @@ export default function CompanyInvoiceManagement() {
         id: doc.id,
         ...doc.data()
       } as CompanyInvoice)));
-      setPendingPOs(poSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      } as PurchaseOrder)));
+        
+      const fetchedPOs = poSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PurchaseOrder));
+      // Sort client-side
+      fetchedPOs.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      setPendingPOs(fetchedPOs);
     } catch (error) {
+      console.error("Error in fetchData:", error);
       toast({
         title: "Error",
         description: "Could not fetch required data.",
