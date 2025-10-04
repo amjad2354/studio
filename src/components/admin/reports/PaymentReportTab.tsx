@@ -80,10 +80,10 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
       .sort(([, dataA], [, dataB]) => dataB.paidFromOrders - dataA.paidFromOrders);
   }, [summary, searchTerm]);
   
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = () => {
     if (!summary) return;
     const doc = new jsPDF('p', 'mm', 'a4');
-    await addHeaderWithLogo(doc, 'Payments Received from Orders', dateRange);
+    addHeaderWithLogo(doc, 'Payments Received from Orders', dateRange);
     
     const summaryText = [
         `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,

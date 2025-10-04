@@ -201,7 +201,7 @@ export default function SalesSummary() {
         lime: 'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
     };
 
-    const handleDownloadPdf = async (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
+    const handleDownloadPdf = (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
         if (!summaryData) return;
         const doc = new jsPDF();
         
@@ -228,7 +228,7 @@ export default function SalesSummary() {
             case 'exempted': reportTitle = 'Tax Exempted Orders'; break;
         }
         
-        await addHeaderWithLogo(doc, reportTitle, dateRange);
+        addHeaderWithLogo(doc, reportTitle, dateRange);
 
         if (section === 'all') {
             finalY = addSummaryData(50);

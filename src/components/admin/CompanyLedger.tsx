@@ -154,11 +154,11 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         };
     }, [allTransactions, dateRange]);
     
-    const handleDownloadPdf = async () => {
+    const handleDownloadPdf = () => {
         if (!companyName || !companyId) return;
         const doc = new jsPDF();
     
-        await addHeaderWithLogo(doc, `Company Ledger: ${companyName}`, dateRange);
+        addHeaderWithLogo(doc, `Company Ledger: ${companyName}`, dateRange);
 
         let yPos = 45;
         
@@ -269,4 +269,3 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
-

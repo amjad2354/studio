@@ -213,7 +213,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    await addHeaderWithLogo(pdfDoc, 'Invoice');
+    addHeaderWithLogo(pdfDoc, 'Invoice');
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
@@ -355,9 +355,9 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
-  const handleDownloadSummaryPdf = async () => {
+  const handleDownloadSummaryPdf = () => {
     const doc = new jsPDF();
-    await addHeaderWithLogo(doc, 'All Orders Report', dateRange);
+    addHeaderWithLogo(doc, 'All Orders Report', dateRange);
 
     const tableData = filteredOrders.map((order, index) => [
       index + 1,
@@ -558,5 +558,3 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     </>
   );
 }
-
-    

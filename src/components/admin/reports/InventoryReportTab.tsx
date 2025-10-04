@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -66,9 +65,9 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
     }, 0);
   }, [filteredProducts]);
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = () => {
     const doc = new jsPDF('l', 'mm', 'a4');
-    await addHeaderWithLogo(doc, 'Inventory Report');
+    addHeaderWithLogo(doc, 'Inventory Report');
 
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'SKU', 'PP/Box (Rs.)', 'Boxes/Carton', 'Fresh', 'Damage', 'Expire', 'Total Stock', 'Total Stock Value (Rs.)']],

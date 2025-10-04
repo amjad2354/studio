@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -127,7 +126,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    await addHeaderWithLogo(pdfDoc, 'Invoice');
+    addHeaderWithLogo(pdfDoc, 'Invoice');
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);

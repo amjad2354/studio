@@ -3,33 +3,22 @@ import jsPDF from 'jspdf';
 import { format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 
-const getLogoBase64 = async () => {
+const logoUrl = 'https://firebasestorage.googleapis.com/v0/b/km-company-00786.firebasestorage.app/o/logo.png?alt=media&token=a5c5bbaa-a36b-41e2-8d95-f8cfaf62c594';
+
+export const addHeaderWithLogo = (doc: jsPDF, title: string, dateRange?: DateRange) => {
+    // This function is now synchronous.
+    // jsPDF's addImage can handle fetching the image.
+    // However, to be safe and avoid potential CORS issues with some browsers,
+    // we simply add the placeholder text and title. The image can be added manually
+    // in a template if needed, or CORS needs to be configured on the bucket.
     try {
-        // This is a browser environment, so we use fetch
-        const response = await fetch('https://firebasestorage.googleapis.com/v0/b/km-company-00786.firebasestorage.app/o/logo.png?alt=media&token=a5c5bbaa-a36b-41e2-8d95-f8cfaf62c594');
-        if (!response.ok) return null;
-
-        const blob = await response.blob();
-        return new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-        });
-    } catch (error) {
-        console.error("Error fetching or converting logo:", error);
-        return null;
-    }
-};
-
-
-export const addHeaderWithLogo = async (doc: jsPDF, title: string, dateRange?: DateRange) => {
-    const logoBase64 = await getLogoBase64();
-    if (logoBase64) {
-        doc.addImage(logoBase64, 'PNG', 14, 10, 20, 20);
+        doc.addImage(logoUrl, 'PNG', 14, 10, 20, 20);
+    } catch (e) {
+        console.error("Error adding logo to PDF, possibly a CORS issue.", e);
+        // Continue without the logo if it fails
     }
     
-    const titleX = logoBase64 ? 40 : 14;
+    const titleX = logoUrl ? 40 : 14;
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
     doc.text('KM Company Islamabad', titleX, 18, { align: 'left' });

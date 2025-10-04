@@ -77,9 +77,9 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
     }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
   }, [filteredOrders]);
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = () => {
     const doc = new jsPDF('l', 'mm', 'a4'); 
-    await addHeaderWithLogo(doc, 'Billing Log Report', dateRange);
+    addHeaderWithLogo(doc, 'Billing Log Report', dateRange);
 
     (doc as any).autoTable({
         head: [['S.No.', 'Order ID', 'Date', 'TSO', 'SD', 'Subtotal', 'Total', 'Paid', 'Outstanding']],

@@ -108,9 +108,9 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
     }, {} as Record<string, { count: number, totalValue: number }>);
   }, [filteredOrders]);
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = () => {
     const doc = new jsPDF('p', 'mm', 'a4');
-    await addHeaderWithLogo(doc, 'Order Summary Report', dateRange);
+    addHeaderWithLogo(doc, 'Order Summary Report', dateRange);
     
     const summaryText = [
         `TSO: ${selectedTso === 'all' ? 'All TSOs' : tsos.find(b => b.uid === selectedTso)?.displayName || 'N/A'}`,
