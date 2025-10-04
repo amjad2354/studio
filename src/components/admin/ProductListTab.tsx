@@ -349,11 +349,10 @@ export default function ProductListTab() {
 
   const formatStock = (totalBoxes: number, boxesPerCarton: number) => {
     if (!totalBoxes || !boxesPerCarton || boxesPerCarton <= 0) {
-      return `${totalBoxes || 0} B`;
+        return `0 C (${totalBoxes || 0} B)`;
     }
     const cartons = Math.floor(totalBoxes / boxesPerCarton);
-    const boxes = totalBoxes % boxesPerCarton;
-    return `${cartons} C, ${boxes} B`;
+    return `${cartons} C (${totalBoxes} B)`;
   };
 
   if (isLoading) {
@@ -653,6 +652,7 @@ export default function ProductListTab() {
     
 
     
+
 
 
 
