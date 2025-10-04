@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, PlusCircle, Trash2, ShoppingCart, Landmark, MapPin, PackageSearch, Percent, Printer, Download, BookUser, AlertCircle, Plus, Minus, Edit, Package, Building2, Wallet, CheckCircle } from 'lucide-react';
-import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile, Company, TaxStatus } from '@/types';
+import type { SubDistributor, Product, Store, Area, Order, OrderItem as OrderItemType, UserProfile, Company, TaxStatus, TradeOffer } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { collection, query, getDocs, where, runTransaction, doc, getDoc, writeBatch } from 'firebase/firestore';
@@ -35,10 +35,11 @@ const orderItemSchema = z.object({
   boxQuantity: z.coerce.number().int().min(1, "At least one box is required.").default(1),
   focQuantity: z.coerce.number().int().min(0).default(0),
   applyFurtherTax: z.boolean().default(false),
-  tradeOfferType: z.enum(['none', 'fixed', 'percentage']).default('none'),
-  tradeOfferValue: z.coerce.number().min(0).default(0),
-  tradeOfferBasis: z.enum(['SP', 'TP']).optional().default('SP'),
-  tradeOfferFixed: z.coerce.number().min(0).default(0),
+  
+  // New fields for auto-applied offer
+  appliedOfferId: z.string().optional(),
+  appliedOfferType: z.enum(['none', 'fixed', 'percentage']).default('none'),
+  appliedOfferValue: z.coerce.number().min(0).default(0),
 });
 
 const newOrderSchema = z.object({
@@ -100,6 +101,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [allAreas, setAllAreas] = useState<Area[]>([]);
   const [allCompanies, setAllCompanies] = useState<Company[]>([]);
+  const [tradeOffers, setTradeOffers] = useState<TradeOffer[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -142,6 +144,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     }
     setIsLoading(true);
     try {
+      const tradeOffersSnap = await getDocs(collection(db, "tradeOffers"));
+      setTradeOffers(tradeOffersSnap.docs.map(d => ({id: d.id, ...d.data()} as TradeOffer)));
+
       if (isAdminEdit && orderIdToEdit) {
         const [productsSnap, sdsSnap, usersSnap, orderSnap, areasSnap, companiesSnap] = await Promise.all([
           getDocs(collection(db, "products")),
@@ -170,10 +175,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               productId: item.productId, productName: item.productName, productType: item.productType, boxQuantity: item.boxQuantity,
               focQuantity: item.focQuantity || 0,
               applyFurtherTax: item.applyFurtherTax || false,
-              tradeOfferType: item.tradeOfferType || 'none',
-              tradeOfferValue: item.tradeOfferValue || 0,
-              tradeOfferBasis: item.tradeOfferBasis || 'SP',
-              tradeOfferFixed: item.tradeOfferFixed || 0,
+              appliedOfferId: item.appliedOfferId,
+              appliedOfferType: item.appliedOfferType || 'none',
+              appliedOfferValue: item.appliedOfferValue || 0,
             }))
           });
         } else {
@@ -221,10 +225,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                   productId: item.productId, productName: item.productName, productType: item.productType, boxQuantity: item.boxQuantity,
                   focQuantity: item.focQuantity || 0,
                   applyFurtherTax: item.applyFurtherTax || false,
-                  tradeOfferType: item.tradeOfferType || 'none',
-                  tradeOfferValue: item.tradeOfferValue || 0,
-                  tradeOfferBasis: item.tradeOfferBasis || 'SP',
-                  tradeOfferFixed: item.tradeOfferFixed || 0,
+                  appliedOfferId: item.appliedOfferId,
+                  appliedOfferType: item.appliedOfferType || 'none',
+                  appliedOfferValue: item.appliedOfferValue || 0,
                 }))
               });
             } else {
@@ -299,17 +302,24 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         const taxRate = taxStatus === 'filer' ? 0.005 : taxStatus === 'non-filer' ? 0.025 : 0;
         const advanceTax = grossValue * taxRate;
         
-        let tradeOfferValue = 0;
-        const tradeOfferInputValue = Number(item.tradeOfferValue) || 0;
-        if (item.tradeOfferType === 'fixed') {
-            tradeOfferValue = tradeOfferInputValue * totalBoxes;
-        } else if (item.tradeOfferType === 'percentage') {
-            const basisPrice = item.tradeOfferBasis === 'TP' ? product.tradePrice : salePricePerBox;
-            tradeOfferValue = (basisPrice * (tradeOfferInputValue / 100)) * totalBoxes;
-        }
-        tradeOfferValue += Number(item.tradeOfferFixed) || 0;
+        const townType = sdForOrder?.townType || 'Primary';
+        const applicableOffer = tradeOffers.find(offer => 
+            offer.companyId === product.companyId &&
+            offer.targetTownType === townType &&
+            (offer.productIds.length === 0 || offer.productIds.includes(product.id))
+        );
 
-        const netAmount = grossValue + advanceTax - tradeOfferValue;
+        let itemDiscount = 0;
+        if (applicableOffer) {
+            if(applicableOffer.offerType === 'fixed') {
+                itemDiscount = item.boxQuantity * applicableOffer.offerValue;
+            } else if (applicableOffer.offerType === 'percentage') {
+                const basisPrice = applicableOffer.basis === 'TP' ? product.tradePrice : salePricePerBox;
+                itemDiscount = (basisPrice * (applicableOffer.offerValue / 100)) * item.boxQuantity;
+            }
+        }
+
+        const netAmount = grossValue + advanceTax - itemDiscount;
 
         return {
             ...item,
@@ -324,7 +334,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             advanceTax,
             netAmount,
             retailPrice: product.retailPrice,
-            tradeOfferValue,
+            itemDiscount,
             cartonQuantity: parseFloat(totalCartons.toFixed(2)),
             boxQuantity: item.boxQuantity,
             pieceQuantity: 0,
@@ -333,20 +343,15 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             totalPrice: netAmount,
             taxAmount: totalGst + advanceTax,
             itemSubtotal: distPriceExclGst,
-            itemDiscount: tradeOfferValue,
-            discountType: item.tradeOfferType,
-            discountValue: item.tradeOfferValue,
-            gst18PerBox,
-            furtherTax4PerBox,
         };
-    }).filter(Boolean) as (OrderItemType & { tradeOfferValue: number; gst18PerBox: number; furtherTax4PerBox: number; })[];
+    }).filter(Boolean) as (OrderItemType & { itemDiscount: number; gst18PerBox: number; furtherTax4PerBox: number; })[];
 
     const totals = processedItems.reduce((acc, item) => {
         acc.subtotal += item.distPriceExclGst;
         acc.totalGst += item.totalGst;
         acc.grossValue += item.grossValue;
         acc.advanceTax += item.advanceTax;
-        acc.totalDiscount += item.tradeOfferValue || 0;
+        acc.totalDiscount += item.itemDiscount || 0;
         acc.netAmount += item.netAmount;
         return acc;
     }, { subtotal: 0, totalGst: 0, grossValue: 0, advanceTax: 0, totalDiscount: 0, netAmount: 0 });
@@ -355,7 +360,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     const outstandingAmountForThisOrder = totals.netAmount - amountPaidNum;
 
     return { ...totals, processedItems, outstandingAmountForThisOrder };
-}, [watchedFormValues, availableProducts]);
+}, [watchedFormValues, availableProducts, tradeOffers, sdForOrder]);
 
   useEffect(() => {
     if (watchedFormValues.paymentType === 'full_payment') {
@@ -408,10 +413,9 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       boxQuantity: 1,
       focQuantity: 0,
       applyFurtherTax: isNonStrn,
-      tradeOfferType: 'none',
-      tradeOfferValue: 0,
-      tradeOfferBasis: 'SP',
-      tradeOfferFixed: 0,
+      appliedOfferId: '',
+      appliedOfferType: 'none',
+      appliedOfferValue: 0,
     });
     setIsProductSelectorOpen(false);
   };
@@ -702,8 +706,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
-            item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
-            (item.tradeOfferFixed || 0).toFixed(2),
+            item.appliedOfferType !== 'none' ? `${item.appliedOfferValue.toFixed(2)}${item.appliedOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            '0.00',
             (item.netAmount || 0).toFixed(2),
             (item.retailPrice || 0).toFixed(2),
         ]),
@@ -717,8 +721,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
-            '',
-            order.items.reduce((sum, i) => sum + (i.tradeOfferFixed || 0), 0).toFixed(2),
+            '', '',
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],
@@ -844,8 +847,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-48">SKU Description</TableHead>
-                        <TableHead>Product Type</TableHead>
-                        <TableHead>Pack Size</TableHead>
                         <TableHead>Qty Boxes</TableHead>
                         <TableHead>Total Cartons</TableHead>
                         <TableHead>F.O.C Qty</TableHead>
@@ -855,8 +856,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <TableHead>Total GST</TableHead>
                         <TableHead>Gross Value</TableHead>
                         <TableHead>Advance Tax</TableHead>
-                        <TableHead className="w-72">Trade Offer (Per Box)</TableHead>
-                        <TableHead>Trader Offer (Fixed)</TableHead>
+                        <TableHead>Trade Offer</TableHead>
                         <TableHead>Net Amount</TableHead>
                         <TableHead>Retail Price/Box</TableHead>
                         <TableHead>Action</TableHead>
@@ -864,13 +864,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     </TableHeader>
                     <TableBody>
                        {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={17} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in order.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={14} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in order.</TableCell></TableRow>
                       ) : (
                         summary.processedItems.map((item, index) => (
                           <TableRow key={fields[index].id}>
                             <TableCell>{item.productName}</TableCell>
-                            <TableCell>{item.productType}</TableCell>
-                            <TableCell>{item.packSize}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.boxQuantity`)} className="w-20 text-center"/></TableCell>
                             <TableCell>{item.totalCartons}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.focQuantity`)} className="w-20 text-center"/></TableCell>
@@ -889,19 +887,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                             <TableCell>Rs. {item.totalGst.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.grossValue.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.advanceTax.toFixed(2)}</TableCell>
-                            <TableCell>
-                                <div className="flex items-center gap-2">
-                                <Controller name={`items.${index}.tradeOfferType`} control={control} render={({field}) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger className="w-[120px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="fixed">Fixed/Box</SelectItem><SelectItem value="percentage">%/Box</SelectItem></SelectContent></Select>)}/>
-                                <Controller name={`items.${index}.tradeOfferBasis`} control={control} render={({field}) => (
-                                  <RadioGroup onValueChange={field.onChange} value={field.value} className="flex space-x-2">
-                                    <div className="flex items-center space-x-1"><RadioGroupItem value="SP" id={`sp-${index}`}/><Label htmlFor={`sp-${index}`}>SP</Label></div>
-                                    <div className="flex items-center space-x-1"><RadioGroupItem value="TP" id={`tp-${index}`}/><Label htmlFor={`tp-${index}`}>TP</Label></div>
-                                  </RadioGroup>
-                                )}/>
-                                <Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferValue`)} className="w-24 text-center" disabled={item.tradeOfferType !== 'percentage'}/>
-                                </div>
-                            </TableCell>
-                            <TableCell><Input type="number" step="0.01" {...form.register(`items.${index}.tradeOfferFixed`)} className="w-24 text-center"/></TableCell>
+                            <TableCell>Rs. {item.itemDiscount.toFixed(2)}</TableCell>
                             <TableCell className="font-bold">Rs. {item.netAmount.toFixed(2)}</TableCell>
                             <TableCell>Rs. {item.retailPrice.toFixed(2)}</TableCell>
                             <TableCell><Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4"/></Button></TableCell>
@@ -996,10 +982,3 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
-
-
-
-
-
-
-

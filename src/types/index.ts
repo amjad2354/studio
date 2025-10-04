@@ -147,10 +147,9 @@ export interface OrderItem {
   boxQuantity: number; 
   pieceQuantity: number;
 
-  tradeOfferType: 'none' | 'fixed' | 'percentage';
-  tradeOfferValue: number;
-  tradeOfferBasis?: 'SP' | 'TP'; // Sale Price or Trade Price
-  tradeOfferFixed?: number; 
+  appliedOfferId?: string;
+  appliedOfferType?: 'none' | 'fixed' | 'percentage';
+  appliedOfferValue?: number;
   
   // Input fields for compatibility, may be deprecated
   focQuantity?: number; 
@@ -597,5 +596,3 @@ export interface Shop {
   areaName?: string;
   townType?: 'Primary' | 'Secondary';
 }
-
-
