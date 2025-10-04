@@ -13,6 +13,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { subMonths, isWithinInterval } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 interface ProductReportData {
   productId: string;
@@ -108,6 +109,21 @@ export default function CompanyOrdersGeneration() {
         return acc;
     }, { currentStock: 0, averageSale: 0, requiredPercentage: 0, requiredToOrder: 0 });
   }, [reportData]);
+  
+  const getStockColorClass = (item: ProductReportData) => {
+    if (item.requiredStockToOrder < 0) {
+      return 'text-red-600'; // Surplus
+    }
+    const ratio = item.currentStockCartons / item.requiredStockPercentage;
+    if (ratio < 0.75) {
+      return 'text-green-600'; // Needs ordering
+    }
+    if (ratio < 1) {
+      return 'text-yellow-600'; // Close to required
+    }
+    return 'text-red-600'; // Surplus (current stock is >= required)
+  };
+
 
   return (
     <Card>
@@ -182,13 +198,15 @@ export default function CompanyOrdersGeneration() {
                   <TableCell className="text-right">{item.averageSaleCartons}</TableCell>
                   <TableCell className="text-right">{item.currentStockCartons}</TableCell>
                   <TableCell className="text-right">{item.requiredStockPercentage}</TableCell>
-                  <TableCell className="text-right font-bold text-primary">{item.requiredStockToOrder}</TableCell>
+                  <TableCell className={cn("text-right font-bold", getStockColorClass(item))}>
+                    {item.requiredStockToOrder.toFixed(2)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
              <TableFooter>
                 <TableRow className="font-bold bg-muted">
-                    <TableCell>Totals</TableCell>
+                    <TableCell>Grand Total</TableCell>
                     <TableCell className="text-right">{totals.averageSale.toFixed(2)}</TableCell>
                     <TableCell className="text-right">{totals.currentStock.toFixed(2)}</TableCell>
                     <TableCell className="text-right">{totals.requiredPercentage.toFixed(2)}</TableCell>
