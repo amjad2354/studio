@@ -178,7 +178,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.totalGst || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.grossValue || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.advanceTax || 0).toFixed(2)}</TableCell>
-                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00'}</TableCell>
+                <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{item.tradeOfferType !== 'none' && typeof item.tradeOfferValue === 'number' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00'}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(Number(item.tradeOfferFixed) || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle font-bold">{(item.netAmount || 0).toFixed(2)}</TableCell>
                 <TableCell className="p-1 border border-black text-right text-[9px] align-middle">{(item.retailPrice || 0).toFixed(2)}</TableCell>
