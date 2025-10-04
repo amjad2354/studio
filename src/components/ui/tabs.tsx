@@ -30,34 +30,18 @@ const tabsTriggerVariants = cva(
     variants: {
       variant: {
         default: "data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm",
-        amber: "data-[state=active]:bg-[#ecca9a] data-[state=active]:text-white",
-        teal: "data-[state=active]:bg-[#219ebc] data-[state=active]:text-white",
-        orange: "data-[state=active]:bg-[#fdba74] data-[state=active]:text-white",
-        pink: "data-[state=active]:bg-[#f8bbd0] data-[state=active]:text-black",
-        rose: "data-[state=active]:bg-[#ff80ab] data-[state=active]:text-white",
-        lightPink: "data-[state=active]:bg-[#ffadad] data-[state=active]:text-black",
-        palePink: "data-[state=active]:bg-[#efcada] data-[state=active]:text-black",
-        lavender: "data-[state=active]:bg-[#e1bee7] data-[state=active]:text-black",
-        khaki: "data-[state=active]:bg-[#cdca9f] data-[state=active]:text-black",
-        darkGreen: "data-[state=active]:bg-[#00796b] data-[state=active]:text-white",
-        magenta: "data-[state=active]:bg-[#ff0090] data-[state=active]:text-white",
-        royalBlue: "data-[state=active]:bg-[#0f52ba] data-[state=active]:text-white",
-        cyan: "data-[state=active]:bg-[#00e5ff] data-[state=active]:text-black",
-        mint: "data-[state=active]:bg-[#e5f4d5] data-[state=active]:text-black",
-        purple: "data-[state=active]:bg-[#bc13fe] data-[state=active]:text-white",
-        hotPink: "data-[state=active]:bg-[#cf2d71] data-[state=active]:text-white",
-        gold: "data-[state=active]:bg-[#ffaa33] data-[state=active]:text-black",
-        brown: "data-[state=active]:bg-[#5e2912] data-[state=active]:text-white",
-        mauve: "data-[state=active]:bg-[#985672] data-[state=active]:text-white",
-        lime: "data-[state=active]:bg-[#a7c74f] data-[state=active]:text-black",
-        lightGreen: "data-[state=active]:bg-[#bcecac] data-[state=active]:text-black",
-        darkOrange: "data-[state=active]:bg-[#ff9500] data-[state=active]:text-black",
-        olive: "data-[state=active]:bg-[#dddd9b] data-[state=active]:text-black",
-        emerald: "data-[state=active]:bg-[#06d6a0] data-[state=active]:text-black",
-        lightHotPink: "data-[state=active]:bg-[#ffb6c1] data-[state=active]:text-black",
-        brightOrange: "data-[state=active]:bg-[#ff9900] data-[state=active]:text-black",
-        grey: "data-[state=active]:bg-[#b1b1b1] data-[state=active]:text-black",
-        darkKhaki: "data-[state=active]:bg-[#c4b49c] data-[state=active]:text-black",
+        blue: "data-[state=active]:bg-blue-500 data-[state=active]:text-white",
+        yellow: "data-[state=active]:bg-yellow-400 data-[state=active]:text-black",
+        lightGreen: "data-[state=active]:bg-green-300 data-[state=active]:text-black",
+        orangeRed: "data-[state=active]:bg-red-500 data-[state=active]:text-white",
+        lightBlue: "data-[state=active]:bg-blue-200 data-[state=active]:text-black",
+        magenta: "data-[state=active]:bg-pink-500 data-[state=active]:text-white",
+        gold: "data-[state=active]:bg-yellow-500 data-[state=active]:text-white",
+        hotPink: "data-[state=active]:bg-pink-600 data-[state=active]:text-white",
+        purple: "data-[state=active]:bg-purple-600 data-[state=active]:text-white",
+        darkGreen: "data-[state=active]:bg-green-700 data-[state=active]:text-white",
+        pink: "data-[state=active]:bg-pink-300 data-[state=active]:text-black",
+        cyan: "data-[state=active]:bg-cyan-400 data-[state=active]:text-black",
       },
     },
     defaultVariants: {
@@ -67,10 +51,8 @@ const tabsTriggerVariants = cva(
 )
 
 const colorCycle: (keyof typeof tabsTriggerVariants.variants.variant)[] = [
-  "amber", "teal", "orange", "pink", "rose", "lightPink", "palePink", "lavender", 
-  "khaki", "darkGreen", "magenta", "royalBlue", "cyan", "mint", "purple", 
-  "hotPink", "gold", "brown", "mauve", "lime", "lightGreen", "darkOrange", 
-  "olive", "emerald", "lightHotPink", "brightOrange", "grey", "darkKhaki"
+  "blue", "yellow", "lightGreen", "orangeRed", "lightBlue", "magenta", "gold",
+  "hotPink", "purple", "darkGreen", "pink", "cyan"
 ];
 
 const TabsTrigger = React.forwardRef<
