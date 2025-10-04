@@ -11,7 +11,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format, startOfMonth, endOfMonth, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { AppLogo } from '../shared/AppLogo';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
@@ -154,31 +154,13 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         };
     }, [allTransactions, dateRange]);
     
-    const handleDownloadPdf = () => {
+    const handleDownloadPdf = async () => {
         if (!companyName || !companyId) return;
         const doc = new jsPDF();
     
-        doc.setFontSize(22);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor("#0000ff");
-        doc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 105, 15, { align: 'center' });
-    
-        doc.setFillColor("#0000ff");
-        doc.circle(187.5, 15.5, 7.5, 'F');
-        
-        doc.setFontSize(16);
-        doc.setTextColor(255, 255, 255);
-        doc.setFont('helvetica', 'bold');
-        doc.text('KM', 187.5, 16.5, { align: 'center' });
+        await addHeaderWithLogo(doc, `Company Ledger: ${companyName}`, dateRange);
 
-        let yPos = 35;
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(0, 0, 0);
-        doc.text(`Company Ledger: ${companyName}`, 14, yPos);
-        const dateTitle = dateRange?.from ? `${format(dateRange.from, 'dd-MM-yyyy')} to ${format(dateRange.to || dateRange.from, 'dd-MM-yyyy')}` : 'All Time';
-        doc.text(`Date Range: ${dateTitle}`, 200, yPos, { align: 'right' });
-        yPos += 15;
+        let yPos = 45;
         
         const tableBody: (string|number)[][] = [
              ['', '', { content: 'Opening Balance', styles: { fontStyle: 'bold', halign: 'right' } }, '', '', `Rs. ${openingBalance.toFixed(2)}`],
