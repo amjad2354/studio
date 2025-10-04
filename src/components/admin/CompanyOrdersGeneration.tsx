@@ -87,7 +87,7 @@ export default function CompanyOrdersGeneration() {
       const currentStockCartons = product.boxesPerCarton > 0 ? currentStockBoxes / product.boxesPerCarton : 0;
 
       const requiredStockPercentageCalc = averageSaleCartons * (requiredStockPercentage / 100);
-      const requiredStockToOrder = Math.max(0, requiredStockPercentageCalc - currentStockCartons);
+      const requiredStockToOrder = currentStockCartons - requiredStockPercentageCalc;
 
       return {
         productId: product.id,
@@ -111,17 +111,15 @@ export default function CompanyOrdersGeneration() {
   }, [reportData]);
   
   const getStockColorClass = (item: ProductReportData) => {
-    if (item.requiredStockToOrder < 0) {
+    if (item.requiredStockToOrder > 0) { // Positive means surplus
       return 'text-red-600'; // Surplus
     }
+    // Negative means deficit
     const ratio = item.currentStockCartons / item.requiredStockPercentage;
     if (ratio < 0.75) {
       return 'text-green-600'; // Needs ordering
     }
-    if (ratio < 1) {
-      return 'text-yellow-600'; // Close to required
-    }
-    return 'text-red-600'; // Surplus (current stock is >= required)
+    return 'text-yellow-600'; // Close to required
   };
 
 
