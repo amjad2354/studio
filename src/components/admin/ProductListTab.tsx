@@ -347,6 +347,15 @@ export default function ProductListTab() {
       doc.save('Product_List.pdf');
   };
 
+  const formatStock = (totalBoxes: number, boxesPerCarton: number) => {
+    if (!totalBoxes || !boxesPerCarton || boxesPerCarton <= 0) {
+      return `${totalBoxes || 0} B`;
+    }
+    const cartons = Math.floor(totalBoxes / boxesPerCarton);
+    const boxes = totalBoxes % boxesPerCarton;
+    return `${cartons} C, ${boxes} B`;
+  };
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading products and stores...</p></div>;
   }
@@ -609,10 +618,10 @@ export default function ProductListTab() {
                       <TableCell className="text-right">Rs. {salePrice.toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.tradePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.retailPrice || 0).toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-semibold text-green-600">{product.stock?.fresh || 0}</TableCell>
-                      <TableCell className="text-right font-semibold text-orange-600">{product.stock?.damage || 0}</TableCell>
-                      <TableCell className="text-right font-semibold text-red-600">{product.stock?.expire || 0}</TableCell>
-                      <TableCell className="text-right font-bold">{totalStock}</TableCell>
+                      <TableCell className="text-right font-semibold text-green-600">{formatStock(product.stock?.fresh || 0, product.boxesPerCarton)}</TableCell>
+                      <TableCell className="text-right font-semibold text-orange-600">{formatStock(product.stock?.damage || 0, product.boxesPerCarton)}</TableCell>
+                      <TableCell className="text-right font-semibold text-red-600">{formatStock(product.stock?.expire || 0, product.boxesPerCarton)}</TableCell>
+                      <TableCell className="text-right font-bold">{formatStock(totalStock, product.boxesPerCarton)}</TableCell>
                       <TableCell className="text-right font-bold">Rs. {totalValue.toFixed(2)}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button size="icon" onClick={() => handleEdit(product)} aria-label="Edit product" disabled={isSubmitting}>
@@ -626,10 +635,10 @@ export default function ProductListTab() {
             <TableFooter>
                 <TableRow className="font-bold bg-muted/50">
                     <TableCell colSpan={9} className="text-right">Grand Totals</TableCell>
-                    <TableCell className="text-right">{grandTotals.fresh}</TableCell>
-                    <TableCell className="text-right">{grandTotals.damage}</TableCell>
-                    <TableCell className="text-right">{grandTotals.expire}</TableCell>
-                    <TableCell className="text-right">{grandTotals.totalStock}</TableCell>
+                    <TableCell className="text-right">{formatStock(grandTotals.fresh, 1)}</TableCell>
+                    <TableCell className="text-right">{formatStock(grandTotals.damage, 1)}</TableCell>
+                    <TableCell className="text-right">{formatStock(grandTotals.expire, 1)}</TableCell>
+                    <TableCell className="text-right">{formatStock(grandTotals.totalStock, 1)}</TableCell>
                     <TableCell className="text-right">Rs. {grandTotals.totalValue.toFixed(2)}</TableCell>
                     <TableCell></TableCell>
                 </TableRow>
@@ -644,6 +653,7 @@ export default function ProductListTab() {
     
 
     
+
 
 
 
