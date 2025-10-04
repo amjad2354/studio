@@ -174,16 +174,42 @@ export default function ProductListTab() {
   );
   
   const grandTotals = useMemo(() => {
-      return filteredProducts.reduce((acc, p) => {
-          const totalStock = (p.stock?.fresh || 0) + (p.stock?.damage || 0) + (p.stock?.expire || 0);
-          const totalValue = totalStock * (p.purchasePrice || 0);
-          acc.fresh += p.stock?.fresh || 0;
-          acc.damage += p.stock?.damage || 0;
-          acc.expire += p.stock?.expire || 0;
-          acc.totalStock += totalStock;
-          acc.totalValue += totalValue;
-          return acc;
-      }, { fresh: 0, damage: 0, expire: 0, totalStock: 0, totalValue: 0 });
+    const totals = {
+      freshCartons: 0,
+      freshBoxes: 0,
+      damageCartons: 0,
+      damageBoxes: 0,
+      expireCartons: 0,
+      expireBoxes: 0,
+      totalCartons: 0,
+      totalBoxes: 0,
+      totalValue: 0
+    };
+  
+    filteredProducts.forEach(p => {
+      const bpc = p.boxesPerCarton || 1;
+      const fresh = p.stock?.fresh || 0;
+      const damage = p.stock?.damage || 0;
+      const expire = p.stock?.expire || 0;
+      
+      totals.freshBoxes += fresh;
+      totals.freshCartons += Math.floor(fresh / bpc);
+      
+      totals.damageBoxes += damage;
+      totals.damageCartons += Math.floor(damage / bpc);
+      
+      totals.expireBoxes += expire;
+      totals.expireCartons += Math.floor(expire / bpc);
+      
+      const totalProductStock = fresh + damage + expire;
+      totals.totalBoxes += totalProductStock;
+      totals.totalCartons += Math.floor(totalProductStock / bpc);
+
+      const totalProductValue = totalProductStock * (p.purchasePrice || 0);
+      totals.totalValue += totalProductValue;
+    });
+  
+    return totals;
   }, [filteredProducts]);
 
   const onSubmit: SubmitHandler<ProductFormValues> = async (data) => {
@@ -234,7 +260,7 @@ export default function ProductListTab() {
         await updateDoc(productDocRef, productData as any);
         toast({ title: "Success", description: "Product updated successfully." });
       } else {
-        const productData: Omit<Product, 'id'> = {
+        const productData: Omit<Product, 'id' > = {
           name: data.name,
           pricePerBox: data.tradePrice,
           pricePerCarton: data.tradePrice * data.boxesPerCarton,
@@ -330,10 +356,10 @@ export default function ProductListTab() {
           body: body,
           foot: [[
               { content: 'Grand Total', colSpan: 9, styles: { halign: 'right', fontStyle: 'bold' } },
-              { content: grandTotals.fresh, styles: { fontStyle: 'bold' } },
-              { content: grandTotals.damage, styles: { fontStyle: 'bold' } },
-              { content: grandTotals.expire, styles: { fontStyle: 'bold' } },
-              { content: grandTotals.totalStock, styles: { fontStyle: 'bold' } },
+              { content: grandTotals.freshBoxes, styles: { fontStyle: 'bold' } },
+              { content: grandTotals.damageBoxes, styles: { fontStyle: 'bold' } },
+              { content: grandTotals.expireBoxes, styles: { fontStyle: 'bold' } },
+              { content: grandTotals.totalBoxes, styles: { fontStyle: 'bold' } },
               { content: `Rs. ${grandTotals.totalValue.toFixed(2)}`, styles: { fontStyle: 'bold' } }
           ]],
           startY: 45,
@@ -354,14 +380,11 @@ export default function ProductListTab() {
     const cartons = Math.floor(totalBoxes / boxesPerCarton);
     return `${cartons} C (${totalBoxes} B)`;
   };
-  
-  const formatGrandTotalStock = (totalBoxes: number) => {
-    // For grand total, we don't have a single "boxesPerCarton", so we can't calculate cartons.
-    // We will show the total number of boxes.
-    // To maintain format, we can show a placeholder for cartons or just show total boxes.
-    // Let's just show total boxes clearly.
-    return `${totalBoxes} B`;
+
+  const formatGrandTotalStock = (totalCartons: number, totalBoxes: number) => {
+    return `${totalCartons} C (${totalBoxes} B)`;
   };
+  
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading products and stores...</p></div>;
@@ -642,10 +665,10 @@ export default function ProductListTab() {
             <TableFooter>
                 <TableRow className="font-bold bg-muted/50">
                     <TableCell colSpan={9} className="text-right">Grand Totals</TableCell>
-                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.fresh)}</TableCell>
-                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.damage)}</TableCell>
-                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.expire)}</TableCell>
-                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.totalStock)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.freshCartons, grandTotals.freshBoxes)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.damageCartons, grandTotals.damageBoxes)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.expireCartons, grandTotals.expireBoxes)}</TableCell>
+                    <TableCell className="text-right">{formatGrandTotalStock(grandTotals.totalCartons, grandTotals.totalBoxes)}</TableCell>
                     <TableCell className="text-right">Rs. {grandTotals.totalValue.toFixed(2)}</TableCell>
                     <TableCell></TableCell>
                 </TableRow>
@@ -657,4 +680,5 @@ export default function ProductListTab() {
     </Card>
   );
 }
+
 
