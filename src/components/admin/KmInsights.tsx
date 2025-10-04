@@ -40,15 +40,38 @@ interface InsightData {
 
 const InsightCard = ({ title, value, onClick, icon: Icon, details, color }: { title: string; value: string | number; onClick?: () => void; icon: React.ElementType; details?: { label: string; value: string | number }[], color: string; }) => {
     const colorClasses: Record<string, string> = {
-        purple: 'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/20',
-        blue: 'bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/20',
-        teal: 'bg-teal-50 dark:bg-teal-900/10 border-teal-100 dark:border-teal-900/20',
-        green: 'bg-green-50 dark:bg-green-900/10 border-green-100 dark:border-green-900/20',
-        orange: 'bg-orange-50 dark:bg-orange-900/10 border-orange-100 dark:border-orange-900/20',
+        amber: 'bg-[#ecca9a]/20 border-[#ecca9a]/30',
+        teal: 'bg-[#219ebc]/20 border-[#219ebc]/30',
+        orange: 'bg-[#fdba74]/20 border-[#fdba74]/30',
+        'soft-pink': 'bg-[#f8bbd0]/20 border-[#f8bbd0]/30',
+        rose: 'bg-[#ff80ab]/20 border-[#ff80ab]/30',
+        'light-pink': 'bg-[#ffadad]/20 border-[#ffadad]/30',
+        'pale-pink': 'bg-[#efcada]/20 border-[#efcada]/30',
+        lavender: 'bg-[#e1bee7]/20 border-[#e1bee7]/30',
+        khaki: 'bg-[#cdca9f]/20 border-[#cdca9f]/30',
+        'dark-green': 'bg-[#00796b]/20 border-[#00796b]/30',
+        magenta: 'bg-[#ff0090]/20 border-[#ff0090]/30',
+        'royal-blue': 'bg-[#0f52ba]/20 border-[#0f52ba]/30',
+        cyan: 'bg-[#00e5ff]/20 border-[#00e5ff]/30',
+        mint: 'bg-[#e5f4d5]/20 border-[#e5f4d5]/30',
+        purple: 'bg-[#bc13fe]/20 border-[#bc13fe]/30',
+        'hot-pink': 'bg-[#cf2d71]/20 border-[#cf2d71]/30',
+        gold: 'bg-[#ffaa33]/20 border-[#ffaa33]/30',
+        brown: 'bg-[#5e2912]/20 border-[#5e2912]/30',
+        mauve: 'bg-[#985672]/20 border-[#985672]/30',
+        lime: 'bg-[#a7c74f]/20 border-[#a7c74f]/30',
+        'light-green': 'bg-[#bcecac]/20 border-[#bcecac]/30',
+        'dark-orange': 'bg-[#ff9500]/20 border-[#ff9500]/30',
+        olive: 'bg-[#dddd9b]/20 border-[#dddd9b]/30',
+        emerald: 'bg-[#06d6a0]/20 border-[#06d6a0]/30',
+        'light-hot-pink': 'bg-[#ffb6c1]/20 border-[#ffb6c1]/30',
+        'bright-orange': 'bg-[#ff9900]/20 border-[#ff9900]/30',
+        grey: 'bg-[#b1b1b1]/20 border-[#b1b1b1]/30',
+        'dark-khaki': 'bg-[#c4b49c]/20 border-[#c4b49c]/30',
     };
 
     return (
-        <Card className={cn("hover:shadow-lg transition-shadow cursor-pointer flex flex-col", colorClasses[color])} onClick={onClick}>
+        <Card className={cn("hover:shadow-lg transition-shadow cursor-pointer flex flex-col", colorClasses[color] || 'bg-card')} onClick={onClick}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{title}</CardTitle>
                 <Icon className="h-4 w-4 text-muted-foreground" />
@@ -188,8 +211,8 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
             const orderProfit = (order.items || []).reduce((itemProfit, item) => {
                 const product = products.find(p => p.id === item.productId);
-                const purchasePrice = (product?.purchasePrice || 0) * (item.totalBoxes || 0);
-                return itemProfit + (item.netAmount - purchasePrice);
+                const purchasePriceForItems = (product?.purchasePrice || 0) * (item.totalBoxes || 0);
+                return itemProfit + (item.netAmount - purchasePriceForItems);
             }, 0);
             return totalProfit + orderProfit;
         }, 0);
@@ -246,13 +269,13 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </Card>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} color="purple" />
-        <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} color="blue" />
+        <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} color="amber" />
+        <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} color="teal" />
         <InsightCard 
           title="Total Sales (Yearly)" 
           value={sales.yearly} 
           icon={TrendingUp}
-          color="green"
+          color="orange"
           details={[
             { label: "Today", value: sales.daily },
             { label: "This Month", value: sales.monthly }
@@ -262,7 +285,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           title="Total Profit (Yearly)" 
           value={profits.yearly} 
           icon={TrendingUp} 
-          color="teal"
+          color="soft-pink"
           details={[
             { label: "Today", value: profits.daily },
             { label: "This Month", value: profits.monthly }
