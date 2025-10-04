@@ -2,106 +2,54 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper functions
-    function isAuth() {
-      return request.auth != null;
-    }
-
-    function isUser(userId) {
-      return isAuth() && request.auth.uid == userId;
-    }
-
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
-
-    function isUserRole(userId, role) {
-        let userData = getUserData(userId);
-        return userData.role == role;
-    }
-
-    function getTodaysAssignment(userId) {
-        // This is a simplified approach. For production, you'd want a more robust way to query today's date.
-        // As of now, Firestore rules cannot query based on timestamp inequalities directly in rules.
-        // We assume the app fetches the assignment by ID.
-        // This is a placeholder for a more complex query logic if needed.
-        return get(/databases/$(database)/documents/dailyAssignments/$(userId)); // This is not correct, assignments are not per userId
-    }
-
-    // Admins can read and write all data
+    
+    // Default deny all
     match /{document=**} {
-      allow read, write: if isAuth() && isUserRole(request.auth.uid, 'admin');
+      allow read, write: if false;
     }
-
-    // Users can read and update their own user document
+    
+    // Users can read their own user document
     match /users/{userId} {
-      allow read, update: if isUser(userId);
-      // Create is handled by approveUser function (Admin)
-      allow create: if isAuth() && isUserRole(request.auth.uid, 'admin');
-      allow delete: if isAuth() && isUserRole(request.auth.uid, 'admin');
-      allow list: if isAuth() && isUserRole(request.auth.uid, 'admin');
+      allow read: if request.auth.uid == userId;
+      allow write: if request.auth.uid == userId;
     }
     
-    // TSOs can create/update shops they are assigned to
-    match /shops/{shopId} {
-        allow read, create, update: if isAuth() && isUserRole(request.auth.uid, 'tso');
-    }
-
-    // Public read for some collections needed by TSOs
-    match /companies/{companyId} {
-        allow read: if isAuth();
-    }
-    match /areas/{areaId} {
-        allow read: if isAuth();
-    }
-     match /regions/{regionId} {
-        allow read: if isAuth();
-    }
-     match /zones/{zoneId} {
-        allow read: if isAuth();
-    }
-     match /territories/{territoryId} {
-        allow read: if isAuth();
-    }
-     match /towns/{townId} {
-        allow read: if isAuth();
-    }
-    match /tradeOffers/{offerId} {
-        allow read: if isAuth();
-    }
-     match /stores/{storeId} {
-        allow read: if isAuth();
-    }
-
-    // TSOs can read products from their assigned stores
-    match /products/{productId} {
-        allow read: if isAuth() && getUserData(request.auth.uid).assignedStoreIds.hasAny(resource.data.assignedStoreId);
-        allow list: if isAuth() && getUserData(request.auth.uid).assignedStoreIds.hasAny(resource.data.assignedStoreId);
-    }
-    
-    // TSOs can read SDs from their assigned areas
-    match /sds/{sdId} {
-        allow read: if isAuth() && getUserData(request.auth.uid).assignedAreaIds.hasAny(resource.data.areaId);
-        allow list: if isAuth(); // TSOs can list all sds, filtering is on client
-        allow create, update: if isAuth();
-    }
-
-    // TSOs can only read their own assignments
+    // TSOs can read their assignments
     match /dailyAssignments/{assignmentId} {
-      allow read: if isAuth() && request.auth.uid in resource.data.assignedTsoIds;
-      allow list: if isAuth();
+        allow read: if request.auth.token.role == 'tso' && resource.data.assignedTsoIds[0] == request.auth.uid;
     }
     
-    // TSOs can create orders for their assigned SDs
+    // Public read access for these collections
+    match /companies/{companyId} {
+      allow read: if true;
+    }
+    
+    match /tradeOffers/{offerId} {
+        allow read: if true;
+    }
+
+    match /areas/{areaId} {
+      allow read: if true;
+    }
+
+    // Allow TSOs to read products from their assigned store, and SDs from their assigned areas
+    match /products/{productId} {
+        allow read: if request.auth.token.role == 'tso' && resource.data.assignedStoreId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedStoreIds;
+    }
+    
+    match /sds/{sdId} {
+        allow read: if request.auth.token.role == 'tso';
+        allow write: if request.auth.token.role == 'tso';
+    }
+
     match /orders/{orderId} {
-        allow read, create, update: if isAuth() && request.resource.data.tsoId == request.auth.uid;
-        allow list: if isAuth() && resource.data.tsoId == request.auth.uid;
+        allow read: if request.auth.token.role == 'tso' && resource.data.tsoId == request.auth.uid;
+        allow write: if request.auth.token.role == 'tso';
     }
     
-    // Pending signups can be created by anyone, but only read/deleted by admin
-    match /pendingSignups/{signupId} {
-      allow create: if true;
-      allow read, delete: if isAuth() && isUserRole(request.auth.uid, 'admin');
+    // Admins have full access
+    match /{document=**} {
+      allow read, write: if request.auth.token.role == 'admin';
     }
   }
 }
