@@ -208,6 +208,7 @@ export interface CompanyInvoice {
   totalAmount: number;
   recordedById: string;
   recordedByName: string;
+  purchaseOrderId?: string;
 }
 
 export interface CompanyReturnItem {

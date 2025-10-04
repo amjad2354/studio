@@ -1,5 +1,4 @@
 
-
 "use client";
 import React,
 {
@@ -68,14 +67,16 @@ import {
   Search,
   Download,
   Printer,
-  RefreshCw
+  RefreshCw,
+  FileCheck2
 } from 'lucide-react';
 import type {
   Product,
   Store,
   Company,
   CompanyInvoiceItem,
-  CompanyInvoice
+  CompanyInvoice,
+  PurchaseOrder,
 } from '@/types';
 import {
   useToast
@@ -87,7 +88,8 @@ import {
   runTransaction,
   query,
   orderBy,
-  addDoc
+  addDoc,
+  updateDoc
 } from 'firebase/firestore';
 import {
   db
@@ -135,6 +137,7 @@ export default function CompanyInvoiceManagement() {
   const [stores, setStores] = useState<Store[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [invoices, setInvoices] = useState<CompanyInvoice[]>([]);
+  const [pendingPOs, setPendingPOs] = useState<PurchaseOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -182,7 +185,8 @@ export default function CompanyInvoiceManagement() {
   const {
     fields,
     append,
-    remove
+    remove,
+    replace
   } = useFieldArray({
     control,
     name: "items"
@@ -216,11 +220,12 @@ export default function CompanyInvoiceManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [productSnapshot, storeSnapshot, companySnapshot, invoicesSnapshot] = await Promise.all([
+      const [productSnapshot, storeSnapshot, companySnapshot, invoicesSnapshot, poSnapshot] = await Promise.all([
         getDocs(collection(db, "products")),
         getDocs(collection(db, "stores")),
         getDocs(collection(db, "companies")),
-        getDocs(query(collection(db, "companyInvoices"), orderBy("date", "desc")))
+        getDocs(query(collection(db, "companyInvoices"), orderBy("date", "desc"))),
+        getDocs(query(collection(db, "purchaseOrders"), where("status", "==", "pending"), orderBy("date", "desc")))
       ]);
       setProducts(productSnapshot.docs.map(doc => ({
         id: doc.id,
@@ -238,6 +243,10 @@ export default function CompanyInvoiceManagement() {
         id: doc.id,
         ...doc.data()
       } as CompanyInvoice)));
+      setPendingPOs(poSnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      } as PurchaseOrder)));
     } catch (error) {
       toast({
         title: "Error",
@@ -268,9 +277,9 @@ export default function CompanyInvoiceManagement() {
     });
   }, [invoices, dateRange, filterCompanyId, filterStoreId]);
 
-
   const onSubmit = async (data: CompanyInvoiceFormValues) => {
     if (!currentUser) return;
+    const poIdToFulfill = getValues('poId' as any);
     setIsSubmitting(true);
     try {
       await runTransaction(db, async (transaction) => {
@@ -292,12 +301,10 @@ export default function CompanyInvoiceManagement() {
           const productData = productDoc.data() as Product;
           const stockToAdd = item.totalBoxes;
           
-          const currentStock = productData.stock || { fresh: 0, damage: 0, expire: 0 };
-          const newFreshStock = (currentStock.fresh || 0) + stockToAdd;
+          const newStock = (productData.currentStock || 0) + stockToAdd;
           
           transaction.update(productRef, { 
-            "stock.fresh": newFreshStock,
-            currentStock: (productData.currentStock || 0) + stockToAdd
+            currentStock: newStock
           });
         }
         
@@ -315,8 +322,14 @@ export default function CompanyInvoiceManagement() {
             totalAmount: totalAmountForInvoice,
             recordedById: currentUser.uid,
             recordedByName: currentUser.displayName || 'Admin',
+            purchaseOrderId: poIdToFulfill || undefined,
         };
         transaction.set(newInvoiceRef, newInvoice);
+
+        if (poIdToFulfill) {
+            const poRef = doc(db, 'purchaseOrders', poIdToFulfill);
+            transaction.update(poRef, { status: 'fulfilled' });
+        }
       });
 
       toast({
@@ -392,6 +405,29 @@ export default function CompanyInvoiceManagement() {
     setIsInvoiceDetailOpen(true);
   };
 
+  const handleProcessPO = (po: PurchaseOrder) => {
+    reset();
+    setValue('poId' as any, po.id);
+    setValue('companyId', po.companyId);
+    setValue('invoiceNumber', `INV-FROM-${po.poId}`);
+
+    const poItems: CompanyInvoiceItem[] = po.items.map(item => {
+        const product = products.find(p => p.id === item.productId);
+        const totalBoxes = item.quantityRequiredCartons * (product?.boxesPerCarton || 1);
+        return {
+            productId: item.productId,
+            productName: item.productName,
+            cartonQuantity: item.quantityRequiredCartons,
+            totalBoxes: totalBoxes,
+            pricePerCarton: item.purchasePricePerCarton,
+            grossValue: item.netPrice,
+            totalAmount: item.netPrice,
+        };
+    });
+    replace(poItems);
+    setIsDialogOpen(true);
+  }
+
   const handleDownloadPdf = () => {
     if (!selectedInvoice) return;
     const doc = new jsPDF();
@@ -436,7 +472,7 @@ export default function CompanyInvoiceManagement() {
             <CardTitle className="text-2xl font-headline flex items-center"><FileText className="mr-2 h-6 w-6 text-primary" /> Company Invoices</CardTitle>
             <CardDescription>Receive stock from supplier invoices to update your inventory.</CardDescription>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) reset(); setIsDialogOpen(open); }}>
             <DialogTrigger asChild>
               <Button>
                 <PlusCircle className="mr-2 h-5 w-5" /> Add Company Invoice
@@ -609,9 +645,39 @@ export default function CompanyInvoiceManagement() {
             </DialogContent>
           </Dialog>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <CardContent className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-lg flex items-center"><FileCheck2 className="mr-2 text-blue-500"/>Pending Purchase Orders</CardTitle>
+                    <CardDescription>These are approved Purchase Orders waiting to be received as stock.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader><TableRow><TableHead>PO ID</TableHead><TableHead>Date</TableHead><TableHead>Company</TableHead><TableHead className="text-right">Total Amount</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                            {pendingPOs.length === 0 ? (
+                                <TableRow><TableCell colSpan={5} className="h-24 text-center">No pending purchase orders.</TableCell></TableRow>
+                            ) : (
+                                pendingPOs.map(po => (
+                                    <TableRow key={po.id}>
+                                        <TableCell className="font-mono">{po.poId}</TableCell>
+                                        <TableCell>{format(new Date(po.date), 'PP')}</TableCell>
+                                        <TableCell>{po.companyName}</TableCell>
+                                        <TableCell className="text-right font-semibold">Rs. {po.totalAmount.toFixed(2)}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button variant="outline" size="sm" onClick={() => handleProcessPO(po)}>Process Invoice</Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
+            <div>
+              <CardTitle className="text-lg">Invoice History</CardTitle>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
                   <div className="space-y-2">
                     <Label>Filter by Company</Label>
                      <Select value={filterCompanyId} onValueChange={setFilterCompanyId}>
@@ -637,7 +703,7 @@ export default function CompanyInvoiceManagement() {
                   </div>
               </div>
               
-              <div className="border rounded-lg overflow-hidden">
+              <div className="border rounded-lg overflow-hidden mt-4">
                 <Table>
                     <TableHeader>
                         <TableRow>
