@@ -9,6 +9,18 @@ const iconContainerVariants = cva(
   {
     variants: {
       color: {
+        'bright-orange': 'bg-[#ff9900]/20 text-[#ff9900]',
+        'soft-pink': 'bg-[#f8bbd0]/40 text-[#f8bbd0]',
+        'sky-blue': 'bg-[#00e5ff]/20 text-[#00e5ff]',
+        'lime-green': 'bg-[#a7c74f]/20 text-[#a7c74f]',
+        'gentle-peach': 'bg-[#ffadad]/20 text-[#ffadad]',
+        'lavender-mist': 'bg-[#e1bee7]/40 text-[#e1bee7]',
+        'sunny-yellow': 'bg-[#fef9c3]/50 text-[#cdca9f]',
+        'deep-teal': 'bg-[#00796b]/20 text-[#00796b]',
+        'vivid-magenta': 'bg-[#ff0090]/20 text-[#ff0090]',
+        'royal-blue': 'bg-[#0f52ba]/20 text-[#0f52ba]',
+        'mint-cream': 'bg-[#e5f4d5]/50 text-[#a7c74f]',
+        'bold-purple': 'bg-[#bc13fe]/20 text-[#bc13fe]',
         blue: 'bg-blue-100 text-blue-600',
         green: 'bg-green-100 text-green-600',
         teal: 'bg-teal-100 text-teal-600',

@@ -16,30 +16,30 @@ interface DashboardShellProps {
 }
 
 const adminNavItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
-  { id: 'km-insights', label: 'KM Insights', icon: BarChart, color: 'blue' },
-  { id: 'companies', label: 'Companies', icon: Building2, color: 'blue' },
-  { id: 'products', label: 'Products', icon: Package, color: 'green' },
-  { id: 'employees', label: 'Employees', icon: Users, color: 'pink' },
-  { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare, color: 'teal' },
-  { id: 'tsos', label: 'TSOs', icon: UserCheck, color: 'orange' },
-  { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'indigo' },
-  { id: 'stores', label: 'Stores', icon: Landmark, color: 'red' },
-  { id: 'assignments', label: 'Daily Assignments', icon: Route, color: 'blue' },
-  { id: 'orders', label: 'All Orders', icon: ShoppingBag, color: 'green' },
-  { id: 'payments', label: 'Payments', icon: CreditCard, color: 'teal' },
-  { id: 'returns', label: 'Returns', icon: Undo2, color: 'orange' },
-  { id: 'sd-ledger', label: 'SD Payments', icon: BookOpen, color: 'indigo' },
-  { id: 'reports', label: 'Reports', icon: FileText, color: 'red' },
-  { id: 'sales-summary', label: 'Sales Summary', icon: BarChart, color: 'cyan' },
-  { id: 'targets', label: 'Targets', icon: Target, color: 'pink' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'bold-purple' },
+  { id: 'km-insights', label: 'KM Insights', icon: BarChart, color: 'royal-blue' },
+  { id: 'companies', label: 'Companies', icon: Building2, color: 'bright-orange' },
+  { id: 'products', label: 'Products', icon: Package, color: 'soft-pink' },
+  { id: 'employees', label: 'Employees', icon: Users, color: 'vivid-magenta' },
+  { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare, color: 'sky-blue' },
+  { id: 'tsos', label: 'TSOs', icon: UserCheck, color: 'lime-green' },
+  { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'gentle-peach' },
+  { id: 'stores', label: 'Stores', icon: Landmark, color: 'lavender-mist' },
+  { id: 'assignments', label: 'Daily Assignments', icon: Route, color: 'deep-teal' },
+  { id: 'orders', label: 'All Orders', icon: ShoppingBag, color: 'sunny-yellow' },
+  { id: 'payments', label: 'Payments', icon: CreditCard, color: 'mint-cream' },
+  { id: 'returns', label: 'Returns', icon: Undo2, color: 'gentle-peach' },
+  { id: 'sd-ledger', label: 'SD Payments', icon: BookOpen, color: 'royal-blue' },
+  { id: 'reports', label: 'Reports', icon: FileText, color: 'soft-pink' },
+  { id: 'sales-summary', label: 'Sales Summary', icon: BarChart, color: 'bright-orange' },
+  { id: 'targets', label: 'Targets', icon: Target, color: 'lime-green' },
 ];
 
 const tsoNavItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'purple' },
-  { id: 'new-order', label: 'New Order', icon: PlusCircle, color: 'green' },
-  { id: 'my-sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'orange' },
-  { id: 'my-orders', label: 'My Orders', icon: FileText, color: 'blue' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'bold-purple' },
+  { id: 'new-order', label: 'New Order', icon: PlusCircle, color: 'lime-green' },
+  { id: 'my-sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'bright-orange' },
+  { id: 'my-orders', label: 'My Orders', icon: FileText, color: 'sky-blue' },
 ];
 
 

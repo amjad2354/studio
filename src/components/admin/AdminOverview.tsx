@@ -44,18 +44,18 @@ interface AdminOverviewProps {
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
     
     const colorClasses: Record<string, string> = {
-        purple: 'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/20',
-        blue: 'bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/20',
-        teal: 'bg-teal-50 dark:bg-teal-900/10 border-teal-100 dark:border-teal-900/20',
-        green: 'bg-green-50 dark:bg-green-900/10 border-green-100 dark:border-green-900/20',
-        orange: 'bg-orange-50 dark:bg-orange-900/10 border-orange-100 dark:border-orange-900/20',
-        indigo: 'bg-indigo-50 dark:bg-indigo-900/10 border-indigo-100 dark:border-indigo-900/20',
-        red: 'bg-red-50 dark:bg-red-900/10 border-red-100 dark:border-red-900/20',
-        cyan: 'bg-cyan-50 dark:bg-cyan-900/10 border-cyan-100 dark:border-cyan-900/20',
-        pink: 'bg-pink-50 dark:bg-pink-900/10 border-pink-100 dark:border-pink-900/20',
-        yellow: 'bg-yellow-50 dark:bg-yellow-900/10 border-yellow-100 dark:border-yellow-900/20',
-        lime: 'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
-        'blue-gray': 'bg-slate-50 dark:bg-slate-900/10 border-slate-100 dark:border-slate-900/20',
+        'bright-orange': 'bg-[#ff9900]/10 border-[#ff9900]/20',
+        'soft-pink': 'bg-[#f8bbd0]/20 border-[#f8bbd0]/30',
+        'sky-blue': 'bg-[#00e5ff]/10 border-[#00e5ff]/20',
+        'lime-green': 'bg-[#a7c74f]/10 border-[#a7c74f]/20',
+        'gentle-peach': 'bg-[#ffadad]/10 border-[#ffadad]/20',
+        'lavender-mist': 'bg-[#e1bee7]/20 border-[#e1bee7]/30',
+        'sunny-yellow': 'bg-[#fef9c3]/30 border-[#fef9c3]/40',
+        'deep-teal': 'bg-[#00796b]/10 border-[#00796b]/20',
+        'vivid-magenta': 'bg-[#ff0090]/10 border-[#ff0090]/20',
+        'royal-blue': 'bg-[#0f52ba]/10 border-[#0f52ba]/20',
+        'mint-cream': 'bg-[#e5f4d5]/30 border-[#e5f4d5]/40',
+        'bold-purple': 'bg-[#bc13fe]/10 border-[#bc13fe]/20',
     };
 
     return (
@@ -194,7 +194,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <ColoredIcon icon={Activity} color="purple" size="lg" />
+        <ColoredIcon icon={Activity} color="bold-purple" size="lg" />
         <div>
           <h1 className="text-2xl font-bold">Admin Dashboard Overview</h1>
           <p className="text-muted-foreground">A quick glance at your KM Company operations.</p>
@@ -217,17 +217,17 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
             )}
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <StatCard title="Total Companies" value={stats.companies} icon={Building2} color="purple" description="Partner companies" onClick={() => setActiveView('companies')} />
-              <StatCard title="Total Products" value={stats.products} icon={Package} color="blue" description="Number of unique products" onClick={() => setActiveView('products')} />
-              <StatCard title="Total Delivery Men" value={stats.deliveryMen} icon={UserSquare} color="teal" description="Field staff for deliveries" onClick={() => setActiveView('delivery-men')} />
-              <StatCard title="Total TSOs" value={stats.tsos} icon={UserCheck} color="green" description="Staff who take orders" onClick={() => setActiveView('tsos')} />
-              <StatCard title="Managed SDs" value={stats.sds} icon={ShoppingCart} color="orange" description="Sub-Distributors receiving orders" onClick={() => setActiveView('sds')} />
-              <StatCard title="Available Stores" value={stats.stores} icon={Landmark} color="indigo" description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
-              <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} color="red" description="Configured delivery zones" onClick={() => setActiveView('areas')} />
-              <StatCard title="Daily Assignments" value={stats.pendingAssignments} icon={Route} color="cyan" description="Daily route assignments" onClick={() => setActiveView('assignments')} />
-              <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="pink" description="Orders created today" onClick={() => setActiveView('orders')} />
-              <StatCard title="Payment Management" value="" icon={CreditCard} color="yellow" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
-              <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="lime" description="Sales this month" onClick={() => setActiveView('reports')} />
+              <StatCard title="Total Companies" value={stats.companies} icon={Building2} color="bright-orange" description="Partner companies" onClick={() => setActiveView('companies')} />
+              <StatCard title="Total Products" value={stats.products} icon={Package} color="soft-pink" description="Number of unique products" onClick={() => setActiveView('products')} />
+              <StatCard title="Total Delivery Men" value={stats.deliveryMen} icon={UserSquare} color="sky-blue" description="Field staff for deliveries" onClick={() => setActiveView('delivery-men')} />
+              <StatCard title="Total TSOs" value={stats.tsos} icon={UserCheck} color="lime-green" description="Staff who take orders" onClick={() => setActiveView('tsos')} />
+              <StatCard title="Managed SDs" value={stats.sds} icon={ShoppingCart} color="gentle-peach" description="Sub-Distributors receiving orders" onClick={() => setActiveView('sds')} />
+              <StatCard title="Available Stores" value={stats.stores} icon={Landmark} color="lavender-mist" description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
+              <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} color="sunny-yellow" description="Configured delivery zones" onClick={() => setActiveView('areas')} />
+              <StatCard title="Daily Assignments" value={stats.pendingAssignments} icon={Route} color="deep-teal" description="Daily route assignments" onClick={() => setActiveView('assignments')} />
+              <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="vivid-magenta" description="Orders created today" onClick={() => setActiveView('orders')} />
+              <StatCard title="Payment Management" value="" icon={CreditCard} color="royal-blue" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
+              <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="mint-cream" description="Sales this month" onClick={() => setActiveView('reports')} />
             </div>
 
             <Card>

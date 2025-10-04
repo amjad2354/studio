@@ -30,7 +30,7 @@ interface PerformanceData {
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => (
     <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
       <CardContent className="flex items-center gap-4 p-6">
-        <ColoredIcon icon={icon} color={color} />
+        <ColoredIcon icon={icon} color={color as any} />
         <div>
           <p className="text-sm font-medium text-muted-foreground">{title}</p>
           {value !== undefined ? (
@@ -165,7 +165,7 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
   return (
     <div className="space-y-6">
         <div className="flex items-center gap-3">
-            <ColoredIcon icon={Activity} color="purple" size="lg" />
+            <ColoredIcon icon={Activity} color="bold-purple" size="lg" />
             <div>
                 <h1 className="text-2xl font-bold">Welcome, {currentUser?.displayName}!</h1>
                 <p className="text-muted-foreground">Here's a quick look at your activity for today, {format(new Date(), 'PPP')}.</p>
@@ -173,9 +173,9 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <StatCard title="Create New Order" value="" icon={PlusCircle} description="Start a new order for a SD" color="green" onClick={() => setActiveView('new-order')} />
-            <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} color="blue" description="Total orders you've created today" onClick={() => setActiveView('my-orders')} />
-            <StatCard title="My Sub-Distributors" value={stats.sdsCreated} icon={Package} color="orange" description="Total SDs you have added" onClick={() => setActiveView('my-sds')} />
+            <StatCard title="Create New Order" value="" icon={PlusCircle} description="Start a new order for a SD" color="lime-green" onClick={() => setActiveView('new-order')} />
+            <StatCard title="Orders Placed Today" value={stats.ordersToday} icon={ShoppingCart} color="sky-blue" description="Total orders you've created today" onClick={() => setActiveView('my-orders')} />
+            <StatCard title="My Sub-Distributors" value={stats.sdsCreated} icon={Package} color="bright-orange" description="Total SDs you have added" onClick={() => setActiveView('my-sds')} />
         </div>
         
          <Card>
@@ -204,7 +204,7 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                             <TableHead>Total Orders</TableHead>
                             <TableHead className="text-right">Total Items (Pcs)</TableHead>
                             <TableHead className="text-right">Product-wise Load</TableHead>
-                            <TableHead className="text-right">Total Load (Cartons)</TableHead>
+                            <TableHead className="text-right">Total Load (Boxes)</TableHead>
                             <TableHead className="text-right">Total Billing (Rs.)</TableHead>
                         </TableRow>
                         </TableHeader>
@@ -213,7 +213,7 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                             <TableRow onClick={() => setExpandedRow(expandedRow === performanceData.bookerId ? null : performanceData.bookerId)} className="cursor-pointer hover:bg-muted/50">
                                 <TableCell className="font-medium">{performanceData.totalOrders}</TableCell>
                                 <TableCell className="text-right">{performanceData.totalItemsBooked}</TableCell>
-                                <TableCell className="text-right font-medium">{`${performanceData.totalLoadInBoxesInteger} C, ${performanceData.totalLoadInPieces} P`}</TableCell>
+                                <TableCell className="text-right font-medium">{`${performanceData.totalLoadInBoxesInteger} B, ${performanceData.totalLoadInPieces} P`}</TableCell>
                                 <TableCell className="text-right">{performanceData.totalLoadInBoxes.toFixed(2)}</TableCell>
                                 <TableCell className="text-right font-semibold">{performanceData.totalBillingAmount.toFixed(2)}</TableCell>
                             </TableRow>
@@ -227,7 +227,7 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                                         <TableHeader>
                                         <TableRow>
                                             <TableHead>Product</TableHead>
-                                            <TableHead className="text-right">Cartons</TableHead>
+                                            <TableHead className="text-right">Boxes</TableHead>
                                             <TableHead className="text-right">Pieces</TableHead>
                                         </TableRow>
                                         </TableHeader>
@@ -240,12 +240,12 @@ export default function TSOOverview({ setActiveView }: { setActiveView: (view: s
                                             }).map(([productId, loadData]) => {
                                             const product = allProducts.find(p => p.id === productId);
                                             if (!product || !product.piecesPerBox) return null;
-                                            const cartons = Math.floor(loadData.totalPieces / product.piecesPerBox);
+                                            const boxes = Math.floor(loadData.totalPieces / product.piecesPerBox);
                                             const pieces = loadData.totalPieces % product.piecesPerBox;
                                             return (
                                                 <TableRow key={productId} className="border-none">
                                                 <TableCell>{product.name}</TableCell>
-                                                <TableCell className="text-right">{cartons}</TableCell>
+                                                <TableCell className="text-right">{boxes}</TableCell>
                                                 <TableCell className="text-right">{pieces}</TableCell>
                                                 </TableRow>
                                             );
