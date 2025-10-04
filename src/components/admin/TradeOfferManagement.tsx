@@ -21,6 +21,7 @@ import { format, startOfMonth, endOfMonth, getMonth, setMonth, setYear, getYear 
 import type { DateRange } from 'react-day-picker';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Check } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 
 interface TradeOfferManagementProps {
   isOpen: boolean;
@@ -43,6 +44,7 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [extendedDateRange, setExtendedDateRange] = useState<DateRange | undefined>(undefined);
+  const [isExtensionEnabled, setIsExtensionEnabled] = useState(false);
 
   const fetchInitialData = async () => {
     setIsLoading(true);
@@ -82,7 +84,7 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
         basis,
         companyId: selectedCompanyId,
         productIds: selectedProductIds,
-        extendedDateRange: extendedDateRange ? { from: extendedDateRange.from!.toISOString(), to: extendedDateRange.to!.toISOString() } : undefined,
+        extendedDateRange: isExtensionEnabled && extendedDateRange ? { from: extendedDateRange.from!.toISOString(), to: extendedDateRange.to!.toISOString() } : undefined,
         createdAt: new Date().toISOString(),
       };
       await addDoc(collection(db, 'tradeOffers'), newOffer);
@@ -96,6 +98,7 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
       setSelectedCompanyId('');
       setSelectedProductIds([]);
       setExtendedDateRange(undefined);
+      setIsExtensionEnabled(false);
     } catch (error) {
       toast({ title: 'Error', description: 'Failed to create trade offer.', variant: 'destructive' });
     }
@@ -207,24 +210,29 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
                     </div>
                  </div>
                 <div className="space-y-2">
-                    <Label>Manually Extend Offer (Optional)</Label>
-                    <Popover>
-                        <PopoverTrigger asChild>
-                        <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !extendedDateRange && "text-muted-foreground")}>
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {extendedDateRange?.from ? (extendedDateRange.to ? `${format(extendedDateRange.from, "LLL dd, y")} - ${format(extendedDateRange.to, "LLL dd, y")}`: format(extendedDateRange.from, "LLL dd, y")) : <span>11th to 31st of month</span>}
-                        </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                            mode="range"
-                            selected={extendedDateRange}
-                            onSelect={setExtendedDateRange}
-                            disabled={{ before: new Date(getYear(new Date()), getMonth(new Date()), 11), after: endOfMonth(new Date()) }}
-                            initialFocus
-                        />
-                        </PopoverContent>
-                    </Popover>
+                    <div className="flex items-center space-x-2">
+                      <Switch id="extend-offer" checked={isExtensionEnabled} onCheckedChange={setIsExtensionEnabled} />
+                      <Label htmlFor="extend-offer">Manually Extend Offer (Optional)</Label>
+                    </div>
+                    {isExtensionEnabled && (
+                        <Popover>
+                            <PopoverTrigger asChild>
+                            <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !extendedDateRange && "text-muted-foreground")}>
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {extendedDateRange?.from ? (extendedDateRange.to ? `${format(extendedDateRange.from, "LLL dd, y")} - ${format(extendedDateRange.to, "LLL dd, y")}`: format(extendedDateRange.from, "LLL dd, y")) : <span>11th to 31st of month</span>}
+                            </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                                mode="range"
+                                selected={extendedDateRange}
+                                onSelect={setExtendedDateRange}
+                                disabled={{ before: new Date(getYear(new Date()), getMonth(new Date()), 11), after: endOfMonth(new Date()) }}
+                                initialFocus
+                            />
+                            </PopoverContent>
+                        </Popover>
+                    )}
                     <p className="text-xs text-muted-foreground">Default is 1st-10th of the month. Use this to extend beyond the 10th.</p>
                 </div>
                 <Button onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Create Offer</Button>
@@ -238,7 +246,7 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
                         <Card key={offer.id} className="p-3">
                             <CardContent className="p-0 flex justify-between items-center">
                                 <div>
-                                    <p className="font-semibold">{offer.offerValue}{offer.offerType === 'percentage' ? '%' : ' Rs.'} per box for <span className="text-primary">{offer.targetTownType}</span> Towns</p>
+                                    <p className="font-semibold">{offer.offerValue}{offer.offerType === 'percentage' ? '%' : ' Rs.'} on {offer.basis} for <span className="text-primary">{offer.targetTownType}</span> Towns</p>
                                     <p className="text-xs text-muted-foreground">Applies to: {offer.productIds.length > 0 ? `${offer.productIds.length} products` : `all products in ${companies.find(c=>c.id === offer.companyId)?.name || 'company'}`}</p>
                                     <p className="text-xs text-muted-foreground">Active: 1st - 10th{offer.extendedDateRange ? ` & ${format(new Date(offer.extendedDateRange.from), 'do')} - ${format(new Date(offer.extendedDateRange.to), 'do')}` : ''} of the month.</p>
                                 </div>
