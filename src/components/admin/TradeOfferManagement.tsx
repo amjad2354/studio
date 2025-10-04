@@ -17,7 +17,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
-import { format, startOfMonth, endOfMonth, getMonth, setMonth, setYear, getYear } from 'date-fns';
+import { format, startOfMonth, endOfMonth, getYear, getMonth, setMonth, setYear } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Check } from 'lucide-react';
@@ -77,14 +77,22 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
     }
     setIsSubmitting(true);
     try {
+      const selectedCompany = companies.find(c => c.id === selectedCompanyId);
+      if (!selectedCompany) {
+          toast({ title: 'Error', description: 'Selected company not found.', variant: 'destructive'});
+          setIsSubmitting(false);
+          return;
+      }
+
       const newOffer: Omit<TradeOffer, 'id'> = {
         targetTownType,
         offerType,
         offerValue,
         basis,
         companyId: selectedCompanyId,
+        companyName: selectedCompany.name,
         productIds: selectedProductIds,
-        extendedDateRange: isExtensionEnabled && extendedDateRange ? { from: extendedDateRange.from!.toISOString(), to: extendedDateRange.to!.toISOString() } : undefined,
+        extendedDateRange: isExtensionEnabled && extendedDateRange?.from && extendedDateRange?.to ? { from: extendedDateRange.from.toISOString(), to: extendedDateRange.to.toISOString() } : null,
         createdAt: new Date().toISOString(),
       };
       await addDoc(collection(db, 'tradeOffers'), newOffer);
@@ -247,8 +255,11 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
                             <CardContent className="p-0 flex justify-between items-center">
                                 <div>
                                     <p className="font-semibold">{offer.offerValue}{offer.offerType === 'percentage' ? '%' : ' Rs.'} on {offer.basis} for <span className="text-primary">{offer.targetTownType}</span> Towns</p>
-                                    <p className="text-xs text-muted-foreground">Applies to: {offer.productIds.length > 0 ? `${offer.productIds.length} products` : `all products in ${companies.find(c=>c.id === offer.companyId)?.name || 'company'}`}</p>
-                                    <p className="text-xs text-muted-foreground">Active: 1st - 10th{offer.extendedDateRange ? ` & ${format(new Date(offer.extendedDateRange.from), 'do')} - ${format(new Date(offer.extendedDateRange.to), 'do')}` : ''} of the month.</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        Company: <span className="font-medium">{offer.companyName || companies.find(c => c.id === offer.companyId)?.name}</span>
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">Applies to: {offer.productIds.length > 0 ? `${offer.productIds.length} products` : `all products`}</p>
+                                    <p className="text-xs text-muted-foreground">Active: 1st - 10th{offer.extendedDateRange?.from ? ` & ${format(new Date(offer.extendedDateRange.from), 'do')} - ${format(new Date(offer.extendedDateRange.to), 'do')}` : ''} of the month.</p>
                                 </div>
                                 <Button variant="destructive" size="icon" onClick={() => handleDelete(offer.id)} disabled={isSubmitting}><Trash2 className="h-4 w-4" /></Button>
                             </CardContent>
