@@ -560,13 +560,3 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
 }
 
     
-
-    
-
-
-
-
-
-
-
-

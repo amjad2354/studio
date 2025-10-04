@@ -22,7 +22,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { useAuth } from '@/hooks/useAuth';
 import { ScrollArea } from '../ui/scroll-area';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { Input } from '../ui/input';
 
 interface BillingData {
@@ -301,16 +301,16 @@ export default function DailyAssignmentManagement() {
     setIsReportLoading(false);
   }
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!reportData.data || !reportData.assignment) return;
     
     const doc = new jsPDF('l', 'mm', 'a4');
     const assignment = reportData.assignment;
     const dataForPdf = reportData.data;
 
-    addReportHeader(doc, "Delivery Man Daily Report");
+    await addHeaderWithLogo(doc, "Delivery Man Daily Report");
     
-    const topMargin = 35;
+    const topMargin = 45;
     doc.setFontSize(10);
     doc.text(`Delivery Man: ${assignment.deliveryManName}`, 14, topMargin);
     doc.text(`Date: ${format(new Date(assignment.date), 'PPP')}`, doc.internal.pageSize.getWidth() - 14, topMargin, { align: 'right' });
@@ -508,7 +508,7 @@ export default function DailyAssignmentManagement() {
     const deliveryMan = deliveryMen.find(dm => dm.id === assignment.deliveryManId);
 
     const doc = new jsPDF('p', 'mm', 'a4');
-    addReportHeader(doc, "Gate Pass");
+    await addHeaderWithLogo(doc, "Gate Pass");
 
     const topMargin = 40;
     doc.setFontSize(11);
@@ -922,9 +922,4 @@ export default function DailyAssignmentManagement() {
   );
 }
 
-
-
     
-
-    
-
