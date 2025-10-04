@@ -14,7 +14,7 @@ import 'jspdf-autotable';
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useAuth } from '@/hooks/useAuth';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface OrderBookerPerformanceTabProps {
   dateRange?: DateRange;
@@ -128,11 +128,11 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
     return result.sort((a,b) => b.totalBillingAmount - a.totalBillingAmount);
   }, [filteredOrders, products]);
   
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     const doc = new jsPDF('p', 'mm', 'a4');
     const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
     const reportTitle = `Order Booker Performance - ${dateTitle}`;
-    addReportHeader(doc, reportTitle);
+    await addHeaderWithLogo(doc, reportTitle);
     
     (doc as any).autoTable({
         head: [['S.No.', 'Booker Name', 'Orders', 'Items (Pcs)', 'Product-wise Load', 'Load (Cartons)', 'Billing (Rs.)']],
@@ -145,7 +145,7 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
             d.totalLoadInCartons.toFixed(2),
             d.totalBillingAmount.toFixed(2)
         ]),
-        startY: 35,
+        startY: 45,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
         didDrawPage: () => addReportFooter(doc)
@@ -157,8 +157,8 @@ export default function OrderBookerPerformanceTab({ dateRange }: OrderBookerPerf
         if (finalY > 180) doc.addPage();
         
         doc.addPage();
-        addReportHeader(doc, 'Product-wise Load Details');
-        finalY = 35;
+        await addHeaderWithLogo(doc, 'Product-wise Load Details');
+        finalY = 45;
 
         performanceData.forEach(data => {
             if (Object.keys(data.productLoads).length === 0) return;

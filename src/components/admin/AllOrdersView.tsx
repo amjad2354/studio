@@ -22,7 +22,7 @@ import type { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { useAuth } from '@/hooks/useAuth';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { ScrollArea } from '../ui/scroll-area';
 
 interface AllOrdersViewProps {
@@ -360,9 +360,9 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
-  const handleDownloadSummaryPdf = () => {
+  const handleDownloadSummaryPdf = async () => {
     const doc = new jsPDF();
-    addReportHeader(doc, 'All Orders Report', dateRange);
+    await addHeaderWithLogo(doc, 'All Orders Report', dateRange);
 
     const tableData = filteredOrders.map((order, index) => [
       index + 1,
@@ -567,6 +567,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     
 
     
+
 
 
 

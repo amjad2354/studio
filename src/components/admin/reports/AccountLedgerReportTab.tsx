@@ -12,7 +12,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import type { DateRange } from "react-day-picker";
 import { Label } from '@/components/ui/label';
@@ -102,11 +102,11 @@ export default function AccountLedgerReportTab({ dateRange }: AccountLedgerRepor
 
   let runningBalance = openingBalance;
   
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!selectedAccountId) return;
     const doc = new jsPDF();
     const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    addReportHeader(doc, `Account Ledger for ${selectedAccountId} - ${dateTitle}`);
+    await addHeaderWithLogo(doc, `Account Ledger for ${selectedAccountId} - ${dateTitle}`);
 
     (doc as any).autoTable({
         head: [['Date', 'Details', 'Debit (Rs.)', 'Credit (Rs.)', 'Balance (Rs.)']],
@@ -121,7 +121,7 @@ export default function AccountLedgerReportTab({ dateRange }: AccountLedgerRepor
                 runningBalance.toFixed(2)
             ];
         }),
-        startY: 35,
+        startY: 45,
         headStyles: getHeadStyles(),
         foot: [[
             { content: 'Opening Balance', styles: { halign: 'right' } }, '', '', '', openingBalance.toFixed(2)],

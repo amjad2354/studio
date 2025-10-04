@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useAuth } from '@/hooks/useAuth';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface OrderReportTabProps {
   storeId: string;
@@ -108,10 +108,10 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
     }, {} as Record<string, { count: number, totalValue: number }>);
   }, [filteredOrders]);
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     const doc = new jsPDF('p', 'mm', 'a4');
     const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    addReportHeader(doc, `Order Summary Report - ${dateTitle}`);
+    await addHeaderWithLogo(doc, `Order Summary Report - ${dateTitle}`);
     
     const summaryText = [
         `TSO: ${selectedTso === 'all' ? 'All TSOs' : tsos.find(b => b.uid === selectedTso)?.displayName || 'N/A'}`,
@@ -120,7 +120,7 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
         `Total Value (Filtered): Rs. ${totalOrderValue.toFixed(2)}`
     ];
     doc.setFontSize(10);
-    doc.text(summaryText, 14, 40);
+    doc.text(summaryText, 14, 50);
     
     (doc as any).autoTable({
         head: [['S.No.', 'TSO Name', 'Number of Orders', 'Total Value Ordered (Rs.)']],
@@ -130,7 +130,7 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
             data.count,
             data.totalValue.toFixed(2)
         ]),
-        startY: 65,
+        startY: 75,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
         columnStyles: {

@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -14,7 +13,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
@@ -81,17 +80,17 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
       .sort(([, dataA], [, dataB]) => dataB.paidFromOrders - dataA.paidFromOrders);
   }, [summary, searchTerm]);
   
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!summary) return;
     const doc = new jsPDF('p', 'mm', 'a4');
     const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    addReportHeader(doc, `Payments Received from Orders - ${dateTitle}`);
+    await addHeaderWithLogo(doc, `Payments Received from Orders - ${dateTitle}`);
     
     const summaryText = [
         `Total Amount Paid (from orders): Rs. ${summary.totalPaidFromOrders.toFixed(2)}`,
     ];
     doc.setFontSize(10);
-    doc.text(summaryText, 14, 40);
+    doc.text(summaryText, 14, 50);
 
     (doc as any).autoTable({
         head: [['S.No.', 'SD Name', 'Total Paid (from orders)']],
@@ -100,7 +99,7 @@ export default function PaymentReportTab({ storeId, dateRange }: PaymentReportTa
             sdName,
             `Rs. ${data.paidFromOrders.toFixed(2)}`,
         ]),
-        startY: 50,
+        startY: 60,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
         columnStyles: {

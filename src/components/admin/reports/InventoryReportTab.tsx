@@ -14,7 +14,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface InventoryReportTabProps {
   storeId: string;
@@ -66,9 +66,9 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
     }, 0);
   }, [filteredProducts]);
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     const doc = new jsPDF('l', 'mm', 'a4');
-    addReportHeader(doc, 'Inventory Report');
+    await addHeaderWithLogo(doc, 'Inventory Report');
 
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'SKU', 'PP/Box (Rs.)', 'Boxes/Carton', 'Fresh', 'Damage', 'Expire', 'Total Stock', 'Total Stock Value (Rs.)']],
@@ -92,7 +92,7 @@ export default function InventoryReportTab({ storeId, companyId }: InventoryRepo
             { content: 'Grand Total', colSpan: 9, styles: { halign: 'right', fontStyle: 'bold' } },
             { content: `Rs. ${totalStockValue.toFixed(2)}`, styles: { fontStyle: 'bold' } }
         ]],
-        startY: 35,
+        startY: 45,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
         footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center' },

@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { useAuth } from '@/hooks/useAuth';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 
 interface BillingReportTabProps {
   storeId: string;
@@ -77,10 +77,10 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
     }, { subtotal: 0, totalAmount: 0, amountPaid: 0, outstanding: 0 });
   }, [filteredOrders]);
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     const doc = new jsPDF('l', 'mm', 'a4'); 
     const dateTitle = dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'PP')} to ${format(dateRange.to, 'PP')}` : 'All Time';
-    addReportHeader(doc, `Billing Log Report - ${dateTitle}`);
+    await addHeaderWithLogo(doc, `Billing Log Report - ${dateTitle}`);
 
     (doc as any).autoTable({
         head: [['S.No.', 'Order ID', 'Date', 'TSO', 'SD', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
@@ -102,7 +102,7 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
             { content: `Rs. ${summary.amountPaid.toFixed(2)}`, styles: { fontStyle: 'bold' } },
             { content: `Rs. ${summary.outstanding.toFixed(2)}`, styles: { fontStyle: 'bold', textColor: [220, 38, 38] } }
         ]],
-        startY: 35,
+        startY: 45,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
         footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center' },
