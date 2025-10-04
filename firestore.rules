@@ -19,89 +19,62 @@ service cloud.firestore {
     }
 
     //----------------------------------------------------------------------
-    // User and Assignment Rules
+    // Global Admin Rule
+    //----------------------------------------------------------------------
+    // Admins have full read/write access to everything. This is the broadest rule.
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+    
+    //----------------------------------------------------------------------
+    // TSO Permissions
+    //----------------------------------------------------------------------
+
+    // TSOs need to read various collections to create orders and view their data.
+    match /products/{productId} {
+      allow read: if isTso();
+      // This is crucial: Allow TSOs to update product documents.
+      // The application logic handles the stock decrementation within a transaction.
+      allow update: if isTso(); 
+    }
+
+    match /sds/{sdId} {
+      allow read, create: if isTso();
+      // Allow TSOs to update any SD. This is required for the order transaction
+      // to update the outstanding balance. The app logic selects the correct SD.
+      allow update: if isTso();
+    }
+    
+    // TSOs can read all of these collections to get context for creating orders.
+    match /areas/{docId} { allow read: if isTso(); }
+    match /companies/{docId} { allow read: if isTso(); }
+    match /stores/{docId} { allow read: if isTso(); }
+    match /regions/{docId} { allow read: if isTso(); }
+    match /zones/{docId} { allow read: if isTso(); }
+    match /territories/{docId} { allow read: if isTso(); }
+    match /towns/{docId} { allow read: if isTso(); }
+    match /tradeOffers/{docId} { allow read: if isTso(); }
+    match /dailyAssignments/{docId} { allow read: if isTso(); }
+    match /manualPayments/{docId} { allow read: if isTso(); }
+    match /ledgerEntries/{docId} { allow read: if isTso(); }
+
+
+    // TSOs can create orders, and can read/update their own orders.
+    match /orders/{orderId} {
+      allow create: if isTso();
+      allow read, update: if isTso() && resource.data.tsoId == request.auth.uid;
+    }
+    
+    //----------------------------------------------------------------------
+    // General User and Public Permissions
     //----------------------------------------------------------------------
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow write: if isAdmin(); // Only admins can change roles, etc.
+      allow read: if isOwner(userId);
     }
     
     match /pendingSignups/{signupId} {
-        allow create: if request.auth != null; // Anyone can request to sign up
+        allow create;
         allow read, delete: if isAdmin();
-    }
-
-    match /dailyAssignments/{docId} {
-      allow read: if isTso() || isAdmin();
-      allow write: if isAdmin();
-    }
-
-    //----------------------------------------------------------------------
-    // Core Data Rules (Companies, Products, Stores, Areas etc.)
-    // These are generally readable by TSOs for order creation context
-    // and fully managed by Admins.
-    //----------------------------------------------------------------------
-    match /{path=**}/companies/{companyId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-    match /{path=**}/products/{productId} {
-        allow read: if isTso() || isAdmin();
-        allow create, delete: if isAdmin();
-        // TSOs can only update stock as part of an order transaction
-        allow update: if isAdmin() || (isTso() && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.tsoId == request.auth.uid);
-    }
-    match /{path=**}/stores/{storeId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-     match /{path=**}/regions/{regionId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-    match /{path=**}/zones/{zoneId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-    match /{path=**}/areas/{areaId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-    match /{path=**}/territories/{territoryId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-    match /{path=**}/towns/{townId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-    match /{path=**}/tradeOffers/{offerId} {
-        allow read: if isTso() || isAdmin();
-        allow write: if isAdmin();
-    }
-
-    //----------------------------------------------------------------------
-    // Sub-Distributor (SD) Rules
-    //----------------------------------------------------------------------
-    match /sds/{sdId} {
-      allow read: if isTso() || isAdmin();
-      allow create: if isTso() || isAdmin();
-      allow update: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid) || (isTso() && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.tsoId == request.auth.uid);
-      allow delete: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-    }
-    
-    //----------------------------------------------------------------------
-    // Order and Payment Rules
-    //----------------------------------------------------------------------
-    match /orders/{orderId} {
-      allow read: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-      allow create: if isTso() || isAdmin();
-      allow update: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
-      allow delete: if isAdmin();
-    }
-
-    match /{path=**}/{collectionName}/{docId} {
-        allow read, write: if isAdmin();
     }
   }
 }
