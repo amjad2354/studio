@@ -26,7 +26,7 @@ export default function PerformanceManagement() {
       <CardContent>
         <Tabs defaultValue="order-booker" className="w-full">
           <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-5 mb-6">
-            <TabsTrigger value="order-booker" className="flex items-center gap-2">
+            <TabsTrigger value="order-booker" className="flex items-center gap-2" index={0}>
               <UserCheck className="h-4 w-4" /> Order Booker
             </TabsTrigger>
             {/* Add other performance tabs here in the future */}

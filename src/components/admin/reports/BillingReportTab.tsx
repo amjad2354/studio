@@ -190,5 +190,3 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
     </Card>
   );
 }
-
-    

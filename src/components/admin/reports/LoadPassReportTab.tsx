@@ -154,8 +154,8 @@ export default function LoadPassReportTab() {
       <CardContent>
         <Tabs defaultValue="order-booker-wise">
             <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="order-booker-wise">Order Booker Wise Load</TabsTrigger>
-                <TabsTrigger value="total-load">Total Load</TabsTrigger>
+                <TabsTrigger value="order-booker-wise" index={0}>Order Booker Wise Load</TabsTrigger>
+                <TabsTrigger value="total-load" index={1}>Total Load</TabsTrigger>
             </TabsList>
             <TabsContent value="order-booker-wise" className="mt-4">
                  <div className="overflow-x-auto">
@@ -192,3 +192,4 @@ export default function LoadPassReportTab() {
     </Card>
   );
 }
+
