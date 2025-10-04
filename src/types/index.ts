@@ -1,4 +1,5 @@
 
+
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -514,6 +515,15 @@ export interface Target {
   endDate: Date;
 }
 
+export interface TradeOffer {
+  id: string;
+  targetTownType: 'Primary' | 'Secondary';
+  offerType: 'percentage' | 'fixed';
+  offerValue: number;
+  isExtended: boolean; // For manual extension to 20th
+  createdAt: string; // ISO Date
+}
+
 
 // For Reports
 export interface InventoryReportItem { 
@@ -545,3 +555,4 @@ export type Transaction = {
   paymentObject?: Payment;
   returnObject?: {amount: number, orderId: string};
 };
+

@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -7,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw, Globe, Locate, Milestone, Map } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw, Globe, Locate, Milestone, Map, Gift } from 'lucide-react';
 import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry, Town, Region, Zone, Territory } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -24,6 +25,7 @@ import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils'
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import TradeOfferManagement from './TradeOfferManagement';
 
 interface SDManagementProps {
   setActiveView: (view: string, data?: any) => void;
@@ -196,6 +198,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isOfferDialogOpen, setIsOfferDialogOpen] = useState(false);
   const [editingSd, setEditingSd] = useState<SubDistributor | null>(null);
   const { toast } = useToast();
   const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'>>(initialFormData);
@@ -718,6 +721,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           <CardDescription>Manage Sub Distributor details, locations, and other information.</CardDescription>
         </div>
         <div className="flex gap-2">
+            <Button onClick={() => setIsOfferDialogOpen(true)} variant="outline"><Gift className="mr-2 h-4 w-4"/>Trade Offers</Button>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button onClick={openAddDialog}>
@@ -887,6 +891,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         )}
       </CardContent>
     </Card>
+    
+    <TradeOfferManagement isOpen={isOfferDialogOpen} onOpenChange={setIsOfferDialogOpen} />
 
     <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
       <DialogContent className="max-w-4xl">
@@ -930,3 +936,4 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
+
