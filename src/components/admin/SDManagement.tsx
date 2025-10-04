@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw } from 'lucide-react';
-import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry } from '@/types';
+import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry, Town } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,7 +28,7 @@ interface SDManagementProps {
   setActiveView: (view: string, data?: any) => void;
 }
 
-const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance' | 'sdCode'> = { 
+const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance' | 'sdCode' | 'townName'> = { 
   name: "", 
   location: "", 
   outstandingAmount: 0,
@@ -43,6 +43,7 @@ const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'wal
   cnic: "",
   strnStatus: "NON STRN",
   strnNumber: "",
+  townId: "",
 };
 
 const numberToWords = (num: number): string => {
@@ -182,13 +183,14 @@ const CreditHistoryPopover = ({ sdId, onOrderClick }: { sdId: string; onOrderCli
 export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [sds, setSds] = useState<SubDistributor[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
+  const [towns, setTowns] = useState<Town[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSd, setEditingSd] = useState<SubDistributor | null>(null);
   const { toast } = useToast();
-  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode'>>(initialFormData);
+  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName'>>(initialFormData);
   const { currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -228,13 +230,15 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnapshot, areasSnapshot, productsSnapshot] = await Promise.all([
+      const [sdsSnapshot, areasSnapshot, productsSnapshot, townsSnapshot] = await Promise.all([
         getDocs(collection(db, "sds")),
         getDocs(collection(db, "areas")),
         getDocs(collection(db, "products")),
+        getDocs(collection(db, "towns")),
       ]);
       setSds(sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+      setTowns(townsSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Town)));
       setProducts(productsSnapshot.docs.map(p => ({id: p.id, ...p.data()} as Product)));
 
     } catch (error) {
@@ -264,7 +268,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     }));
   };
 
-  const handleSelectChange = (name: 'areaId' | 'strnStatus' | 'customerStatus', value: string) => {
+  const handleSelectChange = (name: 'areaId' | 'strnStatus' | 'customerStatus' | 'townId', value: string) => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
@@ -285,6 +289,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
     setIsSubmitting(true);
     const selectedArea = areas.find(a => a.id === formData.areaId);
+    const selectedTown = towns.find(t => t.id === formData.townId);
 
     try {
       if (editingSd) {
@@ -297,6 +302,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           sdType: formData.sdType,
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
+          townId: formData.townId || "",
+          townName: selectedTown?.name || "",
           walletBalance: formData.walletBalance || 0,
           ntnNumber: formData.ntnNumber,
           salesTaxNumber: formData.salesTaxNumber,
@@ -325,6 +332,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           sdType: formData.sdType,
           areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
+          townId: formData.townId || "",
+          townName: selectedTown?.name || "",
           tsoId: currentUser.uid,
           tsoName: currentUser.displayName || "Admin",
           walletBalance: formData.walletBalance || 0,
@@ -359,6 +368,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       contactPhone: sd.contactPhone || "",
       sdType: sd.sdType || "",
       areaId: sd.areaId || "",
+      townId: sd.townId || "",
       tsoId: sd.tsoId,
       walletBalance: sd.walletBalance || 0,
       ntnNumber: sd.ntnNumber || "",
@@ -661,6 +671,16 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                       <SelectContent>{areas.map(area => (<SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>))}</SelectContent>
                     </Select>
                   </div>
+                  <div>
+                    <Label htmlFor="townId">Assign Town</Label>
+                    <Select
+                        value={formData.townId || ""}
+                        onValueChange={(value) => handleSelectChange('townId', value)}
+                    >
+                      <SelectTrigger id="townId"><SelectValue placeholder="Select a town" /></SelectTrigger>
+                      <SelectContent>{towns.map(town => (<SelectItem key={town.id} value={town.id}>{town.name}</SelectItem>))}</SelectContent>
+                    </Select>
+                  </div>
                   <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
                   <div>
                     <Label htmlFor="customerStatus">Customer Status</Label>
@@ -722,6 +742,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                 <TableHead>SD Code</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
+                <TableHead>Town</TableHead>
                 <TableHead>Contact Person</TableHead>
                 <TableHead>Contact Phone</TableHead>
                 <TableHead>SD Type</TableHead>
@@ -745,6 +766,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                     <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
                     <TableCell className="font-medium">{sd.name}</TableCell>
                     <TableCell>{sd.areaName || '-'}</TableCell>
+                    <TableCell>{sd.townName || '-'}</TableCell>
                     <TableCell>{sd.contactPerson}</TableCell>
                     <TableCell>{sd.contactPhone}</TableCell>
                     <TableCell>{sd.sdType}</TableCell>

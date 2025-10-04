@@ -1,6 +1,5 @@
 
 
-
 export type UserRole = 'admin' | 'tso';
 
 export interface Company {
@@ -89,6 +88,13 @@ export interface Territory {
   areaName?: string;
 }
 
+export interface Town {
+  id: string;
+  name: string;
+  territoryId: string;
+  territoryName?: string;
+}
+
 export interface SubDistributor {
   id: string;
   sdCode?: string;
@@ -105,6 +111,8 @@ export interface SubDistributor {
   areaName?: string;
   territoryId?: string;
   territoryName?: string;
+  townId?: string;
+  townName?: string;
   ntnNumber?: string;
   salesTaxNumber?: string;
   customerStatus?: 'Registered' | 'Unregistered';
@@ -486,7 +494,7 @@ export interface ReceiverAccount {
   balance: number;
 }
 
-export type TargetLevel = 'KM' | 'Region' | 'Zone' | 'Area' | 'Territory' | 'SD';
+export type TargetLevel = 'KM' | 'Region' | 'Zone' | 'Area' | 'Territory' | 'Town' | 'SD';
 
 export interface Target {
   id: string;

@@ -9,6 +9,7 @@ import TerritoryManagement from './TerritoryManagement';
 import AreaManagement from './AreaManagement';
 import TargetSetting from './TargetSetting';
 import TargetList from './TargetList';
+import TownManagement from './TownManagement';
 
 export default function TargetManagement() {
   return (
@@ -43,8 +44,7 @@ export default function TargetManagement() {
         <TerritoryManagement />
       </TabsContent>
       <TabsContent value="towns">
-        {/* For now, towns will show AreaManagement. This can be changed later. */}
-        <AreaManagement />
+        <TownManagement />
       </TabsContent>
       <TabsContent value="sds">
         <p className="p-4 text-muted-foreground">SD Management can be found in its dedicated section in the main navigation.</p>

@@ -22,6 +22,7 @@ import ReturnsDashboard from './ReturnsDashboard';
 import RegionManagement from './RegionManagement';
 import ZoneManagement from './ZoneManagement';
 import TerritoryManagement from './TerritoryManagement';
+import TownManagement from './TownManagement';
 import KmInsights from './KmInsights';
 
 interface AdminDashboardProps {
@@ -66,6 +67,8 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <AreaManagement />;
       case 'territories':
         return <TerritoryManagement />;
+      case 'towns':
+        return <TownManagement />;
       case 'assignments':
         return <DailyAssignmentManagement />;
       case 'orders':
