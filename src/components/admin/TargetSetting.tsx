@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import type { DateRange } from 'react-day-picker';
 
 const targetSchema = z.object({
-  level: z.enum(['KM', 'Region', 'Zone', 'Area', 'Territory', 'SD'], { required_error: 'Target level is required.' }),
+  level: z.enum(['KM', 'Region', 'Zone', 'Area', 'Territory', 'Town', 'SD'], { required_error: 'Target level is required.' }),
   entityId: z.string().optional(),
   companyId: z.string().optional(),
   targetAmount: z.coerce.number().min(0).optional(),
@@ -99,6 +99,7 @@ export default function TargetSetting() {
       case 'Zone': entityList = zones; break;
       case 'Area': entityList = areas; break;
       case 'Territory': entityList = territories; break;
+      case 'Town': entityList = areas; break; // Assuming Town is equivalent to Area
       case 'SD': entityList = sds; break;
       case 'KM': entityList = [{ id: 'KM', name: 'KM Company (Overall)' }]; break;
     }
@@ -167,6 +168,7 @@ export default function TargetSetting() {
                       <SelectItem value="Zone">Zone</SelectItem>
                       <SelectItem value="Area">Area</SelectItem>
                       <SelectItem value="Territory">Territory</SelectItem>
+                      <SelectItem value="Town">Town</SelectItem>
                       <SelectItem value="SD">Sub-Distributor (SD)</SelectItem>
                     </SelectContent>
                   </Select>

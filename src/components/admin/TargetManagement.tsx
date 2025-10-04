@@ -13,7 +13,7 @@ import TargetList from './TargetList';
 export default function TargetManagement() {
   return (
     <Tabs defaultValue="list" className="w-full">
-      <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 mb-6">
+      <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 mb-6">
         <TabsTrigger value="list" className="flex items-center gap-2"><ListChecks className="h-4 w-4" /> View Targets</TabsTrigger>
         <TabsTrigger value="set-target" className="flex items-center gap-2"><PlusCircle className="h-4 w-4" /> Set Target</TabsTrigger>
         <TabsTrigger value="regions" className="flex items-center gap-2"><Globe className="h-4 w-4" /> Regions</TabsTrigger>

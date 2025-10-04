@@ -89,6 +89,7 @@ export default function TargetList() {
       case 'Zone': entityList = allZones; break;
       case 'Area': entityList = allAreas; break;
       case 'Territory': entityList = allTerritories; break;
+      case 'Town': entityList = allAreas; break;
       case 'SD': entityList = allSds; break;
       case 'KM': entityList = [{ id: 'KM', name: 'KM Company (Overall)' }]; break;
       default: entityList = [];
@@ -103,7 +104,7 @@ export default function TargetList() {
       if (level === 'Territory') return allSds.filter(s => s.territoryId === entityId).map(s => s.id);
 
       let areaIds: string[] = [];
-      if (level === 'Area') areaIds = [entityId];
+      if (level === 'Area' || level === 'Town') areaIds = [entityId];
       if (level === 'Zone') areaIds = allAreas.filter(a => a.zoneId === entityId).map(a => a.id);
       if (level === 'Region') {
           const zoneIds = allZones.filter(z => z.regionId === entityId).map(z => z.id);
@@ -199,6 +200,7 @@ export default function TargetList() {
                     <SelectItem value="Zone">Zone</SelectItem>
                     <SelectItem value="Area">Area</SelectItem>
                     <SelectItem value="Territory">Territory</SelectItem>
+                    <SelectItem value="Town">Town</SelectItem>
                     <SelectItem value="SD">SD</SelectItem>
                 </SelectContent>
             </Select>
