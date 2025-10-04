@@ -201,7 +201,7 @@ export default function SalesSummary() {
         lime: 'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
     };
 
-    const handleDownloadPdf = async (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
+    const handleDownloadPdf = (section: 'all' | 'company' | 'product' | 'exempted' | 'profit') => {
         if (!summaryData) return;
         const doc = new jsPDF();
         
@@ -228,7 +228,7 @@ export default function SalesSummary() {
             case 'exempted': reportTitle = 'Tax Exempted Orders'; break;
         }
         
-        await addHeaderWithLogo(doc, reportTitle, dateRange);
+        addHeaderWithLogo(doc, reportTitle, dateRange);
 
         if (section === 'all') {
             finalY = addSummaryData(50);
@@ -356,20 +356,20 @@ export default function SalesSummary() {
                 ) : error ? (
                     <Card className="border-destructive"><CardHeader><CardTitle className="flex items-center text-destructive"><AlertCircle className="mr-2"/>Error</CardTitle><CardDescription>{error}</CardDescription></CardHeader></Card>
                 ) : !summaryData || summaryData.totalSold.boxes === 0 ? (
-                    <Card className={colorClasses.blue}><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected filters.</CardDescription></CardHeader></Card>
+                    <Card className={cn(colorClasses.blue)}><CardHeader><CardTitle className="flex items-center"><Info className="mr-2"/>No Data</CardTitle><CardDescription>No sales data found for the selected filters.</CardDescription></CardHeader></Card>
                 ) : (
                     <div className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <Card className={colorClasses.blue}><CardHeader><CardTitle>Total Sold</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{summaryData.totalSold.cartons} <span className="text-sm font-normal">Cartons</span></p><p className="text-lg">{summaryData.totalSold.boxes} <span className="text-sm font-normal">Boxes</span></p></CardContent></Card>
-                            <Card className={colorClasses.purple}><CardHeader><CardTitle>Total GST Collected</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalGst.total.toFixed(2)}</p><p className="text-sm">18%: {summaryData.totalGst.gst18.toFixed(2)} | 4%: {summaryData.totalGst.further4.toFixed(2)}</p></CardContent></Card>
-                            <Card className={colorClasses.orange}><CardHeader><CardTitle>Total Advance Tax</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalAdvanceTax.total.toFixed(2)}</p><p className="text-sm">Filer: {summaryData.totalAdvanceTax.filer.toFixed(2)} | Non-Filer: {summaryData.totalAdvanceTax.nonFiler.toFixed(2)}</p></CardContent></Card>
-                            <Card className={colorClasses.green}><CardHeader><CardTitle>Total Profit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-green-600">Rs. {summaryData.profitSummary.totalProfit.toFixed(2)}</p><p className="text-sm">Net difference of sale and purchase price</p></CardContent></Card>
+                            <Card className={cn(colorClasses.blue)}><CardHeader><CardTitle>Total Sold</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{summaryData.totalSold.cartons} <span className="text-sm font-normal">Cartons</span></p><p className="text-lg">{summaryData.totalSold.boxes} <span className="text-sm font-normal">Boxes</span></p></CardContent></Card>
+                            <Card className={cn(colorClasses.purple)}><CardHeader><CardTitle>Total GST Collected</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalGst.total.toFixed(2)}</p><p className="text-sm">18%: {summaryData.totalGst.gst18.toFixed(2)} | 4%: {summaryData.totalGst.further4.toFixed(2)}</p></CardContent></Card>
+                            <Card className={cn(colorClasses.orange)}><CardHeader><CardTitle>Total Advance Tax</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalAdvanceTax.total.toFixed(2)}</p><p className="text-sm">Filer: {summaryData.totalAdvanceTax.filer.toFixed(2)} | Non-Filer: {summaryData.totalAdvanceTax.nonFiler.toFixed(2)}</p></CardContent></Card>
+                            <Card className={cn(colorClasses.green)}><CardHeader><CardTitle>Total Profit</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-green-600">Rs. {summaryData.profitSummary.totalProfit.toFixed(2)}</p><p className="text-sm">Net difference of sale and purchase price</p></CardContent></Card>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <Card className={colorClasses.indigo}><CardHeader><CardTitle>Dist. Price (Excl. GST)</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalDistPriceExclGst.toFixed(2)}</p></CardContent></Card>
-                            <Card className={colorClasses.red}><CardHeader><CardTitle>Total Trade Offer Passed</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalTradeOfferAmount.toFixed(2)}</p></CardContent></Card>
-                            <Card className={colorClasses.cyan}><CardHeader><CardTitle>TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.ts.toFixed(2)}</p></CardContent></Card>
-                            <Card className={colorClasses.pink}><CardHeader><CardTitle>Non-TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.nonTs.toFixed(2)}</p></CardContent></Card>
+                            <Card className={cn(colorClasses.indigo)}><CardHeader><CardTitle>Dist. Price (Excl. GST)</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalDistPriceExclGst.toFixed(2)}</p></CardContent></Card>
+                            <Card className={cn(colorClasses.red)}><CardHeader><CardTitle>Total Trade Offer Passed</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.totalTradeOfferAmount.toFixed(2)}</p></CardContent></Card>
+                            <Card className={cn(colorClasses.cyan)}><CardHeader><CardTitle>TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.ts.toFixed(2)}</p></CardContent></Card>
+                            <Card className={cn(colorClasses.pink)}><CardHeader><CardTitle>Non-TS Product Sales</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">Rs. {summaryData.tsNonTsSale.nonTs.toFixed(2)}</p></CardContent></Card>
                         </div>
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
