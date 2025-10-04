@@ -13,6 +13,7 @@ import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ColoredIcon } from '../shared/ColoredIcon';
+import { cn } from '@/lib/utils';
 
 interface PerformanceData {
     bookerId: string;
@@ -27,22 +28,37 @@ interface PerformanceData {
 }
 
 
-const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => (
-    <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer border-none" onClick={onClick}>
-      <CardContent className="flex items-center gap-4 p-6">
-        <ColoredIcon icon={icon} color={color as any} />
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          {value !== undefined ? (
-            <p className="text-2xl font-bold">{value}</p>
-          ) : (
-            <div className="h-7" />
-          )}
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        </div>
-      </CardContent>
-    </Card>
-);
+const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
+    const colorClasses: Record<string, string> = {
+        'lime-green': 'bg-[#a7c74f]/10 border-[#a7c74f]/20',
+        'bright-orange': 'bg-[#ff9900]/10 border-[#ff9900]/20',
+        'sky-blue': 'bg-[#00e5ff]/10 border-[#00e5ff]/20',
+        'bold-purple': 'bg-[#bc13fe]/10 border-[#bc13fe]/20',
+      };
+
+    return (
+        <Card 
+            className={cn(
+                "shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer",
+                colorClasses[color] || 'bg-card'
+            )}
+            onClick={onClick}
+        >
+          <CardContent className="flex items-center gap-4 p-6">
+            <ColoredIcon icon={icon} color={color as any} />
+            <div>
+              <p className="text-sm font-medium text-muted-foreground">{title}</p>
+              {value !== undefined ? (
+                <p className="text-2xl font-bold">{value}</p>
+              ) : (
+                <div className="h-7" />
+              )}
+              {description && <p className="text-xs text-muted-foreground">{description}</p>}
+            </div>
+          </CardContent>
+        </Card>
+    );
+};
 
 export default function TSOOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
   const { currentUser } = useAuth();
