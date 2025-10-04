@@ -49,7 +49,7 @@ service cloud.firestore {
         allow read: if isTso() || isAdmin();
         allow create, delete: if isAdmin();
         // TSOs can only update stock as part of an order transaction
-        allow update: if isAdmin() || (isTso() && request.resource.data.keys().hasOnly(['currentStock']));
+        allow update: if isAdmin() || (isTso() && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.tsoId == request.auth.uid);
     }
     match /{path=**}/stores/{storeId} {
         allow read: if isTso() || isAdmin();
@@ -86,7 +86,8 @@ service cloud.firestore {
     match /sds/{sdId} {
       allow read: if isTso() || isAdmin();
       allow create: if isTso() || isAdmin();
-      allow update, delete: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
+      allow update: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid) || (isTso() && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.tsoId == request.auth.uid);
+      allow delete: if isAdmin() || (isTso() && resource.data.tsoId == request.auth.uid);
     }
     
     //----------------------------------------------------------------------
