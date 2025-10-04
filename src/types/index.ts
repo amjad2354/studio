@@ -36,8 +36,9 @@ export interface Product {
   purchasePrice: number;
   salePricePercentage: number;
   retailPrice: number;
-  pricePerCarton: number; // Stays for compatibility/legacy if needed
+  pricePerCarton: number; 
   pricePerBox: number;
+  pricePerPiece: number;
   description?: string;
   currentStock: number; 
   stock: {
@@ -49,6 +50,7 @@ export interface Product {
   sku?: string;
   unitOfMeasure?: string;
   boxesPerCarton: number;
+  piecesPerBox: number;
   assignedStoreId: string; 
   assignedStoreName?: string;
   companyId: string;
@@ -126,7 +128,7 @@ export interface SubDistributor {
   strnNumber?: string;
 }
 
-export interface DeliveryManAssignment {
+export interface DailyAssignment {
   id: string;
   date: string; // ISO string
   deliveryManId: string;
@@ -142,45 +144,47 @@ export interface OrderItem {
   productName: string;
   productType?: 'TS' | 'Non-TS';
   
-  // Input fields
   boxQuantity: number; 
-  focQuantity: number; // Now in boxes
-  applyFurtherTax: boolean; 
+  pieceQuantity: number;
+
   tradeOfferType: 'none' | 'fixed' | 'percentage';
   tradeOfferValue: number;
   tradeOfferBasis?: 'SP' | 'TP'; // Sale Price or Trade Price
-  tradeOfferFixed: number; 
+  tradeOfferFixed?: number; 
+  
+  // Input fields for compatibility, may be deprecated
+  focQuantity?: number; 
+  applyFurtherTax?: boolean; 
+  
 
   // Calculated fields stored with the order
-  packSize: number;
-  totalCartons: number; 
-  distPriceExclGst: number;
-  gst18PerBox: number;
-  furtherTax4PerBox: number;
-  totalGst: number;
-  grossValue: number;
-  advanceTax: number;
+  packSize?: number;
+  totalCartons?: number; 
+  distPriceExclGst?: number;
+  gst18?: number;
+  furtherTax4?: number;
+  totalGst?: number;
+  grossValue?: number;
+  advanceTax?: number;
   netAmount: number;
-  retailPrice: number;
-
+  retailPrice?: number;
+  
   // Legacy/Compatibility fields that might still be useful
-  cartonQuantity: number; 
-  pieceQuantity: number;
-  pricePerCarton: number;
+  cartonQuantity?: number; 
+  pricePerCarton?: number;
   pricePerBox: number;
-  totalPrice: number;
-  taxAmount: number; 
+  pricePerPiece: number;
+  totalPrice?: number;
+  taxAmount?: number; 
   itemSubtotal: number;
   itemDiscount: number; 
-  discountType: string;
-  discountValue: number;
-  quantity: number;
+  discountType?: string;
+  discountValue?: number;
+  quantity?: number;
   pricingUnit?: 'carton' | 'box';
   
   // For UI display, not stored in DB necessarily
   totalBoxes?: number; 
-  gst18?: number;
-  furtherTax4?: number;
 }
 
 export interface CompanyInvoiceItem {
@@ -267,6 +271,10 @@ export type TaxStatus = 'filer' | 'non-filer' | 'exempted';
 export interface Order {
   id: string; 
   orderId?: string; 
+  orderBookerId: string;
+  orderBookerName: string;
+  shopId: string;
+  shopName: string;
   tsoId: string; 
   tsoName?: string; 
   sdId: string;
@@ -283,6 +291,7 @@ export interface Order {
   totalAmount: number; // Grand total (Net Amount)
   amountPaid: number;
   outstandingAmountForThisOrder: number;
+  previousShopBalance: number;
   previousSDBalance?: number;
   walletBalanceAfter?: number; // For reporting
 }
@@ -295,6 +304,18 @@ export interface PendingSignup {
   requestedAt: string; // ISO String
   status: 'pending' | 'approved' | 'rejected';
 }
+
+export interface DailyAssignment {
+  id: string;
+  date: string; // ISO string
+  orderBookerId: string;
+  orderBookerName: string;
+  storeId: string;
+  storeName: string;
+  areaIds: string[];
+  areaNames: string[];
+}
+
 
 export interface DeliveryMan {
   id: string;
@@ -327,6 +348,8 @@ export interface Payment {
   id: string;
   sdId: string;
   sdName: string;
+  shopId?: string;
+  shopName?: string;
   amount: number;
   paymentMethod: 'Online' | 'Cash' | 'Cheque';
   date: string; // ISO String
@@ -522,6 +545,7 @@ export interface TradeOffer {
   offerValue: number;
   basis: 'SP' | 'TP'; // Sale Price or Trade Price
   companyId: string;
+  companyName?: string;
   productIds: string[]; // Empty array means all products of the company
   extendedDateRange?: { from: string; to: string; };
   createdAt: string; // ISO Date
@@ -558,5 +582,20 @@ export type Transaction = {
   paymentObject?: Payment;
   returnObject?: {amount: number, orderId: string};
 };
+
+export interface Shop {
+  id: string;
+  name: string;
+  location: string;
+  outstandingAmount: number;
+  orderBookerId: string;
+  orderBookerName?: string;
+  contactPerson?: string;
+  contactPhone?: string;
+  shopType?: string;
+  areaId?: string;
+  areaName?: string;
+  townType?: 'Primary' | 'Secondary';
+}
 
 
