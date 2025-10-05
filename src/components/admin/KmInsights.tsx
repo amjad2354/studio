@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowRight, Wallet, Building, Archive, Inbox, TrendingUp, TrendingDown, BookOpen, Target as TargetIcon, Building2 as CompanyIcon } from 'lucide-react';
-import type { Company, SubDistributor, Product, ReceiverAccount, Voucher, Order, Target, LedgerEntry } from '@/types';
+import type { Company, SubDistributor, Product, ReceiverAccount, Voucher, Order, Target, LedgerEntry, CompanyReturn, CompanyInvoice } from '@/types';
 import { collection, getDocs, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -103,169 +103,167 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
   const [selectedCompanyId, setSelectedCompanyId] = useState('all');
   const [allCompanies, setAllCompanies] = useState<Company[]>([]);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const [
-          companiesSnap, sdsSnap, productsSnap, accountsSnap, vouchersSnap, ordersSnap, targetsSnap, companyInvoicesSnap, companyReturnsSnap, ledgerEntriesSnap
-        ] = await Promise.all([
-          getDocs(collection(db, 'companies')),
-          getDocs(collection(db, 'sds')),
-          getDocs(collection(db, 'products')),
-          getDocs(collection(db, 'receiverAccounts')),
-          getDocs(collection(db, 'vouchers')),
-          getDocs(collection(db, 'orders')),
-          getDocs(collection(db, 'targets')),
-          getDocs(collection(db, 'companyInvoices')),
-          getDocs(collection(db, 'companyReturns')),
-          getDocs(collection(db, 'ledgerEntries')),
-        ]);
-        
-        const companies = companiesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Company));
-        setAllCompanies(companies);
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [
+        companiesSnap, sdsSnap, productsSnap, accountsSnap, vouchersSnap, ordersSnap, targetsSnap, companyInvoicesSnap, companyReturnsSnap
+      ] = await Promise.all([
+        getDocs(collection(db, 'companies')),
+        getDocs(collection(db, 'sds')),
+        getDocs(collection(db, 'products')),
+        getDocs(collection(db, 'receiverAccounts')),
+        getDocs(collection(db, 'vouchers')),
+        getDocs(collection(db, 'orders')),
+        getDocs(collection(db, 'targets')),
+        getDocs(collection(db, 'companyInvoices')),
+        getDocs(collection(db, 'companyReturns')),
+      ]);
+      
+      const companies = companiesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Company));
+      setAllCompanies(companies);
+      
+      const allSds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
+      const allProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product));
+      const allAccounts = accountsSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiverAccount));
+      const allVouchers = vouchersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Voucher));
+      const allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
+      const allTargets = targetsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Target));
+      const allCompanyInvoices = companyInvoicesSnap.docs.map(d => d.data() as CompanyInvoice);
+      const allCompanyReturns = companyReturnsSnap.docs.map(d => d.data() as CompanyReturn);
 
-        const allSds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
-        const allProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product));
-        const allAccounts = accountsSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiverAccount));
-        const allVouchers = vouchersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Voucher));
-        const allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
-        const allTargets = targetsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Target));
-        const allCompanyInvoices = companyInvoicesSnap.docs.map(d => d.data() as CompanyInvoice);
-        const allCompanyReturns = companyReturnsSnap.docs.map(d => d.data() as CompanyReturn);
+      // --- Calculations for filtered cards ---
+      const filteredCompanyIds = selectedCompanyId === 'all' ? companies.map(c => c.id) : [selectedCompanyId];
+      
+      const companyLedgers = companies.filter(c => filteredCompanyIds.includes(c.id)).map(c => {
+        const invoicesTotal = allCompanyInvoices.filter(i => i.companyId === c.id).reduce((sum, i) => sum + i.totalAmount, 0);
+        const paymentsTotal = allVouchers.filter(v => v.companyId === c.id && v.type === 'Company Payment').reduce((sum, v) => sum + v.amount, 0);
+        const returnsTotal = allCompanyReturns.filter(r => r.companyId === c.id).reduce((sum, r) => sum + r.totalReturnValue, 0);
+        return { id: c.id, name: c.name, balance: invoicesTotal - paymentsTotal - returnsTotal };
+      });
+      
+      const filteredSds = allSds.filter(sd => sd.assignedCompanyIds && sd.assignedCompanyIds.some(id => filteredCompanyIds.includes(id)));
+      const sdLedgers = filteredSds.map(sd => ({ id: sd.id, name: sd.name, balance: sd.outstandingAmount }));
 
-        // --- Filtered Data ---
-        const filteredCompanies = selectedCompanyId === 'all' ? companies : companies.filter(c => c.id === selectedCompanyId);
-        const filteredProducts = selectedCompanyId === 'all' ? allProducts : allProducts.filter(p => p.companyId === selectedCompanyId);
-        const filteredSds = selectedCompanyId === 'all' ? allSds : allSds.filter(sd => (sd.assignedCompanyIds || []).includes(selectedCompanyId));
-        const filteredCompanyInvoices = selectedCompanyId === 'all' ? allCompanyInvoices : allCompanyInvoices.filter(i => i.companyId === selectedCompanyId);
-        const filteredCompanyReturns = selectedCompanyId === 'all' ? allCompanyReturns : allCompanyReturns.filter(r => r.companyId === selectedCompanyId);
-        
-        // Calculations for filtered cards
-        const companyLedgers = filteredCompanies.map(c => {
-          const invoicesTotal = filteredCompanyInvoices.filter(i => i.companyId === c.id).reduce((sum, i) => sum + i.totalAmount, 0);
-          const paymentsTotal = allVouchers.filter(v => v.companyId === c.id && v.type === 'Company Payment').reduce((sum, v) => sum + v.amount, 0);
-          const returnsTotal = filteredCompanyReturns.filter(r => r.companyId === c.id).reduce((sum, r) => sum + r.totalReturnValue, 0);
-          return { id: c.id, name: c.name, balance: invoicesTotal - paymentsTotal - returnsTotal };
-        });
+      const filteredProducts = allProducts.filter(p => filteredCompanyIds.includes(p.companyId));
+      
+      const inventoryValues = filteredProducts.reduce((acc, p) => {
+        const stock = p.stock || { fresh: 0, damage: 0, expire: 0 };
+        const price = p.purchasePrice || 0;
+        acc.fresh += (stock.fresh || 0) * price;
+        acc.damage += (stock.damage || 0) * price;
+        acc.expire += (stock.expire || 0) * price;
+        acc.total = acc.fresh + acc.damage + acc.expire;
+        return acc;
+      }, { fresh: 0, damage: 0, expire: 0, total: 0 });
 
-        const sdLedgers = filteredSds.map(sd => ({ id: sd.id, name: sd.name, balance: sd.outstandingAmount }));
-        
-        const inventoryValues = filteredProducts.reduce((acc, p) => {
-          const stock = p.stock || { fresh: 0, damage: 0, expire: 0 };
-          const price = p.purchasePrice || 0;
-          acc.fresh += (stock.fresh || 0) * price;
-          acc.damage += (stock.damage || 0) * price;
-          acc.expire += (stock.expire || 0) * price;
-          acc.total = acc.fresh + acc.damage + acc.expire;
-          return acc;
-        }, { fresh: 0, damage: 0, expire: 0, total: 0 });
+      const calculateCartonsAndBoxes = (products: Product[]) => {
+          let totalFreshCartons = 0, totalFreshBoxes = 0;
+          let totalDamageCartons = 0, totalDamageBoxes = 0;
+          let totalExpireCartons = 0, totalExpireBoxes = 0;
 
-        const calculateCartonsAndBoxes = (products: Product[]) => {
-            let totalFreshCartons = 0, totalFreshBoxes = 0;
-            let totalDamageCartons = 0, totalDamageBoxes = 0;
-            let totalExpireCartons = 0, totalExpireBoxes = 0;
+          products.forEach(p => {
+              const bpc = p.boxesPerCarton || 1;
+              if(p.stock?.fresh) {
+                  totalFreshCartons += Math.floor(p.stock.fresh / bpc);
+                  totalFreshBoxes += p.stock.fresh % bpc;
+              }
+              if(p.stock?.damage) {
+                  totalDamageCartons += Math.floor(p.stock.damage / bpc);
+                  totalDamageBoxes += p.stock.damage % bpc;
+              }
+               if(p.stock?.expire) {
+                  totalExpireCartons += Math.floor(p.stock.expire / bpc);
+                  totalExpireBoxes += p.stock.expire % bpc;
+              }
+          });
+          
+          return {
+              fresh: { cartons: totalFreshCartons, boxes: totalFreshBoxes },
+              damage: { cartons: totalDamageCartons, boxes: totalDamageBoxes },
+              expire: { cartons: totalExpireCartons, boxes: totalExpireBoxes },
+              total: {
+                  cartons: totalFreshCartons + totalDamageCartons + totalExpireCartons,
+                  boxes: totalFreshBoxes + totalDamageBoxes + totalExpireBoxes,
+              }
+          };
+      };
+      const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
+      
+      // --- Calculations for unfiltered cards (Global data) ---
+      const banks = allAccounts.filter(a => a.id.toLowerCase().includes('bank'));
+      const mobileWallets = allAccounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
+      const kmWallet = allAccounts.find(a => a.id.toLowerCase().includes('km cash wallet'));
+      const inHandCash = {
+          banks: banks.map(a => ({ name: a.id, balance: a.balance })),
+          mobileWallets: mobileWallets.map(a => ({ name: a.id, balance: a.balance })),
+          kmWallet: kmWallet?.balance || 0,
+          total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
+      };
+      
+      const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
+      const investments = allVouchers.filter(v => v.type === 'Investment').reduce((sum, v) => sum + v.amount, 0);
 
-            products.forEach(p => {
-                const bpc = p.boxesPerCarton || 1;
-                if(p.stock?.fresh) {
-                    totalFreshCartons += Math.floor(p.stock.fresh / bpc);
-                    totalFreshBoxes += p.stock.fresh % bpc;
-                }
-                if(p.stock?.damage) {
-                    totalDamageCartons += Math.floor(p.stock.damage / bpc);
-                    totalDamageBoxes += p.stock.damage % bpc;
-                }
-                 if(p.stock?.expire) {
-                    totalExpireCartons += Math.floor(p.stock.expire / bpc);
-                    totalExpireBoxes += p.stock.expire % bpc;
-                }
-            });
-            
-            return {
-                fresh: { cartons: totalFreshCartons, boxes: totalFreshBoxes },
-                damage: { cartons: totalDamageCartons, boxes: totalDamageBoxes },
-                expire: { cartons: totalExpireCartons, boxes: totalExpireBoxes },
-                total: {
-                    cartons: totalFreshCartons + totalDamageCartons + totalExpireCartons,
-                    boxes: totalFreshBoxes + totalDamageBoxes + totalExpireBoxes,
-                }
-            };
-        };
-        const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
-        
-        // Calculations for unfiltered cards
-        const banks = allAccounts.filter(a => a.id.toLowerCase().includes('bank'));
-        const mobileWallets = allAccounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
-        const kmWallet = allAccounts.find(a => a.id.toLowerCase().includes('km cash wallet'));
-        const inHandCash = {
-            banks: banks.map(a => ({ name: a.id, balance: a.balance })),
-            mobileWallets: mobileWallets.map(a => ({ name: a.id, balance: a.balance })),
-            kmWallet: kmWallet?.balance || 0,
-            total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
-        };
-        
-        const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
-        const investments = allVouchers.filter(v => v.type === 'Investment').reduce((sum, v) => sum + v.amount, 0);
+      const now = new Date();
+      const todayRange = { start: startOfDay(now), end: endOfDay(now) };
+      const monthRange = { start: startOfMonth(now), end: endOfMonth(now) };
+      const yearRange = { start: startOfYear(now), end: endOfYear(now) };
 
-        const now = new Date();
-        const todayRange = { start: startOfDay(now), end: endOfDay(now) };
-        const monthRange = { start: startOfMonth(now), end: endOfMonth(now) };
-        const yearRange = { start: startOfYear(now), end: endOfYear(now) };
+      const getSumForPeriod = (data: Order[], period: { start: Date, end: Date }, field: 'totalAmount') =>
+          data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item[field] || 0), 0);
+      
+      const sales = {
+          daily: getSumForPeriod(allOrders, todayRange, 'totalAmount'),
+          monthly: getSumForPeriod(allOrders, monthRange, 'totalAmount'),
+          yearly: getSumForPeriod(allOrders, yearRange, 'totalAmount'),
+      };
 
-        const getSumForPeriod = (data: Order[], period: { start: Date, end: Date }, field: 'totalAmount') =>
-            data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item[field] || 0), 0);
-        
-        const sales = {
-            daily: getSumForPeriod(allOrders, todayRange, 'totalAmount'),
-            monthly: getSumForPeriod(allOrders, monthRange, 'totalAmount'),
-            yearly: getSumForPeriod(allOrders, yearRange, 'totalAmount'),
-        };
+      const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
+          const orderProfit = (order.items || []).reduce((itemProfit, item) => {
+              const product = allProducts.find(p => p.id === item.productId);
+              const purchasePriceForItems = (product?.purchasePrice || 0) * (Number(item.totalBoxes) || 0);
+              return itemProfit + (item.netAmount - purchasePriceForItems);
+          }, 0);
+          return totalProfit + orderProfit;
+      }, 0);
 
-        const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
-            const orderProfit = (order.items || []).reduce((itemProfit, item) => {
-                const product = allProducts.find(p => p.id === item.productId);
-                const purchasePriceForItems = (product?.purchasePrice || 0) * (Number(item.totalBoxes) || 0);
-                return itemProfit + (item.netAmount - purchasePriceForItems);
-            }, 0);
-            return totalProfit + orderProfit;
-        }, 0);
+      const profits = {
+          daily: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
+          monthly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
+          yearly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
+      };
 
-        const profits = {
-            daily: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
-            monthly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
-            yearly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
-        };
+      const expenseCategories = {
+          Salaries: (v: Voucher) => v.type === 'Employee Salary',
+          Taxes: (v: Voucher) => v.type === 'Taxation',
+          Other: (v: Voucher) => ['Miscellaneous Expense', 'Fuel Payment', 'Utility Bill', 'Maintenance'].includes(v.type),
+      };
+      const getExpenses = (period: {start: Date, end: Date}) => {
+          const periodVouchers = allVouchers.filter(v => isWithinInterval(new Date(v.date), period));
+          return {
+              salaries: periodVouchers.filter(expenseCategories.Salaries).reduce((s, v) => s + v.amount, 0),
+              taxes: periodVouchers.filter(expenseCategories.Taxes).reduce((s, v) => s + v.amount, 0),
+              other: periodVouchers.filter(expenseCategories.Other).reduce((s, v) => s + v.amount, 0),
+          };
+      };
 
-        const expenseCategories = {
-            Salaries: (v: Voucher) => v.type === 'Employee Salary',
-            Taxes: (v: Voucher) => v.type === 'Taxation',
-            Other: (v: Voucher) => ['Miscellaneous Expense', 'Fuel Payment', 'Utility Bill', 'Maintenance'].includes(v.type),
-        };
-        const getExpenses = (period: {start: Date, end: Date}) => {
-            const periodVouchers = allVouchers.filter(v => isWithinInterval(new Date(v.date), period));
-            return {
-                salaries: periodVouchers.filter(expenseCategories.Salaries).reduce((s, v) => s + v.amount, 0),
-                taxes: periodVouchers.filter(expenseCategories.Taxes).reduce((s, v) => s + v.amount, 0),
-                other: periodVouchers.filter(expenseCategories.Other).reduce((s, v) => s + v.amount, 0),
-            };
-        };
+      const expenses = {
+          month: getExpenses(monthRange),
+          year: getExpenses(yearRange),
+      };
+      
+      setData({ companyLedgers, sdLedgers, inventoryValues, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets: allTargets });
 
-        const expenses = {
-            month: getExpenses(monthRange),
-            year: getExpenses(yearRange),
-        };
-        
-        setData({ companyLedgers, sdLedgers, inventoryValues, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets: allTargets });
-
-      } catch (error) {
-        console.error("Error fetching KM Insights data:", error);
-        toast({ title: 'Error', description: 'Failed to load KM Insights data.', variant: 'destructive' });
-      }
-      setIsLoading(false);
-    };
-    fetchData();
+    } catch (error) {
+      console.error("Error fetching KM Insights data:", error);
+      toast({ title: 'Error', description: 'Failed to load KM Insights data.', variant: 'destructive' });
+    }
+    setIsLoading(false);
   }, [toast, selectedCompanyId]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   if (isLoading || !data) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /><p className="ml-4 text-lg">Gathering KM Insights...</p></div>;
@@ -293,6 +291,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                         {allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
+                 <p className="text-xs text-muted-foreground">Applies to ledgers and inventory cards below.</p>
             </div>
         </CardContent>
       </Card>
@@ -446,4 +445,3 @@ function insightCardColor(color: string): string {
     };
     return colorClasses[color] || 'bg-card';
 }
-
