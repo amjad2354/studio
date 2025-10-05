@@ -298,8 +298,8 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </Card>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} color="amber" />
-        <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} color="teal" />
+        <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} color="amber" onClick={() => setActiveView('payments')} />
+        <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} color="teal" onClick={() => setActiveView('products')} />
         <InsightCard 
           title="Total Sales (Yearly)" 
           value={sales.yearly} 
@@ -309,6 +309,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
             { label: "Today", value: sales.daily },
             { label: "This Month", value: sales.monthly }
           ]}
+          onClick={() => setActiveView('sales-summary')}
         />
         <InsightCard 
           title="Total Profit (Yearly)" 
@@ -319,6 +320,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
             { label: "Today", value: profits.daily },
             { label: "This Month", value: profits.monthly }
           ]}
+           onClick={() => setActiveView('sales-summary')}
         />
       </div>
 
@@ -346,13 +348,13 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </div>
 
        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className={cn(insightCardColor('pale-pink'))}><CardHeader><CardTitle>Inventory Value</CardTitle></CardHeader><CardContent className="space-y-2">
+            <Card className={cn(insightCardColor('pale-pink'))} onClick={() => setActiveView('products')}><CardHeader><CardTitle>Inventory Value</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Fresh Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.fresh.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>Damaged Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.damage.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>Expired Stock Value:</span><span className="font-semibold">Rs. {inventoryValues.expire.toLocaleString()}</span></div>
                 <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Value:</span><span>Rs. {inventoryValues.total.toLocaleString()}</span></div>
             </CardContent></Card>
-            <Card className={cn(insightCardColor('lavender'))}><CardHeader><CardTitle>Stock Quantity</CardTitle></CardHeader><CardContent className="space-y-2">
+            <Card className={cn(insightCardColor('lavender'))} onClick={() => setActiveView('products')}><CardHeader><CardTitle>Stock Quantity</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Fresh Stock:</span><span className="font-semibold">{stockQuantities.fresh.cartons.toLocaleString()} C, {stockQuantities.fresh.boxes.toLocaleString()} B</span></div>
                 <div className="flex justify-between"><span>Damaged Stock:</span><span className="font-semibold">{stockQuantities.damage.cartons.toLocaleString()} C, {stockQuantities.damage.boxes.toLocaleString()} B</span></div>
                 <div className="flex justify-between"><span>Expired Stock:</span><span className="font-semibold">{stockQuantities.expire.cartons.toLocaleString()} C, {stockQuantities.expire.boxes.toLocaleString()} B</span></div>
@@ -361,7 +363,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </div>
       
        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className={cn(insightCardColor('khaki'))}><CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader><CardContent>
+            <Card className={cn(insightCardColor('khaki'))} onClick={() => setActiveView('payments')}><CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader><CardContent>
                 <div className="space-y-2">
                     {inHandCash.banks.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
                     {inHandCash.mobileWallets.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
@@ -369,24 +371,24 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                     <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Cash:</span><span>Rs. {inHandCash.total.toLocaleString()}</span></div>
                 </div>
             </CardContent></Card>
-            <Card className={cn(insightCardColor('dark-green'))}><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
+            <Card className={cn(insightCardColor('dark-green'))} onClick={() => setActiveView('payments')}><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
                 <div className="flex justify-between"><span>Net Internal Loans:</span><span className="font-semibold">Rs. {internalLoans.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>Total Investments:</span><span className="font-semibold">Rs. {investments.toLocaleString()}</span></div>
             </CardContent></Card>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className={cn(insightCardColor('magenta'))}><CardHeader><CardTitle>Sales</CardTitle></CardHeader><CardContent className="space-y-2">
+            <Card className={cn(insightCardColor('magenta'))} onClick={() => setActiveView('sales-summary')}><CardHeader><CardTitle>Sales</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {sales.daily.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {sales.monthly.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {sales.yearly.toLocaleString()}</span></div>
             </CardContent></Card>
-             <Card className={cn(insightCardColor('royal-blue'))}><CardHeader><CardTitle>Profits</CardTitle></CardHeader><CardContent className="space-y-2">
+             <Card className={cn(insightCardColor('royal-blue'))} onClick={() => setActiveView('sales-summary')}><CardHeader><CardTitle>Profits</CardTitle></CardHeader><CardContent className="space-y-2">
                 <div className="flex justify-between"><span>Today:</span><span className="font-semibold">Rs. {profits.daily.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Month:</span><span className="font-semibold">Rs. {profits.monthly.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>This Year:</span><span className="font-semibold">Rs. {profits.yearly.toLocaleString()}</span></div>
             </CardContent></Card>
-             <Card className={cn(insightCardColor('cyan'))}><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-2">
+             <Card className={cn(insightCardColor('cyan'))} onClick={() => setActiveView('payments')}><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-2">
                 <p className="font-medium">This Month</p>
                 <div className="flex justify-between text-sm"><span>Salaries:</span><span className="font-semibold">Rs. {expenses.month.salaries.toLocaleString()}</span></div>
                 <div className="flex justify-between text-sm"><span>Taxes:</span><span className="font-semibold">Rs. {expenses.month.taxes.toLocaleString()}</span></div>
@@ -444,3 +446,4 @@ function insightCardColor(color: string): string {
     };
     return colorClasses[color] || 'bg-card';
 }
+
