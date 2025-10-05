@@ -434,24 +434,26 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                     const selectedCompanyPayment = companies.find(c => c.id === data.companyId);
                     finalVoucherData = {
                         ...baseVoucherData,
-                        paidFromAccountId: data.paidFromAccountId,
-                        paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId,
-                        companyId: data.companyId,
-                        companyName: selectedCompanyPayment?.name,
-                        companyPaymentMethod: data.companyPaymentMethod,
-                        bankPaymentMethod: data.bankPaymentMethod,
-                        mobileService: data.mobileService,
-                        slipNo: data.slipNo,
-                        chequeNo: data.chequeNo,
-                        dbNumber: data.dbNumber,
-                        payOrderNo: data.payOrderNo,
-                        bankName: data.bankName,
-                        transactionId: data.transactionId,
-                        cashHandingOverPersonName: data.cashHandingOverPersonCnic,
-                        cashHandedOverToPersonName: data.cashHandedOverToPersonCnic,
-                        details: data.details,
-                        verifyingPersonName: data.verifyingPersonName,
-                        verifyingPersonRole: data.verifyingPersonRole,
+                        paidFromAccountId: data.paidFromAccountId || '',
+                        paidFromAccountName: receiverAccounts.find(acc => acc.id === data.paidFromAccountId)?.id || data.paidFromAccountId || '',
+                        companyId: data.companyId || '',
+                        companyName: selectedCompanyPayment?.name || '',
+                        companyPaymentMethod: data.companyPaymentMethod || '',
+                        bankPaymentMethod: data.bankPaymentMethod || '',
+                        mobileService: data.mobileService || '',
+                        slipNo: data.slipNo || '',
+                        chequeNo: data.chequeNo || '',
+                        dbNumber: data.dbNumber || '',
+                        payOrderNo: data.payOrderNo || '',
+                        bankName: data.bankName || '',
+                        transactionId: data.transactionId || '',
+                        cashHandingOverPersonName: data.cashHandingOverPersonName || '',
+                        cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
+                        cashHandedOverToPersonName: data.cashHandedOverToPersonName || '',
+                        cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
+                        details: data.details || '',
+                        verifyingPersonName: data.verifyingPersonName || '',
+                        verifyingPersonRole: data.verifyingPersonRole || '',
                     };
                     break;
                  case 'Investment':
@@ -1602,3 +1604,4 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     
 
     
+
