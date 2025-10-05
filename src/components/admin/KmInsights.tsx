@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Loader2, ArrowRight, Wallet, Building, Archive, Inbox, TrendingUp, TrendingDown, BookOpen, Target as TargetIcon, Building2 as CompanyIcon } from 'lucide-react';
-import type { Company, SubDistributor, Product, ReceiverAccount, Voucher, Order, Target } from '@/types';
+import type { Company, SubDistributor, Product, ReceiverAccount, Voucher, Order, Target, LedgerEntry } from '@/types';
 import { collection, getDocs, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -288,7 +288,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                 <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
                     <SelectTrigger id="company-filter">
                         <CompanyIcon className="mr-2 h-4 w-4" />
-                        <SelectValue />
+                        <SelectValue placeholder="All Companies" />
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all">All Companies</SelectItem>
