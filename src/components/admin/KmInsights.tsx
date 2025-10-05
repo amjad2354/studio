@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowRight, Wallet, Building, Archive, Inbox, TrendingUp, TrendingDown, BookOpen, Target as TargetIcon } from 'lucide-react';
+import { Loader2, ArrowRight, Wallet, Building, Archive, Inbox, TrendingUp, TrendingDown, BookOpen, Target as TargetIcon, Building2 as CompanyIcon } from 'lucide-react';
 import type { Company, SubDistributor, Product, ReceiverAccount, Voucher, Order, Target } from '@/types';
 import { collection, getDocs, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -12,6 +12,9 @@ import { useToast } from '@/hooks/use-toast';
 import { startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+
 
 interface KmInsightsProps {
   setActiveView: (view: string, data?: any) => void;
@@ -54,7 +57,7 @@ const InsightCard = ({ title, value, onClick, icon: Icon, details, color }: { ti
         'royal-blue': 'bg-[#0f52ba]/20 border-[#0f52ba]/20',
         cyan: 'bg-[#00e5ff]/20 border-[#00e5ff]/20',
         mint: 'bg-[#e5f4d5]/20 border-[#e5f4d5]/30',
-        purple: 'bg-[#bc13fe]/20 border-[#bc13fe]/20',
+        purple: 'bg-[#bc13fe]/20 border-[#bc13fe]/30',
         'hot-pink': 'bg-[#cf2d71]/20 border-[#cf2d71]/30',
         gold: 'bg-[#ffaa33]/20 border-[#ffaa33]/30',
         brown: 'bg-[#5e2912]/20 border-[#5e2912]/30',
@@ -97,6 +100,8 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
   const [data, setData] = useState<InsightData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const [selectedCompanyId, setSelectedCompanyId] = useState('all');
+  const [allCompanies, setAllCompanies] = useState<Company[]>([]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -116,10 +121,11 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           getDocs(collection(db, 'companyReturns')),
           getDocs(collection(db, 'ledgerEntries')),
         ]);
-
+        
         const companies = companiesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Company));
+        setAllCompanies(companies);
         const sds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
-        const products = productsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product));
+        const allProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product));
         const accounts = accountsSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiverAccount));
         const vouchers = vouchersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Voucher));
         const orders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
@@ -128,17 +134,28 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         const companyReturns = companyReturnsSnap.docs.map(d => d.data());
         const ledgerEntries = ledgerEntriesSnap.docs.map(d => d.data());
 
+        // --- Start Filtering based on selectedCompanyId ---
+        const filteredCompanies = selectedCompanyId === 'all' ? companies : companies.filter(c => c.id === selectedCompanyId);
+        const filteredProducts = selectedCompanyId === 'all' ? allProducts : allProducts.filter(p => p.companyId === selectedCompanyId);
+        const filteredSds = selectedCompanyId === 'all' ? sds : sds.filter(sd => sd.assignedCompanyIds?.includes(selectedCompanyId));
+        const filteredCompanyInvoices = selectedCompanyId === 'all' ? companyInvoices : companyInvoices.filter(i => i.companyId === selectedCompanyId);
+        const filteredCompanyReturns = selectedCompanyId === 'all' ? companyReturns : companyReturns.filter(r => r.companyId === selectedCompanyId);
+        const companyProductIds = new Set(filteredProducts.map(p => p.id));
+        const filteredOrders = selectedCompanyId === 'all' ? orders : orders.filter(o => o.items.some(item => companyProductIds.has(item.productId)));
+        // --- End Filtering ---
+
         // Calculations
-        const companyLedgers = companies.map(c => {
-          const invoicesTotal = companyInvoices.filter(i => i.companyId === c.id).reduce((sum, i) => sum + i.totalAmount, 0);
+        const companyLedgers = filteredCompanies.map(c => {
+          const invoicesTotal = filteredCompanyInvoices.filter(i => i.companyId === c.id).reduce((sum, i) => sum + i.totalAmount, 0);
           const paymentsTotal = vouchers.filter(v => v.companyId === c.id && v.type === 'Company Payment').reduce((sum, v) => sum + v.amount, 0);
-          const returnsTotal = companyReturns.filter(r => r.companyId === c.id).reduce((sum, r) => sum + r.totalReturnValue, 0);
+          const returnsTotal = filteredCompanyReturns.filter(r => r.companyId === c.id).reduce((sum, r) => sum + r.totalReturnValue, 0);
           return { id: c.id, name: c.name, balance: invoicesTotal - paymentsTotal - returnsTotal };
         });
 
-        const sdLedgers = sds.map(sd => ({ id: sd.id, name: sd.name, balance: sd.outstandingAmount }));
+        // For SD ledgers, we will just filter the list of SDs displayed.
+        const sdLedgers = filteredSds.map(sd => ({ id: sd.id, name: sd.name, balance: sd.outstandingAmount }));
         
-        const inventoryValues = products.reduce((acc, p) => {
+        const inventoryValues = filteredProducts.reduce((acc, p) => {
           const stock = p.stock || { fresh: 0, damage: 0, expire: 0 };
           const price = p.purchasePrice || 0;
           acc.fresh += (stock.fresh || 0) * price;
@@ -179,7 +196,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                 }
             };
         };
-        const stockQuantities = calculateCartonsAndBoxes(products);
+        const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
         
         const banks = accounts.filter(a => a.id.toLowerCase().includes('bank'));
         const mobileWallets = accounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
@@ -203,14 +220,14 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
             data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item[field] || 0), 0);
         
         const sales = {
-            daily: getSumForPeriod(orders, todayRange, 'totalAmount'),
-            monthly: getSumForPeriod(orders, monthRange, 'totalAmount'),
-            yearly: getSumForPeriod(orders, yearRange, 'totalAmount'),
+            daily: getSumForPeriod(filteredOrders, todayRange, 'totalAmount'),
+            monthly: getSumForPeriod(filteredOrders, monthRange, 'totalAmount'),
+            yearly: getSumForPeriod(filteredOrders, yearRange, 'totalAmount'),
         };
 
         const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
             const orderProfit = (order.items || []).reduce((itemProfit, item) => {
-                const product = products.find(p => p.id === item.productId);
+                const product = allProducts.find(p => p.id === item.productId);
                 const purchasePriceForItems = (product?.purchasePrice || 0) * (Number(item.totalBoxes) || 0);
                 return itemProfit + (item.netAmount - purchasePriceForItems);
             }, 0);
@@ -218,9 +235,9 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         }, 0);
 
         const profits = {
-            daily: calculateProfit(orders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
-            monthly: calculateProfit(orders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
-            yearly: calculateProfit(orders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
+            daily: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
+            monthly: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
+            yearly: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
         };
 
         const expenseCategories = {
@@ -251,7 +268,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       setIsLoading(false);
     };
     fetchData();
-  }, [toast]);
+  }, [toast, selectedCompanyId]);
 
   if (isLoading || !data) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /><p className="ml-4 text-lg">Gathering KM Insights...</p></div>;
@@ -266,6 +283,21 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           <CardTitle>KM Insights Dashboard</CardTitle>
           <CardDescription>A complete financial and operational overview of KM Company.</CardDescription>
         </CardHeader>
+        <CardContent>
+            <div className="max-w-xs space-y-2">
+                <Label htmlFor="company-filter">Filter by Company</Label>
+                <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
+                    <SelectTrigger id="company-filter">
+                        <CompanyIcon className="mr-2 h-4 w-4" />
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All Companies</SelectItem>
+                        {allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            </div>
+        </CardContent>
       </Card>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -415,4 +447,6 @@ function insightCardColor(color: string): string {
     };
     return colorClasses[color] || 'bg-card';
 }
+    
+
     
