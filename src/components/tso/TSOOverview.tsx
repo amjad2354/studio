@@ -34,6 +34,10 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
         'bright-orange': 'bg-[#ff9900]/10 border-[#ff9900]/20',
         'sky-blue': 'bg-[#00e5ff]/10 border-[#00e5ff]/20',
         'bold-purple': 'bg-[#bc13fe]/10 border-[#bc13fe]/20',
+        green: 'bg-green-100 text-green-600',
+        blue: 'bg-blue-100 text-blue-600',
+        orange: 'bg-orange-100 text-orange-600',
+        purple: 'bg-purple-100 text-purple-600',
       };
 
     return (

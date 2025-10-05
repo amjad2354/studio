@@ -35,6 +35,9 @@ const iconContainerVariants = cva(
         lime: 'bg-lime-100 text-lime-600',
         'blue-gray': 'bg-slate-100 text-slate-600',
         purple: 'bg-purple-100 text-purple-600',
+        'hot-pink': 'bg-[#cf2d71]/20 text-[#cf2d71]',
+        gold: 'bg-[#ffaa33]/20 text-[#ffaa33]',
+        khaki: 'bg-[#cdca9f]/20 text-[#cdca9f]',
       },
       size: {
         default: 'w-8 h-8',
