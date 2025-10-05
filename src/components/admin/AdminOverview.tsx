@@ -56,6 +56,7 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
         'royal-blue': 'bg-[#0f52ba]/10 border-[#0f52ba]/20',
         'mint-cream': 'bg-[#e5f4d5]/30 border-[#e5f4d5]/40',
         'bold-purple': 'bg-[#bc13fe]/10 border-[#bc13fe]/20',
+        'maroon': 'bg-[#960018]/10 border-[#960018]/20',
         'grey': 'bg-slate-200/30 border-slate-300/40',
     };
 
@@ -229,7 +230,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="vivid-magenta" description="Orders created today" onClick={() => setActiveView('orders')} />
               <StatCard title="Payment Management" value="" icon={CreditCard} color="royal-blue" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
               <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="mint-cream" description="Sales this month" onClick={() => setActiveView('reports')} />
-              <StatCard title="About KM" value="" icon={HelpCircle} color="grey" description="System information" onClick={() => setActiveView('about-km')} />
+              <StatCard title="About KM" value="" icon={HelpCircle} color="maroon" description="System information" onClick={() => setActiveView('about-km')} />
             </div>
 
             <Card>

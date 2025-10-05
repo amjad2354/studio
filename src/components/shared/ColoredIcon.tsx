@@ -1,3 +1,4 @@
+
 "use client";
 import React from 'react';
 import { type LucideIcon } from 'lucide-react';
@@ -21,6 +22,7 @@ const iconContainerVariants = cva(
         'royal-blue': 'bg-[#0f52ba]/20 text-[#0f52ba]',
         'mint-cream': 'bg-[#e5f4d5]/50 text-[#a7c74f]',
         'bold-purple': 'bg-[#bc13fe]/20 text-[#bc13fe]',
+        'maroon': 'bg-[#960018]/20 text-[#960018]',
         blue: 'bg-blue-100 text-blue-600',
         green: 'bg-green-100 text-green-600',
         teal: 'bg-teal-100 text-teal-600',
