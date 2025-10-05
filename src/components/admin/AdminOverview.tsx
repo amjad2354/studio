@@ -47,7 +47,7 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
         'bright-orange': 'bg-[#ff9900]/10 border-[#ff9900]/20',
         'soft-pink': 'bg-[#f8bbd0]/20 border-[#f8bbd0]/30',
         'sky-blue': 'bg-[#00e5ff]/10 border-[#00e5ff]/20',
-        'lime-green': 'bg-[#a7c74f]/10 border-[#a7c74f]/20',
+        'lime-green': 'bg-[#00ff00]/10 border-[#00ff00]/20',
         'gentle-peach': 'bg-[#ffadad]/10 border-[#ffadad]/10',
         'lavender-mist': 'bg-[#e1bee7]/20 border-[#e1bee7]/30',
         'sunny-yellow': 'bg-[#fef9c3]/30 border-[#fef9c3]/40',
@@ -56,7 +56,6 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
         'royal-blue': 'bg-[#0f52ba]/10 border-[#0f52ba]/20',
         'mint-cream': 'bg-[#e5f4d5]/30 border-[#e5f4d5]/40',
         'bold-purple': 'bg-[#bc13fe]/10 border-[#bc13fe]/20',
-        'maroon': 'bg-[#960018]/10 border-[#960018]/20',
         'grey': 'bg-slate-200/30 border-slate-300/40',
     };
 
@@ -230,7 +229,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="vivid-magenta" description="Orders created today" onClick={() => setActiveView('orders')} />
               <StatCard title="Payment Management" value="" icon={CreditCard} color="royal-blue" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
               <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="mint-cream" description="Sales this month" onClick={() => setActiveView('reports')} />
-              <StatCard title="About KM" value="" icon={HelpCircle} color="maroon" description="System information" onClick={() => setActiveView('about-km')} />
+              <StatCard title="About KM" value="" icon={HelpCircle} color="lime-green" description="System information" onClick={() => setActiveView('about-km')} />
             </div>
 
             <Card>
