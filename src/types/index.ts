@@ -126,6 +126,8 @@ export interface SubDistributor {
   cnic?: string;
   strnStatus?: 'STRN' | 'NON STRN';
   strnNumber?: string;
+  assignedCompanyIds?: string[];
+  assignedCompanyNames?: string[];
 }
 
 export interface DailyAssignment {

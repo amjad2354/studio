@@ -4,12 +4,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw, Globe, Locate, Milestone, Map, Gift } from 'lucide-react';
-import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry, Town, Region, Zone, Territory } from '@/types';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw, Globe, Locate, Milestone, Map, Gift, Building2, Check } from 'lucide-react';
+import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry, Town, Region, Zone, Territory, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,6 +26,8 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import TradeOfferManagement from './TradeOfferManagement';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { ChevronsUpDown } from 'lucide-react';
 
 interface SDManagementProps {
   setActiveView: (view: string, data?: any) => void;
@@ -51,6 +53,8 @@ const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'wal
   zoneId: "",
   territoryId: "",
   townType: "Primary",
+  assignedCompanyIds: [],
+  assignedCompanyNames: [],
 };
 
 const numberToWords = (num: number): string => {
@@ -195,6 +199,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [territories, setTerritories] = useState<Territory[]>([]);
   const [towns, setTowns] = useState<Town[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -210,6 +215,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
   const [sdToSettle, setSdToSettle] = useState<SubDistributor | null>(null);
   const [isSettlementDialogOpen, setIsSettlementDialogOpen] = useState(false);
+
+  const [isCompanyPickerOpen, setIsCompanyPickerOpen] = useState(false);
 
   const isUnregistered = useMemo(() => 
     formData.customerStatus?.toLowerCase() === 'unregistered',
@@ -241,7 +248,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, productsSnapshot] = await Promise.all([
+      const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, productsSnapshot, companiesSnapshot] = await Promise.all([
         getDocs(collection(db, "sds")),
         getDocs(collection(db, "regions")),
         getDocs(collection(db, "zones")),
@@ -249,6 +256,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         getDocs(collection(db, "territories")),
         getDocs(collection(db, "towns")),
         getDocs(collection(db, "products")),
+        getDocs(collection(db, "companies")),
       ]);
       setSds(sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
       setRegions(regionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Region)));
@@ -257,6 +265,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       setTerritories(territoriesSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Territory)));
       setTowns(townsSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Town)));
       setProducts(productsSnapshot.docs.map(p => ({id: p.id, ...p.data()} as Product)));
+      setCompanies(companiesSnapshot.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -287,7 +296,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
   const handleSelectChange = (name: 'regionId' | 'zoneId' | 'areaId' | 'territoryId' | 'townId' | 'strnStatus' | 'customerStatus' | 'townType', value: string) => {
     setFormData(prev => {
-        const newState = { ...prev, [name]: value };
+        const newState: any = { ...prev, [name]: value };
         if (name === 'regionId') {
             newState.zoneId = "";
             newState.areaId = "";
@@ -328,6 +337,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     const selectedArea = areas.find(a => a.id === formData.areaId);
     const selectedTerritory = territories.find(t => t.id === formData.territoryId);
     const selectedTown = towns.find(t => t.id === formData.townId);
+    const selectedCompanies = companies.filter(c => (formData.assignedCompanyIds || []).includes(c.id));
 
     try {
       if (editingSd) {
@@ -356,6 +366,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           cnic: formData.cnic,
           strnStatus: formData.strnStatus,
           strnNumber: formData.strnStatus === 'STRN' ? formData.strnNumber : '',
+          assignedCompanyIds: selectedCompanies.map(c => c.id),
+          assignedCompanyNames: selectedCompanies.map(c => c.name),
         };
 
         const sdDocRef = doc(db, "sds", editingSd.id);
@@ -395,6 +407,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           cnic: formData.cnic,
           strnStatus: formData.strnStatus,
           strnNumber: formData.strnStatus === 'STRN' ? formData.strnNumber : '',
+          assignedCompanyIds: selectedCompanies.map(c => c.id),
+          assignedCompanyNames: selectedCompanies.map(c => c.name),
         };
         const docRef = await addDoc(collection(db, "sds"), newSdData);
         setSds([...sds, { id: docRef.id, ...newSdData }]);
@@ -433,6 +447,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       cnic: sd.cnic || "",
       strnStatus: sd.strnStatus || "NON STRN",
       strnNumber: sd.strnNumber || "",
+      assignedCompanyIds: sd.assignedCompanyIds || [],
+      assignedCompanyNames: sd.assignedCompanyNames || [],
     });
     setIsDialogOpen(true);
   };
@@ -757,6 +773,50 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                     </div>
                   </div>
 
+                  <div>
+                    <Label>Assigned Companies</Label>
+                    <Popover open={isCompanyPickerOpen} onOpenChange={setIsCompanyPickerOpen}>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" role="combobox" aria-expanded={isCompanyPickerOpen} className="w-full justify-between">
+                                <span className="truncate">
+                                    {(formData.assignedCompanyIds && formData.assignedCompanyIds.length > 0)
+                                        ? `${formData.assignedCompanyIds.length} companies selected`
+                                        : "Select companies..."}
+                                </span>
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                                <CommandInput placeholder="Search company..." />
+                                <CommandEmpty>No company found.</CommandEmpty>
+                                <CommandGroup>
+                                    <CommandList>
+                                    {companies.map((company) => (
+                                        <CommandItem
+                                            key={company.id}
+                                            value={company.name}
+                                            onSelect={() => {
+                                                const selectedIds = formData.assignedCompanyIds || [];
+                                                const isSelected = selectedIds.includes(company.id);
+                                                if (isSelected) {
+                                                    setFormData(prev => ({...prev, assignedCompanyIds: selectedIds.filter(id => id !== company.id)}));
+                                                } else {
+                                                    setFormData(prev => ({...prev, assignedCompanyIds: [...selectedIds, company.id]}));
+                                                }
+                                            }}
+                                        >
+                                            <Check className={cn("mr-2 h-4 w-4", (formData.assignedCompanyIds || []).includes(company.id) ? "opacity-100" : "opacity-0")} />
+                                            {company.name}
+                                        </CommandItem>
+                                    ))}
+                                    </CommandList>
+                                </CommandGroup>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
+                  </div>
+
                   <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
                   <div>
                     <Label htmlFor="customerStatus">Customer Status</Label>
@@ -817,6 +877,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
               <TableRow>
                 <TableHead>SD Code</TableHead>
                 <TableHead>Name</TableHead>
+                <TableHead>Assigned Companies</TableHead>
                 <TableHead>Region</TableHead>
                 <TableHead>Zone</TableHead>
                 <TableHead>Area</TableHead>
@@ -844,6 +905,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <TableRow key={sd.id}>
                     <TableCell className="font-mono">{sd.sdCode || sd.id.substring(0,8)}</TableCell>
                     <TableCell className="font-medium">{sd.name}</TableCell>
+                    <TableCell>{sd.assignedCompanyNames?.join(', ') || 'N/A'}</TableCell>
                     <TableCell>{sd.regionName || '-'}</TableCell>
                     <TableCell>{sd.zoneName || '-'}</TableCell>
                     <TableCell>{sd.areaName || '-'}</TableCell>
@@ -936,4 +998,3 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
-
