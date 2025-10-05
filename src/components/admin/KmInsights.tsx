@@ -124,30 +124,27 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         
         const companies = companiesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Company));
         setAllCompanies(companies);
-        const sds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
-        const allProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product));
-        const accounts = accountsSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiverAccount));
-        const vouchers = vouchersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Voucher));
-        const orders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
-        const targets = targetsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Target));
-        const companyInvoices = companyInvoicesSnap.docs.map(d => d.data());
-        const companyReturns = companyReturnsSnap.docs.map(d => d.data());
-        const ledgerEntries = ledgerEntriesSnap.docs.map(d => d.data());
 
-        // --- Start Filtering based on selectedCompanyId ---
+        const allSds = sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor));
+        const allProducts = productsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product));
+        const allAccounts = accountsSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiverAccount));
+        const allVouchers = vouchersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Voucher));
+        const allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
+        const allTargets = targetsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Target));
+        const allCompanyInvoices = companyInvoicesSnap.docs.map(d => d.data() as CompanyInvoice);
+        const allCompanyReturns = companyReturnsSnap.docs.map(d => d.data() as CompanyReturn);
+
+        // --- Filtered Data ---
         const filteredCompanies = selectedCompanyId === 'all' ? companies : companies.filter(c => c.id === selectedCompanyId);
         const filteredProducts = selectedCompanyId === 'all' ? allProducts : allProducts.filter(p => p.companyId === selectedCompanyId);
-        const filteredSds = selectedCompanyId === 'all' ? sds : sds.filter(sd => (sd.assignedCompanyIds || []).includes(selectedCompanyId));
-        const filteredCompanyInvoices = selectedCompanyId === 'all' ? companyInvoices : companyInvoices.filter(i => i.companyId === selectedCompanyId);
-        const filteredCompanyReturns = selectedCompanyId === 'all' ? companyReturns : companyReturns.filter(r => r.companyId === selectedCompanyId);
-        const companyProductIds = new Set(filteredProducts.map(p => p.id));
-        const filteredOrders = selectedCompanyId === 'all' ? orders : orders.filter(o => o.items.some(item => companyProductIds.has(item.productId)));
-        // --- End Filtering ---
-
-        // Calculations
+        const filteredSds = selectedCompanyId === 'all' ? allSds : allSds.filter(sd => (sd.assignedCompanyIds || []).includes(selectedCompanyId));
+        const filteredCompanyInvoices = selectedCompanyId === 'all' ? allCompanyInvoices : allCompanyInvoices.filter(i => i.companyId === selectedCompanyId);
+        const filteredCompanyReturns = selectedCompanyId === 'all' ? allCompanyReturns : allCompanyReturns.filter(r => r.companyId === selectedCompanyId);
+        
+        // Calculations for filtered cards
         const companyLedgers = filteredCompanies.map(c => {
           const invoicesTotal = filteredCompanyInvoices.filter(i => i.companyId === c.id).reduce((sum, i) => sum + i.totalAmount, 0);
-          const paymentsTotal = vouchers.filter(v => v.companyId === c.id && v.type === 'Company Payment').reduce((sum, v) => sum + v.amount, 0);
+          const paymentsTotal = allVouchers.filter(v => v.companyId === c.id && v.type === 'Company Payment').reduce((sum, v) => sum + v.amount, 0);
           const returnsTotal = filteredCompanyReturns.filter(r => r.companyId === c.id).reduce((sum, r) => sum + r.totalReturnValue, 0);
           return { id: c.id, name: c.name, balance: invoicesTotal - paymentsTotal - returnsTotal };
         });
@@ -197,18 +194,19 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         };
         const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
         
-        const banks = accounts.filter(a => a.id.toLowerCase().includes('bank'));
-        const mobileWallets = accounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
-        const kmWallet = accounts.find(a => a.id.toLowerCase().includes('km cash wallet'));
+        // Calculations for unfiltered cards
+        const banks = allAccounts.filter(a => a.id.toLowerCase().includes('bank'));
+        const mobileWallets = allAccounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
+        const kmWallet = allAccounts.find(a => a.id.toLowerCase().includes('km cash wallet'));
         const inHandCash = {
             banks: banks.map(a => ({ name: a.id, balance: a.balance })),
             mobileWallets: mobileWallets.map(a => ({ name: a.id, balance: a.balance })),
             kmWallet: kmWallet?.balance || 0,
-            total: accounts.reduce((sum, a) => sum + a.balance, 0),
+            total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
         };
         
-        const internalLoans = vouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
-        const investments = vouchers.filter(v => v.type === 'Investment').reduce((sum, v) => sum + v.amount, 0);
+        const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
+        const investments = allVouchers.filter(v => v.type === 'Investment').reduce((sum, v) => sum + v.amount, 0);
 
         const now = new Date();
         const todayRange = { start: startOfDay(now), end: endOfDay(now) };
@@ -219,9 +217,9 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
             data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item[field] || 0), 0);
         
         const sales = {
-            daily: getSumForPeriod(filteredOrders, todayRange, 'totalAmount'),
-            monthly: getSumForPeriod(filteredOrders, monthRange, 'totalAmount'),
-            yearly: getSumForPeriod(filteredOrders, yearRange, 'totalAmount'),
+            daily: getSumForPeriod(allOrders, todayRange, 'totalAmount'),
+            monthly: getSumForPeriod(allOrders, monthRange, 'totalAmount'),
+            yearly: getSumForPeriod(allOrders, yearRange, 'totalAmount'),
         };
 
         const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
@@ -234,9 +232,9 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         }, 0);
 
         const profits = {
-            daily: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
-            monthly: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
-            yearly: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
+            daily: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
+            monthly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
+            yearly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
         };
 
         const expenseCategories = {
@@ -245,7 +243,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
             Other: (v: Voucher) => ['Miscellaneous Expense', 'Fuel Payment', 'Utility Bill', 'Maintenance'].includes(v.type),
         };
         const getExpenses = (period: {start: Date, end: Date}) => {
-            const periodVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), period));
+            const periodVouchers = allVouchers.filter(v => isWithinInterval(new Date(v.date), period));
             return {
                 salaries: periodVouchers.filter(expenseCategories.Salaries).reduce((s, v) => s + v.amount, 0),
                 taxes: periodVouchers.filter(expenseCategories.Taxes).reduce((s, v) => s + v.amount, 0),
@@ -258,7 +256,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
             year: getExpenses(yearRange),
         };
         
-        setData({ companyLedgers, sdLedgers, inventoryValues, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets });
+        setData({ companyLedgers, sdLedgers, inventoryValues, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets: allTargets });
 
       } catch (error) {
         console.error("Error fetching KM Insights data:", error);
@@ -446,8 +444,3 @@ function insightCardColor(color: string): string {
     };
     return colorClasses[color] || 'bg-card';
 }
-    
-
-    
-
-    
