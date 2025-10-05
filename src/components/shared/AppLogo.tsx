@@ -10,6 +10,7 @@ export const AppLogo = ({ className }: { className?: string }) => (
             width={128}
             height={128}
             className="rounded-full"
+            unoptimized
         />
     </div>
 );
