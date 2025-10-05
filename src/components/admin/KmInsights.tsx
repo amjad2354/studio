@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -137,7 +137,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         // --- Start Filtering based on selectedCompanyId ---
         const filteredCompanies = selectedCompanyId === 'all' ? companies : companies.filter(c => c.id === selectedCompanyId);
         const filteredProducts = selectedCompanyId === 'all' ? allProducts : allProducts.filter(p => p.companyId === selectedCompanyId);
-        const filteredSds = selectedCompanyId === 'all' ? sds : sds.filter(sd => sd.assignedCompanyIds?.includes(selectedCompanyId));
+        const filteredSds = selectedCompanyId === 'all' ? sds : sds.filter(sd => (sd.assignedCompanyIds || []).includes(selectedCompanyId));
         const filteredCompanyInvoices = selectedCompanyId === 'all' ? companyInvoices : companyInvoices.filter(i => i.companyId === selectedCompanyId);
         const filteredCompanyReturns = selectedCompanyId === 'all' ? companyReturns : companyReturns.filter(r => r.companyId === selectedCompanyId);
         const companyProductIds = new Set(filteredProducts.map(p => p.id));
@@ -152,7 +152,6 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           return { id: c.id, name: c.name, balance: invoicesTotal - paymentsTotal - returnsTotal };
         });
 
-        // For SD ledgers, we will just filter the list of SDs displayed.
         const sdLedgers = filteredSds.map(sd => ({ id: sd.id, name: sd.name, balance: sd.outstandingAmount }));
         
         const inventoryValues = filteredProducts.reduce((acc, p) => {
@@ -447,6 +446,8 @@ function insightCardColor(color: string): string {
     };
     return colorClasses[color] || 'bg-card';
 }
+    
+
     
 
     
