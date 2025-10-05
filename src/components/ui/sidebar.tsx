@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { AppLogo } from "../shared/AppLogo"
+import { ScrollArea } from "./scroll-area"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -216,9 +217,9 @@ const Sidebar = React.forwardRef<
                 </div>
               </SheetTitle>
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto">
+            <ScrollArea className="flex-1">
               {children}
-            </div>
+            </ScrollArea>
           </SheetContent>
         </Sheet>
       )
