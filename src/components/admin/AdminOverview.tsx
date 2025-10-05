@@ -230,7 +230,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="vivid-magenta" description="Orders created today" onClick={() => setActiveView('orders')} />
               <StatCard title="Payment Management" value="" icon={CreditCard} color="royal-blue" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
               <StatCard title="System Reports" value={`Rs. ${stats.totalSalesMonth.toFixed(0)}`} icon={FileText} color="mint-cream" description="Sales this month" onClick={() => setActiveView('reports')} />
-              <StatCard title="About KM" value="" icon={HelpCircle} color="vivid-magenta" description="System information" onClick={() => setActiveView('about-km')} />
+              <StatCard title="About KM" value="" icon={HelpCircle} color="bold-purple" description="System information" onClick={() => setActiveView('about-km')} />
             </div>
 
             <Card>
@@ -261,3 +261,5 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
     </div>
   );
 }
+
+    
