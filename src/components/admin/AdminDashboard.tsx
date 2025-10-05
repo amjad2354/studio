@@ -24,6 +24,7 @@ import ZoneManagement from './ZoneManagement';
 import TerritoryManagement from './TerritoryManagement';
 import TownManagement from './TownManagement';
 import KmInsights from './KmInsights';
+import SystemInfo from './SystemInfo';
 
 interface AdminDashboardProps {
   activeView: string;
@@ -87,6 +88,8 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <TargetManagement />;
       case 'returns':
         return <ReturnsDashboard />;
+      case 'about-km':
+        return <SystemInfo />;
       default:
         return <AdminOverview setActiveView={handleSetActiveView} />; 
     }
