@@ -185,7 +185,7 @@ export default function TargetList() {
         if (!targetStart || !targetEnd) return false;
         
         if (dateRange?.from && dateRange?.to) {
-             const overlap = max(targetStart, dateRange.from) <= min(targetEnd, dateRange.to);
+             const overlap = max([targetStart, dateRange.from]) <= min([targetEnd, dateRange.to]);
              return matchesLevel && matchesEntity && overlap;
         }
 
