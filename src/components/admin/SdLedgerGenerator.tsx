@@ -564,7 +564,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                         <CardTitle className="flex items-center"><BookOpen className="mr-2 h-6 w-6 text-primary"/>SD Ledger</CardTitle>
                         <CardDescription>View detailed ledgers for each Sub-Distributor.</CardDescription>
                         </div>
-                         <Button size="sm" onClick={() => handleOpenTransactionDialog(selectedSd!)} disabled={!selectedSdId}><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Button>
+                         <Button size="sm" onClick={() => selectedSd && handleOpenTransactionDialog(selectedSd)} disabled={!selectedSdId}><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Button>
                     </div>
                     <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                         <div className="space-y-2">
@@ -606,13 +606,17 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                     )}
                                 </div>
                             </div>
-                           <div className="flex justify-between items-end">
+                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                 <div className="text-sm space-y-1">
                                     <p><span className="font-semibold">SD-ID:</span> {selectedSd?.sdCode || selectedSd?.id}</p>
                                     <p><span className="font-semibold">SD Name:</span> {selectedSd?.name}</p>
+                                </div>
+                                 <div className="text-sm space-y-1">
                                     <p><span className="font-semibold">SD Address:</span> {selectedSd?.location}</p>
                                     <p><span className="font-semibold">Contact:</span> {selectedSd?.contactPhone}</p>
                                 </div>
+                                <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"><CardHeader className="p-3 flex-row items-center justify-between"><CardTitle className="text-sm font-medium">Wallet Balance</CardTitle><Wallet className="w-5 h-5 text-green-600"/></CardHeader><CardContent className="p-3 pt-0"><p className="text-2xl font-bold text-green-700">Rs. {(selectedSd?.walletBalance || 0).toFixed(2)}</p></CardContent></Card>
+                                <Card className="bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"><CardHeader className="p-3 flex-row items-center justify-between"><CardTitle className="text-sm font-medium">Outstanding</CardTitle><Wallet className="w-5 h-5 text-red-600"/></CardHeader><CardContent className="p-3 pt-0"><p className="text-2xl font-bold text-red-700">Rs. {(selectedSd?.outstandingAmount || 0).toFixed(2)}</p></CardContent></Card>
                             </div>
                         </div>
                     </div>

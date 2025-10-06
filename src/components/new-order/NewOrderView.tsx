@@ -448,7 +448,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             const productData = productDoc.data() as Product;
             const boxesToDeduct = item.boxQuantity;
             if (productData.currentStock < boxesToDeduct) {
-                throw new Error(`Not enough stock for ${productData.name}. Available: ${Math.floor(productData.currentStock / productData.boxesPerCarton)} cartons.`);
+                throw new Error(`Not enough stock for ${productData.name}. Available: ${Math.floor(productData.currentStock / (productData.boxesPerCarton || 1))} cartons.`);
             }
             transaction.update(productRefs[i], { currentStock: productData.currentStock - boxesToDeduct });
         }
@@ -457,7 +457,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         let amountPaidFromWallet = 0;
 
         if (data.paymentType === 'credit') {
-            amountPaidFromWallet = Math.min(currentWalletBalance, totalOrderAmount);
+            amountPaidFromWallet = Math.min(currentWalletBalance, data.amountPaid);
         } else if (data.paymentType === 'full_payment') {
             if (currentWalletBalance < totalOrderAmount) {
                 throw new Error(`Insufficient wallet balance for full payment. Required: Rs. ${totalOrderAmount.toFixed(2)}, Available: Rs. ${currentWalletBalance.toFixed(2)}`);
@@ -540,7 +540,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         let amountPaidFromWallet = 0;
 
         if (data.paymentType === 'credit') {
-            amountPaidFromWallet = Math.min(currentWalletBalance, totalOrderAmount);
+            amountPaidFromWallet = Math.min(currentWalletBalance, data.amountPaid);
         } else if (data.paymentType === 'full_payment') {
             if (currentWalletBalance < totalOrderAmount) {
                  throw new Error("Insufficient wallet balance for this updated order.");
@@ -622,7 +622,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 15);
     pdfDoc.setFontSize(14);
     pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 22);
+    pdfDoc.text('KM Company Islamabad', 14, 22);
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
@@ -770,6 +770,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         (selectedCompanyId === 'all' || p.companyId === selectedCompanyId)
     ), [availableProducts, productSearchTerm, selectedCompanyId]);
   
+  const shopForOrder = allSds.find(s => s.id === watchedFormValues.sdId);
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
   }
@@ -797,7 +799,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 {isEditMode ? 'Edit Order' : 'New Order'}
               </CardTitle>
               <CardDescription>
-                {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${sdForOrder?.name || ''}` : 'Select a Sub Distributor to begin a new order.')}
+                {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Select a Sub Distributor to begin a new order.')}
               </CardDescription>
             </div>
             <div className="space-y-2">
@@ -822,14 +824,14 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
               <Label>Sub Distributor</Label>
               <Button type="button" variant="outline" className="w-full justify-start text-left font-normal" onClick={() => setIsSdSelectorOpen(true)} disabled={isEditMode}>
                 <ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/>
-                {sdForOrder ? sdForOrder.name : "Click to Select"}
+                {shopForOrder ? shopForOrder.name : "Click to Select"}
               </Button>
               {errors.sdId && <p className="text-sm text-destructive mt-1">{errors.sdId.message}</p>}
             </div>
-            {sdForOrder && (
+            {shopForOrder && (
               <>
-                <Card className="bg-muted/50 shadow-inner"><CardHeader className="p-4 flex-row items-center justify-between"><CardTitle className="text-base flex items-center gap-2"><Wallet className="text-green-600"/> Wallet Balance</CardTitle><p className="text-2xl font-bold text-green-600">Rs. {(sdForOrder.walletBalance || 0).toFixed(2)}</p></CardHeader></Card>
-                <Card className="bg-muted/50 shadow-inner"><CardHeader className="p-4 flex-row items-center justify-between"><CardTitle className="text-base flex items-center gap-2"><Wallet className="text-red-500"/> Outstanding</CardTitle><p className="text-2xl font-bold text-red-500">Rs. {(sdForOrder.outstandingAmount || 0).toFixed(2)}</p></CardHeader></Card>
+                <Card className="bg-muted/50 shadow-inner"><CardHeader className="p-4 flex-row items-center justify-between"><CardTitle className="text-base flex items-center gap-2"><Wallet className="text-green-600"/> Wallet Balance</CardTitle><p className="text-2xl font-bold text-green-600">Rs. {(shopForOrder.walletBalance || 0).toFixed(2)}</p></CardHeader></Card>
+                <Card className="bg-muted/50 shadow-inner"><CardHeader className="p-4 flex-row items-center justify-between"><CardTitle className="text-base flex items-center gap-2"><Wallet className="text-red-500"/> Outstanding</CardTitle><p className="text-2xl font-bold text-red-500">Rs. {(shopForOrder.outstandingAmount || 0).toFixed(2)}</p></CardHeader></Card>
               </>
             )}
           </div>
@@ -908,7 +910,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                         <div className="space-y-2"><div className="flex justify-between items-center"><span className="text-muted-foreground">Subtotal (Dist. Price)</span><span>Rs. {summary.subtotal.toFixed(2)}</span></div><div className="flex justify-between items-center"><span className="text-muted-foreground">Total GST</span><span>+ Rs. {summary.totalGst.toFixed(2)}</span></div><div className="flex justify-between items-center font-semibold"><span >Gross Value</span><span>Rs. {summary.grossValue.toFixed(2)}</span></div><div className="flex justify-between items-center"><span className="text-muted-foreground">Advance Tax</span><span>+ Rs. {summary.advanceTax.toFixed(2)}</span></div><div className="flex justify-between items-center"><span className="text-muted-foreground">Total Trade Offer</span><span className='text-destructive'>- Rs. {summary.totalDiscount.toFixed(2)}</span></div><div className="flex justify-between items-center font-bold text-lg border-t pt-2"><span >Net Amount</span><span>Rs. {summary.netAmount.toFixed(2)}</span></div></div>
                         <div className="space-y-2 border-t pt-4">
                             <Label>Payment</Label>
-                            <div className="grid grid-cols-2 gap-2"><Controller name="paymentType" control={control} render={({field}) => (<Select onValueChange={(value) => { if (value === 'full_payment' && (sdForOrder?.walletBalance || 0) <= 0) { toast({ title: "Insufficient Wallet Balance", variant: "destructive" }); return; } field.onChange(value); }} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="credit">Credit</SelectItem><SelectItem value="full_payment">Full Payment (from Wallet)</SelectItem></SelectContent></Select>)}/>
+                            <div className="grid grid-cols-2 gap-2"><Controller name="paymentType" control={control} render={({field}) => (<Select onValueChange={(value) => { if (value === 'full_payment' && (shopForOrder?.walletBalance || 0) <= 0) { toast({ title: "Insufficient Wallet Balance", variant: "destructive" }); return; } field.onChange(value); }} value={field.value}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="credit">Credit</SelectItem><SelectItem value="full_payment">Full Payment (from Wallet)</SelectItem></SelectContent></Select>)}/>
                                 <Controller name="amountPaid" control={control} render={({field}) => (<Input type="number" placeholder="Amount Paid" {...field} disabled={watchedFormValues.paymentType === 'full_payment'}/>)} />
                             </div>
                         </div>
@@ -925,7 +927,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       </Card>
     </form>
     
-    <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader><div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/><Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Filter by company"/></SelectTrigger><SelectContent><SelectItem value="all">All Companies</SelectItem>{allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><ScrollArea className="h-[60vh]"><Table><TableHeader><TableRow><TableHead>SKU Description</TableHead><TableHead>Stock (Cartons/Boxes)</TableHead><TableHead className="text-right">Retail Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredModalProducts.length > 0 ? filteredModalProducts.map(p => { const stockInCartons = p.boxesPerCarton > 0 ? Math.floor(p.currentStock / p.boxesPerCarton) : 0; const remainingBoxes = p.boxesPerCarton > 0 ? p.currentStock % p.boxesPerCarton : p.currentStock; const isOutOfStock = p.currentStock <= 0; return ( <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{stockInCartons}C, {remainingBoxes}B</TableCell><TableCell className="text-right">Rs. {p.retailPrice}</TableCell><TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell></TableRow> ) }) : ( <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found.</TableCell></TableRow> )}</TableBody></Table></ScrollArea></DialogContent></Dialog>
+    <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader><div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/><Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Filter by company"/></SelectTrigger><SelectContent><SelectItem value="all">All Companies</SelectItem>{allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><ScrollArea className="h-[60vh]"><Table><TableHeader><TableRow><TableHead>SKU Description</TableHead><TableHead>Stock (Boxes)</TableHead><TableHead className="text-right">Retail Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredModalProducts.length > 0 ? filteredModalProducts.map(p => { const stockInBoxes = p.currentStock || 0; const isOutOfStock = stockInBoxes <= 0; return ( <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{stockInBoxes} Boxes</TableCell><TableCell className="text-right">Rs. {p.retailPrice}</TableCell><TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell></TableRow> ) }) : ( <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found.</TableCell></TableRow> )}</TableBody></Table></ScrollArea></DialogContent></Dialog>
     <Dialog open={isSdSelectorOpen} onOpenChange={setIsSdSelectorOpen}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
