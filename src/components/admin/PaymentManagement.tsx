@@ -903,7 +903,20 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         if ((kmAccountData.balance || 0) < amount) throw new Error(`Insufficient KM account balance in ${paidFromAccountId}.`);
                         
                         transaction.update(kmAccountRef, { balance: (kmAccountData.balance || 0) - amount });
-                        transaction.update(sdRef, { walletBalance: (sdData.walletBalance || 0) + amount });
+
+                        let outstanding = sdData.outstandingAmount || 0;
+                        let wallet = sdData.walletBalance || 0;
+                        let amountToCredit = amount;
+
+                        if (outstanding > 0) {
+                            const amountForDebt = Math.min(amountToCredit, outstanding);
+                            outstanding -= amountForDebt;
+                            amountToCredit -= amountForDebt;
+                        }
+                        
+                        wallet += amountToCredit;
+                        
+                        transaction.update(sdRef, { outstandingAmount: outstanding, walletBalance: wallet });
 
                         const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
                         transaction.set(ledgerEntryRef, {
@@ -1600,8 +1613,3 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     </div>
   );
 }
-
-    
-
-    
-
