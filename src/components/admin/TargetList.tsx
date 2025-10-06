@@ -35,7 +35,11 @@ interface SalesPerformance {
     cartons: number;
 }
 
-export default function TargetList() {
+interface TargetListProps {
+    companyId?: string;
+}
+
+export default function TargetList({ companyId }: TargetListProps) {
   const [targets, setTargets] = useState<Target[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -136,7 +140,7 @@ export default function TargetList() {
       return allSds.filter(sd => sd.townId && townIds.includes(sd.townId)).map(s => s.id);
   }, [allSds, allRegions, allZones, allAreas, allTerritories, allTowns]);
   
-  const calculateSalesForSds = useCallback((sdIds: string[], startDate: Date, endDate: Date, companyId?: string) => {
+  const calculateSalesForSds = useCallback((sdIds: string[], startDate: Date, endDate: Date, targetCompanyId?: string) => {
     const relevantOrders = orders.filter(order => {
         const orderDate = new Date(order.date);
         return sdIds.includes(order.sdId) && isWithinInterval(orderDate, { start: startDate, end: endOfDay(endDate) });
@@ -146,8 +150,8 @@ export default function TargetList() {
         let orderMatchesCompany = true;
         let companyFilteredItems = order.items;
 
-        if (companyId) {
-            const companyProductIds = products.filter(p => p.companyId === companyId).map(p => p.id);
+        if (targetCompanyId) {
+            const companyProductIds = products.filter(p => p.companyId === targetCompanyId).map(p => p.id);
             companyFilteredItems = order.items.filter(item => companyProductIds.includes(item.productId));
             orderMatchesCompany = companyFilteredItems.length > 0;
         }
@@ -179,6 +183,7 @@ export default function TargetList() {
     return targets.filter(target => {
         const matchesLevel = selectedLevel === 'all' || target.level === selectedLevel;
         const matchesEntity = selectedEntityId === 'all' || target.entityId === selectedEntityId;
+        const matchesCompany = companyId === 'all' || !companyId || !target.companyId || target.companyId === companyId;
         
         const targetStart = toDate(target.startDate);
         const targetEnd = toDate(target.endDate);
@@ -186,12 +191,12 @@ export default function TargetList() {
         
         if (dateRange?.from && dateRange?.to) {
              const overlap = max([targetStart, dateRange.from]) <= min([targetEnd, dateRange.to]);
-             return matchesLevel && matchesEntity && overlap;
+             return matchesLevel && matchesEntity && overlap && matchesCompany;
         }
 
-        return matchesLevel && matchesEntity;
+        return matchesLevel && matchesEntity && matchesCompany;
     });
-  }, [targets, selectedLevel, selectedEntityId, dateRange]);
+  }, [targets, selectedLevel, selectedEntityId, dateRange, companyId]);
 
 
   const handleDelete = async (targetId: string) => {

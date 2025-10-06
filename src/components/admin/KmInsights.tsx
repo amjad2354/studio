@@ -32,7 +32,6 @@ interface InsightData {
   companyLedgers: { id: string; name: string; balance: number }[];
   sdLedgers: { id: string; name: string; balance: number }[];
   inventoryValues: { fresh: number; damage: number; expire: number; total: number };
-  totalInventoryValue: number;
   stockQuantities: StockQuantity;
   inHandCash: { banks: { name: string; balance: number }[]; mobileWallets: { name: string; balance: number }[]; kmWallet: number; total: number };
   internalLoans: number;
@@ -159,12 +158,6 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
         return acc;
       }, { fresh: 0, damage: 0, expire: 0, total: 0 });
 
-      const totalInventoryValue = allProducts.reduce((acc, p) => {
-        const stock = p.stock || { fresh: 0, damage: 0, expire: 0 };
-        const totalStock = (stock.fresh || 0) + (stock.damage || 0) + (stock.expire || 0);
-        return acc + (totalStock * (p.purchasePrice || 0));
-      }, 0);
-
       const calculateCartonsAndBoxes = (products: Product[]) => {
           let totalFreshCartons = 0, totalFreshBoxes = 0;
           let totalDamageCartons = 0, totalDamageBoxes = 0;
@@ -271,7 +264,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           yearly: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
       };
       
-      setData({ companyLedgers, sdLedgers, inventoryValues, totalInventoryValue, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets: allTargets });
+      setData({ companyLedgers, sdLedgers, inventoryValues, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets: allTargets });
 
     } catch (error) {
       console.error("Error fetching KM Insights data:", error);
@@ -288,7 +281,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /><p className="ml-4 text-lg">Gathering KM Insights...</p></div>;
   }
   
-  const { companyLedgers, sdLedgers, inventoryValues, totalInventoryValue, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets } = data;
+  const { companyLedgers, sdLedgers, inventoryValues, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits } = data;
 
   return (
     <div className="space-y-6">
@@ -317,7 +310,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <InsightCard title="Total In-Hand Cash" value={inHandCash.total} icon={Wallet} color="amber" onClick={() => setActiveView('payments')} />
-        <InsightCard title="Total Inventory Value" value={totalInventoryValue} icon={Archive} color="teal" onClick={() => setActiveView('products')} />
+        <InsightCard title="Total Inventory Value" value={inventoryValues.total} icon={Archive} color="teal" onClick={() => setActiveView('products')} />
         <InsightCard 
           title="Total Sales (Yearly)" 
           value={sales.yearly} 
@@ -418,7 +411,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
              </CardContent></Card>
       </div>
 
-      <TargetList />
+      <TargetList companyId={selectedCompanyId} />
     </div>
   );
 }
