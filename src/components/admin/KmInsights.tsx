@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import TargetList from './TargetList';
 
 
 interface KmInsightsProps {
@@ -417,15 +418,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
              </CardContent></Card>
       </div>
 
-       <Card className={cn(insightCardColor('mint'))}>
-            <CardHeader>
-                <CardTitle className="flex items-center"><TargetIcon className="mr-2 h-5 w-5 text-primary"/>Targets</CardTitle>
-                <CardDescription>A summary of sales targets. Click to go to the main Targets page.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Button onClick={() => setActiveView('targets')} className={cn(insightCardColor('purple'))}>Go to Targets Page</Button>
-            </CardContent>
-       </Card>
+      <TargetList />
     </div>
   );
 }
