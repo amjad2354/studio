@@ -1,8 +1,8 @@
 
 "use client";
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Target, Globe, Locate, Milestone, MapPin, ShoppingCart, PlusCircle, ListChecks } from 'lucide-react';
+import { Target, Globe, Locate, Milestone, MapPin, ShoppingCart, PlusCircle, ListChecks, Building2 } from 'lucide-react';
 import RegionManagement from './RegionManagement';
 import ZoneManagement from './ZoneManagement';
 import TerritoryManagement from './TerritoryManagement';
@@ -10,8 +10,32 @@ import AreaManagement from './AreaManagement';
 import TargetSetting from './TargetSetting';
 import TargetList from './TargetList';
 import TownManagement from './TownManagement';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { Company } from '@/types';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { Card, CardContent } from '@/components/ui/card';
+import { Label } from '../ui/label';
 
 export default function TargetManagement() {
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchCompanies = async () => {
+      setIsLoading(true);
+      try {
+        const companiesSnap = await getDocs(collection(db, 'companies'));
+        setCompanies(companiesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Company)));
+      } catch (error) {
+        console.error("Failed to fetch companies", error);
+      }
+      setIsLoading(false);
+    }
+    fetchCompanies();
+  }, []);
+
   return (
     <Tabs defaultValue="list" className="w-full">
       <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 mb-6">
@@ -26,7 +50,24 @@ export default function TargetManagement() {
       </TabsList>
       
       <TabsContent value="list">
-        <TargetList />
+         <Card className="mb-6">
+            <CardContent className="pt-6">
+                <div className="max-w-xs space-y-2">
+                    <Label htmlFor="company-filter-targets">Filter by Company</Label>
+                    <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId} disabled={isLoading}>
+                        <SelectTrigger id="company-filter-targets">
+                            <Building2 className="mr-2 h-4 w-4" />
+                            <SelectValue placeholder="All Companies" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Companies</SelectItem>
+                            {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </CardContent>
+        </Card>
+        <TargetList companyId={selectedCompanyId} />
       </TabsContent>
       <TabsContent value="set-target">
         <TargetSetting />
