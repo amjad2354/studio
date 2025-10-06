@@ -33,7 +33,7 @@ interface SDManagementProps {
   setActiveView: (view: string, data?: any) => void;
 }
 
-const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'walletBalance' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'> = { 
+const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'> = { 
   name: "", 
   location: "", 
   outstandingAmount: 0,
@@ -217,6 +217,15 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   const [isSettlementDialogOpen, setIsSettlementDialogOpen] = useState(false);
 
   const [isCompanyPickerOpen, setIsCompanyPickerOpen] = useState(false);
+  
+  const [showNewRegionDialog, setShowNewRegionDialog] = useState(false);
+  const [showNewZoneDialog, setShowNewZoneDialog] = useState(false);
+  const [showNewAreaDialog, setShowNewAreaDialog] = useState(false);
+  const [showNewTerritoryDialog, setShowNewTerritoryDialog] = useState(false);
+  const [showNewTownDialog, setShowNewTownDialog] = useState(false);
+  
+  const [newLocationName, setNewLocationName] = useState('');
+
 
   const isUnregistered = useMemo(() => 
     formData.customerStatus?.toLowerCase() === 'unregistered',
@@ -277,6 +286,84 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   useEffect(() => {
     fetchData();
   }, [currentUser, toast]);
+  
+  const handleAddNewLocation = async (locationType: 'Region' | 'Zone' | 'Area' | 'Territory' | 'Town') => {
+      if (!newLocationName) {
+        toast({ title: 'Error', description: 'Name is required.', variant: 'destructive'});
+        return;
+      }
+      setIsSubmitting(true);
+      
+      let collectionName = '';
+      let parentData: any = {};
+      
+      switch(locationType) {
+        case 'Region': collectionName = 'regions'; break;
+        case 'Zone': 
+          collectionName = 'zones';
+          if (!formData.regionId) { toast({ title: 'Error', description: 'Please select a Region first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { regionId: formData.regionId, regionName: regions.find(r => r.id === formData.regionId)?.name };
+          break;
+        case 'Area':
+          collectionName = 'areas';
+          if (!formData.zoneId) { toast({ title: 'Error', description: 'Please select a Zone first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { zoneId: formData.zoneId, zoneName: zones.find(z => z.id === formData.zoneId)?.name };
+          break;
+        case 'Territory':
+          collectionName = 'territories';
+          if (!formData.areaId) { toast({ title: 'Error', description: 'Please select an Area first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { areaId: formData.areaId, areaName: areas.find(a => a.id === formData.areaId)?.name };
+          break;
+        case 'Town':
+          collectionName = 'towns';
+          if (!formData.territoryId) { toast({ title: 'Error', description: 'Please select a Territory first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { territoryId: formData.territoryId, territoryName: territories.find(t => t.id === formData.territoryId)?.name };
+          break;
+      }
+
+      try {
+        const docRef = await addDoc(collection(db, collectionName), { name: newLocationName, ...parentData });
+        toast({ title: 'Success', description: `${locationType} "${newLocationName}" added.`});
+        await fetchData(); // Refresh all location data
+        
+        switch(locationType) {
+            case 'Region': setFormData(prev => ({...prev, regionId: docRef.id})); setShowNewRegionDialog(false); break;
+            case 'Zone': setFormData(prev => ({...prev, zoneId: docRef.id})); setShowNewZoneDialog(false); break;
+            case 'Area': setFormData(prev => ({...prev, areaId: docRef.id})); setShowNewAreaDialog(false); break;
+            case 'Territory': setFormData(prev => ({...prev, territoryId: docRef.id})); setShowNewTerritoryDialog(false); break;
+            case 'Town': setFormData(prev => ({...prev, townId: docRef.id})); setShowNewTownDialog(false); break;
+        }
+
+        setNewLocationName('');
+      } catch (error) {
+        toast({ title: 'Error', description: `Could not add ${locationType}.`, variant: 'destructive'});
+      }
+      setIsSubmitting(false);
+  }
+
+  const renderAddLocationDialog = (
+    open: boolean,
+    onOpenChange: (open: boolean) => void,
+    title: string,
+    onConfirm: () => void
+  ) => (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="py-4">
+          <Label htmlFor={`new-${title.toLowerCase().replace(' ','-')}-name`}>Name</Label>
+          <Input id={`new-${title.toLowerCase().replace(' ','-')}-name`} value={newLocationName} onChange={(e) => setNewLocationName(e.target.value)} />
+        </div>
+        <DialogFooter>
+          <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+          <Button onClick={onConfirm} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : "Add"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
 
   const filteredSds = sds.filter(sd =>
     sd.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -758,11 +845,11 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <div className="p-4 border rounded-md space-y-4">
                     <Label className="font-semibold text-base">Location Hierarchy</Label>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                       <div><Label>Region</Label><Select value={formData.regionId} onValueChange={(v) => handleSelectChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div>
-                       <div><Label>Zone</Label><Select value={formData.zoneId} onValueChange={(v) => handleSelectChange('zoneId', v)} disabled={!formData.regionId}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Zone"/></SelectTrigger><SelectContent>{availableZones.map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select></div>
-                       <div><Label>Area</Label><Select value={formData.areaId} onValueChange={(v) => handleSelectChange('areaId', v)} disabled={!formData.zoneId}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Area"/></SelectTrigger><SelectContent>{availableAreas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
-                       <div><Label>Territory</Label><Select value={formData.territoryId} onValueChange={(v) => handleSelectChange('territoryId', v)} disabled={!formData.areaId}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Territory"/></SelectTrigger><SelectContent>{availableTerritories.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div>
-                       <div><Label>Town</Label><Select value={formData.townId} onValueChange={(v) => handleSelectChange('townId', v)} disabled={!formData.territoryId}><SelectTrigger><Map className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Town"/></SelectTrigger><SelectContent>{availableTowns.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+                       <div className="flex items-end gap-2"><div className="flex-grow"><Label>Region</Label><Select value={formData.regionId} onValueChange={(v) => handleSelectChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewRegionDialog(true);}}><PlusCircle className="h-4 w-4"/></Button></div>
+                       <div className="flex items-end gap-2"><div className="flex-grow"><Label>Zone</Label><Select value={formData.zoneId} onValueChange={(v) => handleSelectChange('zoneId', v)} disabled={!formData.regionId}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Zone"/></SelectTrigger><SelectContent>{availableZones.map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewZoneDialog(true);}} disabled={!formData.regionId}><PlusCircle className="h-4 w-4"/></Button></div>
+                       <div className="flex items-end gap-2"><div className="flex-grow"><Label>Area</Label><Select value={formData.areaId} onValueChange={(v) => handleSelectChange('areaId', v)} disabled={!formData.zoneId}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Area"/></SelectTrigger><SelectContent>{availableAreas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewAreaDialog(true);}} disabled={!formData.zoneId}><PlusCircle className="h-4 w-4"/></Button></div>
+                       <div className="flex items-end gap-2"><div className="flex-grow"><Label>Territory</Label><Select value={formData.territoryId} onValueChange={(v) => handleSelectChange('territoryId', v)} disabled={!formData.areaId}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Territory"/></SelectTrigger><SelectContent>{availableTerritories.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewTerritoryDialog(true);}} disabled={!formData.areaId}><PlusCircle className="h-4 w-4"/></Button></div>
+                       <div className="flex items-end gap-2"><div className="flex-grow"><Label>Town</Label><Select value={formData.townId} onValueChange={(v) => handleSelectChange('townId', v)} disabled={!formData.territoryId}><SelectTrigger><Map className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Town"/></SelectTrigger><SelectContent>{availableTowns.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewTownDialog(true);}} disabled={!formData.territoryId}><PlusCircle className="h-4 w-4"/></Button></div>
                         <div>
                             <Label>Town Type</Label>
                              <RadioGroup onValueChange={(v) => handleSelectChange('townType', v)} value={formData.townType} className="flex space-x-4 pt-2">
@@ -954,6 +1041,12 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       </CardContent>
     </Card>
     
+    {renderAddLocationDialog(showNewRegionDialog, setShowNewRegionDialog, "Add New Region", () => handleAddNewLocation("Region"))}
+    {renderAddLocationDialog(showNewZoneDialog, setShowNewZoneDialog, "Add New Zone", () => handleAddNewLocation("Zone"))}
+    {renderAddLocationDialog(showNewAreaDialog, setShowNewAreaDialog, "Add New Area", () => handleAddNewLocation("Area"))}
+    {renderAddLocationDialog(showNewTerritoryDialog, setShowNewTerritoryDialog, "Add New Territory", () => handleAddNewLocation("Territory"))}
+    {renderAddLocationDialog(showNewTownDialog, setShowNewTownDialog, "Add New Town", () => handleAddNewLocation("Town"))}
+
     <TradeOfferManagement isOpen={isOfferDialogOpen} onOpenChange={setIsOfferDialogOpen} />
 
     <Dialog open={isBillDialogOpen} onOpenChange={setIsBillDialogOpen}>
