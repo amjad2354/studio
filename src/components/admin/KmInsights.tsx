@@ -197,7 +197,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       };
       const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
       
-      // --- Calculations for unfiltered cards (Global data) ---
+      // --- Calculations for UNFILTERED cards ---
       const banks = allAccounts.filter(a => a.id.toLowerCase().includes('bank'));
       const mobileWallets = allAccounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
       const kmWallet = allAccounts.find(a => a.id.toLowerCase().includes('km cash wallet'));
@@ -210,35 +210,6 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       
       const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
       const investments = allVouchers.filter(v => v.type === 'Investment').reduce((sum, v) => sum + v.amount, 0);
-
-      const now = new Date();
-      const todayRange = { start: startOfDay(now), end: endOfDay(now) };
-      const monthRange = { start: startOfMonth(now), end: endOfMonth(now) };
-      const yearRange = { start: startOfYear(now), end: endOfYear(now) };
-
-      const getSumForPeriod = (data: Order[], period: { start: Date, end: Date }, field: 'totalAmount') =>
-          data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item[field] || 0), 0);
-      
-      const sales = {
-          daily: getSumForPeriod(allOrders, todayRange, 'totalAmount'),
-          monthly: getSumForPeriod(allOrders, monthRange, 'totalAmount'),
-          yearly: getSumForPeriod(allOrders, yearRange, 'totalAmount'),
-      };
-
-      const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
-          const orderProfit = (order.items || []).reduce((itemProfit, item) => {
-              const product = allProducts.find(p => p.id === item.productId);
-              const purchasePriceForItems = (product?.purchasePrice || 0) * (Number(item.totalBoxes) || 0);
-              return itemProfit + (item.netAmount - purchasePriceForItems);
-          }, 0);
-          return totalProfit + orderProfit;
-      }, 0);
-
-      const profits = {
-          daily: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
-          monthly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
-          yearly: calculateProfit(allOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
-      };
 
       const expenseCategories = {
           Salaries: (v: Voucher) => v.type === 'Employee Salary',
@@ -253,10 +224,50 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
               other: periodVouchers.filter(expenseCategories.Other).reduce((s, v) => s + v.amount, 0),
           };
       };
-
+      const monthRangeForExpenses = { start: startOfMonth(new Date()), end: endOfMonth(new Date()) };
+      const yearRangeForExpenses = { start: startOfYear(new Date()), end: endOfYear(new Date()) };
       const expenses = {
-          month: getExpenses(monthRange),
-          year: getExpenses(yearRange),
+          month: getExpenses(monthRangeForExpenses),
+          year: getExpenses(yearRangeForExpenses),
+      };
+      
+      // --- Calculations for FILTERED Sales & Profit cards ---
+      const companyProductIds = selectedCompanyId === 'all' ? null : new Set(allProducts.filter(p => p.companyId === selectedCompanyId).map(p => p.id));
+      const filteredOrders = companyProductIds
+        ? allOrders.filter(order => order.items.some(item => companyProductIds.has(item.productId)))
+        : allOrders;
+      
+      const now = new Date();
+      const todayRange = { start: startOfDay(now), end: endOfDay(now) };
+      const monthRange = { start: startOfMonth(now), end: endOfMonth(now) };
+      const yearRange = { start: startOfYear(now), end: endOfYear(now) };
+
+      const getSumForPeriod = (data: Order[], period: { start: Date, end: Date }, field: 'totalAmount') =>
+          data.filter(item => isWithinInterval(new Date(item.date), period)).reduce((sum, item) => sum + (item[field] || 0), 0);
+
+      const sales = {
+          daily: getSumForPeriod(filteredOrders, todayRange, 'totalAmount'),
+          monthly: getSumForPeriod(filteredOrders, monthRange, 'totalAmount'),
+          yearly: getSumForPeriod(filteredOrders, yearRange, 'totalAmount'),
+      };
+
+      const calculateProfit = (orderList: Order[]) => orderList.reduce((totalProfit, order) => {
+          const orderProfit = (order.items || []).reduce((itemProfit, item) => {
+              const product = allProducts.find(p => p.id === item.productId);
+              if (!product) return itemProfit;
+              
+              if (selectedCompanyId !== 'all' && product.companyId !== selectedCompanyId) return itemProfit;
+
+              const purchasePriceForItems = (product.purchasePrice || 0) * (Number(item.totalBoxes) || 0);
+              return itemProfit + (item.netAmount - purchasePriceForItems);
+          }, 0);
+          return totalProfit + orderProfit;
+      }, 0);
+
+      const profits = {
+          daily: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), todayRange))),
+          monthly: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), monthRange))),
+          yearly: calculateProfit(filteredOrders.filter(o => isWithinInterval(new Date(o.date), yearRange))),
       };
       
       setData({ companyLedgers, sdLedgers, inventoryValues, totalInventoryValue, stockQuantities, inHandCash, internalLoans, investments, expenses, sales, profits, targets: allTargets });
@@ -298,7 +309,7 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
                         {allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
-                 <p className="text-xs text-muted-foreground">Applies to ledgers and inventory cards below.</p>
+                 <p className="text-xs text-muted-foreground">Applies to ledgers, inventory, sales, and profits cards below.</p>
             </div>
         </CardContent>
       </Card>
