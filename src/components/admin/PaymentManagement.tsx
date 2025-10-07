@@ -837,13 +837,13 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
   };
   
   const accountColors = [
-    'bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/20',
-    'bg-teal-50 dark:bg-teal-900/10 border-teal-100 dark:border-teal-900/20',
-    'bg-green-50 dark:bg-green-900/10 border-green-100 dark:border-green-900/20',
-    'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
-    'bg-yellow-50 dark:bg-yellow-900/10 border-yellow-100 dark:border-yellow-900/20',
-    'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/20',
-    'bg-pink-50 dark:bg-pink-900/10 border-pink-100 dark:border-pink-900/20',
+    'bg-blue-100 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
+    'bg-teal-100 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
+    'bg-green-100 dark:bg-green-900/30 border-green-200 dark:border-green-800',
+    'bg-lime-100 dark:bg-lime-900/30 border-lime-200 dark:border-lime-800',
+    'bg-yellow-100 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800',
+    'bg-purple-100 dark:bg-purple-900/30 border-purple-200 dark:border-purple-800',
+    'bg-pink-100 dark:bg-pink-900/30 border-pink-200 dark:border-pink-800',
 ];
   
    const AccountCard = ({ title, accountId, icon: Icon, colorClass }: { title: string; accountId: string; icon: React.ElementType; colorClass: string; }) => {
@@ -1626,3 +1626,5 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     </div>
   );
 }
+
+    
