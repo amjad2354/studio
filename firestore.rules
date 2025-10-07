@@ -57,12 +57,23 @@ service cloud.firestore {
     match /dailyAssignments/{docId} { allow read: if isTso(); }
     match /manualPayments/{docId} { allow read: if isTso(); }
     match /ledgerEntries/{docId} { allow read: if isTso(); }
+    match /users/{docId} { allow read: if isTso(); }
+    match /employees/{docId} { allow read: if isTso(); }
+    match /deliveryMen/{docId} { allow read: if isTso(); }
+    match /companyInvoices/{docId} { allow read: if isTso(); }
+    match /companyReturns/{docId} { allow read: if isTso(); }
+    match /purchaseOrders/{docId} { allow read: if isTso(); }
+    match /targets/{docId} { allow read: if isTso(); }
+    match /vouchers/{docId} { allow read: if isTso(); }
+    match /receiverAccounts/{docId} { allow read: if isTso(); }
+    match /companyProfile/{docId} { allow read: if isTso(); }
 
 
     // TSOs can create orders, and can read/update their own orders.
     match /orders/{orderId} {
-      allow create: if isTso();
-      allow read, update: if isTso() && resource.data.tsoId == request.auth.uid;
+      // Allow TSOs to read all orders for summary calculations, but only update their own.
+      allow read, create: if isTso();
+      allow update: if isTso() && resource.data.tsoId == request.auth.uid;
     }
     
     //----------------------------------------------------------------------
