@@ -15,6 +15,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import TargetList from './TargetList';
+import { receiverAccounts as receiverAccountConstants } from '@/lib/constants';
 
 
 interface KmInsightsProps {
@@ -192,9 +193,15 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
       
       // --- Calculations for UNFILTERED cards ---
+      const fetchedAccounts = await getDocs(collection(db, 'receiverAccounts'));
+      const accountDocs = fetchedAccounts.docs.map(doc => ({ id: doc.id, ...doc.data() } as ReceiverAccount));
+      
       const inHandCash = {
-        allAccounts: allAccounts.map(a => ({ name: a.id, balance: a.balance })),
-        total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
+        allAccounts: receiverAccountConstants.map(accId => {
+          const foundAcc = accountDocs.find(dbAcc => dbAcc.id === accId);
+          return { name: accId, balance: foundAcc?.balance || 0 };
+        }),
+        total: accountDocs.reduce((sum, a) => sum + a.balance, 0),
       };
       
       const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
