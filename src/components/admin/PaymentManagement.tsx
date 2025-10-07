@@ -394,11 +394,16 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 const accountRef = doc(db, "receiverAccounts", accountIdToUpdate);
                 const accountDoc = await transaction.get(accountRef);
 
-                if (!accountDoc.exists() && operation === 'debit') {
-                   throw new Error(`Account "${accountIdToUpdate}" not found or has zero balance.`);
+                let currentBalance = 0;
+                if (accountDoc.exists()) {
+                    currentBalance = accountDoc.data().balance || 0;
+                } else {
+                    // If the account doesn't exist, we can't debit from it.
+                    // For credit operations, we can create it.
+                    if (operation === 'debit') {
+                        throw new Error(`Account "${accountIdToUpdate}" not found.`);
+                    }
                 }
-                
-                const currentBalance = accountDoc.exists() ? accountDoc.data().balance || 0 : 0;
                 
                 if (operation === 'debit' && currentBalance < data.amount) {
                     throw new Error(`Insufficient balance in ${accountIdToUpdate}. Available: Rs. ${currentBalance.toFixed(2)}`);
@@ -671,7 +676,9 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
   );
   
   const filteredVouchers = useMemo(() => {
-    return vouchers.filter(v => {
+    return vouchers
+      .filter(v => v.type !== 'Credit Notes') // Exclude Credit Notes vouchers
+      .filter(v => {
         const matchesType = voucherTypeFilter === 'all' || v.type === voucherTypeFilter;
         const matchesDate = voucherDateRange?.from && voucherDateRange?.to ? isWithinInterval(new Date(v.date), { start: startOfDay(voucherDateRange.from), end: endOfDay(voucherDateRange.to) }) : true;
         return matchesType && matchesDate;
@@ -688,11 +695,12 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
   
   const handleDownloadVouchers = () => {
     const doc = new jsPDF();
+    const dataToExport = filteredVouchers.filter(v => v.type !== 'Credit Notes');
     addReportHeader(doc, "Recent Vouchers / Expenses");
     
     (doc as any).autoTable({
         head: [['Date', 'Type', 'Details', 'Amount (Rs.)']],
-        body: filteredVouchers.map(v => [
+        body: dataToExport.map(v => [
             new Date(v.date).toLocaleString(),
             v.type,
             v.details,
