@@ -59,7 +59,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
 
             const [invoicesSnap, vouchersSnap, returnsSnap] = await Promise.all([
                 getDocs(invoicesQuery),
-                getDocs(vouchersQuery),
+                getDocs(vouchersSnap),
                 getDocs(returnsQuery),
             ]);
 
@@ -91,7 +91,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                 } else if (voucher.companyPaymentMethod === 'Mobile') {
                     paymentDetail = `Transaction ID: ${voucher.transactionId}`;
                 }
-                const description = `Payment via ${voucher.companyPaymentMethod} (${paymentDetail})`;
+                const description = voucher.details || `Payment via ${voucher.companyPaymentMethod} (${paymentDetail})`;
 
                 allTransactionsRaw.push({
                     date: new Date(voucher.date),
@@ -277,4 +277,3 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
-

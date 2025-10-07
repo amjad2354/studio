@@ -68,14 +68,14 @@ export default function AccountLedgerReportTab({ dateRange, preselectedAccountId
     const allTransactions: AccountTransaction[] = [
         ...vouchers.filter(v => v.paidFromAccountId === selectedAccountId).map(v => ({
             date: new Date(v.date),
-            details: `Voucher: ${v.type} - ${v.details || v.companyName || v.employeeName || v.purpose}`,
+            details: v.details || `Voucher: ${v.type} - ${v.companyName || v.employeeName || v.purpose}`,
             debit: v.amount,
             credit: 0,
             type: 'Voucher' as const,
         })),
         ...ledgerEntries.filter(e => e.receiverAccount === selectedAccountId && e.type === 'Amount Received').map(e => ({
             date: new Date(e.date),
-            details: `Payment from ${e.sdName}`,
+            details: e.notes || `Payment from ${e.sdName}`,
             debit: 0,
             credit: e.amount,
             type: 'SD Payment' as const,

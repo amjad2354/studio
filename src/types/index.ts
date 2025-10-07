@@ -378,7 +378,7 @@ export interface Voucher {
   bankName?: string;
   transactionId?: string;
 
-  // Company Payment Fields
+  // Company Payment & Investment & Taxation Fields
   companyId?: string;
   companyName?: string;
   slipNo?: string;
@@ -463,7 +463,7 @@ export interface Voucher {
   taxationType?: string;
   taxName?: string;
 
-  // Other Expense Fields
+  // Generic details/notes field
   details?: string;
 }
 

@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -202,7 +201,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     allRawTransactions.push({
                         date: new Date(entry.date),
                         docNum: doc.id.slice(-5),
-                        description: `Payment received via ${entry.paymentChannel || 'Unknown'}. ${entry.notes || ''}`,
+                        description: entry.notes || `Payment received via ${entry.paymentChannel || 'Unknown'}.`,
                         debit: 0,
                         credit: entry.amount,
                         originalDocId: doc.id
@@ -211,7 +210,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     allRawTransactions.push({
                         date: new Date(entry.date),
                         docNum: doc.id.slice(-5),
-                        description: `Manual Voucher (Debit): ${entry.notes || 'N/A'}`,
+                        description: entry.notes || `Manual Voucher (Debit)`,
                         debit: entry.invoiceValue || entry.amount || 0,
                         credit: 0,
                         originalDocId: doc.id
@@ -224,7 +223,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                  allRawTransactions.push({
                     date: new Date(voucher.date),
                     docNum: voucher.voucherId?.slice(-5) || doc.id.slice(-5),
-                    description: `SD Vouchers (Loan Repayment): ${voucher.details || ''}`,
+                    description: voucher.details || `SD Vouchers (Loan Repayment)`,
                     debit: 0,
                     credit: voucher.amount,
                     originalDocId: doc.id
@@ -705,8 +704,3 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
         </>
     );
 }
-
-    
-
-    
-
