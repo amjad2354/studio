@@ -10,7 +10,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { startOfMonth, endOfMonth, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import type { DateRange } from "react-day-picker";
-import UnifiedDateFilter from '../shared/UnifiedDateFilter';
+import UnifiedDateFilter from '@/components/shared/UnifiedDateFilter';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -19,9 +19,9 @@ import 'jspdf-autotable';
 import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import OrderBillView from '../shared/OrderBillView';
+import OrderBillView from '@/components/shared/OrderBillView';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Label } from '../ui/label';
+import { Label } from '@/components/ui/label';
 
 
 interface SummaryData {

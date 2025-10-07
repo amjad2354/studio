@@ -23,6 +23,8 @@ import TerritoryManagement from './TerritoryManagement';
 import TownManagement from './TownManagement';
 import KmInsights from './KmInsights';
 import SystemInfo from './SystemInfo';
+import SalesSummary from './reports/SalesSummary';
+import TargetManagement from './TargetManagement';
 
 interface AdminDashboardProps {
   activeView: string;
