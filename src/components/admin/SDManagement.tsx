@@ -576,21 +576,21 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     
     // -- Header --
     pdfDoc.setFontSize(8);
-    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 10);
+    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 15);
     pdfDoc.setFontSize(14);
     pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Pvt Ltd-Rwp/ISB-Sole', 14, 17);
+    pdfDoc.text('KM Company Islamabad', 14, 22);
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
     pdfDoc.setFont('helvetica', 'normal');
     const leftColX = 14;
     const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
-    let startY = 25;
+    let startY = 30;
 
     // Left Column
     const leftColumn = [
-        `Sole Address: 84794333`,
+        `Sole Address: Plot # 1, Sher Shah Sori Road, Jhangi Syeden, Islamabad`,
         `Sole Cell #: 0315-5991902, 0333-5005112`,
         `N.T.N No: 84794333`,
         `Sales Tax #: 3277876301265`,
@@ -602,7 +602,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     });
 
     // Right Column
-    startY = 25;
+    startY = 30;
     const rightColumn = [
         `M/S: ${sdDetails?.sdCode || order.sdId}-${order.sdName}`,
         `SD Address: ${sdDetails?.location || 'N/A'}`,
@@ -616,7 +616,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     });
     
     // Invoice details in right column, after a space
-    startY += 8; // Two-line space
+    startY += 2; // Reduced Space
+    pdfDoc.setTextColor(150, 150, 150); // Light grey
     const invoiceDetails = [
         `Invoice #: ${order.orderId}`,
         `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
@@ -626,9 +627,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
+    pdfDoc.setTextColor(0, 0, 0); // Reset color
 
     // -- SD Tax Info Section --
-    let tableStartY = 25 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -679,7 +681,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
             '',
-            order.items.reduce((sum, i) => sum + (i.tradeOfferFixed || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (item.tradeOfferFixed || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],

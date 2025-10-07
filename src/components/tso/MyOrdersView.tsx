@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -133,7 +134,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     pdfDoc.setFont('helvetica', 'normal');
     const leftColX = 14;
     const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
-    let startY = 40;
+    let startY = 30;
 
     // Left Column
     const leftColumn = [
@@ -149,7 +150,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     });
 
     // Right Column
-    startY = 40;
+    startY = 30;
     const rightColumn = [
         `M/S: ${order.sdId}-${order.sdName}`,
         `SD Address: ${sdDetails?.location || 'N/A'}`,
@@ -163,7 +164,8 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     });
     
     // Invoice details in right column, after a space
-    startY += 8; // Two-line space
+    startY += 2; // Reduced Space
+    pdfDoc.setTextColor(150, 150, 150); // Light grey
     const invoiceDetails = [
         `Invoice #: ${order.orderId}`,
         `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
@@ -173,9 +175,10 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         pdfDoc.text(line, rightColX, startY);
         startY += 4;
     });
+    pdfDoc.setTextColor(0, 0, 0); // Reset color
 
     // -- SD Tax Info Section --
-    let tableStartY = 40 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -226,7 +229,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
             '',
-            order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (Number(item.tradeOfferFixed) || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],
