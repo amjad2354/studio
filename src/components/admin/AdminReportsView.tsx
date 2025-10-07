@@ -20,7 +20,11 @@ import { startOfMonth, endOfMonth } from 'date-fns';
 import type { DateRange } from "react-day-picker";
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 
-export default function AdminReportsView() {
+interface AdminReportsViewProps {
+  preselectedAccountId?: string;
+}
+
+export default function AdminReportsView({ preselectedAccountId }: AdminReportsViewProps) {
   const [stores, setStores] = useState<Store[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState<string>('');
@@ -30,6 +34,8 @@ export default function AdminReportsView() {
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
   
+  const [activeTab, setActiveTab] = useState(preselectedAccountId ? "accounts" : "inventory");
+
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
@@ -55,8 +61,6 @@ export default function AdminReportsView() {
   const showCompanySelector = (activeTab: string) => {
     return ['inventory', 'orders', 'graphical'].includes(activeTab);
   }
-
-  const [activeTab, setActiveTab] = useState("inventory");
 
   return (
     <Card className="shadow-lg">
@@ -128,7 +132,7 @@ export default function AdminReportsView() {
               {!selectedStoreId ? <InfoBox /> : <BillingReportTab storeId={selectedStoreId} dateRange={dateRange} />}
             </TabsContent>
             <TabsContent value="accounts">
-              <AccountLedgerReportTab dateRange={dateRange} />
+              <AccountLedgerReportTab dateRange={dateRange} preselectedAccountId={preselectedAccountId} />
             </TabsContent>
             <TabsContent value="graphical">
               {!selectedStoreId ? <InfoBox /> : <GraphicalReportsTab storeId={selectedStoreId} dateRange={dateRange} companyId={selectedCompanyId === 'all' ? undefined : selectedCompanyId} />}

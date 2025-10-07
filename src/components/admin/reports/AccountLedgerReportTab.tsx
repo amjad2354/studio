@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label';
 
 interface AccountLedgerReportTabProps {
   dateRange?: DateRange;
+  preselectedAccountId?: string;
 }
 
 type AccountTransaction = {
@@ -29,13 +30,13 @@ type AccountTransaction = {
   type: 'Voucher' | 'SD Payment';
 };
 
-export default function AccountLedgerReportTab({ dateRange }: AccountLedgerReportTabProps) {
+export default function AccountLedgerReportTab({ dateRange, preselectedAccountId }: AccountLedgerReportTabProps) {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
   const [accounts, setAccounts] = useState<ReceiverAccount[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
-  const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+  const [selectedAccountId, setSelectedAccountId] = useState<string>(preselectedAccountId || '');
   
   const fetchData = useCallback(async () => {
     setIsLoading(true);

@@ -15,8 +15,6 @@ import TSOManagement from './TSOManagement';
 import PaymentManagement from './PaymentManagement';
 import CompanyManagement from './CompanyManagement';
 import SdLedgerGenerator from './SdLedgerGenerator';
-import SalesSummary from './SalesSummary';
-import TargetManagement from './TargetManagement';
 import CompanyLedger from './CompanyLedger';
 import ReturnsDashboard from './ReturnsDashboard';
 import RegionManagement from './RegionManagement';
@@ -75,13 +73,13 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
       case 'orders':
         return <AllOrdersView onEditOrder={onEditOrder} />;
       case 'payments':
-        return <PaymentManagement />;
+        return <PaymentManagement setActiveView={handleSetActiveView} />;
       case 'sd-ledger':
         return <SdLedgerGenerator preselectedSdId={viewData?.sdId} />;
       case 'company-ledger':
         return <CompanyLedger companyId={viewData?.companyId} companyName={viewData?.companyName} />;
       case 'reports':
-        return <AdminReportsView />;
+        return <AdminReportsView preselectedAccountId={viewData?.accountId} />;
       case 'sales-summary':
         return <SalesSummary />;
       case 'targets':

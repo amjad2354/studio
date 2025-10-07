@@ -151,7 +151,11 @@ const voucherSchema = z.object({
 
 type VoucherFormValues = z.infer<typeof voucherSchema>;
 
-export default function PaymentManagement() {
+interface PaymentManagementProps {
+  setActiveView: (view: string, data?: any) => void;
+}
+
+export default function PaymentManagement({ setActiveView }: PaymentManagementProps) {
   const [sds, setSds] = useState<SubDistributor[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
@@ -836,7 +840,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     const account = receiverAccounts.find(a => a.id === accountId);
     const dailyIncome = summary.dailyIncomeByAccount[accountId] || 0;
     return (
-        <Card className="neumorphic-card-out" style={{ backgroundColor: '#e5e5e5' }}>
+        <Card className="neumorphic-card-out cursor-pointer hover:shadow-lg" style={{ backgroundColor: '#e5e5e5' }} onClick={() => setActiveView('reports', { accountId })}>
             <CardHeader className="pb-2">
                 <CardTitle className="text-base font-medium flex items-center"><Icon className="text-blue-500 mr-2"/>{title}</CardTitle>
             </CardHeader>
