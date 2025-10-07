@@ -262,33 +262,25 @@ export default function DailyAssignmentManagement() {
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
 
       const productLoad = new Map<string, { productName: string; totalBoxes: number }>();
-        
-      relevantOrders.forEach(order => {
-        order.items.forEach(item => {
-            const existingLoad = productLoad.get(item.productId);
-            if (existingLoad) {
-                existingLoad.totalBoxes += (item.totalBoxes || 0);
-            } else {
-                productLoad.set(item.productId, {
-                    productName: item.productName,
-                    totalBoxes: (item.totalBoxes || 0),
-                });
-            }
-        });
-      });
-        
-      const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
-        const product = products.find(p => p.id === productId);
-        const boxesPerCarton = Number(product?.boxesPerCarton) || 1;
-        const totalBoxes = Number(load.totalBoxes) || 0;
 
-        return {
-          productId,
-          productName: load.productName,
-          totalCartons: Math.floor(totalBoxes / boxesPerCarton),
-          totalBoxes: totalBoxes % boxesPerCarton,
-        };
-      }).sort((a, b) => a.productName.localeCompare(b.productName));
+      relevantOrders.forEach(order => {
+          order.items.forEach(item => {
+              const currentLoad = productLoad.get(item.productId) || { productName: item.productName, totalBoxes: 0 };
+              currentLoad.totalBoxes += item.totalBoxes || 0;
+              productLoad.set(item.productId, currentLoad);
+          });
+      });
+      
+      const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
+          const product = products.find(p => p.id === productId);
+          const boxesPerCarton = product?.boxesPerCarton || 1; // Avoid division by zero
+          return {
+              productId,
+              productName: load.productName,
+              totalCartons: Math.floor(load.totalBoxes / boxesPerCarton),
+              totalBoxes: load.totalBoxes % boxesPerCarton,
+          };
+      }).sort((a,b) => a.productName.localeCompare(b.productName));
 
 
       setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
@@ -922,4 +914,3 @@ export default function DailyAssignmentManagement() {
   );
 }
 
-    
