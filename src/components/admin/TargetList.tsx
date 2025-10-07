@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, ListChecks, Target as TargetIcon, Trash2, Download } from 'lucide-react';
-import { collection, getDocs, deleteDoc, doc, Timestamp, query, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, deleteDoc, doc, Timestamp, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { Target, Order, Region, Zone, Area, Territory, SubDistributor, Product, Town } from '@/types';
@@ -215,8 +215,11 @@ export default function TargetList({ companyId }: TargetListProps) {
         await deleteDoc(doc(db, "targets", targetId));
         toast({ title: "Success", description: "Target has been deleted." });
         // The onSnapshot listener will update the state automatically
-    } catch (error) {
-        toast({ title: "Error", description: "Failed to delete target.", variant: "destructive" });
+    } catch (error: any) {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: `targets/${targetId}`,
+            operation: 'delete',
+        }));
     }
   }
 
