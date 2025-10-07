@@ -1,79 +1,274 @@
 
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, ShoppingCart, Store as StoreIconLucide, Search, Loader2 } from 'lucide-react';
-import type { SubDistributor, Area } from '@/types';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PlusCircle, Edit3, Trash2, ShoppingCart, Store as StoreIconLucide, Search, Loader2, MapPin, Info, ArrowUpCircle, ArrowDownCircle, Printer, Download, Wallet, BookOpen, CreditCard, RefreshCw, Globe, Locate, Milestone, Map, Gift, Building2, Check } from 'lucide-react';
+import type { SubDistributor, Area, Order, Payment, Product, LedgerEntry, Town, Region, Zone, Territory, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { collection, addDoc, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy, getCountFromServer, getDoc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { ScrollArea } from '../ui/scroll-area';
+import { cn } from '@/lib/utils';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { ChevronsUpDown } from 'lucide-react';
 
-const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'tsoId' | 'outstandingAmount'> = { 
+
+const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'> = { 
   name: "", 
   location: "", 
+  outstandingAmount: 0,
   contactPerson: "",
   contactPhone: "",
   sdType: "",
-  areaId: ""
+  areaId: "",
+  tsoId: "",
+  ntnNumber: "",
+  salesTaxNumber: "",
+  customerStatus: "Registered",
+  cnic: "",
+  strnStatus: "NON STRN",
+  strnNumber: "",
+  townId: "",
+  regionId: "",
+  zoneId: "",
+  territoryId: "",
+  townType: "Primary",
+  assignedCompanyIds: [],
+  assignedCompanyNames: [],
 };
+
 
 export default function MySDsView() {
   const [sds, setSds] = useState<SubDistributor[]>([]);
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
+  const [territories, setTerritories] = useState<Territory[]>([]);
+  const [towns, setTowns] = useState<Town[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSd, setEditingSd] = useState<SubDistributor | null>(null);
   const { toast } = useToast();
-  const [formData, setFormData] = useState(initialFormData);
+  const [formData, setFormData] = useState<Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'>>(initialFormData);
   const { currentUser } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
 
-  const fetchMySds = useCallback(async () => {
-    if (!currentUser) {
-        setIsLoading(false);
-        return;
-    };
+  const [sdToSettle, setSdToSettle] = useState<SubDistributor | null>(null);
+  const [isSettlementDialogOpen, setIsSettlementDialogOpen] = useState(false);
+
+  const [isCompanyPickerOpen, setIsCompanyPickerOpen] = useState(false);
+  
+  const [showNewRegionDialog, setShowNewRegionDialog] = useState(false);
+  const [showNewZoneDialog, setShowNewZoneDialog] = useState(false);
+  const [showNewAreaDialog, setShowNewAreaDialog] = useState(false);
+  const [showNewTerritoryDialog, setShowNewTerritoryDialog] = useState(false);
+  const [showNewTownDialog, setShowNewTownDialog] = useState(false);
+  
+  const [newLocationName, setNewLocationName] = useState('');
+
+
+  const isUnregistered = useMemo(() => 
+    formData.customerStatus?.toLowerCase() === 'unregistered',
+    [formData.customerStatus]
+  );
+  
+  useEffect(() => {
+    if (isUnregistered) {
+      setFormData(prev => ({
+        ...prev,
+        ntnNumber: "-",
+        salesTaxNumber: "-",
+        strnStatus: "NON STRN",
+        strnNumber: "-",
+      }));
+    } else {
+      // Clear fields if they were previously set to placeholder
+      setFormData(prev => ({
+        ...prev,
+        ntnNumber: prev.ntnNumber === '-' ? '' : prev.ntnNumber,
+        salesTaxNumber: prev.salesTaxNumber === '-' ? '' : prev.salesTaxNumber,
+        strnNumber: prev.strnNumber === '-' ? '' : prev.strnNumber,
+      }));
+    }
+  }, [isUnregistered, setFormData]);
+
+
+  const fetchData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
     try {
-      const sdsSnapshot = await getDocs(collection(db, "sds"));
-      const fetchedSds = sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor));
-      fetchedSds.sort((a,b) => a.name.localeCompare(b.name));
-      setSds(fetchedSds);
-
-      const areasSnapshot = await getDocs(collection(db, "areas"));
+      const sdsQuery = query(collection(db, "sds"), where("tsoId", "==", currentUser.uid));
+      const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, ordersSnapshot, companiesSnapshot] = await Promise.all([
+        getDocs(sdsQuery),
+        getDocs(collection(db, "regions")),
+        getDocs(collection(db, "zones")),
+        getDocs(collection(db, "areas")),
+        getDocs(collection(db, "territories")),
+        getDocs(collection(db, "towns")),
+        getDocs(collection(db, "orders")),
+        getDocs(collection(db, "companies")),
+      ]);
+      setSds(sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
+      setRegions(regionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Region)));
+      setZones(zonesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Zone)));
       setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+      setTerritories(territoriesSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Territory)));
+      setTowns(townsSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Town)));
+      setOrders(ordersSnapshot.docs.map(o => ({ id: o.id, ...o.data() } as Order)));
+      setCompanies(companiesSnapshot.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "Could not fetch Sub Distributors.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not fetch Sub Distributors or areas.", variant: "destructive" });
     }
     setIsLoading(false);
   }, [currentUser, toast]);
 
   useEffect(() => {
-    fetchMySds();
-  }, [fetchMySds]);
+    fetchData();
+  }, [fetchData]);
+  
+  const sdSalesData = useMemo(() => {
+    const sales: Record<string, { totalOrders: number; totalSales: number; }> = {};
+    sds.forEach(sd => {
+      sales[sd.id] = { totalOrders: 0, totalSales: 0 };
+    });
+    orders.forEach(order => {
+      if (sales[order.sdId]) {
+        sales[order.sdId].totalOrders++;
+        sales[order.sdId].totalSales += order.totalAmount;
+      }
+    });
+    return sales;
+  }, [sds, orders]);
+  
+  const handleAddNewLocation = async (locationType: 'Region' | 'Zone' | 'Area' | 'Territory' | 'Town') => {
+      if (!newLocationName) {
+        toast({ title: 'Error', description: 'Name is required.', variant: 'destructive'});
+        return;
+      }
+      setIsSubmitting(true);
+      
+      let collectionName = '';
+      let parentData: any = {};
+      
+      switch(locationType) {
+        case 'Region': collectionName = 'regions'; break;
+        case 'Zone': 
+          collectionName = 'zones';
+          if (!formData.regionId) { toast({ title: 'Error', description: 'Please select a Region first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { regionId: formData.regionId, regionName: regions.find(r => r.id === formData.regionId)?.name };
+          break;
+        case 'Area':
+          collectionName = 'areas';
+          if (!formData.zoneId) { toast({ title: 'Error', description: 'Please select a Zone first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { zoneId: formData.zoneId, zoneName: zones.find(z => z.id === formData.zoneId)?.name };
+          break;
+        case 'Territory':
+          collectionName = 'territories';
+          if (!formData.areaId) { toast({ title: 'Error', description: 'Please select an Area first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { areaId: formData.areaId, areaName: areas.find(a => a.id === formData.areaId)?.name };
+          break;
+        case 'Town':
+          collectionName = 'towns';
+          if (!formData.territoryId) { toast({ title: 'Error', description: 'Please select a Territory first.', variant: 'destructive'}); setIsSubmitting(false); return; }
+          parentData = { territoryId: formData.territoryId, territoryName: territories.find(t => t.id === formData.territoryId)?.name };
+          break;
+      }
+
+      try {
+        const docRef = await addDoc(collection(db, collectionName), { name: newLocationName, ...parentData });
+        toast({ title: 'Success', description: `${locationType} "${newLocationName}" added.`});
+        await fetchData(); // Refresh all location data
+        
+        switch(locationType) {
+            case 'Region': setFormData(prev => ({...prev, regionId: docRef.id})); setShowNewRegionDialog(false); break;
+            case 'Zone': setFormData(prev => ({...prev, zoneId: docRef.id})); setShowNewZoneDialog(false); break;
+            case 'Area': setFormData(prev => ({...prev, areaId: docRef.id})); setShowNewAreaDialog(false); break;
+            case 'Territory': setFormData(prev => ({...prev, territoryId: docRef.id})); setShowNewTerritoryDialog(false); break;
+            case 'Town': setFormData(prev => ({...prev, townId: docRef.id})); setShowNewTownDialog(false); break;
+        }
+
+        setNewLocationName('');
+      } catch (error) {
+        toast({ title: 'Error', description: `Could not add ${locationType}.`, variant: 'destructive'});
+      }
+      setIsSubmitting(false);
+  }
+
+  const renderAddLocationDialog = (
+    open: boolean,
+    onOpenChange: (open: boolean) => void,
+    title: string,
+    onConfirm: () => void
+  ) => (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="py-4">
+          <Label htmlFor={`new-${title.toLowerCase().replace(' ','-')}-name`}>Name</Label>
+          <Input id={`new-${title.toLowerCase().replace(' ','-')}-name`} value={newLocationName} onChange={(e) => setNewLocationName(e.target.value)} />
+        </div>
+        <DialogFooter>
+          <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+          <Button onClick={onConfirm} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : "Add"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
 
   const filteredSds = sds.filter(sd =>
     sd.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (sd.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase())
+    (sd.areaName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (sd.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (sd.contactPhone || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (sd.sdType || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const { name, value, type } = e.target;
+    setFormData(prev => ({ 
+        ...prev, 
+        [name]: type === 'number' ? parseFloat(value) || 0 : value 
+    }));
   };
 
-  const handleSelectChange = (value: string) => {
-    setFormData(prev => ({ ...prev, areaId: value }));
+  const handleSelectChange = (name: 'regionId' | 'zoneId' | 'areaId' | 'territoryId' | 'townId' | 'strnStatus' | 'customerStatus' | 'townType', value: string) => {
+    setFormData(prev => {
+        const newState: any = { ...prev, [name]: value };
+        if (name === 'regionId') {
+            newState.zoneId = "";
+            newState.areaId = "";
+            newState.territoryId = "";
+            newState.townId = "";
+        } else if (name === 'zoneId') {
+            newState.areaId = "";
+            newState.territoryId = "";
+            newState.townId = "";
+        } else if (name === 'areaId') {
+            newState.territoryId = "";
+            newState.townId = "";
+        } else if (name === 'territoryId') {
+            newState.townId = "";
+        }
+        return newState;
+    });
   };
 
   const handleSubmit = async () => {
@@ -81,56 +276,151 @@ export default function MySDsView() {
       toast({ title: "Validation Error", description: "Name, location, and area are required.", variant: "destructive" });
       return;
     }
+    if (!formData.contactPerson || !formData.contactPhone || !formData.sdType) {
+      toast({ title: "Validation Error", description: "Contact person, phone, and SD type are required.", variant: "destructive" });
+      return;
+    }
+
     if (!currentUser) {
-        toast({ title: "Authentication Error", description: "You must be logged in to add an SD.", variant: "destructive" });
+        toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
         return;
     }
-    
+
     setIsSubmitting(true);
+    const selectedRegion = regions.find(r => r.id === formData.regionId);
+    const selectedZone = zones.find(z => z.id === formData.zoneId);
     const selectedArea = areas.find(a => a.id === formData.areaId);
+    const selectedTerritory = territories.find(t => t.id === formData.territoryId);
+    const selectedTown = towns.find(t => t.id === formData.townId);
+    const selectedCompanies = companies.filter(c => (formData.assignedCompanyIds || []).includes(c.id));
 
     try {
       if (editingSd) {
         const sdUpdateData = {
-          ...formData,
+          name: formData.name,
+          location: formData.location,
+          outstandingAmount: formData.outstandingAmount,
+          contactPerson: formData.contactPerson,
+          contactPhone: formData.contactPhone,
+          sdType: formData.sdType,
+          regionId: formData.regionId || "",
+          regionName: selectedRegion?.name || "",
+          zoneId: formData.zoneId || "",
+          zoneName: selectedZone?.name || "",
+          areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
+          territoryId: formData.territoryId || "",
+          territoryName: selectedTerritory?.name || "",
+          townId: formData.townId || "",
+          townName: selectedTown?.name || "",
+          townType: formData.townType || "Primary",
+          walletBalance: formData.walletBalance || 0,
+          ntnNumber: formData.ntnNumber,
+          salesTaxNumber: formData.salesTaxNumber,
+          customerStatus: formData.customerStatus,
+          cnic: formData.cnic,
+          strnStatus: formData.strnStatus,
+          strnNumber: formData.strnStatus === 'STRN' ? formData.strnNumber : '',
+          assignedCompanyIds: selectedCompanies.map(c => c.id),
+          assignedCompanyNames: selectedCompanies.map(c => c.name),
         };
+
         const sdDocRef = doc(db, "sds", editingSd.id);
-        await updateDoc(sdDocRef, sdUpdateData as any);
-        toast({ title: "Success", description: "SD updated successfully." });
+        await updateDoc(sdDocRef, sdUpdateData);
+        setSds(sds.map(s => s.id === editingSd.id ? { ...s, ...sdUpdateData } as SubDistributor : s));
+        toast({ title: "Success", description: "Sub Distributor updated successfully." });
       } else {
+        const sdCountSnap = await getCountFromServer(collection(db, "sds"));
+        const newSdNumber = (sdCountSnap.data().count + 1).toString().padStart(5, '0');
+        const newSdCode = `RWP-${newSdNumber}`;
+        
         const newSdData: Omit<SubDistributor, 'id'> = {
-          ...formData,
-          outstandingAmount: 0,
-          tsoId: currentUser.uid,
-          tsoName: currentUser.displayName || "",
+          sdCode: newSdCode,
+          name: formData.name,
+          location: formData.location,
+          outstandingAmount: formData.outstandingAmount,
+          contactPerson: formData.contactPerson,
+          contactPhone: formData.contactPhone,
+          sdType: formData.sdType,
+          regionId: formData.regionId || "",
+          regionName: selectedRegion?.name || "",
+          zoneId: formData.zoneId || "",
+          zoneName: selectedZone?.name || "",
+          areaId: formData.areaId || "",
           areaName: selectedArea?.name || "",
+          territoryId: formData.territoryId || "",
+          territoryName: selectedTerritory?.name || "",
+          townId: formData.townId || "",
+          townName: selectedTown?.name || "",
+          townType: formData.townType || "Primary",
+          tsoId: currentUser.uid,
+          tsoName: currentUser.displayName || "Admin",
+          walletBalance: formData.walletBalance || 0,
+          ntnNumber: formData.ntnNumber,
+          salesTaxNumber: formData.salesTaxNumber,
+          customerStatus: formData.customerStatus,
+          cnic: formData.cnic,
+          strnStatus: formData.strnStatus,
+          strnNumber: formData.strnStatus === 'STRN' ? formData.strnNumber : '',
+          assignedCompanyIds: selectedCompanies.map(c => c.id),
+          assignedCompanyNames: selectedCompanies.map(c => c.name),
         };
-        await addDoc(collection(db, "sds"), newSdData);
-        toast({ title: "Success", description: "SD added successfully." });
+        const docRef = await addDoc(collection(db, "sds"), newSdData);
+        setSds([...sds, { id: docRef.id, ...newSdData }]);
+        toast({ title: "Success", description: `Sub Distributor added successfully with Code ${newSdCode}.` });
       }
       setFormData(initialFormData);
       setEditingSd(null);
       setIsDialogOpen(false);
-      fetchMySds(); // Refresh list
-    } catch (error: any) {
-      console.error("Error saving SD:", error);
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      fetchData();
+    } catch (error) {
+      console.error("Error saving Sub Distributor:", error);
+      toast({ title: "Error", description: "Could not save Sub Distributor.", variant: "destructive" });
     }
     setIsSubmitting(false);
   };
 
   const handleEdit = (sd: SubDistributor) => {
     setEditingSd(sd);
-    setFormData({
-        name: sd.name,
-        location: sd.location,
-        contactPerson: sd.contactPerson,
-        contactPhone: sd.contactPhone,
-        sdType: sd.sdType,
-        areaId: sd.areaId
+    setFormData({ 
+      name: sd.name, 
+      location: sd.location, 
+      outstandingAmount: sd.outstandingAmount,
+      contactPerson: sd.contactPerson || "",
+      contactPhone: sd.contactPhone || "",
+      sdType: sd.sdType || "",
+      regionId: sd.regionId || "",
+      zoneId: sd.zoneId || "",
+      areaId: sd.areaId || "",
+      territoryId: sd.territoryId || "",
+      townId: sd.townId || "",
+      townType: sd.townType || "Primary",
+      tsoId: sd.tsoId,
+      walletBalance: sd.walletBalance || 0,
+      ntnNumber: sd.ntnNumber || "",
+      salesTaxNumber: sd.salesTaxNumber || "",
+      customerStatus: sd.customerStatus || "Registered",
+      cnic: sd.cnic || "",
+      strnStatus: sd.strnStatus || "NON STRN",
+      strnNumber: sd.strnNumber || "",
+      assignedCompanyIds: sd.assignedCompanyIds || [],
+      assignedCompanyNames: sd.assignedCompanyNames || [],
     });
     setIsDialogOpen(true);
+  };
+
+  const handleDelete = async (sdId: string) => {
+    if (!confirm("Are you sure you want to delete this Sub Distributor?")) return;
+    setIsSubmitting(true);
+    try {
+      await deleteDoc(doc(db, "sds", sdId));
+      setSds(sds.filter(s => s.id !== sdId));
+      toast({ title: "Success", description: "Sub Distributor deleted successfully." });
+    } catch (error) {
+      console.error("Error deleting Sub Distributor:", error);
+      toast({ title: "Error", description: "Could not delete Sub Distributor.", variant: "destructive" });
+    }
+    setIsSubmitting(false);
   };
 
   const openAddDialog = () => {
@@ -138,17 +428,92 @@ export default function MySDsView() {
     setFormData(initialFormData);
     setIsDialogOpen(true);
   };
+  
+  const handleSettleBalance = async () => {
+    if (!sdToSettle || !currentUser) return;
+    const { id, name, outstandingAmount } = sdToSettle;
+    if (!outstandingAmount || outstandingAmount <= 0) {
+      toast({ title: "No outstanding balance to settle.", variant: "destructive" });
+      return;
+    }
+    
+    setIsSubmitting(true);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const sdRef = doc(db, "sds", id);
+            const sdDoc = await transaction.get(sdRef);
+            if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
+            
+            const currentData = sdDoc.data() as SubDistributor;
+            const currentWallet = currentData.walletBalance || 0;
+            const currentOutstanding = currentData.outstandingAmount || 0;
+            
+            if (currentWallet < currentOutstanding) {
+                throw new Error("Insufficient wallet balance to settle.");
+            }
+            if (currentOutstanding <= 0) {
+                 throw new Error("No outstanding balance to settle.");
+            }
+            
+            const newWalletBalance = currentWallet - currentOutstanding;
+            transaction.update(sdRef, {
+                outstandingAmount: 0,
+                walletBalance: newWalletBalance
+            });
+            
+            // Ledger entry for settlement
+            const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
+            transaction.set(ledgerEntryRef, {
+              sdId: id, sdName: name, date: new Date().toISOString(), type: 'Amount Received', 
+              amount: currentOutstanding, notes: 'Settlement from wallet.',
+              recordedById: currentUser.uid, recordedByName: currentUser.displayName,
+              paymentChannel: 'Wallet'
+            });
+
+        });
+        
+        toast({ title: "Success", description: `Rs. ${outstandingAmount.toFixed(2)} settled for ${name}. Balances updated.` });
+        await fetchData(); // Refresh the list
+    } catch (error: any) {
+        toast({ title: "Error", description: `Failed to settle balance: ${error.message}`, variant: "destructive" });
+    } finally {
+        setIsSubmitting(false);
+        setIsSettlementDialogOpen(false);
+        setSdToSettle(null);
+    }
+  };
+
+  const availableZones = useMemo(() => {
+    if (!formData.regionId) return [];
+    return zones.filter(z => z.regionId === formData.regionId);
+  }, [formData.regionId, zones]);
+
+  const availableAreas = useMemo(() => {
+    if (!formData.zoneId) return [];
+    return areas.filter(a => a.zoneId === formData.zoneId);
+  }, [formData.zoneId, areas]);
+
+  const availableTerritories = useMemo(() => {
+    if (!formData.areaId) return [];
+    return territories.filter(t => t.areaId === formData.areaId);
+  }, [formData.areaId, territories]);
+
+  const availableTowns = useMemo(() => {
+    if (!formData.territoryId) return [];
+    return towns.filter(t => t.territoryId === formData.territoryId);
+  }, [formData.territoryId, towns]);
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading Sub Distributors...</p></div>;
   }
 
   return (
+    <>
     <Card className="shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> All Sub Distributors</CardTitle>
-          <CardDescription>View, add, or manage all Sub Distributors (SDs) in the system.</CardDescription>
+          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> Sub Distributor Management</CardTitle>
+          <CardDescription>Add, view, and manage your Sub Distributors (SDs).</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
@@ -156,23 +521,106 @@ export default function MySDsView() {
               <PlusCircle className="mr-2 h-5 w-5" /> Add New SD
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-lg">
+          <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle className="font-headline flex items-center"><StoreIconLucide className="mr-2 h-6 w-6 text-primary"/>{editingSd ? 'Edit SD' : 'Add New SD'}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-              <div><Label htmlFor="name">SD Name</Label><Input id="name" name="name" value={formData.name} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="location">Location</Label><Input id="location" name="location" value={formData.location} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="contactPerson">Contact Person</Label><Input id="contactPerson" name="contactPerson" value={formData.contactPerson} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="contactPhone">Contact Phone</Label><Input id="contactPhone" name="contactPhone" value={formData.contactPhone} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="sdType">SD Type</Label><Input id="sdType" name="sdType" value={formData.sdType} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="name">SD Name</Label><Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="e.g., Corner Mart" /></div>
+              <div><Label htmlFor="location">Location / Address</Label><Input id="location" name="location" value={formData.location} onChange={handleInputChange} placeholder="e.g., 123 Main St, Anytown" /></div>
+              <div><Label htmlFor="contactPerson">Contact Person</Label><Input id="contactPerson" name="contactPerson" value={formData.contactPerson} onChange={handleInputChange} placeholder="e.g., Mr. John Doe" /></div>
+              <div><Label htmlFor="contactPhone">Contact Phone</Label><Input id="contactPhone" name="contactPhone" type="tel" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g., 0300-1234567" /></div>
+              <div><Label htmlFor="sdType">SD Type</Label><Input id="sdType" name="sdType" value={formData.sdType} onChange={handleInputChange} placeholder="e.g., General Store, Kiosk" /></div>
+              
+              <div className="p-4 border rounded-md space-y-4">
+                <Label className="font-semibold text-base">Location Hierarchy</Label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <div className="flex items-end gap-2"><div className="flex-grow"><Label>Region</Label><Select value={formData.regionId} onValueChange={(v) => handleSelectChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewRegionDialog(true);}}><PlusCircle className="h-4 w-4"/></Button></div>
+                   <div className="flex items-end gap-2"><div className="flex-grow"><Label>Zone</Label><Select value={formData.zoneId} onValueChange={(v) => handleSelectChange('zoneId', v)} disabled={!formData.regionId}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Zone"/></SelectTrigger><SelectContent>{availableZones.map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewZoneDialog(true);}} disabled={!formData.regionId}><PlusCircle className="h-4 w-4"/></Button></div>
+                   <div className="flex items-end gap-2"><div className="flex-grow"><Label>Area</Label><Select value={formData.areaId} onValueChange={(v) => handleSelectChange('areaId', v)} disabled={!formData.zoneId}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Area"/></SelectTrigger><SelectContent>{availableAreas.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewAreaDialog(true);}} disabled={!formData.zoneId}><PlusCircle className="h-4 w-4"/></Button></div>
+                   <div className="flex items-end gap-2"><div className="flex-grow"><Label>Territory</Label><Select value={formData.territoryId} onValueChange={(v) => handleSelectChange('territoryId', v)} disabled={!formData.areaId}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Territory"/></SelectTrigger><SelectContent>{availableTerritories.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewTerritoryDialog(true);}} disabled={!formData.areaId}><PlusCircle className="h-4 w-4"/></Button></div>
+                   <div className="flex items-end gap-2"><div className="flex-grow"><Label>Town</Label><Select value={formData.townId} onValueChange={(v) => handleSelectChange('townId', v)} disabled={!formData.territoryId}><SelectTrigger><Map className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Town"/></SelectTrigger><SelectContent>{availableTowns.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewTownDialog(true);}} disabled={!formData.territoryId}><PlusCircle className="h-4 w-4"/></Button></div>
+                    <div>
+                        <Label>Town Type</Label>
+                         <RadioGroup onValueChange={(v) => handleSelectChange('townType', v)} value={formData.townType} className="flex space-x-4 pt-2">
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="Primary" id="primary" /><Label htmlFor="primary">Primary</Label></div>
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="Secondary" id="secondary" /><Label htmlFor="secondary">Secondary</Label></div>
+                        </RadioGroup>
+                    </div>
+                </div>
+              </div>
+
               <div>
-                <Label htmlFor="areaId">Area</Label>
-                <Select value={formData.areaId} onValueChange={handleSelectChange}>
-                  <SelectTrigger><SelectValue placeholder="Select an area" /></SelectTrigger>
-                  <SelectContent>{areas.map(area => <SelectItem key={area.id} value={area.id}>{area.name}</SelectItem>)}</SelectContent>
+                <Label>Assigned Companies</Label>
+                <Popover open={isCompanyPickerOpen} onOpenChange={setIsCompanyPickerOpen}>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" role="combobox" aria-expanded={isCompanyPickerOpen} className="w-full justify-between">
+                            <span className="truncate">
+                                {(formData.assignedCompanyIds && formData.assignedCompanyIds.length > 0)
+                                    ? `${formData.assignedCompanyIds.length} companies selected`
+                                    : "Select companies..."}
+                            </span>
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                        <Command>
+                            <CommandInput placeholder="Search company..." />
+                            <CommandEmpty>No company found.</CommandEmpty>
+                            <CommandGroup>
+                                <CommandList>
+                                {companies.map((company) => (
+                                    <CommandItem
+                                        key={company.id}
+                                        value={company.name}
+                                        onSelect={() => {
+                                            const selectedIds = formData.assignedCompanyIds || [];
+                                            const isSelected = selectedIds.includes(company.id);
+                                            if (isSelected) {
+                                                setFormData(prev => ({...prev, assignedCompanyIds: selectedIds.filter(id => id !== company.id)}));
+                                            } else {
+                                                setFormData(prev => ({...prev, assignedCompanyIds: [...selectedIds, company.id]}));
+                                            }
+                                        }}
+                                    >
+                                        <Check className={cn("mr-2 h-4 w-4", (formData.assignedCompanyIds || []).includes(company.id) ? "opacity-100" : "opacity-0")} />
+                                        {company.name}
+                                    </CommandItem>
+                                ))}
+                                </CommandList>
+                            </CommandGroup>
+                        </Command>
+                    </PopoverContent>
+                </Popover>
+              </div>
+
+              <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
+              <div>
+                <Label htmlFor="customerStatus">Customer Status</Label>
+                <Select value={formData.customerStatus || "Registered"} onValueChange={(value) => handleSelectChange('customerStatus', value)}>
+                    <SelectTrigger id="customerStatus"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="Registered">Registered</SelectItem>
+                        <SelectItem value="Unregistered">Unregistered</SelectItem>
+                    </SelectContent>
                 </Select>
               </div>
+              <div><Label htmlFor="ntnNumber">NTN No.</Label><Input id="ntnNumber" name="ntnNumber" value={formData.ntnNumber} onChange={handleInputChange} disabled={isUnregistered} /></div>
+              <div><Label htmlFor="salesTaxNumber">Sales Tax No.</Label><Input id="salesTaxNumber" name="salesTaxNumber" value={formData.salesTaxNumber} onChange={handleInputChange} disabled={isUnregistered}/></div>
+              <div className="grid grid-cols-2 gap-4 items-end">
+                <div>
+                    <Label htmlFor="strnStatus">STRN Status</Label>
+                    <Select value={formData.strnStatus} onValueChange={(value) => handleSelectChange('strnStatus', value as 'STRN' | 'NON STRN')} disabled={isUnregistered}>
+                        <SelectTrigger id="strnStatus"><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="STRN">STRN</SelectItem><SelectItem value="NON STRN">NON STRN</SelectItem></SelectContent>
+                    </Select>
+                </div>
+                {formData.strnStatus === 'STRN' && !isUnregistered && (
+                    <div><Label htmlFor="strnNumber">STRN No.</Label><Input id="strnNumber" name="strnNumber" value={formData.strnNumber} onChange={handleInputChange} /></div>
+                )}
+              </div>
+              <div><Label htmlFor="outstandingAmount">Initial Outstanding Amount (Rs.)</Label><Input id="outstandingAmount" name="outstandingAmount" type="number" step="0.01" value={formData.outstandingAmount} onChange={handleInputChange} placeholder="0.00" disabled={!!editingSd} /></div>
+               <div><Label htmlFor="walletBalance">Initial Wallet Balance (Rs.)</Label><Input id="walletBalance" name="walletBalance" type="number" step="0.01" value={formData.walletBalance || 0} onChange={handleInputChange} placeholder="0.00" /></div>
             </div>
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
@@ -182,8 +630,8 @@ export default function MySDsView() {
         </Dialog>
       </CardHeader>
       <CardContent>
-         <div className="mb-4">
-            <div className="relative">
+        <div className="mb-4">
+          <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                   placeholder="Search SDs..."
@@ -191,12 +639,12 @@ export default function MySDsView() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 w-full md:w-1/3"
               />
-            </div>
+          </div>
         </div>
-        {filteredSds.length === 0 ? (
+        {filteredSds.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             <Search size={48} className="mx-auto mb-2" />
-            <p>No SDs found. Add one to get started.</p>
+            <p>{sds.length === 0 ? "No Sub Distributors found. Add one to get started." : "No Sub Distributors found matching your search."}</p>
           </div>
         ) : (
         <div className="overflow-x-auto">
@@ -206,29 +654,84 @@ export default function MySDsView() {
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
                 <TableHead>Contact</TableHead>
-                <TableHead>Added By</TableHead>
-                <TableHead className="text-right">Outstanding</TableHead>
+                <TableHead className="text-right">Orders</TableHead>
+                <TableHead className="text-right">Sales</TableHead>
+                <TableHead className="text-right">Wallet Bal.</TableHead>
+                <TableHead className="text-right">Outstanding Amt.</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredSds.map((sd) => (
-                <TableRow key={sd.id}>
-                  <TableCell className="font-medium">{sd.name}</TableCell>
-                  <TableCell>{sd.areaName}</TableCell>
-                  <TableCell>{sd.contactPerson} ({sd.contactPhone})</TableCell>
-                  <TableCell>{sd.tsoName}</TableCell>
-                  <TableCell className="text-right">Rs. {sd.outstandingAmount.toFixed(2)}</TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button size="icon" onClick={() => handleEdit(sd)} disabled={isSubmitting}><Edit3 className="h-4 w-4" /></Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {filteredSds.map((sd) => {
+                const sales = sdSalesData[sd.id] || { totalOrders: 0, totalSales: 0 };
+                const canSettle = (sd.outstandingAmount || 0) > 0 && (sd.walletBalance || 0) >= (sd.outstandingAmount || 0);
+                return (
+                  <TableRow key={sd.id}>
+                    <TableCell className="font-medium">{sd.name}</TableCell>
+                    <TableCell>{sd.areaName}</TableCell>
+                    <TableCell>{sd.contactPerson} ({sd.contactPhone})</TableCell>
+                    <TableCell className="text-right">{sales.totalOrders}</TableCell>
+                    <TableCell className="text-right">Rs. {sales.totalSales.toFixed(2)}</TableCell>
+                    <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-semibold text-red-600">Rs. {(sd.outstandingAmount || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right space-x-2">
+                       {canSettle && (
+                        <Button variant="outline" size="sm" onClick={() => { setSdToSettle(sd); setIsSettlementDialogOpen(true); }}>
+                          <RefreshCw className="h-4 w-4 mr-2" /> Settle
+                        </Button>
+                      )}
+                      <Button variant="outline" size="icon" onClick={() => handleEdit(sd)} aria-label="Edit SD" disabled={isSubmitting}>
+                        <Edit3 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
+             <TableFooter>
+                <TableRow className="font-bold bg-muted/50">
+                    <TableCell colSpan={3} className="text-right">Grand Totals</TableCell>
+                    <TableCell className="text-right">{Object.values(sdSalesData).reduce((acc, current) => acc + current.totalOrders, 0)}</TableCell>
+                    <TableCell className="text-right">Rs. {Object.values(sdSalesData).reduce((acc, current) => acc + current.totalSales, 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">Rs. {sds.reduce((acc, sd) => acc + (sd.walletBalance || 0), 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-right">Rs. {sds.reduce((acc, sd) => acc + sd.outstandingAmount, 0).toFixed(2)}</TableCell>
+                    <TableCell></TableCell>
+                </TableRow>
+            </TableFooter>
           </Table>
         </div>
         )}
       </CardContent>
     </Card>
+    
+    {renderAddLocationDialog(showNewRegionDialog, setShowNewRegionDialog, "Add New Region", () => handleAddNewLocation("Region"))}
+    {renderAddLocationDialog(showNewZoneDialog, setShowNewZoneDialog, "Add New Zone", () => handleAddNewLocation("Zone"))}
+    {renderAddLocationDialog(showNewAreaDialog, setShowNewAreaDialog, "Add New Area", () => handleAddNewLocation("Area"))}
+    {renderAddLocationDialog(showNewTerritoryDialog, setShowNewTerritoryDialog, "Add New Territory", () => handleAddNewLocation("Territory"))}
+    {renderAddLocationDialog(showNewTownDialog, setShowNewTownDialog, "Add New Town", () => handleAddNewLocation("Town"))}
+
+    <AlertDialog open={isSettlementDialogOpen} onOpenChange={setIsSettlementDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Balance Settlement</AlertDialogTitle>
+            <AlertDialogDescription>
+                Are you sure you want to settle the outstanding balance for <strong>{sdToSettle?.name}</strong>?
+                <br /><br />
+                An amount of <strong className="text-destructive">Rs. {(sdToSettle?.outstandingAmount || 0).toFixed(2)}</strong> will be deducted from their wallet and their outstanding balance will be set to zero. This action will be recorded in their ledger.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSettleBalance} disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : null}
+                Confirm & Settle
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
+
+
+    
