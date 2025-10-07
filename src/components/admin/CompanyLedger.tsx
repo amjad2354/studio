@@ -59,7 +59,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
 
             const [invoicesSnap, vouchersSnap, returnsSnap] = await Promise.all([
                 getDocs(invoicesQuery),
-                getDocs(vouchersSnap),
+                getDocs(vouchersQuery),
                 getDocs(returnsQuery),
             ]);
 
@@ -277,3 +277,5 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
+
+    
