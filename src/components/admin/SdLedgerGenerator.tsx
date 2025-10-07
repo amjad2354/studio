@@ -40,6 +40,7 @@ type LedgerTransaction = {
     docDate: Date;
     docNum: string;
     description: string;
+    orderQty?: number;
     debit: number;
     credit: number;
     balance: number;
@@ -165,15 +166,17 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                 getDocs(vouchersQuery)
             ]);
             
-            type RawTransaction = { date: Date; docNum: string; description: string; debit: number; credit: number; originalDocId: string; orderObject?: Order };
+            type RawTransaction = { date: Date; docNum: string; description: string; orderQty?: number; debit: number; credit: number; originalDocId: string; orderObject?: Order };
             let allRawTransactions: RawTransaction[] = [];
             
             ordersSnap.docs.forEach(doc => {
                 const order = { id: doc.id, ...doc.data() } as Order;
+                const totalCartons = order.items.reduce((sum, item) => sum + (item.cartonQuantity || 0), 0);
                 allRawTransactions.push({
                     date: new Date(order.date),
                     docNum: order.orderId?.slice(-5) || doc.id.slice(-5),
                     description: `Based on Sales Orders ${order.orderId}`,
+                    orderQty: totalCartons,
                     debit: order.totalAmount,
                     credit: 0,
                     originalDocId: doc.id,
@@ -466,10 +469,9 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     
         const doc = new jsPDF();
         
-        // This is now an async function
         await addHeaderWithLogo(doc, 'Customer Ledger');
     
-        let yPos = 45; // Adjusted starting Y position after logo header
+        let yPos = 45;
         
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -494,20 +496,21 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             format(t.docDate, 'dd-MMM-yyyy'),
             t.docNum,
             t.description,
+            t.orderQty || '',
             t.debit > 0 ? t.debit.toFixed(2) : '0.00',
             t.credit > 0 ? t.credit.toFixed(2) : '0.00',
             t.balance.toFixed(2)
         ]);
         
         const openingRow = [
-          { content: 'Opening Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+          { content: 'Opening Balance', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold' } },
           { content: openingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } }
         ];
 
         const totalDebit = ledgerData.reduce((sum, t) => sum + t.debit, 0);
         const totalCredit = ledgerData.reduce((sum, t) => sum + t.credit, 0);
         const totalRow = [
-             { content: 'Total', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
+             { content: 'Total', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
              { content: totalDebit.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } },
              { content: totalCredit.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } },
              ''
@@ -515,25 +518,24 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
 
         const closingBalance = ledgerData.length > 0 ? ledgerData[ledgerData.length - 1].balance : openingBalance;
         const closingRow = [
-          { content: 'Closing Balance', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
+          { content: 'Closing Balance', colSpan: 6, styles: { halign: 'right', fontStyle: 'bold' } },
           { content: closingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } }
         ];
 
         (doc as any).autoTable({
             startY: yPos,
-            head: [['Document Date', 'Doc Num', 'Description', 'Debit', 'Credit', 'Balance']],
+            head: [['Date', 'Doc Num', 'Description', 'Qty (Cartons)', 'Debit', 'Credit', 'Balance']],
             body: [openingRow, ...body, totalRow, closingRow],
             theme: 'striped',
             headStyles: { ...getHeadStyles(), fontSize: 8, halign: 'center', lineWidth: { top: 0.5, bottom: 0.5 }, lineColor: 0 },
-            bodyStyles: { fontSize: 7 },
-            footStyles: { fontSize: 8, fontStyle: 'bold' },
+            bodyStyles: { fontSize: 7, halign: 'center' },
+            footStyles: { fontSize: 8, fontStyle: 'bold', halign: 'center' },
             columnStyles: {
-                0: { halign: 'left', cellWidth: 25 },
-                1: { halign: 'left', cellWidth: 20 },
                 2: { halign: 'left', cellWidth: 'auto' },
-                3: { halign: 'right', cellWidth: 25 },
-                4: { halign: 'right', cellWidth: 25 },
-                5: { halign: 'right', cellWidth: 25 },
+                3: { halign: 'center' },
+                4: { halign: 'right' },
+                5: { halign: 'right' },
+                6: { halign: 'right' },
             },
         });
         
@@ -624,9 +626,10 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                     <Table className="mt-4">
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Document Date</TableHead>
+                                <TableHead>Date</TableHead>
                                 <TableHead>Doc Num</TableHead>
                                 <TableHead>Description</TableHead>
+                                <TableHead className="text-center">Qty (Cartons)</TableHead>
                                 <TableHead className="text-right">Debit</TableHead>
                                 <TableHead className="text-right">Credit</TableHead>
                                 <TableHead className="text-right">Balance</TableHead>
@@ -634,7 +637,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                         </TableHeader>
                         <TableBody>
                             <TableRow className="font-bold bg-muted/50">
-                                <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
+                                <TableCell colSpan={6} className="text-right">Opening Balance</TableCell>
                                 <TableCell className="text-right">{openingBalance.toFixed(2)}</TableCell>
                             </TableRow>
                             {ledgerData.length > 0 ? ledgerData.map(t => (
@@ -650,15 +653,16 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                             t.description
                                         )}
                                     </TableCell>
+                                    <TableCell className="text-center">{t.orderQty || '-'}</TableCell>
                                     <TableCell className="text-right">{t.debit > 0 ? t.debit.toFixed(2) : '0.00'}</TableCell>
                                     <TableCell className="text-right">{t.credit > 0 ? t.credit.toFixed(2) : '0.00'}</TableCell>
                                     <TableCell className="text-right font-semibold">{t.balance.toFixed(2)}</TableCell>
                                 </TableRow>
-                            )) : <TableRow><TableCell colSpan={6} className="h-24 text-center">No transactions for this period.</TableCell></TableRow>}
+                            )) : <TableRow><TableCell colSpan={7} className="text-center h-24">No transactions for this period.</TableCell></TableRow>}
                         </TableBody>
                          <TableFooter>
                              <TableRow className="font-bold bg-muted/50 text-lg">
-                                <TableCell colSpan={5} className="text-right">Closing Balance</TableCell>
+                                <TableCell colSpan={6} className="text-right">Closing Balance</TableCell>
                                 <TableCell className="text-right">{closingBalance.toFixed(2)}</TableCell>
                             </TableRow>
                         </TableFooter>
@@ -705,3 +709,4 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     
 
     
+

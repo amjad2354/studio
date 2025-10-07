@@ -27,6 +27,7 @@ type LedgerTransaction = {
   docDate: Date;
   docNum: string;
   description: string;
+  orderQty?: number;
   debit: number;
   credit: number;
   balance: number;
@@ -36,6 +37,7 @@ type RawTransaction = {
     date: Date;
     docNum: string;
     description: string;
+    orderQty?: number;
     debit: number;
     credit: number;
 };
@@ -65,10 +67,12 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
 
             invoicesSnap.forEach(d => {
                 const invoice = d.data() as CompanyInvoice;
+                const totalCartons = invoice.items.reduce((sum, item) => sum + (item.cartonQuantity || 0), 0);
                 allTransactionsRaw.push({
                     date: new Date(invoice.date),
                     docNum: invoice.invoiceNumber?.slice(-5) || d.id.slice(-5),
                     description: `On base of Order Place: ${invoice.invoiceNumber}`,
+                    orderQty: totalCartons,
                     debit: 0,
                     credit: invoice.totalAmount,
                 });
@@ -163,11 +167,12 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         let yPos = 45;
         
         const tableBody: (string|number)[][] = [
-             ['', '', { content: 'Opening Balance', styles: { fontStyle: 'bold', halign: 'right' } }, '', '', `Rs. ${openingBalance.toFixed(2)}`],
+             ['', '', { content: 'Opening Balance', styles: { fontStyle: 'bold', halign: 'right' } }, '', '', '', `Rs. ${openingBalance.toFixed(2)}`],
             ...transactions.map(t => [
                 format(t.docDate, 'dd-MMM-yyyy'),
                 t.docNum,
                 t.description,
+                t.orderQty || '',
                 t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-',
                 t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
                 `Rs. ${t.balance.toFixed(2)}`
@@ -175,11 +180,11 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         ];
 
         (doc as any).autoTable({
-            head: [['Document Date', 'Doc Num', 'Description', 'Debit (Paid/Returned)', 'Credit (Invoiced)', 'Balance (Payable)']],
+            head: [['Document Date', 'Doc Num', 'Description', 'Qty (Cartons)', 'Debit (Paid/Returned)', 'Credit (Invoiced)', 'Balance (Payable)']],
             body: tableBody,
             foot: [
-                ['', '', 'Totals for Period', `Rs. ${totalDebit.toFixed(2)}`, `Rs. ${totalCredit.toFixed(2)}`, ''],
-                ['', '', 'Closing Balance', '', '', `Rs. ${closingBalance.toFixed(2)}`],
+                ['', '', 'Totals for Period', '', `Rs. ${totalDebit.toFixed(2)}`, `Rs. ${totalCredit.toFixed(2)}`, ''],
+                ['', '', 'Closing Balance', '', '', '', `Rs. ${closingBalance.toFixed(2)}`],
             ],
             startY: yPos,
             headStyles: getHeadStyles(),
@@ -187,9 +192,10 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
             theme: 'striped',
             columnStyles: {
                 2: { halign: 'left' },
-                3: { halign: 'right' },
+                3: { halign: 'center' },
                 4: { halign: 'right' },
                 5: { halign: 'right' },
+                6: { halign: 'right' },
             },
             didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
         });
@@ -227,6 +233,7 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                             <TableHead>Document Date</TableHead>
                             <TableHead>Doc Num</TableHead>
                             <TableHead>Description</TableHead>
+                            <TableHead className="text-center">Qty (Cartons)</TableHead>
                             <TableHead className="text-right">Debit (Paid/Returned)</TableHead>
                             <TableHead className="text-right">Credit (Invoiced)</TableHead>
                             <TableHead className="text-right">Balance (Payable)</TableHead>
@@ -234,17 +241,18 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     </TableHeader>
                     <TableBody>
                         <TableRow className="font-bold bg-muted/20">
-                            <TableCell colSpan={5} className="text-right">Opening Balance</TableCell>
+                            <TableCell colSpan={6} className="text-right">Opening Balance</TableCell>
                             <TableCell className="text-right">Rs. {openingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                         {transactions.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="text-center h-24">No transactions found for the selected period.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={7} className="text-center h-24">No transactions found for the selected period.</TableCell></TableRow>
                         ) : (
                             transactions.map((t, index) => (
                                 <TableRow key={`${t.docNum}-${index}`}>
                                     <TableCell>{format(t.docDate, 'PP')}</TableCell>
                                     <TableCell>{t.docNum}</TableCell>
                                     <TableCell>{t.description}</TableCell>
+                                    <TableCell className="text-center">{t.orderQty || '-'}</TableCell>
                                     <TableCell className="text-right text-red-600">{t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-'}</TableCell>
                                     <TableCell className="text-right text-green-600">{t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-'}</TableCell>
                                     <TableCell className="text-right font-semibold">Rs. {t.balance.toFixed(2)}</TableCell>
@@ -254,13 +262,13 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
                     </TableBody>
                     <TableFooter>
                         <TableRow className="font-bold bg-muted/50">
-                            <TableCell colSpan={3} className="text-right">Totals for Period</TableCell>
+                            <TableCell colSpan={4} className="text-right">Totals for Period</TableCell>
                             <TableCell className="text-right text-red-600">Rs. {totalDebit.toFixed(2)}</TableCell>
                             <TableCell className="text-right text-green-600">Rs. {totalCredit.toFixed(2)}</TableCell>
                             <TableCell></TableCell>
                         </TableRow>
                         <TableRow className="font-bold text-lg bg-muted">
-                            <TableCell colSpan={5} className="text-right">Closing Balance</TableCell>
+                            <TableCell colSpan={6} className="text-right">Closing Balance</TableCell>
                             <TableCell className="text-right">Rs. {closingBalance.toFixed(2)}</TableCell>
                         </TableRow>
                     </TableFooter>
@@ -269,3 +277,4 @@ export default function CompanyLedger({ companyId, companyName }: CompanyLedgerP
         </Card>
     );
 }
+
