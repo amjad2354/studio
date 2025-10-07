@@ -198,7 +198,9 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
           const foundAcc = allAccounts.find(dbAcc => dbAcc.id === accId);
           return { name: accId, balance: foundAcc?.balance || 0 };
         }),
-        total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
+        total: allAccounts
+          .filter(a => a.id !== 'Credit Notes') // Exclude Credit Notes from total
+          .reduce((sum, a) => sum + a.balance, 0),
       };
       
       const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);

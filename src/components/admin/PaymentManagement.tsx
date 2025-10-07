@@ -638,8 +638,8 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
 
-    const dailyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }));
-    const monthlyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: startOfMonth(new Date()), end: endOfMonth(new Date()) }));
+    const dailyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: todayStart, end: todayEnd }) && v.type !== 'Credit Notes');
+    const monthlyVouchers = vouchers.filter(v => isWithinInterval(new Date(v.date), { start: startOfMonth(new Date()), end: endOfMonth(new Date()) }) && v.type !== 'Credit Notes');
 
     const dailyExpenses = dailyVouchers.reduce((acc, v) => acc + (v.amount || 0), 0);
     const monthlyExpenses = monthlyVouchers.reduce((acc, v) => acc + (v.amount || 0), 0);
@@ -1004,7 +1004,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         <Card className="bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-900/20">
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
                             <CardContent>
-                                <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
+                                <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.filter(a => a.id !== 'Credit Notes').reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
                                 <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
                             </CardContent>
                         </Card>
