@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, ListChecks, Target as TargetIcon, Trash2, Download } from 'lucide-react';
-import { collection, getDocs, deleteDoc, doc, Timestamp, query } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, Timestamp, query, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { Target, Order, Region, Zone, Area, Territory, SubDistributor, Product, Town } from '@/types';
@@ -17,6 +17,8 @@ import type { DateRange } from "react-day-picker";
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const toDate = (date: any): Date | null => {
   if (!date) return null;
@@ -60,45 +62,53 @@ export default function TargetList({ companyId }: TargetListProps) {
 
   const fetchTargetsAndData = useCallback(async () => {
     setIsLoading(true);
-    try {
-      const [targetsSnap, ordersSnap, productsSnap, regionsSnap, zonesSnap, areasSnap, territoriesSnap, townsSnap, sdsSnap] = await Promise.all([
-        getDocs(collection(db, "targets")),
-        getDocs(collection(db, "orders")),
-        getDocs(collection(db, "products")),
-        getDocs(query(collection(db, "regions"))),
-        getDocs(query(collection(db, "zones"))),
-        getDocs(query(collection(db, "areas"))),
-        getDocs(query(collection(db, "territories"))),
-        getDocs(query(collection(db, "towns"))),
-        getDocs(query(collection(db, "sds"))),
-      ]);
-      
-      const targetList = targetsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Target));
-      targetList.sort((a, b) => {
-        const dateA = toDate(a.endDate);
-        const dateB = toDate(b.endDate);
-        return (dateB?.getTime() || 0) - (dateA?.getTime() || 0);
-      });
-      
-      setTargets(targetList);
-      setOrders(ordersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order)));
-      setProducts(productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product)));
-      setAllRegions(regionsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Region)));
-      setAllZones(zonesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Zone)));
-      setAllAreas(areasSnap.docs.map(d => ({ id: d.id, ...d.data() } as Area)));
-      setAllTerritories(territoriesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Territory)));
-      setAllTowns(townsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Town)));
-      setAllSds(sdsSnap.docs.map(d => ({ id: d.id, ...d.data() } as SubDistributor)));
 
-    } catch (error) {
-      console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "Could not fetch targets or sales data.", variant: "destructive" });
-    }
-    setIsLoading(false);
-  }, [toast]);
+    const collectionsToFetch = [
+      { name: "targets", setter: setTargets },
+      { name: "orders", setter: setOrders },
+      { name: "products", setter: setProducts },
+      { name: "regions", setter: setAllRegions },
+      { name: "zones", setter: setAllZones },
+      { name: "areas", setter: setAllAreas },
+      { name: "territories", setter: setAllTerritories },
+      { name: "towns", setter: setAllTowns },
+      { name: "sds", setter: setAllSds },
+    ];
+
+    const unsubscribes = collectionsToFetch.map(({ name, setter }) => {
+      const q = query(collection(db, name));
+      return onSnapshot(q, 
+        (querySnapshot) => {
+          const data = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          if (name === 'targets') {
+              (data as Target[]).sort((a, b) => {
+                const dateA = toDate(a.endDate);
+                const dateB = toDate(b.endDate);
+                return (dateB?.getTime() || 0) - (dateA?.getTime() || 0);
+              });
+          }
+          setter(data as any);
+          setIsLoading(false);
+        }, 
+        (error) => {
+            const permissionError = new FirestorePermissionError({
+                path: name,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            setIsLoading(false);
+        }
+      );
+    });
+
+    return () => unsubscribes.forEach(unsub => unsub());
+  }, []);
 
   useEffect(() => {
-    fetchTargetsAndData();
+    const unsubPromise = fetchTargetsAndData();
+    return () => {
+      unsubPromise.then(unsub => unsub());
+    };
   }, [fetchTargetsAndData]);
   
   useEffect(() => {
@@ -177,7 +187,7 @@ export default function TargetList({ companyId }: TargetListProps) {
       const cartonsProgress = target.targetCartons ? (achievedCartons / target.targetCartons) * 100 : 0;
 
       return { achievedAmount, achievedCartons, amountProgress, cartonsProgress };
-  }, [orders, products, getSdsForEntity, calculateSalesForSds]);
+  }, [getSdsForEntity, calculateSalesForSds]);
 
   const filteredTargets = useMemo(() => {
     return targets.filter(target => {
@@ -204,7 +214,7 @@ export default function TargetList({ companyId }: TargetListProps) {
     try {
         await deleteDoc(doc(db, "targets", targetId));
         toast({ title: "Success", description: "Target has been deleted." });
-        fetchTargetsAndData();
+        // The onSnapshot listener will update the state automatically
     } catch (error) {
         toast({ title: "Error", description: "Failed to delete target.", variant: "destructive" });
     }

@@ -1,7 +1,9 @@
+
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from '@/components/auth/AuthProvider';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 export const metadata: Metadata = {
   title: 'KM Company Islamabad',
@@ -22,6 +24,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="font-body antialiased">
         <AuthProvider>
+          <FirebaseErrorListener />
           {children}
           <Toaster />
         </AuthProvider>
