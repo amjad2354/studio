@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Loader2, Download, Wallet, Info } from 'lucide-react';
@@ -181,7 +181,12 @@ export default function AccountLedgerReportTab({ dateRange, preselectedAccountId
                         )
                     })}
                 </TableBody>
-                <TableRow className="font-semibold bg-muted/50"><TableCell colSpan={4} className="text-right">Closing Balance</TableCell><TableCell className="text-right">Rs. {closingBalance.toFixed(2)}</TableCell></TableRow>
+                <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50">
+                        <TableCell colSpan={4} className="text-right">Closing Balance</TableCell>
+                        <TableCell className="text-right">Rs. {closingBalance.toFixed(2)}</TableCell>
+                    </TableRow>
+                </TableFooter>
             </Table>
         )}
       </CardContent>
