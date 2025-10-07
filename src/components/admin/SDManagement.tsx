@@ -619,12 +619,18 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     startY += 2; // Reduced Space
     pdfDoc.setTextColor(150, 150, 150); // Light grey
     const invoiceDetails = [
-        `Invoice #: ${order.orderId}`,
-        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Invoice #:`,
+        `Order Date/Day:`,
+        `Delivery Date:`,
     ];
-    invoiceDetails.forEach(line => {
+     const invoiceDetailsValues = [
+        order.orderId,
+        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+    ];
+    invoiceDetails.forEach((line, index) => {
         pdfDoc.text(line, rightColX, startY);
+        pdfDoc.text(invoiceDetailsValues[index] || '', rightColX + 40, startY, { align: 'left' });
         startY += 4;
     });
     pdfDoc.setTextColor(0, 0, 0); // Reset color
@@ -665,8 +671,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
-            item.tradeOfferType !== 'none' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
-            (item.tradeOfferFixed || 0).toFixed(2),
+            item.tradeOfferType !== 'none' && typeof item.tradeOfferValue === 'number' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            (Number(item.tradeOfferFixed) || 0).toFixed(2),
             (item.netAmount || 0).toFixed(2),
             (item.retailPrice || 0).toFixed(2),
         ]),
@@ -681,7 +687,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
             '',
-            order.items.reduce((sum, i) => sum + (item.tradeOfferFixed || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],

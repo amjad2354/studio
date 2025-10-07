@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -253,12 +254,18 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     startY += 2; // Reduced space
     pdfDoc.setTextColor(150, 150, 150);
     const invoiceDetails = [
-        `Invoice #: ${order.orderId}`,
-        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Invoice #:`,
+        `Order Date/Day:`,
+        `Delivery Date:`,
     ];
-    invoiceDetails.forEach(line => {
+     const invoiceDetailsValues = [
+        order.orderId,
+        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+    ];
+    invoiceDetails.forEach((line, index) => {
         pdfDoc.text(line, rightColX, startY);
+        pdfDoc.text(invoiceDetailsValues[index] || '', rightColX + 40, startY, { align: 'left' });
         startY += 4;
     });
     pdfDoc.setTextColor(0, 0, 0);
@@ -315,7 +322,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
             '',
-            order.items.reduce((sum, i) => sum + (Number(item.tradeOfferFixed) || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],
