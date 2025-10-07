@@ -33,7 +33,7 @@ interface InsightData {
   sdLedgers: { id: string; name: string; balance: number }[];
   inventoryValues: { fresh: number; damage: number; expire: number; total: number };
   stockQuantities: StockQuantity;
-  inHandCash: { banks: { name: string; balance: number }[]; mobileWallets: { name: string; balance: number }[]; kmWallet: number; total: number };
+  inHandCash: { allAccounts: { name: string; balance: number }[]; total: number; };
   internalLoans: number;
   investments: number;
   expenses: { month: any; year: any };
@@ -192,14 +192,9 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
       
       // --- Calculations for UNFILTERED cards ---
-      const banks = allAccounts.filter(a => a.id.toLowerCase().includes('bank'));
-      const mobileWallets = allAccounts.filter(a => a.id.toLowerCase().includes('easypaisa') || a.id.toLowerCase().includes('jazz cash'));
-      const kmWallet = allAccounts.find(a => a.id.toLowerCase().includes('km cash wallet'));
       const inHandCash = {
-          banks: banks.map(a => ({ name: a.id, balance: a.balance })),
-          mobileWallets: mobileWallets.map(a => ({ name: a.id, balance: a.balance })),
-          kmWallet: kmWallet?.balance || 0,
-          total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
+        allAccounts: allAccounts.map(a => ({ name: a.id, balance: a.balance })),
+        total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
       };
       
       const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
@@ -378,19 +373,11 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
             <CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {inHandCash.banks.map(a => (
+                {inHandCash.allAccounts.map(a => (
                   <div className="flex justify-between cursor-pointer hover:underline" key={a.name} onClick={() => setActiveView('reports', { accountId: a.name })}>
                     <span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span>
                   </div>
                 ))}
-                {inHandCash.mobileWallets.map(a => (
-                  <div className="flex justify-between cursor-pointer hover:underline" key={a.name} onClick={() => setActiveView('reports', { accountId: a.name })}>
-                    <span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between cursor-pointer hover:underline" onClick={() => setActiveView('reports', { accountId: 'KM Cash Wallet' })}>
-                  <span>KM Wallet:</span><span className="font-semibold">Rs. {inHandCash.kmWallet.toLocaleString()}</span>
-                </div>
                 <div className="flex justify-between font-bold text-lg border-t pt-2">
                   <span>Total Cash:</span><span>Rs. {inHandCash.total.toLocaleString()}</span>
                 </div>

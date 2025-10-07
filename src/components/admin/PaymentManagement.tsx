@@ -840,7 +840,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     const account = receiverAccounts.find(a => a.id === accountId);
     const dailyIncome = summary.dailyIncomeByAccount[accountId] || 0;
     return (
-        <Card className="neumorphic-card-out cursor-pointer hover:shadow-lg" style={{ backgroundColor: '#e5e5e5' }} onClick={() => setActiveView('reports', { accountId })}>
+        <Card className="neumorphic-card-out cursor-pointer hover:shadow-lg" onClick={() => setActiveView('reports', { accountId })}>
             <CardHeader className="pb-2">
                 <CardTitle className="text-base font-medium flex items-center"><Icon className="text-blue-500 mr-2"/>{title}</CardTitle>
             </CardHeader>
@@ -971,23 +971,21 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                  <Card>
                     <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <AccountCard title="EasyPaisa Account" accountId="EasyPaisa Account" icon={Wallet} />
-                        <AccountCard title="JazzCash" accountId="Jazz Cash" icon={Wallet} />
-                        <AccountCard title="Bank-A - Bank Acc#1" accountId="Bank-A - Bank Acc#1" icon={Banknote} />
-                        <AccountCard title="Bank-B - Bank Acc#2" accountId="Bank-B - Bank Acc#2" icon={Banknote} />
-                        <AccountCard title="Bank-C - Bank Acc#3" accountId="Bank-C - Bank Acc#3" icon={Banknote} />
-                        <AccountCard title="KM Cash Wallet" accountId="KM Cash Wallet" icon={Wallet} />
-                        <Card className="neumorphic-card-out col-span-1 lg:col-span-2" style={{ backgroundColor: '#fef9c3' }}><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+                        {receiverAccountConstants.map(accId => {
+                             const Icon = accId.toLowerCase().includes('bank') ? Banknote : Wallet;
+                             return <AccountCard key={accId} title={accId} accountId={accId} icon={Icon} />;
+                        })}
+                        <Card className="neumorphic-card-out col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
                     </CardContent>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
-                        <Card className="neumorphic-card-out" style={{ backgroundColor: '#f9a8d4' }}>
+                        <Card className="neumorphic-card-out">
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
                             <CardContent>
                                 <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
                                 <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
                             </CardContent>
                         </Card>
-                        <Card className="neumorphic-card-out" style={{ backgroundColor: '#d1fae5' }}>
+                        <Card className="neumorphic-card-out">
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
                             <CardContent>
                                 <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
@@ -1034,15 +1032,15 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                             <CardDescription>A log of all company payments and other expenses.</CardDescription>
                         </div>
                         <div className="flex gap-2">
-                            <Button onClick={() => handleOpenVoucherForm()} className="neumorphic-button-primary"><FilePenLine className="mr-2 h-4 w-4"/>Create Voucher</Button>
-                            <Button onClick={() => setIsDebitCreditDialogOpen(true)} className="neumorphic-button-secondary"><BookOpen className="mr-2 h-4 w-4"/>Debit/Credit</Button>
-                            <Button onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }} className="neumorphic-button-tertiary"><Repeat className="mr-2 h-4 w-4"/>Loan</Button>
-                            <Button variant="outline" size="sm" onClick={handleDownloadVouchers} className="neumorphic-button"><Download className="mr-2 h-4 w-4"/>Download</Button>
+                            <Button onClick={() => handleOpenVoucherForm()}><FilePenLine className="mr-2 h-4 w-4"/>Create Voucher</Button>
+                            <Button onClick={() => setIsDebitCreditDialogOpen(true)} variant="secondary"><BookOpen className="mr-2 h-4 w-4"/>Debit/Credit</Button>
+                            <Button onClick={() => { resetVoucherForm({ type: 'Internal Loan' }); setIsInternalLoanDialogOpen(true); }}><Repeat className="mr-2 h-4 w-4"/>Loan</Button>
+                            <Button variant="outline" size="sm" onClick={handleDownloadVouchers}><Download className="mr-2 h-4 w-4"/>Download</Button>
                         </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
                         <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
-                        <SelectTrigger className="neumorphic-button"><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
+                        <SelectTrigger><Filter className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue/></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Voucher Types</SelectItem>
                             <SelectItem value="Company Payment">Company Payment</SelectItem>
