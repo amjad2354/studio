@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -110,7 +110,7 @@ export default function MySDsView() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const sdsQuery = query(collection(db, "sds"), where("tsoId", "==", currentUser.uid));
+      const sdsQuery = query(collection(db, "sds"));
       const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, ordersSnapshot, companiesSnapshot] = await Promise.all([
         getDocs(sdsQuery),
         getDocs(collection(db, "regions")),
@@ -441,6 +441,8 @@ export default function MySDsView() {
     try {
         await runTransaction(db, async (transaction) => {
             const sdRef = doc(db, "sds", id);
+            
+            // --- READ ---
             const sdDoc = await transaction.get(sdRef);
             if (!sdDoc.exists()) throw new Error("Sub Distributor not found.");
             
@@ -455,13 +457,8 @@ export default function MySDsView() {
                  throw new Error("No outstanding balance to settle.");
             }
             
-            const newWalletBalance = currentWallet - currentOutstanding;
-            transaction.update(sdRef, {
-                outstandingAmount: 0,
-                walletBalance: newWalletBalance
-            });
-            
-            // Ledger entry for settlement
+            // --- WRITE ---
+            // 1. Create a ledger entry for the settlement
             const ledgerEntryRef = doc(collection(db, 'ledgerEntries'));
             transaction.set(ledgerEntryRef, {
               sdId: id, sdName: name, date: new Date().toISOString(), type: 'Amount Received', 
@@ -470,6 +467,12 @@ export default function MySDsView() {
               paymentChannel: 'Wallet'
             });
 
+            // 2. Update the SD's balances
+            const newWalletBalance = currentWallet - currentOutstanding;
+            transaction.update(sdRef, {
+                outstandingAmount: 0,
+                walletBalance: newWalletBalance
+            });
         });
         
         toast({ title: "Success", description: `Rs. ${outstandingAmount.toFixed(2)} settled for ${name}. Balances updated.` });
@@ -512,7 +515,7 @@ export default function MySDsView() {
     <Card className="shadow-lg">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> Sub Distributor Management</CardTitle>
+          <CardTitle className="text-2xl font-headline flex items-center"><ShoppingCart className="mr-2 h-6 w-6 text-primary" /> My Sub-Distributors</CardTitle>
           <CardDescription>Add, view, and manage your Sub Distributors (SDs).</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -653,9 +656,8 @@ export default function MySDsView() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead className="text-right">Orders</TableHead>
-                <TableHead className="text-right">Sales</TableHead>
+                <TableHead>Total Orders</TableHead>
+                <TableHead className="text-right">Total Sales</TableHead>
                 <TableHead className="text-right">Wallet Bal.</TableHead>
                 <TableHead className="text-right">Outstanding Amt.</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -669,7 +671,6 @@ export default function MySDsView() {
                   <TableRow key={sd.id}>
                     <TableCell className="font-medium">{sd.name}</TableCell>
                     <TableCell>{sd.areaName}</TableCell>
-                    <TableCell>{sd.contactPerson} ({sd.contactPhone})</TableCell>
                     <TableCell className="text-right">{sales.totalOrders}</TableCell>
                     <TableCell className="text-right">Rs. {sales.totalSales.toFixed(2)}</TableCell>
                     <TableCell className={`text-right font-semibold ${(sd.walletBalance || 0) <= 0 ? 'text-red-600' : 'text-green-600'}`}>Rs. {(sd.walletBalance || 0).toFixed(2)}</TableCell>
@@ -690,7 +691,7 @@ export default function MySDsView() {
             </TableBody>
              <TableFooter>
                 <TableRow className="font-bold bg-muted/50">
-                    <TableCell colSpan={3} className="text-right">Grand Totals</TableCell>
+                    <TableCell colSpan={2} className="text-right">Grand Totals</TableCell>
                     <TableCell className="text-right">{Object.values(sdSalesData).reduce((acc, current) => acc + current.totalOrders, 0)}</TableCell>
                     <TableCell className="text-right">Rs. {Object.values(sdSalesData).reduce((acc, current) => acc + current.totalSales, 0).toFixed(2)}</TableCell>
                     <TableCell className="text-right">Rs. {sds.reduce((acc, sd) => acc + (sd.walletBalance || 0), 0).toFixed(2)}</TableCell>
@@ -732,6 +733,5 @@ export default function MySDsView() {
     </>
   );
 }
-
 
     
