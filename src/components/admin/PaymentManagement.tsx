@@ -836,16 +836,26 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     doc.save(`Voucher_${v.voucherId}.pdf`);
   };
   
-  const AccountCard = ({ title, accountId, icon: Icon }: { title: string, accountId: string, icon: React.ElementType }) => {
+  const accountColors = [
+    'bg-blue-50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-900/20',
+    'bg-teal-50 dark:bg-teal-900/10 border-teal-100 dark:border-teal-900/20',
+    'bg-green-50 dark:bg-green-900/10 border-green-100 dark:border-green-900/20',
+    'bg-lime-50 dark:bg-lime-900/10 border-lime-100 dark:border-lime-900/20',
+    'bg-yellow-50 dark:bg-yellow-900/10 border-yellow-100 dark:border-yellow-900/20',
+    'bg-purple-50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-900/20',
+    'bg-pink-50 dark:bg-pink-900/10 border-pink-100 dark:border-pink-900/20',
+];
+  
+   const AccountCard = ({ title, accountId, icon: Icon, colorClass }: { title: string; accountId: string; icon: React.ElementType; colorClass: string; }) => {
     const account = receiverAccounts.find(a => a.id === accountId);
     const dailyIncome = summary.dailyIncomeByAccount[accountId] || 0;
     return (
-        <Card className="neumorphic-card-out cursor-pointer hover:shadow-lg" onClick={() => setActiveView('reports', { accountId })}>
+        <Card className={cn("cursor-pointer hover:shadow-lg", colorClass)} onClick={() => setActiveView('reports', { accountId })}>
             <CardHeader className="pb-2">
-                <CardTitle className="text-base font-medium flex items-center"><Icon className="text-blue-500 mr-2"/>{title}</CardTitle>
+                <CardTitle className="text-base font-medium flex items-center"><Icon className="text-primary mr-2"/>{title}</CardTitle>
             </CardHeader>
             <CardContent>
-                <p className="text-2xl font-bold text-blue-600">Rs. {(account?.balance || 0).toFixed(2)}</p>
+                <p className="text-2xl font-bold">Rs. {(account?.balance || 0).toFixed(2)}</p>
                 <p className="text-sm text-green-600">Daily Income: Rs. {dailyIncome.toFixed(2)}</p>
             </CardContent>
         </Card>
@@ -971,21 +981,22 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                  <Card>
                     <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        {receiverAccountConstants.map(accId => {
+                        {receiverAccountConstants.map((accId, index) => {
                              const Icon = accId.toLowerCase().includes('bank') ? Banknote : Wallet;
-                             return <AccountCard key={accId} title={accId} accountId={accId} icon={Icon} />;
+                             const colorClass = accountColors[index % accountColors.length];
+                             return <AccountCard key={accId} title={accId} accountId={accId} icon={Icon} colorClass={colorClass} />;
                         })}
-                        <Card className="neumorphic-card-out col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+                        <Card className="bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-900/20 col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
                     </CardContent>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
-                        <Card className="neumorphic-card-out">
+                        <Card className="bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-900/20">
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingUp className="text-green-500 mr-2"/>Total Income</CardTitle></CardHeader>
                             <CardContent>
                                 <p className="text-2xl font-bold text-green-600">Rs. {(receiverAccounts.reduce((sum, acc) => sum + (acc.balance || 0), 0)).toFixed(2)}</p>
                                 <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
                             </CardContent>
                         </Card>
-                        <Card className="neumorphic-card-out">
+                        <Card className="bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-900/20">
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
                             <CardContent>
                                 <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
