@@ -32,6 +32,7 @@ export const addReportHeader = (doc: jsPDF, title: string, dateRange?: DateRange
 
 export const addReportFooter = (doc: jsPDF, bottomMargin: number = 15) => {
     const pageCount = doc.internal.getNumberOfPages();
+    const printDateTime = format(new Date(), 'dd-MM-yyyy HH:mm:ss');
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
       const pageSize = doc.internal.pageSize;
@@ -39,8 +40,15 @@ export const addReportFooter = (doc: jsPDF, bottomMargin: number = 15) => {
       const pgHeight = pageSize.getHeight();
       doc.setFontSize(8);
       doc.setTextColor(150);
-      doc.text("This report is computer-generated and does not require the signature.", pgWidth / 2, pgHeight - bottomMargin, { align: 'center' });
-      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - (bottomMargin - 5), { align: 'right' });
+
+      // Left-aligned print timestamp
+      doc.text(`Printed on: ${printDateTime}`, 14, pgHeight - bottomMargin + 5);
+
+      // Centered text
+      doc.text("This report is computer-generated and does not require a signature.", pgWidth / 2, pgHeight - bottomMargin, { align: 'center' });
+      
+      // Right-aligned page number
+      doc.text(`Page ${i} of ${pageCount}`, pgWidth - 14, pgHeight - bottomMargin + 5, { align: 'right' });
     }
 };
 
