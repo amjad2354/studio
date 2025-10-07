@@ -262,12 +262,12 @@ export default function DailyAssignmentManagement() {
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
 
       const productLoad = new Map<string, { totalBoxes: number }>();
-      
+        
       relevantOrders.forEach(order => {
-        order.items.forEach(item => {
-          const currentTotalBoxes = productLoad.get(item.productId)?.totalBoxes || 0;
-          productLoad.set(item.productId, { totalBoxes: currentTotalBoxes + (item.totalBoxes || 0) });
-        });
+          order.items.forEach(item => {
+              const currentTotal = productLoad.get(item.productId)?.totalBoxes || 0;
+              productLoad.set(item.productId, { totalBoxes: currentTotal + (item.totalBoxes || 0) });
+          });
       });
       
       const productSummary = Array.from(productLoad.entries()).map(([productId, data]) => {
@@ -280,7 +280,6 @@ export default function DailyAssignmentManagement() {
               totalBoxes: data.totalBoxes % boxesPerCarton,
           };
       }).sort((a,b) => a.productName.localeCompare(b.productName));
-
 
       setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
 
@@ -470,29 +469,21 @@ export default function DailyAssignmentManagement() {
         return;
     }
 
-    const productLoad = new Map<string, { productName: string; totalBoxes: number }>();
+    const productLoad = new Map<string, number>();
     relevantOrders.forEach(order => {
         order.items.forEach(item => {
-            const product = products.find(p => p.id === item.productId);
-            if (product?.boxesPerCarton > 0) {
-                const totalBoxesForItem = item.totalBoxes || 0;
-                const existingLoad = productLoad.get(item.productId);
-                if (existingLoad) {
-                    existingLoad.totalBoxes += totalBoxesForItem;
-                } else {
-                    productLoad.set(item.productId, { productName: item.productName, totalBoxes: totalBoxesForItem });
-                }
-            }
+            const currentTotal = productLoad.get(item.productId) || 0;
+            productLoad.set(item.productId, currentTotal + (item.totalBoxes || 0));
         });
     });
 
-    const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
+    const productSummary = Array.from(productLoad.entries()).map(([productId, totalBoxes]) => {
         const product = products.find(p => p.id === productId);
         const boxesPerCarton = product?.boxesPerCarton || 1;
         return {
-            productName: load.productName,
-            totalCartons: Math.floor(load.totalBoxes / boxesPerCarton),
-            totalBoxes: load.totalBoxes % boxesPerCarton,
+            productName: product?.name || 'Unknown Product',
+            totalCartons: Math.floor(totalBoxes / boxesPerCarton),
+            totalBoxes: totalBoxes % boxesPerCarton,
         };
     }).sort((a, b) => a.productName.localeCompare(b.productName));
 
@@ -912,5 +903,6 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
 
 
