@@ -37,10 +37,10 @@ interface BillingData {
         previousBalance: number;
     };
     productSummary: {
+      productId: string;
       productName: string;
       totalCartons: number;
       totalBoxes: number;
-      productId: string;
     }[];
 }
 
@@ -261,24 +261,23 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
 
-      const productLoad = new Map<string, { productName: string; totalBoxes: number }>();
-
+      const productLoad = new Map<string, { totalBoxes: number }>();
+      
       relevantOrders.forEach(order => {
-          order.items.forEach(item => {
-              const currentLoad = productLoad.get(item.productId) || { productName: item.productName, totalBoxes: 0 };
-              currentLoad.totalBoxes += item.totalBoxes || 0;
-              productLoad.set(item.productId, currentLoad);
-          });
+        order.items.forEach(item => {
+          const currentTotalBoxes = productLoad.get(item.productId)?.totalBoxes || 0;
+          productLoad.set(item.productId, { totalBoxes: currentTotalBoxes + (item.totalBoxes || 0) });
+        });
       });
       
-      const productSummary = Array.from(productLoad.entries()).map(([productId, load]) => {
+      const productSummary = Array.from(productLoad.entries()).map(([productId, data]) => {
           const product = products.find(p => p.id === productId);
-          const boxesPerCarton = product?.boxesPerCarton || 1; // Avoid division by zero
+          const boxesPerCarton = product?.boxesPerCarton || 1; 
           return {
               productId,
-              productName: load.productName,
-              totalCartons: Math.floor(load.totalBoxes / boxesPerCarton),
-              totalBoxes: load.totalBoxes % boxesPerCarton,
+              productName: product?.name || 'Unknown Product',
+              totalCartons: Math.floor(data.totalBoxes / boxesPerCarton),
+              totalBoxes: data.totalBoxes % boxesPerCarton,
           };
       }).sort((a,b) => a.productName.localeCompare(b.productName));
 
@@ -528,7 +527,7 @@ export default function DailyAssignmentManagement() {
 
     addReportFooter(doc);
     doc.save(`GatePass_${assignment.deliveryManName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
-};
+  };
 
   const handlePrint = () => {
     const printContent = document.getElementById('report-content');
@@ -913,4 +912,5 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
 
