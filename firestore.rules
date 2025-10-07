@@ -2,79 +2,11 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    //----------------------------------------------------------------------
-    // Helper Functions
-    //----------------------------------------------------------------------
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    function isTso() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
-    }
-    
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    //----------------------------------------------------------------------
-    // Global Admin Rule
-    //----------------------------------------------------------------------
-    // Admins have full read/write access to everything. This is the broadest rule.
+    // Allow read/write access to all documents for any authenticated user.
+    // This is a permissive rule for development. For production, you should
+    // implement more granular rules to secure your data.
     match /{document=**} {
-      allow read, write: if isAdmin();
-    }
-    
-    //----------------------------------------------------------------------
-    // TSO Permissions
-    //----------------------------------------------------------------------
-
-    // TSOs need to read various collections to create orders and view their data.
-    match /products/{productId} {
-      allow read: if isTso();
-      // This is crucial: Allow TSOs to update product documents.
-      // The application logic handles the stock decrementation within a transaction.
-      allow update: if isTso(); 
-    }
-
-    match /sds/{sdId} {
-      allow read, create: if isTso();
-      // Allow TSOs to update any SD. This is required for the order transaction
-      // to update the outstanding balance. The app logic selects the correct SD.
-      allow update: if isTso();
-    }
-    
-    // TSOs can read all of these collections to get context for creating orders.
-    match /areas/{docId} { allow read, create: if isTso(); }
-    match /companies/{docId} { allow read, create: if isTso(); }
-    match /stores/{docId} { allow read, create: if isTso(); }
-    match /regions/{docId} { allow read, create: if isTso(); }
-    match /zones/{docId} { allow read, create: if isTso(); }
-    match /territories/{docId} { allow read, create: if isTso(); }
-    match /towns/{docId} { allow read, create: if isTso(); }
-    match /tradeOffers/{docId} { allow read, create: if isTso(); }
-    match /dailyAssignments/{docId} { allow read, write: if isTso(); }
-    match /manualPayments/{docId} { allow read, write: if isTso(); }
-    match /ledgerEntries/{docId} { allow read, write: if isTso(); }
-
-
-    // TSOs can create orders, and can read/update their own orders.
-    match /orders/{orderId} {
-      allow create: if isTso();
-      allow read, update, delete: if isTso();
-    }
-    
-    //----------------------------------------------------------------------
-    // General User and Public Permissions
-    //----------------------------------------------------------------------
-    match /users/{userId} {
-      allow read: if isOwner(userId);
-    }
-    
-    match /pendingSignups/{signupId} {
-        allow create;
-        allow read, delete: if isAdmin();
+      allow read, write: if request.auth != null;
     }
   }
 }
