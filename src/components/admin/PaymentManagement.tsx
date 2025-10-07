@@ -398,8 +398,6 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 if (accountDoc.exists()) {
                     currentBalance = accountDoc.data().balance || 0;
                 } else {
-                    // If the account doesn't exist, we can't debit from it.
-                    // For credit operations, we can create it.
                     if (operation === 'debit') {
                         throw new Error(`Account "${accountIdToUpdate}" not found.`);
                     }
@@ -419,14 +417,14 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 date: new Date().toISOString(),
                 recordedById: currentUser.uid,
                 recordedByName: currentUser.displayName || 'Admin',
-                details: data.details || '',
+                details: data.details || data.description || '',
             };
 
             let finalVoucherData: any;
             
             switch (data.type) {
                 case 'Credit Notes':
-                    finalVoucherData = { ...baseVoucherData };
+                    finalVoucherData = { ...baseVoucherData, details: data.description || '' };
                     break;
                 case 'Internal Loan':
                     finalVoucherData = {
@@ -677,11 +675,10 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
   
   const filteredVouchers = useMemo(() => {
     return vouchers
-      .filter(v => v.type !== 'Credit Notes') // Exclude Credit Notes vouchers
+      .filter(v => voucherTypeFilter === 'all' || v.type === voucherTypeFilter)
       .filter(v => {
-        const matchesType = voucherTypeFilter === 'all' || v.type === voucherTypeFilter;
         const matchesDate = voucherDateRange?.from && voucherDateRange?.to ? isWithinInterval(new Date(v.date), { start: startOfDay(voucherDateRange.from), end: endOfDay(voucherDateRange.to) }) : true;
-        return matchesType && matchesDate;
+        return matchesDate;
     });
   }, [vouchers, voucherTypeFilter, voucherDateRange]);
 
@@ -1002,11 +999,16 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                     <CardHeader><CardTitle className="text-xl font-headline flex items-center"><DollarSign className="mr-2 h-5 w-5 text-primary" /> Financials at a Glance</CardTitle><CardDescription>Key metrics for financial activities and overall debt.</CardDescription></CardHeader>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                         {receiverAccountConstants.map((accId, index) => {
-                             const Icon = accId.toLowerCase().includes('bank') ? Banknote : Wallet;
-                             const colorClass = accountColors[index % accountColors.length];
-                             return <AccountCard key={accId} title={accId} accountId={accId} icon={Icon} colorClass={colorClass} />;
+                            if (accId === 'Credit Notes') return null;
+                            const Icon = accId.toLowerCase().includes('bank') ? Banknote : Wallet;
+                            const colorClass = accountColors[index % accountColors.length];
+                            return <AccountCard key={accId} title={accId} accountId={accId} icon={Icon} colorClass={colorClass} />;
                         })}
                         <Card className="bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-900/20 col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+                         <Card className={cn("cursor-pointer hover:shadow-lg", accountColors[7])} onClick={() => { setVoucherTypeFilter('Credit Notes'); const tabs = document.querySelector('[role="tablist"]'); if (tabs) (tabs.children[2] as HTMLElement).click(); }}>
+                            <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-primary mr-2"/>Credit Notes</CardTitle></CardHeader>
+                            <CardContent><p className="text-2xl font-bold">Rs. {(receiverAccounts.find(a => a.id === 'Credit Notes')?.balance || 0).toFixed(2)}</p></CardContent>
+                        </Card>
                     </CardContent>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 pt-4">
                         <Card className="bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-900/20">
@@ -1155,6 +1157,14 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 <div className="pt-2"><Label>Description / Details</Label><Textarea {...registerVoucher("details")} placeholder="Payment details..."/></div>
               </div>
             )}
+            
+            {voucherType === 'Credit Notes' && (
+              <div className="space-y-2 border-t pt-4">
+                <Label htmlFor="description">Notes / Description</Label>
+                <Textarea id="description" {...registerVoucher("description")} placeholder="Add notes for this credit entry..."/>
+              </div>
+            )}
+
 
             {voucherType === 'Investment' && (
               <div className="space-y-4 border-t pt-4">
@@ -1632,7 +1642,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                             {manualVoucherData.bankPaymentMethod === 'Pay Order' && <div className="grid grid-cols-2 gap-2"><div><Label className="text-xs">Pay Order No.</Label><Input value={manualVoucherData.payOrderNo} onChange={e => setManualVoucherData(p => ({...p, payOrderNo: e.target.value}))}/></div><div><Label className="text-xs">Bank Name</Label><Input value={manualVoucherData.bankName} onChange={e => setManualVoucherData(p => ({...p, bankName: e.target.value}))}/></div></div>}
                             </div>)}
                             {manualVoucherData.paymentChannel === 'Mobile' && (<div className="space-y-2 pt-2"><Select value={manualVoucherData.mobileService} onValueChange={(v) => setManualVoucherData(p => ({...p, mobileService: v}))}><SelectTrigger><SelectValue placeholder="Select service..."/></SelectTrigger><SelectContent>{mobileServices.map(s=><SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select><div><Label className="text-xs">Transaction ID</Label><Input value={manualVoucherData.transactionId} onChange={e => setManualVoucherData(p => ({...p, transactionId: e.target.value}))}/></div></div>)}
-                            {manualVoucherData.paymentChannel === 'Cash' && (<div className="space-y-2 pt-2"><div><Label>Handing Over Person Name/CNIC</Label><div className="grid grid-cols-2 gap-2"><Input placeholder="Name" value={manualVoucherData.cashHandingOverPersonName} onChange={e => setManualVoucherData(p => ({...p, cashHandingOverPersonName: e.target.value}))}/><Input placeholder="CNIC" value={manualVoucherData.cashHandingOverPersonCnic} onChange={e => setManualVoucherData(p => ({...p, cashHandingOverPersonCnic: e.target.value}))}/></div></div><div><Label>Handed Over To Person Name/CNIC</Label><div className="grid grid-cols-2 gap-2"><Input placeholder="Name" value={manualVoucherData.cashHandedOverToPersonName} onChange={e => setManualVoucherData(p => ({...p, cashHandedOverToPersonName: e.target.value}))}/><Input placeholder="CNIC" value={manualVoucherData.cashHandedOverToPersonCnic} onChange={e => setManualVoucherData(p => ({...p, cashHandedOverToPersonCnic: e.target.value}))}/></div></div></div>)}
+                            {manualVoucherData.paymentChannel === 'Cash' && (<div className="space-y-2 pt-2"><div><Label>Handing Over Person Name/CNIC</Label><div className="grid grid-cols-2 gap-2"><Input placeholder="Name" value={manualVoucherData.cashHandingOverPersonName} onChange={e => setManualVoucherData(p => ({...p, cashHandingOverPersonName: e.target.value}))}/><Input placeholder="CNIC" value={manualVoucherData.cashHandingOverPersonCnic} onChange={e => setManualVoucherData(p => ({...p, cashHandedOverPersonCnic: e.target.value}))}/></div></div><div><Label>Handed Over To Person Name/CNIC</Label><div className="grid grid-cols-2 gap-2"><Input placeholder="Name" value={manualVoucherData.cashHandedOverToPersonName} onChange={e => setManualVoucherData(p => ({...p, cashHandedOverToPersonName: e.target.value}))}/><Input placeholder="CNIC" value={manualVoucherData.cashHandedOverToPersonCnic} onChange={e => setManualVoucherData(p => ({...p, cashHandedOverToPersonCnic: e.target.value}))}/></div></div></div>)}
                         </div>
                     )}
                     
@@ -1648,3 +1658,5 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     </div>
   );
 }
+
+    
