@@ -52,6 +52,6 @@ export const receiverAccounts = [
     "Bank-B - Bank Acc#2",
     "Bank-C - Bank Acc#3",
     "KM Cash Wallet",
-    "Petty Cash Wallet"
+    "Petty Cash Wallet",
+    "Credit Notes"
 ];
-

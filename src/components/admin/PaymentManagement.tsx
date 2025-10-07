@@ -43,7 +43,7 @@ type PaymentFormValues = z.infer<typeof paymentSchema>;
 
 const voucherSchema = z.object({
   amount: z.coerce.number().positive("Amount must be a positive number."),
-  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment', 'Internal Loan', 'Investment', 'Taxation']),
+  type: z.enum(['Company Payment', 'Miscellaneous Expense', 'Fuel Payment', 'Employee Salary', 'Utility Bill', 'Maintenance', 'SD Loan Repayment', 'Internal Loan', 'Investment', 'Taxation', 'Credit Notes']),
   paidFromAccountId: z.string().optional(),
   companyId: z.string().optional(),
   
@@ -143,6 +143,7 @@ const voucherSchema = z.object({
     }
     if (data.type === 'Investment') return !!data.investmentType && !!data.paidFromAccountId;
     if (data.type === 'Taxation') return !!data.taxationType && !!data.paidFromAccountId;
+    if (data.type === 'Credit Notes') return data.amount > 0;
     return true;
 }, {
     message: "Required fields are missing for the selected voucher type.",
@@ -366,11 +367,15 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
         await runTransaction(db, async (transaction) => {
             const isInternalLoan = data.type === 'Internal Loan';
             const isLoanReceived = isInternalLoan && data.loanDirection === 'Loan Received by KM';
+            const isCreditNotesVoucher = data.type === 'Credit Notes';
 
             let accountIdToUpdate: string | undefined;
             let operation: 'credit' | 'debit' | 'none' = 'none';
-
-            if (isInternalLoan) {
+            
+            if (isCreditNotesVoucher) {
+                accountIdToUpdate = 'Credit Notes';
+                operation = 'credit';
+            } else if (isInternalLoan) {
                 if (isLoanReceived) {
                     if (!data.receivingKmAccount) throw new Error("Receiving KM account is required for receiving a loan.");
                     accountIdToUpdate = data.receivingKmAccount;
@@ -388,14 +393,19 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
             if (accountIdToUpdate && operation !== 'none') {
                 const accountRef = doc(db, "receiverAccounts", accountIdToUpdate);
                 const accountDoc = await transaction.get(accountRef);
-                if (!accountDoc.exists()) throw new Error(`Account "${accountIdToUpdate}" not found.`);
-                const currentBalance = accountDoc.data().balance || 0;
 
+                if (!accountDoc.exists() && operation === 'debit') {
+                   throw new Error(`Account "${accountIdToUpdate}" not found or has zero balance.`);
+                }
+                
+                const currentBalance = accountDoc.exists() ? accountDoc.data().balance || 0 : 0;
+                
                 if (operation === 'debit' && currentBalance < data.amount) {
                     throw new Error(`Insufficient balance in ${accountIdToUpdate}. Available: Rs. ${currentBalance.toFixed(2)}`);
                 }
+
                 const newBalance = operation === 'debit' ? currentBalance - data.amount : currentBalance + data.amount;
-                transaction.update(accountRef, { balance: newBalance });
+                transaction.set(accountRef, { balance: newBalance }, { merge: true });
             }
             
             const baseVoucherData = {
@@ -404,11 +414,15 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 date: new Date().toISOString(),
                 recordedById: currentUser.uid,
                 recordedByName: currentUser.displayName || 'Admin',
+                details: data.details || '',
             };
 
             let finalVoucherData: any;
             
             switch (data.type) {
+                case 'Credit Notes':
+                    finalVoucherData = { ...baseVoucherData };
+                    break;
                 case 'Internal Loan':
                     finalVoucherData = {
                         ...baseVoucherData,
@@ -455,7 +469,6 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         cashHandingOverPersonCnic: data.cashHandingOverPersonCnic || '',
                         cashHandedOverToPersonName: data.cashHandedOverToPersonName || '',
                         cashHandedOverToPersonCnic: data.cashHandedOverToPersonCnic || '',
-                        details: data.details || '',
                         verifyingPersonName: data.verifyingPersonName || '',
                         verifyingPersonRole: data.verifyingPersonRole || '',
                     };
@@ -477,7 +490,6 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         transactionId: data.transactionId,
                         cashHandingOverPersonName: data.cashHandingOverPersonCnic,
                         cashHandedOverToPersonName: data.cashHandedOverToPersonCnic,
-                        details: data.details,
                         verifyingPersonName: data.verifyingPersonName,
                         verifyingPersonRole: data.verifyingPersonRole,
                         vehicleMake: data.vehicleMake,
@@ -504,7 +516,6 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                         transactionId: data.transactionId,
                         cashHandingOverPersonName: data.cashHandingOverPersonCnic,
                         cashHandedOverToPersonName: data.cashHandedOverToPersonCnic,
-                        details: data.details,
                         verifyingPersonName: data.verifyingPersonName,
                         verifyingPersonRole: data.verifyingPersonRole,
                      };
@@ -547,7 +558,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                     const loanDm = deliveryMen.find(d => d.id === data.deliveryManId);
                     finalVoucherData = {
                         ...baseVoucherData,
-                        sdId: data.sdId, sdName: loanSd?.name, deliveryManId: data.deliveryManId, deliveryManName: loanDm?.name, loanDate: data.loanDate?.toISOString(), details: data.details, paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
+                        sdId: data.sdId, sdName: loanSd?.name, deliveryManId: data.deliveryManId, deliveryManName: loanDm?.name, loanDate: data.loanDate?.toISOString(), paidFromAccountId: data.paidFromAccountId, paidFromAccountName: data.paidFromAccountId
                     };
                     break;
                 default:
@@ -844,6 +855,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     'bg-yellow-100 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800',
     'bg-purple-100 dark:bg-purple-900/30 border-purple-200 dark:border-purple-800',
     'bg-pink-100 dark:bg-pink-900/30 border-pink-200 dark:border-pink-800',
+    'bg-stone-100 dark:bg-stone-900/30 border-stone-200 dark:border-stone-800',
 ];
   
    const AccountCard = ({ title, accountId, icon: Icon, colorClass }: { title: string; accountId: string; icon: React.ElementType; colorClass: string; }) => {
@@ -1064,6 +1076,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                             <SelectItem value="Internal Loan">Internal Loan</SelectItem>
                             <SelectItem value="Investment">Investment</SelectItem>
                             <SelectItem value="Taxation">Taxation</SelectItem>
+                             <SelectItem value="Credit Notes">Credit Notes</SelectItem>
                         </SelectContent>
                         </Select>
                         <UnifiedDateFilter dateRange={voucherDateRange} setDateRange={setVoucherDateRange} />
@@ -1102,11 +1115,12 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                 <SelectItem value="SD Loan Repayment"><ReceiptText className="mr-2 h-4 w-4 inline-block" />SD Loan Repayment</SelectItem>
                 <SelectItem value="Investment"><TrendingUp className="mr-2 h-4 w-4 inline-block" />Investment</SelectItem>
                 <SelectItem value="Taxation"><TaxationIcon className="mr-2 h-4 w-4 inline-block" />Taxation</SelectItem>
+                <SelectItem value="Credit Notes"><CreditCard className="mr-2 h-4 w-4 inline-block" />Credit Notes</SelectItem>
             </SelectContent></Select>)} />
             
             <div className="space-y-1"><Label htmlFor="amount">Amount (Rs.)</Label><Input id="amount" type="number" {...registerVoucher("amount")} placeholder="0.00" disabled={voucherType === 'Employee Salary' || voucherType === 'Maintenance'}/>{voucherErrors.amount && <p className="text-sm text-destructive">{voucherErrors.amount.message}</p>}</div>
             
-            <div className="space-y-1"><Label>Paid From Account</Label><Controller name="paidFromAccountId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select source account..."/></SelectTrigger><SelectContent>{receiverAccountConstants.map(acc => <SelectItem key={acc} value={acc}>{acc}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.paidFromAccountId && <p className="text-sm text-destructive">{voucherErrors.paidFromAccountId.message}</p>}</div>
+            {voucherType !== 'Credit Notes' && <div className="space-y-1"><Label>Paid From Account</Label><Controller name="paidFromAccountId" control={voucherControl} render={({ field }) => (<Select onValueChange={field.onChange} value={field.value}><SelectTrigger><Wallet className="mr-2 h-4 w-4"/><SelectValue placeholder="Select source account..."/></SelectTrigger><SelectContent>{receiverAccountConstants.map(acc => <SelectItem key={acc} value={acc}>{acc}</SelectItem>)}</SelectContent></Select>)} />{voucherErrors.paidFromAccountId && <p className="text-sm text-destructive">{voucherErrors.paidFromAccountId.message}</p>}</div>}
 
             {voucherType === 'Company Payment' && (
               <div className="space-y-4 border-t pt-4">
@@ -1282,7 +1296,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                             )} 
                         />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-2">
                         <div><Label>Pay Period Start</Label><Controller name="payPeriodStartDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                         <div><Label>Pay Period End</Label><Controller name="payPeriodEndDate" control={voucherControl} render={({ field }) => (<Popover><PopoverTrigger asChild><Button variant={"outline"} className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent></Popover>)} /></div>
                     </div>
@@ -1626,5 +1640,3 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     </div>
   );
 }
-
-    

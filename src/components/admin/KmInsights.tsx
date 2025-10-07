@@ -193,15 +193,12 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       const stockQuantities = calculateCartonsAndBoxes(filteredProducts);
       
       // --- Calculations for UNFILTERED cards ---
-      const fetchedAccounts = await getDocs(collection(db, 'receiverAccounts'));
-      const accountDocs = fetchedAccounts.docs.map(doc => ({ id: doc.id, ...doc.data() } as ReceiverAccount));
-      
       const inHandCash = {
         allAccounts: receiverAccountConstants.map(accId => {
-          const foundAcc = accountDocs.find(dbAcc => dbAcc.id === accId);
+          const foundAcc = allAccounts.find(dbAcc => dbAcc.id === accId);
           return { name: accId, balance: foundAcc?.balance || 0 };
         }),
-        total: accountDocs.reduce((sum, a) => sum + a.balance, 0),
+        total: allAccounts.reduce((sum, a) => sum + a.balance, 0),
       };
       
       const internalLoans = allVouchers.filter(v => v.type === 'Internal Loan').reduce((sum, v) => v.loanDirection === 'Loan Received by KM' ? sum + v.amount : sum - v.amount, 0);
@@ -458,4 +455,3 @@ function insightCardColor(color: string): string {
     };
     return colorClasses[color] || 'bg-card';
 }
-
