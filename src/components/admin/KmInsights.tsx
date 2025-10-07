@@ -374,18 +374,33 @@ export default function KmInsights({ setActiveView }: KmInsightsProps) {
       </div>
       
        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className={cn(insightCardColor('khaki'))} onClick={() => setActiveView('payments')}><CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader><CardContent>
-                <div className="space-y-2">
-                    {inHandCash.banks.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
-                    {inHandCash.mobileWallets.map(a => <div className="flex justify-between" key={a.name}><span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span></div>)}
-                    <div className="flex justify-between"><span>KM Wallet:</span><span className="font-semibold">Rs. {inHandCash.kmWallet.toLocaleString()}</span></div>
-                    <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total Cash:</span><span>Rs. {inHandCash.total.toLocaleString()}</span></div>
+          <Card className={cn(insightCardColor('khaki'))}>
+            <CardHeader><CardTitle>In-Hand Cash Accounts</CardTitle></CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {inHandCash.banks.map(a => (
+                  <div className="flex justify-between cursor-pointer hover:underline" key={a.name} onClick={() => setActiveView('reports', { accountId: a.name })}>
+                    <span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span>
+                  </div>
+                ))}
+                {inHandCash.mobileWallets.map(a => (
+                  <div className="flex justify-between cursor-pointer hover:underline" key={a.name} onClick={() => setActiveView('reports', { accountId: a.name })}>
+                    <span>{a.name}:</span><span className="font-semibold">Rs. {a.balance.toLocaleString()}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between cursor-pointer hover:underline" onClick={() => setActiveView('reports', { accountId: 'KM Cash Wallet' })}>
+                  <span>KM Wallet:</span><span className="font-semibold">Rs. {inHandCash.kmWallet.toLocaleString()}</span>
                 </div>
-            </CardContent></Card>
-            <Card className={cn(insightCardColor('dark-green'))} onClick={() => setActiveView('payments')}><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
-                <div className="flex justify-between"><span>Net Internal Loans:</span><span className="font-semibold">Rs. {internalLoans.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span>Total Investments:</span><span className="font-semibold">Rs. {investments.toLocaleString()}</span></div>
-            </CardContent></Card>
+                <div className="flex justify-between font-bold text-lg border-t pt-2">
+                  <span>Total Cash:</span><span>Rs. {inHandCash.total.toLocaleString()}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className={cn(insightCardColor('dark-green'))} onClick={() => setActiveView('payments')}><CardHeader><CardTitle>Loans & Investments</CardTitle></CardHeader><CardContent className="space-y-4">
+              <div className="flex justify-between"><span>Net Internal Loans:</span><span className="font-semibold">Rs. {internalLoans.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span>Total Investments:</span><span className="font-semibold">Rs. {investments.toLocaleString()}</span></div>
+          </CardContent></Card>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
