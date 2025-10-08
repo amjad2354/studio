@@ -260,13 +260,15 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
       
-      const productTotalsMap = new Map<string, { totalCartons: number; totalBoxes: number; }>();
+      const productTotalsMap = new Map<string, { totalCartons: number; totalBoxes: number }>();
 
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
           const currentTotals = productTotalsMap.get(item.productId) || { totalCartons: 0, totalBoxes: 0 };
+          
           currentTotals.totalCartons += item.cartonQuantity || 0;
           currentTotals.totalBoxes += item.totalBoxes || 0;
+          
           productTotalsMap.set(item.productId, currentTotals);
         });
       });
@@ -362,10 +364,11 @@ export default function DailyAssignmentManagement() {
             order.items.forEach((item, index) => {
                  const product = products.find(p => p.id === item.productId);
                  const boxesPerCarton = product?.boxesPerCarton || 1;
+                 
                  const orderDetailsRow = [
                     item.productName,
-                    { content: Math.floor((item.totalBoxes || 0) / boxesPerCarton) },
-                    { content: (item.totalBoxes || 0) % boxesPerCarton },
+                    { content: item.cartonQuantity || 0 },
+                    { content: (item.totalBoxes || 0) - ((item.cartonQuantity || 0) * boxesPerCarton) },
                 ];
 
                 if (index === 0) {
@@ -804,7 +807,7 @@ export default function DailyAssignmentManagement() {
                                     const product = products.find(p => p.id === item.productId);
                                     const boxesPerCarton = product?.boxesPerCarton || 1;
                                     const itemCartons = item.cartonQuantity || 0;
-                                    const itemBoxes = (item.totalBoxes || 0) % boxesPerCarton;
+                                    const itemBoxes = (item.totalBoxes || 0) - (itemCartons * boxesPerCarton);
 
                                     const cellStyle = {
                                         borderLeft: "1px solid #d1d5db",
@@ -883,7 +886,7 @@ export default function DailyAssignmentManagement() {
                           <TableRow key={i}>
                               <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
                               <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons.toFixed(2)}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalBoxes.toFixed(2)}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{Number(item.totalBoxes).toFixed(2)}</TableCell>
                           </TableRow>
                       ))}
                     </TableBody>
@@ -916,6 +919,8 @@ export default function DailyAssignmentManagement() {
 
 
 
+
+    
 
     
 
