@@ -30,22 +30,18 @@ interface PerformanceData {
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value: React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
     const colorClasses: Record<string, string> = {
-        'lime-green': 'bg-[#a7c74f]/10 border-[#a7c74f]/20',
-        'bright-orange': 'bg-[#ff9900]/10 border-[#ff9900]/20',
-        'sky-blue': 'bg-[#00e5ff]/10 border-[#00e5ff]/20',
-        'bold-purple': 'bg-[#bc13fe]/10 border-[#bc13fe]/20',
-        green: 'bg-green-100 text-green-600',
-        blue: 'bg-blue-100 text-blue-600',
-        orange: 'bg-orange-100 text-orange-600',
-        purple: 'bg-purple-100 text-purple-600',
-      };
+        'lime-green': 'bg-[#a7c74f]/40 border-[#a7c74f]/50',
+        'bright-orange': 'bg-[#ff9900]/40 border-[#ff9900]/50',
+        'sky-blue': 'bg-[#00e5ff]/40 border-[#00e5ff]/50',
+        'bold-purple': 'bg-[#bc13fe]/40 border-[#bc13fe]/50',
+    };
 
     return (
         <Card 
             className={cn(
                 "shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer",
                 colorClasses[color] || 'bg-card'
-            )}
+            )} 
             onClick={onClick}
         >
           <CardContent className="flex items-center gap-4 p-6">
