@@ -260,25 +260,29 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
       
-      const productTotalsMap = new Map<string, { totalBoxes: number }>();
+      const productTotalsMap = new Map<string, { productName: string; totalBoxes: number }>();
+      
       relevantOrders.forEach(order => {
-          order.items.forEach(item => {
-              const currentTotal = productTotalsMap.get(item.productId) || { totalBoxes: 0 };
-              currentTotal.totalBoxes += item.totalBoxes || 0;
-              productTotalsMap.set(item.productId, currentTotal);
-          });
+        order.items.forEach(item => {
+          const product = products.find(p => p.id === item.productId);
+          if (!product) return;
+
+          const existing = productTotalsMap.get(item.productId) || { productName: product.name, totalBoxes: 0 };
+          existing.totalBoxes += Number(item.totalBoxes) || 0;
+          productTotalsMap.set(item.productId, existing);
+        });
       });
 
-      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totals]) => {
+      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, data]) => {
           const product = products.find(p => p.id === productId);
           if (!product || !product.boxesPerCarton) return null;
           
-          const totalCartons = Math.floor(totals.totalBoxes / product.boxesPerCarton);
-          const remainingBoxes = totals.totalBoxes % product.boxesPerCarton;
+          const totalCartons = Math.floor(data.totalBoxes / product.boxesPerCarton);
+          const remainingBoxes = data.totalBoxes % product.boxesPerCarton;
 
           return {
               productId,
-              productName: product.name,
+              productName: data.productName,
               totalCartons,
               totalBoxes: remainingBoxes,
           };
@@ -366,10 +370,13 @@ export default function DailyAssignmentManagement() {
                  const product = products.find(p => p.id === item.productId);
                  const boxesPerCarton = product?.boxesPerCarton || 1;
                  
+                 const itemCartons = item.cartonQuantity || 0;
+                 const itemBoxes = (item.totalBoxes || 0) - (itemCartons * boxesPerCarton);
+                 
                  const orderDetailsRow = [
                     item.productName,
-                    item.cartonQuantity || 0,
-                    (item.totalBoxes || 0) - ((item.cartonQuantity || 0) * boxesPerCarton),
+                    itemCartons,
+                    itemBoxes,
                 ];
 
                 if (index === 0) {
@@ -807,8 +814,8 @@ export default function DailyAssignmentManagement() {
                                     const isLastItem = itemIndex === order.items.length - 1;
                                     const product = products.find(p => p.id === item.productId);
                                     const boxesPerCarton = product?.boxesPerCarton || 1;
-                                    const itemCartons = item.cartonQuantity || 0;
-                                    const itemBoxes = (item.totalBoxes || 0) - (itemCartons * boxesPerCarton);
+                                    const itemCartons = Math.floor((item.totalBoxes || 0) / boxesPerCarton);
+                                    const itemBoxes = (item.totalBoxes || 0) % boxesPerCarton;
 
                                     const cellStyle = {
                                         borderLeft: "1px solid #d1d5db",
@@ -887,7 +894,7 @@ export default function DailyAssignmentManagement() {
                           <TableRow key={i}>
                               <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
                               <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{Number(item.totalBoxes).toFixed(0)}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{Number(item.totalBoxes)}</TableCell>
                           </TableRow>
                       ))}
                     </TableBody>
@@ -916,3 +923,5 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+    
