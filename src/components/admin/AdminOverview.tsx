@@ -44,19 +44,19 @@ interface AdminOverviewProps {
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
     
     const colorClasses: Record<string, string> = {
-        amber: 'bg-[#ffc107]/20 border-[#ffc107]/30',
-        teal: 'bg-[#20c997]/20 border-[#20c997]/30',
-        orange: 'bg-[#fd7e14]/20 border-[#fd7e14]/30',
-        rose: 'bg-[#f783ac]/20 border-[#f783ac]/30',
-        lime: 'bg-[#a7c74f]/20 border-[#a7c74f]/30',
-        mauve: 'bg-[#d0bfff]/20 border-[#d0bfff]/30',
-        brown: 'bg-[#a56531]/20 border-[#a56531]/30',
-        gold: 'bg-[#ffaa33]/20 border-[#ffaa33]/30',
-        'dark-green': 'bg-[#00796b]/20 border-[#00796b]/30',
-        magenta: 'bg-[#ff007f]/20 border-[#ff007f]/30',
-        'royal-blue': 'bg-[#4169e1]/20 border-[#4169e1]/30',
-        cyan: 'bg-[#00bcd4]/20 border-[#00bcd4]/30',
-        purple: 'bg-[#9c27b0]/20 border-[#9c27b0]/30',
+        amber: 'bg-[#ffc107]/40 border-[#ffc107]/50',
+        teal: 'bg-[#20c997]/40 border-[#20c997]/50',
+        orange: 'bg-[#fd7e14]/40 border-[#fd7e14]/50',
+        rose: 'bg-[#f783ac]/40 border-[#f783ac]/50',
+        lime: 'bg-[#a7c74f]/40 border-[#a7c74f]/50',
+        mauve: 'bg-[#d0bfff]/40 border-[#d0bfff]/50',
+        brown: 'bg-[#a56531]/40 border-[#a56531]/50',
+        gold: 'bg-[#ffaa33]/40 border-[#ffaa33]/50',
+        'dark-green': 'bg-[#00796b]/40 border-[#00796b]/50',
+        magenta: 'bg-[#ff007f]/40 border-[#ff007f]/50',
+        'royal-blue': 'bg-[#4169e1]/40 border-[#4169e1]/50',
+        cyan: 'bg-[#00bcd4]/40 border-[#00bcd4]/50',
+        purple: 'bg-[#9c27b0]/40 border-[#9c27b0]/50',
     };
 
     return (
