@@ -260,24 +260,25 @@ export default function DailyAssignmentManagement() {
         }
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
-
-      const productLoad = new Map<string, { totalBoxes: number }>();
-        
-      relevantOrders.forEach(order => {
-          order.items.forEach(item => {
-              const currentTotal = productLoad.get(item.productId)?.totalBoxes || 0;
-              productLoad.set(item.productId, { totalBoxes: currentTotal + (item.totalBoxes || 0) });
-          });
-      });
       
-      const productSummary = Array.from(productLoad.entries()).map(([productId, data]) => {
+      const productTotalsMap = new Map<string, number>();
+
+      relevantOrders.forEach(order => {
+        order.items.forEach(item => {
+          const currentTotalBoxes = productTotalsMap.get(item.productId) || 0;
+          const newItemTotalBoxes = item.totalBoxes || 0;
+          productTotalsMap.set(item.productId, currentTotalBoxes + newItemTotalBoxes);
+        });
+      });
+
+      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totalBoxes]) => {
           const product = products.find(p => p.id === productId);
           const boxesPerCarton = product?.boxesPerCarton || 1; 
           return {
               productId,
               productName: product?.name || 'Unknown Product',
-              totalCartons: Math.floor(data.totalBoxes / boxesPerCarton),
-              totalBoxes: data.totalBoxes % boxesPerCarton,
+              totalCartons: Math.floor(totalBoxes / boxesPerCarton),
+              totalBoxes: totalBoxes % boxesPerCarton,
           };
       }).sort((a,b) => a.productName.localeCompare(b.productName));
 
@@ -906,3 +907,6 @@ export default function DailyAssignmentManagement() {
 
 
 
+
+
+    
