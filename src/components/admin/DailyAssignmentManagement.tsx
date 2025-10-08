@@ -273,14 +273,24 @@ export default function DailyAssignmentManagement() {
 
       const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totalBoxes]) => {
           const product = products.find(p => p.id === productId);
-          const boxesPerCarton = product?.boxesPerCarton || 1; 
-          return {
+          if (!product || !product.boxesPerCarton) {
+            return {
               productId,
               productName: product?.name || 'Unknown Product',
-              totalCartons: Math.floor(totalBoxes / boxesPerCarton),
-              totalBoxes: totalBoxes % boxesPerCarton,
+              totalCartons: 0,
+              totalBoxes: totalBoxes
+            };
+          }
+          const cartons = Math.floor(totalBoxes / product.boxesPerCarton);
+          const remainingBoxes = totalBoxes % product.boxesPerCarton;
+          return {
+              productId,
+              productName: product.name,
+              totalCartons: cartons,
+              totalBoxes: remainingBoxes,
           };
       }).sort((a,b) => a.productName.localeCompare(b.productName));
+
 
       setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
 
