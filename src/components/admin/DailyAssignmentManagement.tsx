@@ -265,9 +265,8 @@ export default function DailyAssignmentManagement() {
 
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
-          const currentTotalBoxes = productTotalsMap.get(item.productId) || 0;
-          const newItemTotalBoxes = item.totalBoxes || 0;
-          productTotalsMap.set(item.productId, currentTotalBoxes + newItemTotalBoxes);
+          const currentTotal = productTotalsMap.get(item.productId) || 0;
+          productTotalsMap.set(item.productId, currentTotal + (item.totalBoxes || 0));
         });
       });
 
