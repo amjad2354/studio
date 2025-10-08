@@ -261,32 +261,28 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
       
-      const productTotalsMap = new Map<string, { totalBoxes: number, totalCartons: number }>();
+      const productTotalsMap = new Map<string, { totalBoxes: number }>();
 
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
-            const currentTotals = productTotalsMap.get(item.productId) || { totalBoxes: 0, totalCartons: 0 };
-            currentTotals.totalBoxes += (item.totalBoxes || 0);
-            currentTotals.totalCartons += (item.cartonQuantity || 0);
-            productTotalsMap.set(item.productId, currentTotals);
+            const currentTotal = productTotalsMap.get(item.productId) || { totalBoxes: 0 };
+            currentTotal.totalBoxes += item.totalBoxes || 0;
+            productTotalsMap.set(item.productId, currentTotal);
         });
       });
       
       const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totals]) => {
           const product = products.find(p => p.id === productId);
-          if (!product) return null;
+          if (!product || !product.boxesPerCarton) return null;
 
-          const bpc = product.boxesPerCarton || 1;
-          const totalCalculatedBoxes = totals.totalCartons * bpc + (totals.totalBoxes % bpc);
+          const totalCartons = Math.floor(totals.totalBoxes / product.boxesPerCarton);
+          const remainingBoxes = totals.totalBoxes % product.boxesPerCarton;
           
-          const finalCartons = Math.floor(totals.totalBoxes / bpc);
-          const finalBoxes = totals.totalBoxes % bpc;
-
           return {
               productId,
               productName: product.name,
-              totalCartons: finalCartons,
-              totalBoxes: finalBoxes,
+              totalCartons: totalCartons,
+              totalBoxes: remainingBoxes,
           };
       }).filter(Boolean).sort((a,b) => a!.productName.localeCompare(b!.productName)) as { productId: string; productName: string; totalCartons: number; totalBoxes: number; }[];
 
@@ -811,7 +807,7 @@ export default function DailyAssignmentManagement() {
                                     const product = products.find(p => p.id === item.productId);
                                     const boxesPerCarton = product?.boxesPerCarton || 1;
                                     const itemCartons = item.cartonQuantity || 0;
-                                    const itemBoxes = (item.totalBoxes || 0) - (itemCartons * boxesPerCarton);
+                                    const itemBoxes = (item.totalBoxes || 0) % boxesPerCarton;
 
                                     const cellStyle = {
                                         borderLeft: "1px solid #d1d5db",
@@ -859,7 +855,7 @@ export default function DailyAssignmentManagement() {
                       </TableBody>
                        <TableFooter>
                         <TableRow className="font-bold bg-gray-100 text-xs">
-                            <TableCell colSpan={6} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
+                            <TableCell colSpan={5} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
                             <TableCell className="text-center border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.previousBalance || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
