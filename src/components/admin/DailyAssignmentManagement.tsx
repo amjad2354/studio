@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, MapPin, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
 import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor, Region, Zone, Territory, Town } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
