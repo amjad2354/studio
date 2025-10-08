@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck } from 'lucide-react';
-import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor } from '@/types';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
+import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor, Region, Zone, Territory, Town } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -43,6 +43,15 @@ interface BillingData {
     }[];
 }
 
+interface FilterState {
+    regionId: string;
+    zoneId: string;
+    areaId: string;
+    territoryId: string;
+    townId: string;
+    sdId: string;
+}
+
 export default function DailyAssignmentManagement() {
   const [deliveryManAssignments, setDeliveryManAssignments] = useState<DeliveryManAssignment[]>([]);
   const [orderBookers, setOrderBookers] = useState<UserProfile[]>([]);
@@ -57,6 +66,11 @@ export default function DailyAssignmentManagement() {
   const { currentUser } = useAuth();
   
   const [deliveryManDutyDate, setDeliveryManDutyDate] = useState<Date | undefined>(new Date());
+  
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [territories, setTerritories] = useState<Territory[]>([]);
+  const [towns, setTowns] = useState<Town[]>([]);
 
   // State for Delivery Man Assignment Dialog
   const [isDeliveryManDialogOpen, setIsDeliveryManDialogOpen] = useState(false);
@@ -67,6 +81,11 @@ export default function DailyAssignmentManagement() {
     assignedOrderBookerIds: [],
     assignedAreaIds: [],
   });
+  
+  const [filters, setFilters] = useState<FilterState>({ regionId: 'all', zoneId: 'all', areaId: 'all', territoryId: 'all', townId: 'all', sdId: 'all' });
+  const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false);
+  const [summaryData, setSummaryData] = useState({ totalCartons: 0, totalBoxes: 0 });
+
 
   // State for Reports Dialog
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
@@ -81,7 +100,7 @@ export default function DailyAssignmentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [deliveryManAssignmentsSnap, usersSnap, areasSnap, deliveryMenSnap, productsSnap, ordersSnap, sdsSnap] = await Promise.all([
+      const [deliveryManAssignmentsSnap, usersSnap, areasSnap, deliveryMenSnap, productsSnap, ordersSnap, sdsSnap, regionsSnap, zonesSnap, territoriesSnap, townsSnap] = await Promise.all([
         getDocs(collection(db, "deliveryManAssignments")),
         getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
         getDocs(collection(db, "areas")),
@@ -89,6 +108,10 @@ export default function DailyAssignmentManagement() {
         getDocs(collection(db, "products")),
         getDocs(query(collection(db, "orders"))),
         getDocs(collection(db, "sds")),
+        getDocs(collection(db, "regions")),
+        getDocs(collection(db, "zones")),
+        getDocs(collection(db, "territories")),
+        getDocs(collection(db, "towns")),
       ]);
 
       setDeliveryManAssignments(deliveryManAssignmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as DeliveryManAssignment)));
@@ -98,6 +121,10 @@ export default function DailyAssignmentManagement() {
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
       setOrders(ordersSnap.docs.map(o => ({ id: o.id, ...o.data() } as Order)));
       setSds(sdsSnap.docs.map(s => ({ id: s.id, ...s.data() } as SubDistributor)));
+      setRegions(regionsSnap.docs.map(r => ({ id: r.id, ...r.data() } as Region)));
+      setZones(zonesSnap.docs.map(z => ({ id: z.id, ...z.data() } as Zone)));
+      setTerritories(territoriesSnap.docs.map(t => ({ id: t.id, ...t.data() } as Territory)));
+      setTowns(townsSnap.docs.map(t => ({ id: t.id, ...t.data() } as Town)));
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -122,6 +149,71 @@ export default function DailyAssignmentManagement() {
     if (!deliveryManFormData.deliveryManId) return null;
     return deliveryMen.find(dm => dm.id === deliveryManFormData.deliveryManId);
   }, [deliveryManFormData.deliveryManId, deliveryMen]);
+
+  const handleFilterChange = (filterName: keyof FilterState, value: string) => {
+      setFilters(prev => {
+          const newFilters = { ...prev, [filterName]: value };
+          if (filterName === 'regionId') newFilters.zoneId = 'all';
+          if (filterName === 'zoneId') newFilters.areaId = 'all';
+          if (filterName === 'areaId') newFilters.territoryId = 'all';
+          if (filterName === 'territoryId') newFilters.townId = 'all';
+          if (filterName === 'townId') newFilters.sdId = 'all';
+          return newFilters;
+      });
+  };
+  
+   const onShowSummary = () => {
+        const dutyDate = deliveryManFormData.date;
+        if (!dutyDate) {
+            toast({ title: "Please select a duty date first.", variant: "destructive" });
+            return;
+        }
+
+        const dateStart = startOfDay(dutyDate);
+        const dateEnd = endOfDay(dutyDate);
+        
+        let filteredSds = sds;
+        if (filters.regionId !== 'all') filteredSds = filteredSds.filter(sd => sd.regionId === filters.regionId);
+        if (filters.zoneId !== 'all') filteredSds = filteredSds.filter(sd => sd.zoneId === filters.zoneId);
+        if (filters.areaId !== 'all') filteredSds = filteredSds.filter(sd => sd.areaId === filters.areaId);
+        if (filters.territoryId !== 'all') filteredSds = filteredSds.filter(sd => sd.territoryId === filters.territoryId);
+        if (filters.townId !== 'all') filteredSds = filteredSds.filter(sd => sd.townId === filters.townId);
+        if (filters.sdId !== 'all') filteredSds = filteredSds.filter(sd => sd.id === filters.sdId);
+        
+        const sdIds = filteredSds.map(s => s.id);
+        
+        const relevantOrders = orders.filter(order => 
+            isWithinInterval(new Date(order.date), { start: dateStart, end: dateEnd }) &&
+            sdIds.includes(order.sdId)
+        );
+
+        let totalCartons = 0;
+        let totalBoxes = 0;
+
+        relevantOrders.forEach(order => {
+            order.items.forEach(item => {
+                totalCartons += item.cartonQuantity || 0;
+                totalBoxes += item.totalBoxes || 0;
+            });
+        });
+        
+        // This calculation seems more correct based on the schema, sum `totalBoxes`
+        // and then convert. Assuming totalBoxes is the true source of truth for quantity.
+        const summaryTotals = relevantOrders.flatMap(o => o.items).reduce((acc, item) => {
+            const product = products.find(p => p.id === item.productId);
+            if (product && product.boxesPerCarton > 0) {
+                 acc.totalBoxes += item.totalBoxes || 0;
+            }
+            return acc;
+        }, { totalBoxes: 0});
+
+        const finalCartons = products.length > 0 ? Math.floor(summaryTotals.totalBoxes / (products[0]?.boxesPerCarton || 1)) : 0;
+        const remainingBoxes = products.length > 0 ? summaryTotals.totalBoxes % (products[0]?.boxesPerCarton || 1) : summaryTotals.totalBoxes;
+        
+        setSummaryData({ totalCartons: finalCartons, totalBoxes: remainingBoxes });
+        setIsSummaryModalOpen(true);
+    };
+
 
   // --- Delivery Man Assignment Logic ---
   const handleDeliveryManFormSubmit = async () => {
@@ -186,6 +278,7 @@ export default function DailyAssignmentManagement() {
   const openNewDeliveryManDialog = () => {
     setEditingDeliveryManAssignment(null);
     setDeliveryManFormData({ date: new Date(), deliveryManId: "", assignedOrderBookerIds: [], assignedAreaIds: [] });
+    setFilters({ regionId: 'all', zoneId: 'all', areaId: 'all', territoryId: 'all', townId: 'all', sdId: 'all' });
     setIsDeliveryManDialogOpen(true);
   };
 
@@ -260,33 +353,28 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
       
-      const productTotalsMap = new Map<string, { productName: string; totalBoxes: number }>();
-      
+       const productTotalsMap = new Map<string, number>();
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
-          const product = products.find(p => p.id === item.productId);
-          if (!product) return;
-
-          const existing = productTotalsMap.get(item.productId) || { productName: product.name, totalBoxes: 0 };
-          existing.totalBoxes += Number(item.totalBoxes) || 0;
-          productTotalsMap.set(item.productId, existing);
+          const currentTotal = productTotalsMap.get(item.productId) || 0;
+          productTotalsMap.set(item.productId, currentTotal + (item.totalBoxes || 0));
         });
       });
 
-      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, data]) => {
+      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totalBoxes]) => {
           const product = products.find(p => p.id === productId);
-          if (!product || !product.boxesPerCarton) return null;
+          if (!product || !product.boxesPerCarton) return { productId, productName: 'Unknown', totalCartons: 0, totalBoxes };
           
-          const totalCartons = Math.floor(data.totalBoxes / product.boxesPerCarton);
-          const remainingBoxes = data.totalBoxes % product.boxesPerCarton;
+          const totalCartons = Math.floor(totalBoxes / product.boxesPerCarton);
+          const remainingBoxes = totalBoxes % product.boxesPerCarton;
 
           return {
               productId,
-              productName: data.productName,
+              productName: product.name,
               totalCartons,
               totalBoxes: remainingBoxes,
           };
-      }).filter(Boolean) as { productId: string; productName: string; totalCartons: number; totalBoxes: number; }[];
+      });
 
       productSummary.sort((a,b) => a.productName.localeCompare(b.productName));
 
@@ -442,11 +530,11 @@ export default function DailyAssignmentManagement() {
     doc.text("Product-wise Summary", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
     finalY += 7;
 
-    const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalBoxes]);
+    const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalBoxes.toFixed(2)]);
     productSummaryBody.push([
         { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalCartons || 0), 0), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
-        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0).toFixed(2), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
     ]);
     
     (doc as any).autoTable({
@@ -653,67 +741,102 @@ export default function DailyAssignmentManagement() {
       
       {/* Delivery Man Assignment Dialog */}
       <Dialog open={isDeliveryManDialogOpen} onOpenChange={setIsDeliveryManDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-4xl">
           <DialogHeader><DialogTitle>{editingDeliveryManAssignment ? 'Edit' : 'Create'} Delivery Man Assignment</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-4">
-            <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{deliveryManFormData.date ? format(deliveryManFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={deliveryManFormData.date} onSelect={(d) => setDeliveryManFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
-            <div>
-                <Label>Delivery Man</Label>
-                <Select value={deliveryManFormData.deliveryManId} onValueChange={(v) => setDeliveryManFormData(p => ({...p, deliveryManId: v}))}>
-                    <SelectTrigger><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger>
-                    <SelectContent>{deliveryMen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-                </Select>
-            </div>
-            {selectedDeliveryManDetails && (
-                <div className="grid grid-cols-2 gap-4 pt-2">
-                    <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Vehicle Type</Label>
-                        <Input value={selectedDeliveryManDetails.vehicleType || 'N/A'} disabled leftIcon={Truck} />
-                    </div>
-                     <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Vehicle Number</Label>
-                        <Input value={selectedDeliveryManDetails.vehicleNumber || 'N/A'} disabled />
-                    </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+              <div className="space-y-4">
+                <div><Label>Date</Label><Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start">{deliveryManFormData.date ? format(deliveryManFormData.date, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent><Calendar mode="single" selected={deliveryManFormData.date} onSelect={(d) => setDeliveryManFormData(p => ({...p, date: d}))} /></PopoverContent></Popover></div>
+                <div>
+                    <Label>Delivery Man</Label>
+                    <Select value={deliveryManFormData.deliveryManId} onValueChange={(v) => setDeliveryManFormData(p => ({...p, deliveryManId: v}))}>
+                        <SelectTrigger><SelectValue placeholder="Select Delivery Man..."/></SelectTrigger>
+                        <SelectContent>{deliveryMen.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                    </Select>
                 </div>
-            )}
-            <div>
-                <Label>Assign Areas</Label>
-                <ScrollArea className="h-32 w-full rounded-md border p-2">
-                  <div className="grid grid-cols-1 gap-2">
-                      {areas.map(a => (
-                          <div key={a.id} className="flex items-center space-x-2">
-                            <Checkbox 
-                              id={`area-${a.id}`} 
-                              checked={(deliveryManFormData.assignedAreaIds || []).includes(a.id)}
-                              onCheckedChange={(checked) => handleAreaCheckboxChange(a.id, !!checked)}
-                            />
-                            <Label htmlFor={`area-${a.id}`} className="font-normal">{a.name}</Label>
-                          </div>
-                      ))}
-                  </div>
-                </ScrollArea>
-            </div>
-            <div>
-                <Label>Assign to TSOs</Label>
-                 <ScrollArea className="h-32 w-full rounded-md border p-2">
-                    <div className="grid grid-cols-1 gap-2">
-                        {orderBookers.map(b => (
-                            <div key={b.uid} className="flex items-center space-x-2">
-                              <Checkbox 
-                                id={`booker-${b.uid}`} 
-                                checked={(deliveryManFormData.assignedOrderBookerIds || []).includes(b.uid)}
-                                onCheckedChange={(checked) => handleBookerCheckboxChange(b.uid, !!checked)}
-                              />
-                              <Label htmlFor={`booker-${b.uid}`} className="font-normal">{b.displayName}</Label>
-                            </div>
-                        ))}
+                {selectedDeliveryManDetails && (
+                    <div className="grid grid-cols-2 gap-4 pt-2">
+                        <div className="space-y-1">
+                            <Label className="text-xs text-muted-foreground">Vehicle Type</Label>
+                            <Input value={selectedDeliveryManDetails.vehicleType || 'N/A'} disabled leftIcon={Truck} />
+                        </div>
+                         <div className="space-y-1">
+                            <Label className="text-xs text-muted-foreground">Vehicle Number</Label>
+                            <Input value={selectedDeliveryManDetails.vehicleNumber || 'N/A'} disabled />
+                        </div>
                     </div>
-                </ScrollArea>
+                )}
+                <div>
+                    <Label>Assign Areas</Label>
+                    <ScrollArea className="h-32 w-full rounded-md border p-2">
+                      <div className="grid grid-cols-1 gap-2">
+                          {areas.map(a => (
+                              <div key={a.id} className="flex items-center space-x-2">
+                                <Checkbox 
+                                  id={`area-${a.id}`} 
+                                  checked={(deliveryManFormData.assignedAreaIds || []).includes(a.id)}
+                                  onCheckedChange={(checked) => handleAreaCheckboxChange(a.id, !!checked)}
+                                />
+                                <Label htmlFor={`area-${a.id}`} className="font-normal">{a.name}</Label>
+                              </div>
+                          ))}
+                      </div>
+                    </ScrollArea>
+                </div>
+                <div>
+                    <Label>Assign to TSOs</Label>
+                     <ScrollArea className="h-32 w-full rounded-md border p-2">
+                        <div className="grid grid-cols-1 gap-2">
+                            {orderBookers.map(b => (
+                                <div key={b.uid} className="flex items-center space-x-2">
+                                  <Checkbox 
+                                    id={`booker-${b.uid}`} 
+                                    checked={(deliveryManFormData.assignedOrderBookerIds || []).includes(b.uid)}
+                                    onCheckedChange={(checked) => handleBookerCheckboxChange(b.uid, !!checked)}
+                                  />
+                                  <Label htmlFor={`booker-${b.uid}`} className="font-normal">{b.displayName}</Label>
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                </div>
+            </div>
+            <div className="space-y-4">
+                 <Label className="font-semibold">Filter Orders for Summary</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                      <Select value={filters.regionId} onValueChange={(v) => handleFilterChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filters.zoneId} onValueChange={(v) => handleFilterChange('zoneId', v)}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Zone"/></SelectTrigger><SelectContent>{zones.filter(z=>filters.regionId === 'all' || z.regionId === filters.regionId).map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filters.areaId} onValueChange={(v) => handleFilterChange('areaId', v)}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Area"/></SelectTrigger><SelectContent>{areas.filter(a=>filters.zoneId === 'all' || a.zoneId === filters.zoneId).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filters.territoryId} onValueChange={(v) => handleFilterChange('territoryId', v)}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Territory"/></SelectTrigger><SelectContent>{territories.filter(t=>filters.areaId === 'all' || t.areaId === filters.areaId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filters.townId} onValueChange={(v) => handleFilterChange('townId', v)}><SelectTrigger><MapIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Town"/></SelectTrigger><SelectContent>{towns.filter(t=>filters.territoryId === 'all' || t.territoryId === filters.territoryId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filters.sdId} onValueChange={(v) => handleFilterChange('sdId', v)}><SelectTrigger><ShoppingCartIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="SD"/></SelectTrigger><SelectContent>{sds.filter(sd=>filters.townId === 'all' || sd.townId === filters.townId).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
+                  </div>
+                  <Button onClick={onShowSummary} className="w-full">Show Orders Summary</Button>
             </div>
           </div>
           <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleDeliveryManFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      
+      <Dialog open={isSummaryModalOpen} onOpenChange={setIsSummaryModalOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Filtered Order Summary</DialogTitle>
+                <DialogDescription>
+                    Total load for the selected date and filters.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 text-center">
+                <p className="text-muted-foreground">Total Cartons</p>
+                <p className="text-4xl font-bold">{summaryData.totalCartons}</p>
+                 <p className="text-muted-foreground mt-2">Total Boxes</p>
+                <p className="text-2xl font-bold">{summaryData.totalBoxes}</p>
+            </div>
+             <DialogFooter>
+                <Button onClick={() => setIsSummaryModalOpen(false)}>Close</Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
       {/* Report Dialog */}
       <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
@@ -736,7 +859,7 @@ export default function DailyAssignmentManagement() {
             ) : (
               <div className="p-4 bg-white text-black font-sans text-sm">
                 <header className="mb-6 text-center">
-                    <h1 className="text-2xl font-bold text-gray-800">KM-Company</h1>
+                    <h1 className="text-2xl font-bold text-gray-800">KM Company</h1>
                     <p>Contact: 0341-3551934</p>
                     <p className="text-lg font-semibold text-gray-700">Delivery Man Daily Report</p>
                 </header>
