@@ -261,34 +261,34 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
       
-      const productTotalsMap = new Map<string, number>();
+      const productTotalsMap = new Map<string, { totalBoxes: number, totalCartons: number }>();
 
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
-          const currentTotal = productTotalsMap.get(item.productId) || 0;
-          productTotalsMap.set(item.productId, currentTotal + (item.totalBoxes || 0));
+            const currentTotals = productTotalsMap.get(item.productId) || { totalBoxes: 0, totalCartons: 0 };
+            currentTotals.totalBoxes += (item.totalBoxes || 0);
+            currentTotals.totalCartons += (item.cartonQuantity || 0);
+            productTotalsMap.set(item.productId, currentTotals);
         });
       });
-
-      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totalBoxes]) => {
+      
+      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totals]) => {
           const product = products.find(p => p.id === productId);
-          if (!product || !product.boxesPerCarton) {
-            return {
-              productId,
-              productName: product?.name || 'Unknown Product',
-              totalCartons: 0,
-              totalBoxes: totalBoxes
-            };
-          }
-          const cartons = Math.floor(totalBoxes / product.boxesPerCarton);
-          const remainingBoxes = totalBoxes % product.boxesPerCarton;
+          if (!product) return null;
+
+          const bpc = product.boxesPerCarton || 1;
+          const totalCalculatedBoxes = totals.totalCartons * bpc + (totals.totalBoxes % bpc);
+          
+          const finalCartons = Math.floor(totals.totalBoxes / bpc);
+          const finalBoxes = totals.totalBoxes % bpc;
+
           return {
               productId,
               productName: product.name,
-              totalCartons: cartons,
-              totalBoxes: remainingBoxes,
+              totalCartons: finalCartons,
+              totalBoxes: finalBoxes,
           };
-      }).sort((a,b) => a.productName.localeCompare(b.productName));
+      }).filter(Boolean).sort((a,b) => a!.productName.localeCompare(b!.productName)) as { productId: string; productName: string; totalCartons: number; totalBoxes: number; }[];
 
 
       setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
@@ -810,8 +810,8 @@ export default function DailyAssignmentManagement() {
                                     const isLastItem = itemIndex === order.items.length - 1;
                                     const product = products.find(p => p.id === item.productId);
                                     const boxesPerCarton = product?.boxesPerCarton || 1;
-                                    const itemCartons = Math.floor((item.totalBoxes || 0) / boxesPerCarton);
-                                    const itemBoxes = (item.totalBoxes || 0) % boxesPerCarton;
+                                    const itemCartons = item.cartonQuantity || 0;
+                                    const itemBoxes = (item.totalBoxes || 0) - (itemCartons * boxesPerCarton);
 
                                     const cellStyle = {
                                         borderLeft: "1px solid #d1d5db",
