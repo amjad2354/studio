@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -261,28 +260,26 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
       
-      const productTotalsMap = new Map<string, { totalBoxes: number }>();
+      const productTotalsMap = new Map<string, { totalCartons: number; totalBoxes: number; }>();
 
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
-            const currentTotal = productTotalsMap.get(item.productId) || { totalBoxes: 0 };
-            currentTotal.totalBoxes += item.totalBoxes || 0;
-            productTotalsMap.set(item.productId, currentTotal);
+          const currentTotals = productTotalsMap.get(item.productId) || { totalCartons: 0, totalBoxes: 0 };
+          currentTotals.totalCartons += item.cartonQuantity || 0;
+          currentTotals.totalBoxes += item.totalBoxes || 0;
+          productTotalsMap.set(item.productId, currentTotals);
         });
       });
       
       const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totals]) => {
           const product = products.find(p => p.id === productId);
-          if (!product || !product.boxesPerCarton) return null;
-
-          const totalCartons = Math.floor(totals.totalBoxes / product.boxesPerCarton);
-          const remainingBoxes = totals.totalBoxes % product.boxesPerCarton;
+          if (!product) return null;
           
           return {
               productId,
               productName: product.name,
-              totalCartons: totalCartons,
-              totalBoxes: remainingBoxes,
+              totalCartons: totals.totalCartons,
+              totalBoxes: totals.totalBoxes,
           };
       }).filter(Boolean).sort((a,b) => a!.productName.localeCompare(b!.productName)) as { productId: string; productName: string; totalCartons: number; totalBoxes: number; }[];
 
@@ -885,8 +882,8 @@ export default function DailyAssignmentManagement() {
                       ) : (reportData.data.productSummary || []).map((item, i) => (
                           <TableRow key={i}>
                               <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalBoxes}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons.toFixed(2)}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalBoxes.toFixed(2)}</TableCell>
                           </TableRow>
                       ))}
                     </TableBody>
@@ -894,10 +891,10 @@ export default function DailyAssignmentManagement() {
                       <TableRow className="font-bold bg-gray-100">
                         <TableCell className="text-right border-y-2 border-x border-gray-400">Total</TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                          {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalCartons || 0), 0)}
+                          {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalCartons || 0), 0).toFixed(2)}
                         </TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0)}
+                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0).toFixed(2)}
                         </TableCell>
                       </TableRow>
                     </TableFooter>
@@ -919,5 +916,7 @@ export default function DailyAssignmentManagement() {
 
 
 
+
+    
 
     
