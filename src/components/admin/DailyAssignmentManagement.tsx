@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, ShoppingCart as ShoppingCartIcon, MapPin } from 'lucide-react';
 import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor, Region, Zone, Territory, Town } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -38,7 +38,6 @@ interface BillingData {
     productSummary: {
       productId: string;
       productName: string;
-      totalCartons: number;
       totalBoxes: number;
     }[];
 }
@@ -197,7 +196,7 @@ export default function DailyAssignmentManagement() {
             });
         });
         
-        setSummaryData({ totalCartons, totalBoxes });
+        setSummaryData({ totalCartons, totalBoxes: 0 });
         setIsSummaryModalOpen(true);
     };
 
@@ -327,24 +326,16 @@ export default function DailyAssignmentManagement() {
       return acc;
     }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
     
-    const productTotalsMap = new Map<string, { totalBoxes: number }>();
+    const productTotalsMap = new Map<string, number>();
     relevantOrders.forEach(order => {
         order.items.forEach(item => {
-            const currentTotal = productTotalsMap.get(item.productId) || { totalBoxes: 0 };
-            currentTotal.totalBoxes += Number(item.totalBoxes) || 0;
-            productTotalsMap.set(item.productId, currentTotal);
+            const currentTotal = productTotalsMap.get(item.productId) || 0;
+            productTotalsMap.set(item.productId, currentTotal + (item.totalBoxes || 0));
         });
     });
 
-    const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totals]) => {
-        const product = products.find(p => p.id === productId);
-        const cartonCount = product && product.boxesPerCarton > 0 ? Math.floor(totals.totalBoxes / product.boxesPerCarton) : 0;
-        return {
-            productId,
-            productName: product?.name || 'Unknown',
-            totalCartons: cartonCount,
-            totalBoxes: totals.totalBoxes,
-        };
+    const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totalBoxes]) => {
+        return { productId, productName: products.find(p => p.id === productId)?.name || 'Unknown', totalBoxes };
     }).sort((a,b) => a.productName.localeCompare(b.productName));
 
 
@@ -522,12 +513,15 @@ export default function DailyAssignmentManagement() {
         return [i + 1, item.productName, cartons, boxes];
     });
 
-    const totalSummaryCartons = dataForPdf.productSummary.reduce((acc, item) => acc + item.totalCartons, 0);
+    const totalSummaryCartons = dataForPdf.productSummary.reduce((acc, item) => {
+        const product = products.find(p => p.id === item.productId);
+        const boxesPerCarton = product?.boxesPerCarton || 1;
+        return acc + Math.floor((item.totalBoxes || 0) / boxesPerCarton);
+    }, 0);
     const totalSummaryBoxes = dataForPdf.productSummary.reduce((acc, item) => {
          const product = products.find(p => p.id === item.productId);
          const boxesPerCarton = product?.boxesPerCarton || 1;
-         const totalBoxes = Number(item.totalBoxes) || 0;
-         return acc + (totalBoxes % boxesPerCarton);
+         return acc + ((item.totalBoxes || 0) % boxesPerCarton);
     }, 0);
 
     productSummaryBody.push([
@@ -799,17 +793,35 @@ export default function DailyAssignmentManagement() {
                     </ScrollArea>
                 </div>
             </div>
-            <div className="space-y-4">
+            <div className="space-y-2">
                  <Label className="font-semibold">Filter Orders for Summary</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                      <Select value={filters.regionId} onValueChange={(v) => handleFilterChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
-                      <Select value={filters.zoneId} onValueChange={(v) => handleFilterChange('zoneId', v)}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Zone"/></SelectTrigger><SelectContent>{zones.filter(z=>filters.regionId === 'all' || z.regionId === filters.regionId).map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select>
-                      <Select value={filters.areaId} onValueChange={(v) => handleFilterChange('areaId', v)}><SelectTrigger><MapIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Area"/></SelectTrigger><SelectContent>{areas.filter(a=>filters.zoneId === 'all' || a.zoneId === filters.zoneId).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
-                      <Select value={filters.territoryId} onValueChange={(v) => handleFilterChange('territoryId', v)}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Territory"/></SelectTrigger><SelectContent>{territories.filter(t=>filters.areaId === 'all' || t.areaId === filters.areaId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
-                      <Select value={filters.townId} onValueChange={(v) => handleFilterChange('townId', v)}><SelectTrigger><MapIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Town"/></SelectTrigger><SelectContent>{towns.filter(t=>filters.territoryId === 'all' || t.territoryId === filters.territoryId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
-                      <Select value={filters.sdId} onValueChange={(v) => handleFilterChange('sdId', v)}><SelectTrigger><ShoppingCartIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="SD"/></SelectTrigger><SelectContent>{sds.filter(sd=>filters.townId === 'all' || sd.townId === filters.townId).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
+                  <div className="grid grid-cols-3 gap-2">
+                      <div className="space-y-1">
+                          <Label>Region</Label>
+                          <Select value={filters.regionId} onValueChange={(v) => handleFilterChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
+                      </div>
+                      <div className="space-y-1">
+                          <Label>Zone</Label>
+                          <Select value={filters.zoneId} onValueChange={(v) => handleFilterChange('zoneId', v)}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Zone"/></SelectTrigger><SelectContent>{zones.filter(z=>filters.regionId === 'all' || z.regionId === filters.regionId).map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select>
+                      </div>
+                      <div className="space-y-1">
+                          <Label>Area</Label>
+                          <Select value={filters.areaId} onValueChange={(v) => handleFilterChange('areaId', v)}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Area"/></SelectTrigger><SelectContent>{areas.filter(a=>filters.zoneId === 'all' || a.zoneId === filters.zoneId).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
+                      </div>
+                      <div className="space-y-1">
+                          <Label>Territory</Label>
+                          <Select value={filters.territoryId} onValueChange={(v) => handleFilterChange('territoryId', v)}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Territory"/></SelectTrigger><SelectContent>{territories.filter(t=>filters.areaId === 'all' || t.areaId === filters.areaId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
+                      </div>
+                      <div className="space-y-1">
+                          <Label>Town</Label>
+                          <Select value={filters.townId} onValueChange={(v) => handleFilterChange('townId', v)}><SelectTrigger><MapIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Town"/></SelectTrigger><SelectContent>{towns.filter(t=>filters.territoryId === 'all' || t.territoryId === filters.territoryId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
+                      </div>
+                      <div className="space-y-1">
+                          <Label>SD</Label>
+                          <Select value={filters.sdId} onValueChange={(v) => handleFilterChange('sdId', v)}><SelectTrigger><ShoppingCartIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="SD"/></SelectTrigger><SelectContent>{sds.filter(sd=>filters.townId === 'all' || sd.townId === filters.townId).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
+                      </div>
                   </div>
-                  <Button onClick={onShowSummary} className="w-full">Show Orders Summary</Button>
+                  <Button onClick={onShowSummary} className="w-full mt-4">Show Orders Summary</Button>
             </div>
           </div>
           <DialogFooter><DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose><Button onClick={handleDeliveryManFormSubmit} disabled={isSubmitting}>{isSubmitting ? <Loader2 className="animate-spin" /> : 'Save'}</Button></DialogFooter>
@@ -1011,22 +1023,29 @@ export default function DailyAssignmentManagement() {
                     <TableBody>
                       {(reportData.data.productSummary || []).length === 0 ? (
                           <TableRow><TableCell colSpan={3} className="text-center h-24 border border-gray-400">No products found in these orders.</TableCell></TableRow>
-                      ) : (reportData.data.productSummary || []).map((item, i) => (
-                          <TableRow key={i}>
-                              <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons.toFixed(2)}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{Number(item.totalBoxes).toFixed(2)}</TableCell>
-                          </TableRow>
-                      ))}
+                      ) : (reportData.data.productSummary || []).map((item, i) => {
+                          const product = products.find(p => p.id === item.productId);
+                          const boxesPerCarton = product?.boxesPerCarton || 1;
+                          const totalBoxes = Number(item.totalBoxes) || 0;
+                          const cartons = Math.floor(totalBoxes / boxesPerCarton);
+                          const boxes = totalBoxes % boxesPerCarton;
+                          return (
+                            <TableRow key={i}>
+                                <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
+                                <TableCell className="text-center border-x border-b border-gray-400">{cartons}</TableCell>
+                                <TableCell className="text-center border-x border-b border-gray-400">{Number(boxes).toFixed(2)}</TableCell>
+                            </TableRow>
+                        )
+                      })}
                     </TableBody>
                     <TableFooter>
                       <TableRow className="font-bold bg-gray-100">
                         <TableCell className="text-right border-y-2 border-x border-gray-400">Total</TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                          {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalCartons || 0), 0).toFixed(2)}
+                          {Math.floor((reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0) / (products[0]?.boxesPerCarton || 1))}
                         </TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0).toFixed(2)}
+                           {((reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0) % (products[0]?.boxesPerCarton || 1)).toFixed(2)}
                         </TableCell>
                       </TableRow>
                     </TableFooter>
@@ -1045,7 +1064,3 @@ export default function DailyAssignmentManagement() {
   );
 }
 
-
-    
-
-    
