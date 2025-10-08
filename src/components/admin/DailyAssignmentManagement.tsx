@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, MapPin, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, MapPin as MapPinIcon, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
 import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor, Region, Zone, Territory, Town } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -197,8 +197,6 @@ export default function DailyAssignmentManagement() {
             });
         });
         
-        // This calculation seems more correct based on the schema, sum `totalBoxes`
-        // and then convert. Assuming totalBoxes is the true source of truth for quantity.
         const summaryTotals = relevantOrders.flatMap(o => o.items).reduce((acc, item) => {
             const product = products.find(p => p.id === item.productId);
             if (product && product.boxesPerCarton > 0) {
@@ -326,7 +324,6 @@ export default function DailyAssignmentManagement() {
       });
 
       if (relevantOrders.length === 0) {
-        toast({ title: "No Data", description: "No orders found for this assignment's date, TSOs, and areas." });
         setReportData({ data: { orders: [], totals: {} as any, productSummary: [] }, assignment });
         setIsReportLoading(false);
         return;
@@ -353,7 +350,7 @@ export default function DailyAssignmentManagement() {
         return acc;
       }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
       
-       const productTotalsMap = new Map<string, number>();
+      const productTotalsMap = new Map<string, number>(); // Map<productId, totalBoxes>
       relevantOrders.forEach(order => {
         order.items.forEach(item => {
           const currentTotal = productTotalsMap.get(item.productId) || 0;
@@ -530,11 +527,11 @@ export default function DailyAssignmentManagement() {
     doc.text("Product-wise Summary", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
     finalY += 7;
 
-    const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalBoxes.toFixed(2)]);
+    const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalBoxes.toFixed(0)]);
     productSummaryBody.push([
         { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
         { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalCartons || 0), 0), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
-        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0).toFixed(2), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
+        { content: dataForPdf.productSummary.reduce((acc, item) => acc + (item.totalBoxes || 0), 0).toFixed(0), styles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
     ]);
     
     (doc as any).autoTable({
@@ -805,7 +802,7 @@ export default function DailyAssignmentManagement() {
                   <div className="grid grid-cols-2 gap-2">
                       <Select value={filters.regionId} onValueChange={(v) => handleFilterChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.zoneId} onValueChange={(v) => handleFilterChange('zoneId', v)}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Zone"/></SelectTrigger><SelectContent>{zones.filter(z=>filters.regionId === 'all' || z.regionId === filters.regionId).map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select>
-                      <Select value={filters.areaId} onValueChange={(v) => handleFilterChange('areaId', v)}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Area"/></SelectTrigger><SelectContent>{areas.filter(a=>filters.zoneId === 'all' || a.zoneId === filters.zoneId).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filters.areaId} onValueChange={(v) => handleFilterChange('areaId', v)}><SelectTrigger><MapPinIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Area"/></SelectTrigger><SelectContent>{areas.filter(a=>filters.zoneId === 'all' || a.zoneId === filters.zoneId).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.territoryId} onValueChange={(v) => handleFilterChange('territoryId', v)}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Territory"/></SelectTrigger><SelectContent>{territories.filter(t=>filters.areaId === 'all' || t.areaId === filters.areaId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.townId} onValueChange={(v) => handleFilterChange('townId', v)}><SelectTrigger><MapIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Town"/></SelectTrigger><SelectContent>{towns.filter(t=>filters.territoryId === 'all' || t.territoryId === filters.territoryId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.sdId} onValueChange={(v) => handleFilterChange('sdId', v)}><SelectTrigger><ShoppingCartIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="SD"/></SelectTrigger><SelectContent>{sds.filter(sd=>filters.townId === 'all' || sd.townId === filters.townId).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
@@ -937,8 +934,9 @@ export default function DailyAssignmentManagement() {
                                     const isLastItem = itemIndex === order.items.length - 1;
                                     const product = products.find(p => p.id === item.productId);
                                     const boxesPerCarton = product?.boxesPerCarton || 1;
-                                    const itemCartons = Math.floor((item.totalBoxes || 0) / boxesPerCarton);
-                                    const itemBoxes = (item.totalBoxes || 0) % boxesPerCarton;
+                                    
+                                    const itemCartons = item.cartonQuantity || 0;
+                                    const itemBoxes = (item.totalBoxes || 0) - (itemCartons * boxesPerCarton);
 
                                     const cellStyle = {
                                         borderLeft: "1px solid #d1d5db",
@@ -965,8 +963,8 @@ export default function DailyAssignmentManagement() {
                                             </>
                                           )}
                                           <TableCell style={firstItemCellStyle}>{item.productName}</TableCell>
-                                          <TableCell className="text-center" style={firstItemCellStyle}>{itemCartons}</TableCell>
-                                          <TableCell className="text-center" style={firstItemCellStyle}>{itemBoxes}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{itemCartons.toFixed(0)}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{itemBoxes.toFixed(0)}</TableCell>
                                           {itemIndex === 0 && (
                                             <>
                                               <TableCell rowSpan={order.items.length} className="text-center" style={mergedCellStyle}>Rs. {(order.previousSDBalance || 0).toFixed(2)}</TableCell>
@@ -986,7 +984,7 @@ export default function DailyAssignmentManagement() {
                       </TableBody>
                        <TableFooter>
                         <TableRow className="font-bold bg-gray-100 text-xs">
-                            <TableCell colSpan={5} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
+                            <TableCell colSpan={6} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
                             <TableCell className="text-center border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.previousBalance || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
@@ -1016,8 +1014,8 @@ export default function DailyAssignmentManagement() {
                       ) : (reportData.data.productSummary || []).map((item, i) => (
                           <TableRow key={i}>
                               <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons}</TableCell>
-                              <TableCell className="text-center border-x border-b border-gray-400">{Number(item.totalBoxes)}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{item.totalCartons.toFixed(0)}</TableCell>
+                              <TableCell className="text-center border-x border-b border-gray-400">{Number(item.totalBoxes).toFixed(0)}</TableCell>
                           </TableRow>
                       ))}
                     </TableBody>
@@ -1028,7 +1026,7 @@ export default function DailyAssignmentManagement() {
                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalCartons || 0), 0)}
                         </TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0)}
+                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0).toFixed(0)}
                         </TableCell>
                       </TableRow>
                     </TableFooter>
@@ -1047,4 +1045,3 @@ export default function DailyAssignmentManagement() {
   );
 }
 
-    
