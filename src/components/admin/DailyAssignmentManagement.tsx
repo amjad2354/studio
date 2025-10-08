@@ -367,10 +367,12 @@ export default function DailyAssignmentManagement() {
             ]);
         } else {
             order.items.forEach((item, index) => {
-                const orderDetailsRow = [
+                 const product = products.find(p => p.id === item.productId);
+                 const boxesPerCarton = product?.boxesPerCarton || 1;
+                 const orderDetailsRow = [
                     item.productName,
-                    { content: item.cartonQuantity || 0 },
-                    { content: item.boxQuantity || 0 },
+                    { content: Math.floor((item.totalBoxes || 0) / boxesPerCarton) },
+                    { content: (item.totalBoxes || 0) % boxesPerCarton },
                 ];
 
                 if (index === 0) {
@@ -806,7 +808,11 @@ export default function DailyAssignmentManagement() {
                                   )}
                                   {order.items.map((item, itemIndex) => {
                                     const isLastItem = itemIndex === order.items.length - 1;
-                                    
+                                    const product = products.find(p => p.id === item.productId);
+                                    const boxesPerCarton = product?.boxesPerCarton || 1;
+                                    const itemCartons = Math.floor((item.totalBoxes || 0) / boxesPerCarton);
+                                    const itemBoxes = (item.totalBoxes || 0) % boxesPerCarton;
+
                                     const cellStyle = {
                                         borderLeft: "1px solid #d1d5db",
                                         borderRight: "1px solid #d1d5db",
@@ -832,8 +838,8 @@ export default function DailyAssignmentManagement() {
                                             </>
                                           )}
                                           <TableCell style={firstItemCellStyle}>{item.productName}</TableCell>
-                                          <TableCell className="text-center" style={firstItemCellStyle}>{item.cartonQuantity || 0}</TableCell>
-                                          <TableCell className="text-center" style={firstItemCellStyle}>{item.boxQuantity || 0}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{itemCartons}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{itemBoxes}</TableCell>
                                           {itemIndex === 0 && (
                                             <>
                                               <TableCell rowSpan={order.items.length} className="text-center" style={mergedCellStyle}>Rs. {(order.previousSDBalance || 0).toFixed(2)}</TableCell>
