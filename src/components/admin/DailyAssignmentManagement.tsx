@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, MapPin as MapPinIcon, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, MapPin, ShoppingCart as ShoppingCartIcon } from 'lucide-react';
 import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor, Region, Zone, Territory, Town } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -197,18 +197,7 @@ export default function DailyAssignmentManagement() {
             });
         });
         
-        const summaryTotals = relevantOrders.flatMap(o => o.items).reduce((acc, item) => {
-            const product = products.find(p => p.id === item.productId);
-            if (product && product.boxesPerCarton > 0) {
-                 acc.totalBoxes += item.totalBoxes || 0;
-            }
-            return acc;
-        }, { totalBoxes: 0});
-
-        const finalCartons = products.length > 0 ? Math.floor(summaryTotals.totalBoxes / (products[0]?.boxesPerCarton || 1)) : 0;
-        const remainingBoxes = products.length > 0 ? summaryTotals.totalBoxes % (products[0]?.boxesPerCarton || 1) : summaryTotals.totalBoxes;
-        
-        setSummaryData({ totalCartons: finalCartons, totalBoxes: remainingBoxes });
+        setSummaryData({ totalCartons, totalBoxes });
         setIsSummaryModalOpen(true);
     };
 
@@ -299,6 +288,68 @@ export default function DailyAssignmentManagement() {
   };
 
   // --- Report Generation Logic ---
+  const processReportData = useCallback(async (assignment: DeliveryManAssignment) => {
+    const assignmentStartUTC = startOfDay(new Date(assignment.date));
+    const assignmentEndUTC = endOfDay(new Date(assignment.date));
+
+    const allRelevantSds = sds.filter(sd => (assignment.assignedAreaIds || []).includes(sd.areaId || ''));
+
+    const relevantOrders = orders.filter(order => {
+      const orderDateUTC = new Date(order.date);
+      const bookerMatch = assignment.assignedTsoIds.includes(order.tsoId);
+      const areaMatch = allRelevantSds.some(sd => sd.id === order.sdId);
+      const dateMatch = isWithinInterval(orderDateUTC, { start: assignmentStartUTC, end: assignmentEndUTC });
+      return bookerMatch && areaMatch && dateMatch;
+    });
+
+    if (relevantOrders.length === 0) {
+      return { orders: [], totals: {} as any, productSummary: [] };
+    }
+
+    const totals = relevantOrders.reduce((acc, order) => {
+      acc.totalAmount += order.totalAmount || 0;
+      acc.amountPaid += order.amountPaid || 0;
+      acc.outstanding += order.outstandingAmountForThisOrder || 0;
+      acc.previousBalance += order.previousSDBalance || 0;
+      if(order.returnedItems) {
+        order.returnedItems.forEach(ri => {
+          const product = products.find(p => p.id === ri.productId);
+          const returnValue = (ri.returnedQuantity || 0) * (ri.unitPrice || 0);
+          acc.totalReturnValue += returnValue;
+          if(product && product.boxesPerCarton > 0){
+              acc.returnedCartons += Math.floor((ri.returnedQuantity || 0) / product.boxesPerCarton);
+              acc.returnedBoxes += (ri.returnedQuantity || 0) % product.boxesPerCarton;
+          } else {
+              acc.returnedBoxes += (ri.returnedQuantity || 0);
+          }
+        });
+      }
+      return acc;
+    }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
+    
+    const productTotalsMap = new Map<string, { totalCartons: number, totalBoxes: number }>();
+    relevantOrders.forEach(order => {
+      order.items.forEach(item => {
+        const currentTotals = productTotalsMap.get(item.productId) || { totalCartons: 0, totalBoxes: 0 };
+        currentTotals.totalCartons += item.cartonQuantity || 0;
+        currentTotals.totalBoxes += item.totalBoxes || 0;
+        productTotalsMap.set(item.productId, currentTotals);
+      });
+    });
+
+    const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totals]) => {
+      const product = products.find(p => p.id === productId);
+      return {
+        productId,
+        productName: product?.name || 'Unknown',
+        totalCartons: totals.totalCartons,
+        totalBoxes: totals.totalBoxes,
+      };
+    }).sort((a,b) => a.productName.localeCompare(b.productName));
+
+    return { orders: relevantOrders, totals, productSummary };
+  }, [orders, sds, products]);
+  
   const handleViewReport = async (assignment: DeliveryManAssignment) => {
     if (!assignment.assignedTsoIds || assignment.assignedTsoIds.length === 0) {
       toast({ title: "No TSOs Assigned", description: "This Delivery Man has no TSOs assigned for this duty.", variant: "destructive" });
@@ -310,74 +361,8 @@ export default function DailyAssignmentManagement() {
     setReportData({ data: null, assignment });
       
     try {
-      const assignmentStartUTC = startOfDay(new Date(assignment.date));
-      const assignmentEndUTC = endOfDay(new Date(assignment.date));
-
-      const allRelevantSds = sds.filter(sd => (assignment.assignedAreaIds || []).includes(sd.areaId || ''));
-
-      const relevantOrders = orders.filter(order => {
-        const orderDateUTC = new Date(order.date);
-        const bookerMatch = assignment.assignedTsoIds.includes(order.tsoId);
-        const areaMatch = allRelevantSds.some(sd => sd.id === order.sdId);
-        const dateMatch = isWithinInterval(orderDateUTC, { start: assignmentStartUTC, end: assignmentEndUTC });
-        return bookerMatch && areaMatch && dateMatch;
-      });
-
-      if (relevantOrders.length === 0) {
-        setReportData({ data: { orders: [], totals: {} as any, productSummary: [] }, assignment });
-        setIsReportLoading(false);
-        return;
-      }
-
-      const totals = relevantOrders.reduce((acc, order) => {
-        acc.totalAmount += order.totalAmount || 0;
-        acc.amountPaid += order.amountPaid || 0;
-        acc.outstanding += order.outstandingAmountForThisOrder || 0;
-        acc.previousBalance += order.previousSDBalance || 0;
-        if(order.returnedItems) {
-          order.returnedItems.forEach(ri => {
-            const product = products.find(p => p.id === ri.productId);
-            const returnValue = (ri.returnedQuantity || 0) * (ri.unitPrice || 0);
-            acc.totalReturnValue += returnValue;
-            if(product && product.boxesPerCarton > 0){
-                acc.returnedCartons += Math.floor((ri.returnedQuantity || 0) / product.boxesPerCarton);
-                acc.returnedBoxes += (ri.returnedQuantity || 0) % product.boxesPerCarton;
-            } else {
-                acc.returnedBoxes += (ri.returnedQuantity || 0);
-            }
-          });
-        }
-        return acc;
-      }, { totalAmount: 0, amountPaid: 0, outstanding: 0, returnedCartons: 0, returnedBoxes: 0, previousBalance: 0, totalReturnValue: 0 });
-      
-      const productTotalsMap = new Map<string, number>(); // Map<productId, totalBoxes>
-      relevantOrders.forEach(order => {
-        order.items.forEach(item => {
-          const currentTotal = productTotalsMap.get(item.productId) || 0;
-          productTotalsMap.set(item.productId, currentTotal + (item.totalBoxes || 0));
-        });
-      });
-
-      const productSummary = Array.from(productTotalsMap.entries()).map(([productId, totalBoxes]) => {
-          const product = products.find(p => p.id === productId);
-          if (!product || !product.boxesPerCarton) return { productId, productName: 'Unknown', totalCartons: 0, totalBoxes };
-          
-          const totalCartons = Math.floor(totalBoxes / product.boxesPerCarton);
-          const remainingBoxes = totalBoxes % product.boxesPerCarton;
-
-          return {
-              productId,
-              productName: product.name,
-              totalCartons,
-              totalBoxes: remainingBoxes,
-          };
-      });
-
-      productSummary.sort((a,b) => a.productName.localeCompare(b.productName));
-
-
-      setReportData({ data: { orders: relevantOrders, totals, productSummary }, assignment });
-
+      const data = await processReportData(assignment);
+      setReportData({ data, assignment });
     } catch (e: any) {
       console.error("Error generating report:", e);
       toast({ title: "Error", description: `Failed to generate report: ${e.message}`, variant: "destructive" });
@@ -802,7 +787,7 @@ export default function DailyAssignmentManagement() {
                   <div className="grid grid-cols-2 gap-2">
                       <Select value={filters.regionId} onValueChange={(v) => handleFilterChange('regionId', v)}><SelectTrigger><Globe className="mr-2 h-4 w-4"/><SelectValue placeholder="Region"/></SelectTrigger><SelectContent>{regions.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.zoneId} onValueChange={(v) => handleFilterChange('zoneId', v)}><SelectTrigger><Locate className="mr-2 h-4 w-4"/><SelectValue placeholder="Zone"/></SelectTrigger><SelectContent>{zones.filter(z=>filters.regionId === 'all' || z.regionId === filters.regionId).map(z => <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>)}</SelectContent></Select>
-                      <Select value={filters.areaId} onValueChange={(v) => handleFilterChange('areaId', v)}><SelectTrigger><MapPinIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Area"/></SelectTrigger><SelectContent>{areas.filter(a=>filters.zoneId === 'all' || a.zoneId === filters.zoneId).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filters.areaId} onValueChange={(v) => handleFilterChange('areaId', v)}><SelectTrigger><MapPin className="mr-2 h-4 w-4"/><SelectValue placeholder="Area"/></SelectTrigger><SelectContent>{areas.filter(a=>filters.zoneId === 'all' || a.zoneId === filters.zoneId).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.territoryId} onValueChange={(v) => handleFilterChange('territoryId', v)}><SelectTrigger><Milestone className="mr-2 h-4 w-4"/><SelectValue placeholder="Territory"/></SelectTrigger><SelectContent>{territories.filter(t=>filters.areaId === 'all' || t.areaId === filters.areaId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.townId} onValueChange={(v) => handleFilterChange('townId', v)}><SelectTrigger><MapIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="Town"/></SelectTrigger><SelectContent>{towns.filter(t=>filters.territoryId === 'all' || t.territoryId === filters.territoryId).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
                       <Select value={filters.sdId} onValueChange={(v) => handleFilterChange('sdId', v)}><SelectTrigger><ShoppingCartIcon className="mr-2 h-4 w-4"/><SelectValue placeholder="SD"/></SelectTrigger><SelectContent>{sds.filter(sd=>filters.townId === 'all' || sd.townId === filters.townId).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
@@ -984,7 +969,7 @@ export default function DailyAssignmentManagement() {
                       </TableBody>
                        <TableFooter>
                         <TableRow className="font-bold bg-gray-100 text-xs">
-                            <TableCell colSpan={6} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
+                            <TableCell colSpan={5} className="text-right border-x border-y-2 border-gray-400">Grand Total</TableCell>
                             <TableCell className="text-center border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.previousBalance || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center font-extrabold border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.totalAmount || 0).toFixed(2)}</TableCell>
                             <TableCell className="text-center text-red-600 border-x border-y-2 border-gray-400">Rs. {(reportData.data.totals.outstanding || 0).toFixed(2)}</TableCell>
@@ -1026,7 +1011,7 @@ export default function DailyAssignmentManagement() {
                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalCartons || 0), 0)}
                         </TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0).toFixed(0)}
+                           {(reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0)}
                         </TableCell>
                       </TableRow>
                     </TableFooter>
@@ -1045,3 +1030,5 @@ export default function DailyAssignmentManagement() {
   );
 }
 
+
+    
