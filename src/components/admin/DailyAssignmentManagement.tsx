@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -196,7 +197,7 @@ export default function DailyAssignmentManagement() {
             });
         });
         
-        setSummaryData({ totalCartons, totalBoxes: 0 });
+        setSummaryData({ totalCartons, totalBoxes });
         setIsSummaryModalOpen(true);
     };
 
@@ -504,6 +505,17 @@ export default function DailyAssignmentManagement() {
     doc.text("Product-wise Summary", doc.internal.pageSize.getWidth() / 2, finalY, { align: 'center' });
     finalY += 7;
 
+    const totalSummaryCartons = dataForPdf.productSummary.reduce((acc, item) => {
+        const product = products.find(p => p.id === item.productId);
+        const boxesPerCarton = product?.boxesPerCarton || 1;
+        return acc + Math.floor(Number(item.totalBoxes || 0) / boxesPerCarton);
+    }, 0);
+    const totalSummaryBoxes = dataForPdf.productSummary.reduce((acc, item) => {
+         const product = products.find(p => p.id === item.productId);
+         const boxesPerCarton = product?.boxesPerCarton || 1;
+         return acc + (Number(item.totalBoxes || 0) % boxesPerCarton);
+    }, 0);
+
     const productSummaryBody: any[] = dataForPdf.productSummary.map((item, i) => {
         const product = products.find(p => p.id === item.productId);
         const boxesPerCarton = product?.boxesPerCarton || 1;
@@ -512,17 +524,6 @@ export default function DailyAssignmentManagement() {
         const boxes = totalBoxes % boxesPerCarton;
         return [i + 1, item.productName, cartons, boxes];
     });
-
-    const totalSummaryCartons = dataForPdf.productSummary.reduce((acc, item) => {
-        const product = products.find(p => p.id === item.productId);
-        const boxesPerCarton = product?.boxesPerCarton || 1;
-        return acc + Math.floor((item.totalBoxes || 0) / boxesPerCarton);
-    }, 0);
-    const totalSummaryBoxes = dataForPdf.productSummary.reduce((acc, item) => {
-         const product = products.find(p => p.id === item.productId);
-         const boxesPerCarton = product?.boxesPerCarton || 1;
-         return acc + ((item.totalBoxes || 0) % boxesPerCarton);
-    }, 0);
 
     productSummaryBody.push([
         { content: 'Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0] } },
@@ -975,7 +976,7 @@ export default function DailyAssignmentManagement() {
                                             </>
                                           )}
                                           <TableCell style={firstItemCellStyle}>{item.productName}</TableCell>
-                                          <TableCell className="text-center" style={firstItemCellStyle}>{itemCartons.toFixed(2)}</TableCell>
+                                          <TableCell className="text-center" style={firstItemCellStyle}>{Number(itemCartons).toFixed(2)}</TableCell>
                                           <TableCell className="text-center" style={firstItemCellStyle}>{Number(item.totalBoxes).toFixed(2)}</TableCell>
                                           {itemIndex === 0 && (
                                             <>
@@ -1033,7 +1034,7 @@ export default function DailyAssignmentManagement() {
                             <TableRow key={i}>
                                 <TableCell className="font-medium border-x border-b border-gray-400">{item.productName}</TableCell>
                                 <TableCell className="text-center border-x border-b border-gray-400">{cartons}</TableCell>
-                                <TableCell className="text-center border-x border-b border-gray-400">{Number(boxes).toFixed(2)}</TableCell>
+                                <TableCell className="text-center border-x border-b border-gray-400">{boxes}</TableCell>
                             </TableRow>
                         )
                       })}
@@ -1042,10 +1043,22 @@ export default function DailyAssignmentManagement() {
                       <TableRow className="font-bold bg-gray-100">
                         <TableCell className="text-right border-y-2 border-x border-gray-400">Total</TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                          {Math.floor((reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0) / (products[0]?.boxesPerCarton || 1))}
+                           {
+                            (reportData.data.productSummary || []).reduce((acc, item) => {
+                                const product = products.find(p => p.id === item.productId);
+                                const boxesPerCarton = product?.boxesPerCarton || 1;
+                                return acc + Math.floor(Number(item.totalBoxes || 0) / boxesPerCarton);
+                            }, 0)
+                           }
                         </TableCell>
                         <TableCell className="text-center border-y-2 border-x border-gray-400">
-                           {((reportData.data.productSummary || []).reduce((acc, item) => acc + (item.totalBoxes || 0), 0) % (products[0]?.boxesPerCarton || 1)).toFixed(2)}
+                           {
+                            (reportData.data.productSummary || []).reduce((acc, item) => {
+                                const product = products.find(p => p.id === item.productId);
+                                const boxesPerCarton = product?.boxesPerCarton || 1;
+                                return acc + (Number(item.totalBoxes || 0) % boxesPerCarton);
+                            }, 0)
+                           }
                         </TableCell>
                       </TableRow>
                     </TableFooter>
@@ -1063,4 +1076,5 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
 
