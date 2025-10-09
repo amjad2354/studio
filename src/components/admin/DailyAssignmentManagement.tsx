@@ -574,7 +574,7 @@ export default function DailyAssignmentManagement() {
             productLoad.set(item.productId, currentTotal + (item.totalBoxes || 0));
         });
     });
-
+    
     const productSummary = Array.from(productLoad.entries()).map(([productId, totalBoxes]) => {
         const product = products.find(p => p.id === productId);
         const boxesPerCarton = product?.boxesPerCarton || 1;
@@ -584,6 +584,9 @@ export default function DailyAssignmentManagement() {
             totalBoxes: totalBoxes % boxesPerCarton,
         };
     }).sort((a, b) => a.productName.localeCompare(b.productName));
+    
+    const grandTotalCartons = productSummary.reduce((sum, item) => sum + item.totalCartons, 0);
+    const grandTotalBoxes = productSummary.reduce((sum, item) => sum + item.totalBoxes, 0);
 
     const deliveryMan = deliveryMen.find(dm => dm.id === assignment.deliveryManId);
 
@@ -602,9 +605,15 @@ export default function DailyAssignmentManagement() {
     (doc as any).autoTable({
         head: [['S.No.', 'Product Name', 'Total Cartons', 'Total Boxes']],
         body: productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalBoxes]),
+        foot: [[
+            { content: 'Grand Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } },
+            { content: grandTotalCartons, styles: { fontStyle: 'bold' } },
+            { content: grandTotalBoxes, styles: { fontStyle: 'bold' } },
+        ]],
         startY: topMargin + 20,
         headStyles: { ...getHeadStyles(), halign: 'center' },
         bodyStyles: { halign: 'center' },
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center' },
         columnStyles: {
             0: { cellWidth: 15 }
         }
@@ -1076,5 +1085,6 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
 
 
