@@ -175,6 +175,7 @@ export default function PaymentManagement({ setActiveView }: PaymentManagementPr
   const { currentUser } = useAuth();
   const { toast } = useToast();
 
+  const [activeTab, setActiveTab] = useState("summary");
   const [editingVoucher, setEditingVoucher] = useState<Voucher | null>(null);
   const [viewingVoucher, setViewingVoucher] = useState<Voucher | null>(null);
   const [voucherToDelete, setVoucherToDelete] = useState<Voucher | null>(null);
@@ -986,7 +987,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
 
   return (
     <div className="space-y-6">
-        <Tabs defaultValue="summary" className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="summary">Summary</TabsTrigger>
                 <TabsTrigger value="receivables">SD Receivables</TabsTrigger>
@@ -1004,8 +1005,8 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                             const colorClass = accountColors[index % accountColors.length];
                             return <AccountCard key={accId} title={accId} accountId={accId} icon={Icon} colorClass={colorClass} />;
                         })}
-                        <Card className="bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-900/20 col-span-1 lg:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
-                         <Card className={cn("cursor-pointer hover:shadow-lg", accountColors[7])} onClick={() => { setVoucherTypeFilter('Credit Notes'); const tabs = document.querySelector('[role="tablist"]'); if (tabs) (tabs.children[2] as HTMLElement).click(); }}>
+                        <Card className="bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-900/20 col-span-1 lg:col-span-2 cursor-pointer hover:shadow-lg" onClick={() => setActiveTab('receivables')}><CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-red-500 mr-2"/>Total Outstanding Debt</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold text-red-600">Rs. {summary.totalOutstanding.toFixed(2)}</p></CardContent></Card>
+                         <Card className={cn("cursor-pointer hover:shadow-lg", accountColors[7])} onClick={() => { setVoucherTypeFilter('Credit Notes'); setActiveTab('vouchers'); }}>
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><CreditCard className="text-primary mr-2"/>Credit Notes</CardTitle></CardHeader>
                             <CardContent><p className="text-2xl font-bold">Rs. {(receiverAccounts.find(a => a.id === 'Credit Notes')?.balance || 0).toFixed(2)}</p></CardContent>
                         </Card>
@@ -1018,7 +1019,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
                                 <p className="text-sm text-green-600">Daily Income: Rs. {summary.totalDailyIncome.toFixed(2)}</p>
                             </CardContent>
                         </Card>
-                        <Card className="bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-900/20">
+                        <Card className="bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-900/20 cursor-pointer hover:shadow-lg" onClick={() => setActiveTab('vouchers')}>
                             <CardHeader className="pb-2"><CardTitle className="text-base font-medium flex items-center"><TrendingDown className="text-orange-500 mr-2"/>Total Expenses</CardTitle></CardHeader>
                             <CardContent>
                                 <p className="text-2xl font-bold text-orange-600">Rs. {summary.monthlyExpenses.toFixed(2)}</p>
@@ -1658,5 +1659,7 @@ const onVoucherSubmit = async (data: VoucherFormValues) => {
     </div>
   );
 }
+
+    
 
     
