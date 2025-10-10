@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -603,6 +604,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         await handleCreateOrder(data);
       }
     } catch (error: any) {
+      console.error("Order submission error:", error);
       toast({ title: "Order Failed", description: error.message, variant: "destructive" });
     }
     setIsSubmitting(false);
@@ -617,12 +619,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    // -- Header --
-    pdfDoc.setFontSize(8);
-    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 15);
-    pdfDoc.setFontSize(14);
-    pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Islamabad', 14, 22);
+    addHeaderWithLogo(pdfDoc, 'Invoice');
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
@@ -633,11 +630,10 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
     // Left Column
     const leftColumn = [
-        `Sole Address: 84794333`,
+        `Sole Address: Plot # 1, Sher Shah Sori Road, Jhangi Syeden, Islamabad`,
         `Sole Cell #: 0315-5991902, 0333-5005112`,
         `N.T.N No: 84794333`,
         `Sales Tax #: 3277876301265`,
-        `CNIC: 82102-9887778-9`,
     ];
     leftColumn.forEach(line => {
         pdfDoc.text(line, leftColX, startY);
@@ -652,6 +648,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         `Town: ${sdDetails?.areaName || 'N/A'}`,
         `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
         `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
+        `CNIC: ${sdDetails?.cnic || 'N/A'}`,
     ];
     rightColumn.forEach(line => {
         pdfDoc.text(line, rightColX, startY);
@@ -659,19 +656,27 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     });
     
     // Invoice details in right column, after a space
-    startY += 8; // Two-line space
+    startY += 2; // Reduced space
+    pdfDoc.setTextColor(150, 150, 150);
     const invoiceDetails = [
-        `Invoice #: ${order.orderId}`,
-        `Order Date/Day: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
-        `Delivery Date: ${format(new Date(order.date), 'dd MMMM yyyy / eeee')}`,
+        `Invoice #:`,
+        `Order Date/Day:`,
+        `Delivery Date:`,
     ];
-    invoiceDetails.forEach(line => {
+     const invoiceDetailsValues = [
+        order.orderId,
+        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+    ];
+    invoiceDetails.forEach((line, index) => {
         pdfDoc.text(line, rightColX, startY);
+        pdfDoc.text(invoiceDetailsValues[index] || '', rightColX + 40, startY, { align: 'left' });
         startY += 4;
     });
+    pdfDoc.setTextColor(0, 0, 0);
 
     // -- SD Tax Info Section --
-    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = startY + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -706,8 +711,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             (item.totalGst || 0).toFixed(2),
             (item.grossValue || 0).toFixed(2),
             (item.advanceTax || 0).toFixed(2),
-            item.appliedOfferType !== 'none' ? `${item.appliedOfferValue.toFixed(2)}${item.appliedOfferType === 'percentage' ? '%' : ''}` : '0.00',
-            '0.00',
+            item.tradeOfferType !== 'none' && typeof item.tradeOfferValue === 'number' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+            (Number(item.tradeOfferFixed) || 0).toFixed(2),
             (item.netAmount || 0).toFixed(2),
             (item.retailPrice || 0).toFixed(2),
         ]),
@@ -721,7 +726,8 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
-            '', '',
+            '',
+            order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],
@@ -775,12 +781,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
   }
-  
-  if (!isAdminEdit && allSds.length === 0) {
-    return (
-        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No Sub Distributors Found</CardTitle><CardDescription>There are no Sub Distributors yet added in the system.<br/>Please go to "My SDs" to add one, or contact your administrator.</CardDescription></CardHeader></Card>
-    );
-  }
 
   const handleSelectSd = (sd: SubDistributor) => {
     setValue('sdId', sd.id, { shouldValidate: true });
@@ -799,7 +799,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 {isEditMode ? 'Edit Order' : 'New Order'}
               </CardTitle>
               <CardDescription>
-                {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Select a Sub Distributor to begin a new order.')}
+                {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Select an SD to begin a new order.')}
               </CardDescription>
             </div>
             <div className="space-y-2">
@@ -927,7 +927,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       </Card>
     </form>
     
-    <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader><div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/><Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Filter by company"/></SelectTrigger><SelectContent><SelectItem value="all">All Companies</SelectItem>{allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><ScrollArea className="h-[60vh]"><Table><TableHeader><TableRow><TableHead>SKU Description</TableHead><TableHead>Stock (Boxes)</TableHead><TableHead className="text-right">Retail Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredModalProducts.length > 0 ? filteredModalProducts.map(p => { const stockInBoxes = p.currentStock || 0; const isOutOfStock = stockInBoxes <= 0; return ( <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{stockInBoxes} Boxes</TableCell><TableCell className="text-right">Rs. {p.retailPrice}</TableCell><TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell></TableRow> ) }) : ( <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found.</TableCell></TableRow> )}</TableBody></Table></ScrollArea></DialogContent></Dialog>
+    <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader><div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/><Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Filter by company"/></SelectTrigger><SelectContent><SelectItem value="all">All Companies</SelectItem>{allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><ScrollArea className="h-[60vh]"><Table><TableHeader><TableRow><TableHead>SKU Description</TableHead><TableHead>Stock (Boxes)</TableHead><TableHead className="text-right">Retail Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredModalProducts.length > 0 ? filteredModalProducts.map(p => { const stockInBoxes = Math.floor((p.currentStock || 0) / (p.boxesPerCarton || 1)); const isOutOfStock = stockInBoxes <= 0; return ( <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{stockInBoxes} Boxes</TableCell><TableCell className="text-right">Rs. {p.retailPrice}</TableCell><TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell></TableRow> ) }) : ( <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found.</TableCell></TableRow> )}</TableBody></Table></ScrollArea></DialogContent></Dialog>
     <Dialog open={isSdSelectorOpen} onOpenChange={setIsSdSelectorOpen}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
@@ -957,7 +957,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 <Badge variant={sd.strnStatus === 'STRN' ? 'default' : 'secondary'}>{sd.strnStatus || 'NON STRN'}</Badge>
               </button>
             )) : (
-              <p className="text-center text-muted-foreground p-4">No SDs found.</p>
+              <p className="text-center text-muted-foreground p-4">No SDs found in this area or matching your search.</p>
             )}
           </div>
         </ScrollArea>
@@ -984,3 +984,4 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+

@@ -164,8 +164,8 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     });
     
     // Invoice details in right column, after a space
-    startY += 2; // Reduced Space
-    pdfDoc.setTextColor(150, 150, 150); // Light grey
+    startY += 2; // Reduced space
+    pdfDoc.setTextColor(150, 150, 150);
     const invoiceDetails = [
         `Invoice #:`,
         `Order Date/Day:`,
@@ -181,10 +181,10 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         pdfDoc.text(invoiceDetailsValues[index] || '', rightColX + 40, startY, { align: 'left' });
         startY += 4;
     });
-    pdfDoc.setTextColor(0, 0, 0); // Reset color
+    pdfDoc.setTextColor(0, 0, 0);
 
     // -- SD Tax Info Section --
-    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = startY + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -277,7 +277,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
-  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'outline' => {
+  const getPaymentBadgeVariant = (paymentType: string): 'destructive' | 'default' | 'secondary' => {
     switch (paymentType) {
         case 'credit': return 'destructive';
         case 'full_payment': return 'default';
@@ -312,7 +312,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                   <TableRow>
                     <TableHead>Order ID</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>SD</TableHead>
+                    <TableHead>Shop</TableHead>
                     <TableHead className="text-right">Total Amount</TableHead>
                     <TableHead className="text-center">Payment Type</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -323,7 +323,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                     <TableRow key={order.id}>
                       <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
                       <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
-                      <TableCell>{order.sdName}</TableCell>
+                      <TableCell>{order.shopName}</TableCell>
                       <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={getPaymentBadgeVariant(order.paymentType)} className="capitalize">
@@ -372,3 +372,4 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+

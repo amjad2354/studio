@@ -271,7 +271,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     pdfDoc.setTextColor(0, 0, 0);
 
     // -- SD Tax Info Section --
-    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = startY + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -567,3 +567,4 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     </>
   );
 }
+

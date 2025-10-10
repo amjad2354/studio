@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -675,7 +676,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     pdfDoc.setTextColor(0, 0, 0);
 
     // -- SD Tax Info Section --
-    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = startY + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -764,7 +765,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 16);
     pdfDoc.text(`Signature: ________________`, leftColX, finalY + 28);
     
-    addReportFooter(pdfDoc, 10);
+    addReportFooter(pdfDoc);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
 
@@ -781,12 +782,6 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
   }
   
-  if (!isAdminEdit && !assignment) {
-    return (
-        <Card className="shadow-lg border-destructive"><CardHeader><CardTitle className="flex items-center"><AlertCircle className="mr-2 h-6 w-6 text-destructive" /> No Assignment Found</CardTitle><CardDescription>You do not have a duty assignment for today. Please contact your administrator.</CardDescription></CardHeader></Card>
-    );
-  }
-
   if (!isAdminEdit && allSds.length === 0) {
     return (
         <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No SDs Found in Area</CardTitle><CardDescription>There are no Sub-Distributors yet added in your assigned area(s).<br/>Please go to "My SDs" to add one, or contact your administrator if SDs should be available.</CardDescription></CardHeader></Card>
@@ -810,7 +805,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 {isEditMode ? 'Edit Order' : 'New Order'}
               </CardTitle>
               <CardDescription>
-                {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Your assignment for today is set. Select an SD to begin.')}
+                {isAdminEdit ? 'Editing order as an administrator.' : (isEditMode ? `Editing order for ${shopForOrder?.name || ''}` : 'Select an SD to begin a new order.')}
               </CardDescription>
             </div>
             <div className="space-y-2">
@@ -938,7 +933,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       </Card>
     </form>
     
-    <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader><div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/><Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Filter by company"/></SelectTrigger><SelectContent><SelectItem value="all">All Companies</SelectItem>{allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><ScrollArea className="h-[60vh]"><Table><TableHeader><TableRow><TableHead>SKU Description</TableHead><TableHead>Stock (Boxes)</TableHead><TableHead className="text-right">Retail Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredModalProducts.length > 0 ? filteredModalProducts.map(p => { const stockInBoxes = Math.floor(p.currentStock / p.boxesPerCarton); const isOutOfStock = stockInBoxes <= 0; return ( <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{stockInBoxes} Boxes</TableCell><TableCell className="text-right">Rs. {p.retailPrice}</TableCell><TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell></TableRow> ) }) : ( <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found.</TableCell></TableRow> )}</TableBody></Table></ScrollArea></DialogContent></Dialog>
+    <Dialog open={isProductSelectorOpen} onOpenChange={setIsProductSelectorOpen}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle className='flex items-center'><Package className='mr-2' /> Select a Product</DialogTitle></DialogHeader><div className="p-4 border-b border-t grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Search products by name or SKU..." value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)}/><Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}><SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder="Filter by company"/></SelectTrigger><SelectContent><SelectItem value="all">All Companies</SelectItem>{allCompanies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><ScrollArea className="h-[60vh]"><Table><TableHeader><TableRow><TableHead>SKU Description</TableHead><TableHead>Stock (Boxes)</TableHead><TableHead className="text-right">Retail Price</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>{filteredModalProducts.length > 0 ? filteredModalProducts.map(p => { const stockInBoxes = Math.floor((p.currentStock || 0) / (p.boxesPerCarton || 1)); const isOutOfStock = stockInBoxes <= 0; return ( <TableRow key={p.id} className={isOutOfStock ? 'opacity-50' : ''}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{stockInBoxes} Boxes</TableCell><TableCell className="text-right">Rs. {p.retailPrice}</TableCell><TableCell className="text-right"><Button size="sm" onClick={() => handleSelectAndAppend(p)} disabled={isOutOfStock}>Select</Button></TableCell></TableRow> ) }) : ( <TableRow><TableCell colSpan={4} className="h-24 text-center">No products found.</TableCell></TableRow> )}</TableBody></Table></ScrollArea></DialogContent></Dialog>
     <Dialog open={isSdSelectorOpen} onOpenChange={setIsSdSelectorOpen}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
@@ -995,3 +990,4 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+

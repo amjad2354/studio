@@ -574,12 +574,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
     
-    // -- Header --
-    pdfDoc.setFontSize(8);
-    pdfDoc.text(`Printed Date & Time : ${format(new Date(), 'dd-MM-yyyy HH:mm')}`, 14, 15);
-    pdfDoc.setFontSize(14);
-    pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text('KM Company Islamabad', 14, 22);
+    addHeaderWithLogo(pdfDoc, 'Invoice');
 
     // -- Two Column Info --
     pdfDoc.setFontSize(8);
@@ -603,7 +598,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     // Right Column
     startY = 30;
     const rightColumn = [
-        `M/S: ${sdDetails?.sdCode || order.sdId}-${order.sdName}`,
+        `M/S: ${order.sdId}-${order.sdName}`,
         `SD Address: ${sdDetails?.location || 'N/A'}`,
         `Town: ${sdDetails?.areaName || 'N/A'}`,
         `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
@@ -616,8 +611,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     });
     
     // Invoice details in right column, after a space
-    startY += 2; // Reduced Space
-    pdfDoc.setTextColor(150, 150, 150); // Light grey
+    startY += 2; // Reduced space
+    pdfDoc.setTextColor(150, 150, 150);
     const invoiceDetails = [
         `Invoice #:`,
         `Order Date/Day:`,
@@ -633,10 +628,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         pdfDoc.text(invoiceDetailsValues[index] || '', rightColX + 40, startY, { align: 'left' });
         startY += 4;
     });
-    pdfDoc.setTextColor(0, 0, 0); // Reset color
+    pdfDoc.setTextColor(0, 0, 0);
 
     // -- SD Tax Info Section --
-    let tableStartY = 30 + Math.max(leftColumn.length * 4, (rightColumn.length + invoiceDetails.length + 2) * 4) + 4;
+    let tableStartY = startY + 4;
     pdfDoc.setDrawColor(0);
     pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
     
@@ -1099,3 +1094,4 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
+

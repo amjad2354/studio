@@ -124,8 +124,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
                 <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'}</p>
                 <p><strong>CNIC:</strong> {sdDetails?.cnic || 'N/A'}</p>
             </div>
-             <div className="mt-4 space-y-1">
-                <div className="h-2"></div> {/* Spacer */}
+             <div className="mt-2 space-y-1">
                 <p><strong>Invoice #:</strong> {order.orderId}</p>
                 <p><strong>Order Date/Day:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
                 <p><strong>Delivery Date:</strong> {format(new Date(order.date), 'dd MMMM yyyy / eeee')}</p>
@@ -234,3 +233,4 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
     </div>
   );
 }
+
