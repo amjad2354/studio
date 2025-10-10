@@ -106,7 +106,9 @@ export default function LoginPage() {
             <CardTitle className="text-xl font-bold">
                 <span style={{ color: '#13507d' }}>KM</span>{' '}
                 <span style={{ color: '#a92d35' }}>Company</span>{' '}
-                <span style={{ color: '#13507d' }}>Pvt Ltd Islamabad</span>
+                <span style={{ color: '#13507d' }}>Pvt </span>
+                <span style={{ color: '#a92d35' }}>Ltd</span>{' '}
+                <span style={{ color: '#13507d' }}>Islamabad</span>
             </CardTitle>
           </div>
           <CardDescription className="text-muted-foreground pt-1">Manage your stock and orders effortlessly.</CardDescription>
