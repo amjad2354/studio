@@ -182,7 +182,6 @@ export default function ReturnManagement() {
         const sdData = sdDoc.data() as SubDistributor;
         const sourceAccountData = sourceAccountDoc.data() as ReceiverAccount;
         
-        // Use the freshly calculated total value for the check
         if ((sourceAccountData.balance || 0) < finalTotalReturnValue) {
             throw new Error(`Insufficient funds in ${data.sourceAccountId}. Available: Rs. ${sourceAccountData.balance.toFixed(2)}`);
         }
@@ -201,11 +200,20 @@ export default function ReturnManagement() {
           const orderData = orderDoc.data() as Order;
           const productData = productDoc.data() as Product;
 
-          // Update stock only for fresh items
+          // Update stock based on return type
+          const stockToUpdate: any = {};
+          const existingStock = productData.stock || { fresh: 0, damage: 0, expire: 0 };
+
           if (item.stockType === 'Fresh') {
-              const newStock = (productData.currentStock || 0) + item.boxQuantity;
-              transaction.update(productRef, { currentStock: newStock });
+              stockToUpdate['stock.fresh'] = (existingStock.fresh || 0) + item.boxQuantity;
+              stockToUpdate.currentStock = (productData.currentStock || 0) + item.boxQuantity;
+          } else if (item.stockType === 'Damage') {
+              stockToUpdate['stock.damage'] = (existingStock.damage || 0) + item.boxQuantity;
+          } else if (item.stockType === 'Expire') {
+              stockToUpdate['stock.expire'] = (existingStock.expire || 0) + item.boxQuantity;
           }
+          transaction.update(productRef, stockToUpdate);
+
 
           // Update order's returned items
           const newReturnedItems: ReturnedItem[] = [...(orderData.returnedItems || [])];
@@ -368,3 +376,5 @@ export default function ReturnManagement() {
     </form>
   );
 }
+
+    
