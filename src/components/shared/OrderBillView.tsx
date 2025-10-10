@@ -1,4 +1,5 @@
 
+
 'use client';
 import type { Order, Product, SubDistributor } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -113,7 +114,6 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
             <p><strong>Sole Cell #:</strong> 0315-5991902, 0333-5005112</p>
             <p><strong>N.T.N No:</strong> 84794333</p>
             <p><strong>Sales Tax #:</strong> 3277876301265</p>
-            <p><strong>CNIC:</strong> 82102-9887778-9</p>
         </div>
         <div className="text-left flex flex-col">
             <div className="flex-grow">
@@ -121,7 +121,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
                 <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
                 <p><strong>Town:</strong> {sdDetails?.areaName || 'N/A'}</p>
                 <p><strong>STRN Status:</strong> {sdDetails?.strnStatus || 'N/A'}</p>
-                <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'}</p>
+                <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'} | <strong>CNIC:</strong> {sdDetails?.cnic || 'N/A'}</p>
             </div>
              <div className="mt-4 space-y-1">
                 <div className="h-2"></div> {/* Spacer */}

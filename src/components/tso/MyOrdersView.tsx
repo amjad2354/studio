@@ -142,7 +142,6 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         `Sole Cell #: 0315-5991902, 0333-5005112`,
         `N.T.N No: 84794333`,
         `Sales Tax #: 3277876301265`,
-        `CNIC: 82102-9887778-9`,
     ];
     leftColumn.forEach(line => {
         pdfDoc.text(line, leftColX, startY);
@@ -156,7 +155,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         `SD Address: ${sdDetails?.location || 'N/A'}`,
         `Town: ${sdDetails?.areaName || 'N/A'}`,
         `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
-        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'} | CNIC: ${sdDetails?.cnic || 'N/A'}`,
     ];
     rightColumn.forEach(line => {
         pdfDoc.text(line, rightColX, startY);
