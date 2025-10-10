@@ -4,13 +4,14 @@ import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info, BookOpen, Wallet, Building2, AreaChart } from 'lucide-react';
+import { FileText, PackageSearch, ShoppingBag, DollarSign, BarChart, Landmark, Info, BookOpen, Wallet, Building2, AreaChart, Target } from 'lucide-react';
 import InventoryReportTab from './reports/InventoryReportTab';
 import OrderReportTab from './reports/OrderReportTab';
 import PaymentReportTab from './reports/PaymentReportTab';
 import BillingReportTab from './reports/BillingReportTab';
 import AccountLedgerReportTab from './reports/AccountLedgerReportTab';
 import GraphicalReportsTab from './reports/GraphicalReportsTab';
+import TargetHierarchyReport from './reports/TargetHierarchyReport';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Store, Company } from '@/types';
@@ -59,7 +60,11 @@ export default function AdminReportsView({ preselectedAccountId }: AdminReportsV
   }
   
   const showCompanySelector = (activeTab: string) => {
-    return ['inventory', 'orders', 'graphical'].includes(activeTab);
+    return ['inventory', 'orders', 'graphical', 'target-hierarchy'].includes(activeTab);
+  }
+  
+  const showDateFilter = (activeTab: string) => {
+    return !['inventory'].includes(activeTab);
   }
 
   return (
@@ -103,20 +108,23 @@ export default function AdminReportsView({ preselectedAccountId }: AdminReportsV
                     </Select>
                 </div>
             )}
-             <div className="space-y-2">
-                <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
-            </div>
+            {showDateFilter(activeTab) && (
+              <div className="space-y-2">
+                  <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
+              </div>
+            )}
         </div>
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-6 mb-6">
+            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-7 mb-6">
               <TabsTrigger value="inventory" className="flex items-center gap-2"><PackageSearch className="h-4 w-4" /> Inventory</TabsTrigger>
               <TabsTrigger value="orders" className="flex items-center gap-2"><ShoppingBag className="h-4 w-4" /> Orders</TabsTrigger>
               <TabsTrigger value="payments" className="flex items-center gap-2"><DollarSign className="h-4 w-4" /> Payments</TabsTrigger>
               <TabsTrigger value="billing" className="flex items-center gap-2"><BarChart className="h-4 w-4" /> Billing</TabsTrigger>
               <TabsTrigger value="accounts" className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Accounts</TabsTrigger>
               <TabsTrigger value="graphical" className="flex items-center gap-2"><AreaChart className="h-4 w-4" /> Graphical</TabsTrigger>
+              <TabsTrigger value="target-hierarchy" className="flex items-center gap-2"><Target className="h-4 w-4" /> Target Report</TabsTrigger>
             </TabsList>
             
             <TabsContent value="inventory">
@@ -136,6 +144,9 @@ export default function AdminReportsView({ preselectedAccountId }: AdminReportsV
             </TabsContent>
             <TabsContent value="graphical">
               {!selectedStoreId ? <InfoBox /> : <GraphicalReportsTab storeId={selectedStoreId} dateRange={dateRange} companyId={selectedCompanyId === 'all' ? undefined : selectedCompanyId} />}
+            </TabsContent>
+            <TabsContent value="target-hierarchy">
+              <TargetHierarchyReport companyId={selectedCompanyId === 'all' ? undefined : selectedCompanyId} preloadedDateRange={dateRange} />
             </TabsContent>
           </Tabs>
       </CardContent>
