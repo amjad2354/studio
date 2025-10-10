@@ -6,7 +6,7 @@ import { AuthProvider } from '@/components/auth/AuthProvider';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 export const metadata: Metadata = {
-  title: 'KM Company Islamabad',
+  title: 'KM Company Pvt Ltd Islamabad',
   description: 'Manage your stock and sales effortlessly with KM-Company.',
   icons: {
     shortcut: '/icon.svg',

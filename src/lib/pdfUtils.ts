@@ -10,7 +10,7 @@ export const addHeaderWithLogo = async (doc: jsPDF, title: string, dateRange?: D
     const titleX = 14; // Start from the left margin
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('KM Company Islamabad', titleX, 18, { align: 'left' });
+    doc.text('KM Company Pvt Ltd Islamabad', titleX, 18, { align: 'left' });
     
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');

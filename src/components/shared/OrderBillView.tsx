@@ -105,7 +105,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
       
       <header className="mb-2">
          <p className="text-left text-xs">Printed Date & Time : {format(new Date(), 'dd-MM-yyyy HH:mm')}</p>
-        <h1 className="text-lg font-bold text-left">KM Company Islamabad</h1>
+        <h1 className="text-lg font-bold text-left">KM Company Pvt Ltd Islamabad</h1>
       </header>
       
       <div className="grid grid-cols-2 gap-x-8 text-xs">
@@ -235,5 +235,3 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
     </div>
   );
 }
-
-

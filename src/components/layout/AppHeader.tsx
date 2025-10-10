@@ -57,10 +57,10 @@ export default function AppHeader() {
         )}
         <div className="flex items-center gap-3">
           {!isMobile && <AppLogo />}
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-xl font-bold">
             <span style={{ color: '#13507d' }}>KM</span>{' '}
             <span style={{ color: '#a92d35' }}>Company</span>{' '}
-            <span style={{ color: '#13507d' }}>Islamabad</span>
+            <span style={{ color: '#13507d' }}>Pvt Ltd Islamabad</span>
           </h1>
         </div>
       </div>

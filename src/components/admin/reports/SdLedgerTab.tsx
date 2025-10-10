@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -22,6 +22,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { AppLogo } from '../shared/AppLogo';
 
 interface GroupedTransaction {
     date: string;
@@ -214,50 +215,66 @@ export default function SdLedgerTab() {
     setIsBillDialogOpen(true);
   };
   
-  const handleDownloadLedger = () => {
+  const handleDownloadLedger = async () => {
     const sd = sds.find(s => s.id === selectedSdId);
     if (!sd) return;
 
-    const doc = new jsPDF('l', 'mm', 'a4');
-    addReportHeader(doc, `Ledger for ${sd.name}`);
-    let finalY = 40;
+    const doc = new jsPDF();
+    
+    await addHeaderWithLogo(doc, 'Customer Ledger');
 
-    const tableStyles = {
-        headStyles: { ...getHeadStyles(), halign: 'center', valign: 'middle' },
-        bodyStyles: { halign: 'center', valign: 'middle' },
-        theme: 'striped',
-    };
-
+    let yPos = 45;
+    
     doc.setFontSize(10);
-    doc.text(`Opening Balance: Rs. ${initialBalance.toFixed(2)}`, 14, finalY);
-    finalY += 8;
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor('#0000ff');
+    doc.text(`SD-ID: ${sd.sdCode || sd.id}`, 14, yPos);
+    doc.text(`SD Name: ${sd.name}`, 14, yPos + 5);
+    doc.text(`SD Address: ${sd.location}`, 14, yPos + 10);
+    doc.text(`Contact: ${sd.contactPhone}`, 14, yPos + 15);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('Customer Ledger', 200, yPos, { align: 'right' });
+    yPos += 25;
+
+    doc.setTextColor(0, 0, 0);
+
+    const body = transactions.map(t => [
+        format(t.date, 'dd-MMM-yyyy'),
+        t.details,
+        t.debit > 0 ? t.debit.toFixed(2) : '0.00',
+        t.credit > 0 ? t.credit.toFixed(2) : '0.00',
+        t.balance.toFixed(2)
+    ]);
+    
+    const openingRow = [
+      { content: 'Opening Balance', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
+      { content: initialBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } }
+    ];
+
+    const closingBalance = transactions.length > 0 ? transactions[transactions.length - 1].balance : initialBalance;
+    const closingRow = [
+      { content: 'Closing Balance', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } },
+      { content: closingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' } }
+    ];
 
     (doc as any).autoTable({
-        startY: finalY,
+        startY: yPos,
         head: [['Date', 'Details', 'Debit', 'Credit', 'Balance']],
-        body: transactions.map(t => [
-            format(t.date, 'dd-MMM-yyyy'),
-            t.details,
-            t.debit > 0 ? `Rs. ${t.debit.toFixed(2)}` : '-',
-            t.credit > 0 ? `Rs. ${t.credit.toFixed(2)}` : '-',
-            `Rs. ${t.balance.toFixed(2)}`
-        ]),
-        ...tableStyles,
+        body: [openingRow, ...body, closingRow],
+        theme: 'striped',
+        headStyles: getHeadStyles(),
+        columnStyles: {
+            2: { halign: 'right' },
+            3: { halign: 'right' },
+            4: { halign: 'right' },
+        },
     });
     
-    addReportFooter(doc);
+    let finalYPos = (doc as any).lastAutoTable.finalY + 10;
+    addReportFooter(doc, finalYPos);
     doc.save(`ledger_${sd.name}.pdf`);
   };
-
-  const getProductLoad = (order: Order) => {
-    let totalBoxes = 0;
-    let totalPieces = 0;
-    order.items.forEach(item => {
-        totalBoxes += item.boxQuantity;
-        totalPieces += item.pieceQuantity;
-    });
-    return `${totalBoxes} B, ${totalPieces} P`;
-  }
 
   const selectedSd = useMemo(() => sds.find(s => s.id === selectedSdId), [sds, selectedSdId]);
 
@@ -371,9 +388,7 @@ const handleTransactionSubmit = async () => {
         <CardHeader>
           <div className="flex justify-between items-start">
             <div>
-              <CardTitle className="text-xl font-headline flex items-center">
-                <BookOpen className="mr-2 h-5 w-5 text-primary" /> Sub Distributor Ledger
-              </CardTitle>
+              <CardTitle className="text-xl font-headline flex items-center"><BookOpen className="mr-2 h-5 w-5 text-primary" /> Sub Distributor Ledger</CardTitle>
               <CardDescription>View the detailed transaction history and running balance for an SD.</CardDescription>
             </div>
             <Button onClick={handleDownloadLedger} size="sm" variant="outline" disabled={transactions.length === 0}>
