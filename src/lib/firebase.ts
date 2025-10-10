@@ -57,27 +57,27 @@ if (typeof window !== 'undefined') {
 // If running in development, connect to emulators (optional)
 // Ensure emulators are started (e.g., firebase emulators:start)
 // The emulator connections are commented out by default. Uncomment if you are using Firebase Emulators.
-if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
+// if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
   // Check if Firebase SDK is already connected to emulators to avoid multiple connections
   // This simple check might not be foolproof in all scenarios but covers common cases.
   // @ts-ignore // auth.emulatorConfig is not publicly typed but can be checked
-  if (!auth.emulatorConfig) {
+  // if (!auth.emulatorConfig) {
     // try {
     //   connectAuthEmulator(auth, "http://localhost:9099", { disableWarnings: true });
     //   console.log("Auth Emulator connected");
     // } catch (error) {
     //   console.warn("Could not connect to Auth Emulator. Ensure it's running. Error:", error);
     // }
-  }
+  // }
   // @ts-ignore // db.emulatorConfig is not publicly typed
-  if (!db.emulatorConfig) {
+  // if (!db.emulatorConfig) {
     // try {
     //   connectFirestoreEmulator(db, "localhost", 8080);
     //   console.log("Firestore Emulator connected");
     // } catch (error) {
     //   console.warn("Could not connect to Firestore Emulator. Ensure it's running. Error:", error);
     // }
-  }
-}
+  // }
+// }
 
 export { app, auth, db };
