@@ -56,6 +56,9 @@ export interface Product {
   companyId: string;
   companyName: string;
   productType?: 'TS' | 'Non-TS';
+  batchCode?: string;
+  mfgDate?: string;
+  expDate?: string;
 }
 
 export interface Store {

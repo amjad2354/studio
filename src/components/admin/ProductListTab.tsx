@@ -2,7 +2,7 @@
 
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
-import { useForm, SubmitHandler } from 'react-hook-form';
+import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PlusCircle, Edit3, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2, Info, Download } from 'lucide-react';
+import { PlusCircle, Edit3, PackageSearch, PackagePlus, Package, Loader2, Landmark, Search, Building2, Info, Download, CalendarIcon } from 'lucide-react';
 import type { Product, Store, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
@@ -23,6 +23,10 @@ import { ScrollArea } from '../ui/scroll-area';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { Calendar } from '../ui/calendar';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 const productSchema = z.object({
   name: z.string().min(2, "Product name must be at least 2 characters"),
@@ -40,6 +44,9 @@ const productSchema = z.object({
   assignedStoreId: z.string().min(1, "An assigned store is required"),
   companyId: z.string().min(1, "A company must be selected"),
   productType: z.enum(['TS', 'Non-TS'], { required_error: "Product type is required" }),
+  batchCode: z.string().optional(),
+  mfgDate: z.date().optional(),
+  expDate: z.date().optional(),
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
@@ -110,6 +117,7 @@ export default function ProductListTab() {
       assignedStoreId: "",
       companyId: "",
       productType: "Non-TS",
+      batchCode: "",
     },
   });
   
@@ -231,7 +239,7 @@ export default function ProductListTab() {
 
     try {
       if (editingProduct) {
-         const productData: Omit<Product, 'id' | 'currentStock' | 'pricePerCarton'> & { pricePerCarton?: number } = {
+         const productData: Partial<Product> = {
             name: data.name,
             pricePerBox: data.tradePrice,
             tradePrice: data.tradePrice,
@@ -253,8 +261,11 @@ export default function ProductListTab() {
             productType: data.productType,
             piecesPerBox: 1, // Assuming 1 piece per box as default
             pricePerPiece: data.tradePrice, // Assuming trade price is per piece
+            batchCode: data.batchCode,
+            mfgDate: data.mfgDate?.toISOString(),
+            expDate: data.expDate?.toISOString(),
         };
-        productData.pricePerCarton = data.tradePrice * data.boxesPerCarton;
+        (productData as any).pricePerCarton = data.tradePrice * data.boxesPerCarton;
         
         const productDocRef = doc(db, "products", editingProduct.id);
         await updateDoc(productDocRef, productData as any);
@@ -284,6 +295,9 @@ export default function ProductListTab() {
           productType: data.productType,
           piecesPerBox: 1, // Assuming 1 piece per box as default
           pricePerPiece: data.tradePrice, // Assuming trade price is per piece
+          batchCode: data.batchCode,
+          mfgDate: data.mfgDate?.toISOString(),
+          expDate: data.expDate?.toISOString(),
         };
         const q = query(collection(db, "products"), where("sku", "==", productData.sku));
         const existingSku = await getDocs(q);
@@ -324,6 +338,9 @@ export default function ProductListTab() {
       assignedStoreId: product.assignedStoreId,
       companyId: product.companyId,
       productType: product.productType || "Non-TS",
+      batchCode: product.batchCode || "",
+      mfgDate: product.mfgDate ? new Date(product.mfgDate) : undefined,
+      expDate: product.expDate ? new Date(product.expDate) : undefined,
     });
     setIsDialogOpen(true);
   };
@@ -432,20 +449,23 @@ export default function ProductListTab() {
 
                    <div>
                     <Label htmlFor="companyId">Company</Label>
-                    <Select
-                      value={form.watch("companyId")}
-                      onValueChange={(value) => form.setValue("companyId", value, { shouldValidate: true })}
-                    >
-                      <SelectTrigger id="companyId">
-                         <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
-                        <SelectValue placeholder="Select a company" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {companies.map(company => (
-                          <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Controller
+                      name="companyId"
+                      control={form.control}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger id="companyId">
+                            <Building2 className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <SelectValue placeholder="Select a company" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {companies.map(company => (
+                              <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
                     {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
                   </div>
                   
@@ -476,38 +496,44 @@ export default function ProductListTab() {
                             </DialogContent>
                         </Dialog>
                     </div>
-                    <Select
-                      value={form.watch("productType")}
-                      onValueChange={(value) => form.setValue("productType", value as 'TS' | 'Non-TS', { shouldValidate: true })}
-                    >
-                      <SelectTrigger id="productType">
-                         <Package className="mr-2 h-4 w-4 text-muted-foreground" />
-                        <SelectValue placeholder="Select a product type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="TS">TS Product</SelectItem>
-                        <SelectItem value="Non-TS">Non-TS Product</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Controller
+                      name="productType"
+                      control={form.control}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger id="productType">
+                            <Package className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <SelectValue placeholder="Select a product type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="TS">TS Product</SelectItem>
+                            <SelectItem value="Non-TS">Non-TS Product</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
                     {form.formState.errors.productType && <p className="text-sm text-destructive">{form.formState.errors.productType.message}</p>}
                   </div>
 
                   <div>
                     <Label htmlFor="assignedStoreId">Assign to Store</Label>
-                    <Select
-                      value={form.watch("assignedStoreId")}
-                      onValueChange={(value) => form.setValue("assignedStoreId", value, { shouldValidate: true })}
-                    >
-                      <SelectTrigger id="assignedStoreId">
-                        <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
-                        <SelectValue placeholder="Select a store" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {stores.map(store => (
-                          <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Controller
+                      name="assignedStoreId"
+                      control={form.control}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger id="assignedStoreId">
+                            <Landmark className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <SelectValue placeholder="Select a store" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {stores.map(store => (
+                              <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
                     {form.formState.errors.assignedStoreId && <p className="text-sm text-destructive">{form.formState.errors.assignedStoreId.message}</p>}
                   </div>
                   
@@ -522,6 +548,49 @@ export default function ProductListTab() {
                         <Input id="unitOfMeasure" {...form.register("unitOfMeasure")} placeholder="e.g., box, pack" />
                         {form.formState.errors.unitOfMeasure && <p className="text-sm text-destructive">{form.formState.errors.unitOfMeasure.message}</p>}
                       </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                     <div>
+                        <Label htmlFor="batchCode">Batch Code/No.</Label>
+                        <Input id="batchCode" {...form.register("batchCode")} />
+                    </div>
+                    <div>
+                        <Label htmlFor="mfgDate">Mfg. Date</Label>
+                        <Controller
+                            name="mfgDate"
+                            control={form.control}
+                            render={({ field }) => (
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}>
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent>
+                                </Popover>
+                            )}
+                        />
+                    </div>
+                     <div>
+                        <Label htmlFor="expDate">Exp. Date</Label>
+                         <Controller
+                            name="expDate"
+                            control={form.control}
+                            render={({ field }) => (
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}>
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} /></PopoverContent>
+                                </Popover>
+                            )}
+                        />
+                    </div>
                   </div>
 
                   <Card className="p-4 bg-muted/50">
@@ -618,6 +687,9 @@ export default function ProductListTab() {
                 <TableHead>SKU</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Type</TableHead>
+                <TableHead>Batch Code</TableHead>
+                <TableHead>Mfg. Date</TableHead>
+                <TableHead>Exp. Date</TableHead>
                 <TableHead className="text-right">PP/Box</TableHead>
                 <TableHead className="text-right">BP/Box</TableHead>
                 <TableHead className="text-right">SP/Box</TableHead>
@@ -643,13 +715,16 @@ export default function ProductListTab() {
                       <TableCell>{product.sku || '-'}</TableCell>
                       <TableCell>{product.companyName || '-'}</TableCell>
                       <TableCell>{product.productType || 'Non-TS'}</TableCell>
+                      <TableCell>{product.batchCode || '-'}</TableCell>
+                      <TableCell>{product.mfgDate ? format(new Date(product.mfgDate), 'dd/MM/yy') : '-'}</TableCell>
+                      <TableCell>{product.expDate ? format(new Date(product.expDate), 'dd/MM/yy') : '-'}</TableCell>
                       <TableCell className="text-right">Rs. {(product.purchasePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.basePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {salePrice.toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.tradePrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right">Rs. {(product.retailPrice || 0).toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold text-green-600">{formatStock(product.stock?.fresh || 0, product.boxesPerCarton)}</TableCell>
-                      <TableCell className="text-right font-semibold text-orange-600">{formatStock(product.stock?.damage || 0, product.boxesPerCarton)}</TableCell>
+                      <TableCell className="text-right font-semibold text-orange-500">{formatStock(product.stock?.damage || 0, product.boxesPerCarton)}</TableCell>
                       <TableCell className="text-right font-semibold text-red-600">{formatStock(product.stock?.expire || 0, product.boxesPerCarton)}</TableCell>
                       <TableCell className="text-right font-bold">{formatStock(totalStock, product.boxesPerCarton)}</TableCell>
                       <TableCell className="text-right font-bold">Rs. {totalValue.toFixed(2)}</TableCell>
@@ -664,7 +739,7 @@ export default function ProductListTab() {
             </TableBody>
             <TableFooter>
                 <TableRow className="font-bold bg-muted/50">
-                    <TableCell colSpan={9} className="text-right">Grand Totals</TableCell>
+                    <TableCell colSpan={12} className="text-right">Grand Totals</TableCell>
                     <TableCell className="text-right">{formatGrandTotalStock(grandTotals.freshCartons, grandTotals.freshBoxes)}</TableCell>
                     <TableCell className="text-right">{formatGrandTotalStock(grandTotals.damageCartons, grandTotals.damageBoxes)}</TableCell>
                     <TableCell className="text-right">{formatGrandTotalStock(grandTotals.expireCartons, grandTotals.expireBoxes)}</TableCell>
@@ -680,5 +755,6 @@ export default function ProductListTab() {
     </Card>
   );
 }
+
 
 
