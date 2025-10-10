@@ -121,7 +121,8 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
                 <p><strong>SD Address:</strong> {sdDetails?.location || 'N/A'}</p>
                 <p><strong>Town:</strong> {sdDetails?.areaName || 'N/A'}</p>
                 <p><strong>STRN Status:</strong> {sdDetails?.strnStatus || 'N/A'}</p>
-                <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'} | <strong>CNIC:</strong> {sdDetails?.cnic || 'N/A'}</p>
+                <p><strong>SD Cell #:</strong> {sdDetails?.contactPhone || 'N/A'}</p>
+                <p><strong>CNIC:</strong> {sdDetails?.cnic || 'N/A'}</p>
             </div>
              <div className="mt-4 space-y-1">
                 <div className="h-2"></div> {/* Spacer */}

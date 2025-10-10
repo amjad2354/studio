@@ -607,7 +607,8 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         `SD Address: ${sdDetails?.location || 'N/A'}`,
         `Town: ${sdDetails?.areaName || 'N/A'}`,
         `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
-        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'} | CNIC: ${sdDetails?.cnic || 'N/A'}`,
+        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
+        `CNIC: ${sdDetails?.cnic || 'N/A'}`,
     ];
     rightColumn.forEach(line => {
         pdfDoc.text(line, rightColX, startY);
