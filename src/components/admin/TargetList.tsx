@@ -260,23 +260,50 @@ export default function TargetList({ companyId }: TargetListProps) {
   }, [getSdsForEntity, calculateSalesForSds, allRegions, allZones, allAreas, allTerritories, allTowns, allSds]);
 
   const filteredTargets = useMemo(() => {
-    return targets.filter(target => {
-        const matchesLevel = selectedLevel === 'all' || target.level === selectedLevel;
-        const matchesEntity = selectedEntityId === 'all' || target.entityId === selectedEntityId;
-        const matchesCompany = companyId === 'all' || !companyId || !target.companyId || target.companyId === companyId;
+    let descendantIds: Set<string> = new Set();
+    if (selectedEntityId !== 'all' && selectedLevel !== 'all') {
+      descendantIds.add(selectedEntityId);
+      
+      let currentLevelIds = [selectedEntityId];
+      let currentLevelIndex = hierarchyOrder.indexOf(selectedLevel);
+
+      while (currentLevelIndex < hierarchyOrder.length - 1) {
+        const nextLevel = hierarchyOrder[currentLevelIndex + 1];
+        let nextLevelEntities: {id: string}[] = [];
         
+        if (selectedLevel === 'Region') nextLevelEntities = allZones.filter(z => currentLevelIds.includes(z.regionId));
+        else if (selectedLevel === 'Zone') nextLevelEntities = allAreas.filter(a => a.zoneId && currentLevelIds.includes(a.zoneId));
+        else if (selectedLevel === 'Area') nextLevelEntities = allTerritories.filter(t => currentLevelIds.includes(t.areaId));
+        else if (selectedLevel === 'Territory') nextLevelEntities = allTowns.filter(t => currentLevelIds.includes(t.territoryId));
+        else if (selectedLevel === 'Town') nextLevelEntities = allSds.filter(s => s.townId && currentLevelIds.includes(s.townId));
+        
+        const nextIds = nextLevelEntities.map(e => e.id);
+        nextIds.forEach(id => descendantIds.add(id));
+        currentLevelIds = nextIds;
+        currentLevelIndex++;
+      }
+    }
+
+    return targets.filter(target => {
+        const matchesCompany = companyId === 'all' || !companyId || !target.companyId || target.companyId === companyId;
+
         const targetStart = toDate(target.startDate);
         const targetEnd = toDate(target.endDate);
         if (!targetStart || !targetEnd) return false;
         
+        let matchesDate = true;
         if (dateRange?.from && dateRange?.to) {
-             const overlap = max([targetStart, dateRange.from]) <= min([targetEnd, dateRange.to]);
-             return matchesLevel && matchesEntity && overlap && matchesCompany;
+             matchesDate = max([targetStart, dateRange.from]) <= min([targetEnd, dateRange.to]);
         }
 
-        return matchesLevel && matchesEntity && matchesCompany;
+        if (selectedEntityId !== 'all') {
+          return descendantIds.has(target.entityId) && matchesDate && matchesCompany;
+        }
+
+        const matchesLevel = selectedLevel === 'all' || target.level === selectedLevel;
+        return matchesLevel && matchesDate && matchesCompany;
     });
-  }, [targets, selectedLevel, selectedEntityId, dateRange, companyId]);
+  }, [targets, selectedLevel, selectedEntityId, dateRange, companyId, allRegions, allZones, allAreas, allTerritories, allTowns, allSds]);
 
 
   const handleDelete = async (targetId: string) => {
