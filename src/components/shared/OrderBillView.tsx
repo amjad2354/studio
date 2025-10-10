@@ -145,6 +145,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
             <TableRow className="bg-gray-200 text-black">
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">S.No</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">SKU Code</TableHead>
+              <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Batch Code</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle w-24">SKU Description</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Pack Size</TableHead>
               <TableHead className="p-1 border border-black h-auto text-center font-bold text-black text-[9px] align-middle">Qty Boxes</TableHead>
@@ -167,6 +168,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
               <TableRow key={`${item.productId}-${index}`} className="border-b-black">
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{index + 1}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{products.find(p=>p.id === item.productId)?.sku || ''}</TableCell>
+                <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.batchCode || '-'}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.productName}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.packSize || 0}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px] align-middle">{item.totalBoxes || 0}</TableCell>
@@ -187,7 +189,7 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
           </TableBody>
           <TableFooter>
             <TableRow className="font-bold bg-gray-100">
-                <TableCell colSpan={4} className="p-1 border border-black text-center text-[9px]">Total Items</TableCell>
+                <TableCell colSpan={5} className="p-1 border border-black text-center text-[9px]">Total Items</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px]">{totals.totalBoxes}</TableCell>
                 <TableCell className="p-1 border border-black text-center text-[9px]">{totals.cartons}</TableCell>
                 <TableCell className="p-1 border border-black text-[9px]"></TableCell>
@@ -233,4 +235,5 @@ export default function OrderBillView({ order, products = [] }: OrderBillViewPro
     </div>
   );
 }
+
 

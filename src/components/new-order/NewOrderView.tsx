@@ -33,6 +33,7 @@ const orderItemSchema = z.object({
   productId: z.string().min(1, "Product must be selected."),
   productName: z.string(),
   productType: z.enum(['TS', 'Non-TS']).optional(),
+  batchCode: z.string().optional(),
   boxQuantity: z.coerce.number().int().min(1, "At least one box is required.").default(1),
   focQuantity: z.coerce.number().int().min(0).default(0),
   applyFurtherTax: z.boolean().default(false),
@@ -174,6 +175,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             taxStatus: orderData.taxStatus || 'exempted',
             items: orderData.items.map(item => ({
               productId: item.productId, productName: item.productName, productType: item.productType, boxQuantity: item.boxQuantity,
+              batchCode: item.batchCode || '',
               focQuantity: item.focQuantity || 0,
               applyFurtherTax: item.applyFurtherTax || false,
               appliedOfferId: item.appliedOfferId,
@@ -224,6 +226,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                 sdId: orderData.sdId, paymentType: orderData.paymentType, amountPaid: orderData.amountPaid, taxStatus: orderData.taxStatus || 'exempted',
                 items: orderData.items.map(item => ({
                   productId: item.productId, productName: item.productName, productType: item.productType, boxQuantity: item.boxQuantity,
+                  batchCode: item.batchCode || '',
                   focQuantity: item.focQuantity || 0,
                   applyFurtherTax: item.applyFurtherTax || false,
                   appliedOfferId: item.appliedOfferId,
@@ -411,6 +414,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
       productId: product.id,
       productName: product.name,
       productType: product.productType,
+      batchCode: product.batchCode || '',
       boxQuantity: 1,
       focQuantity: 0,
       applyFurtherTax: isNonStrn,
@@ -656,7 +660,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     });
     
     // Invoice details in right column, after a space
-    startY += 2; // Reduced space
+    startY += 2; 
     pdfDoc.setTextColor(150, 150, 150);
     const invoiceDetails = [
         `Invoice #:`,
@@ -696,10 +700,11 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     // -- Main Items Table --
     (pdfDoc as any).autoTable({
         startY: tableStartY,
-        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        head: [['S.No', 'SKU Code', 'Batch Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
             index + 1,
             allProducts.find(p=>p.id === item.productId)?.sku || '',
+            item.batchCode || '-',
             item.productName,
             item.packSize || 0,
             item.totalBoxes || 0,
@@ -717,7 +722,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
             (item.retailPrice || 0).toFixed(2),
         ]),
         foot: [[
-            { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
+            { content: 'Total Items', colSpan: 5, styles: { halign: 'center' } },
             order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
             order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
             '',
@@ -735,7 +740,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
         headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1, lineWidth: 0.1, lineColor: [0,0,0] },
         bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
         footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
-        columnStyles: { 2: { cellWidth: 30 } }
+        columnStyles: { 3: { cellWidth: 30 } }
     });
 
     let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
@@ -780,6 +785,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64"><Loader2 className="w-12 h-12 animate-spin text-primary" /> <p className="ml-2">Loading data...</p></div>;
+  }
+  
+  if (!isAdminEdit && allSds.length === 0) {
+    return (
+        <Card className="shadow-lg border-orange-500 dark:border-orange-400"><CardHeader><CardTitle className="flex items-center text-orange-600 dark:text-orange-400"><AlertCircle className="mr-2 h-6 w-6" /> No SDs Found in Area</CardTitle><CardDescription>There are no Sub-Distributors yet added in your assigned area(s).<br/>Please go to "My SDs" to add one, or contact your administrator if SDs should be available.</CardDescription></CardHeader></Card>
+    );
   }
 
   const handleSelectSd = (sd: SubDistributor) => {
@@ -849,6 +860,7 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-48">SKU Description</TableHead>
+                        <TableHead>Batch Code</TableHead>
                         <TableHead>Qty Boxes</TableHead>
                         <TableHead>Total Cartons</TableHead>
                         <TableHead>F.O.C Qty</TableHead>
@@ -866,11 +878,12 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
                     </TableHeader>
                     <TableBody>
                        {fields.length === 0 ? (
-                        <TableRow><TableCell colSpan={14} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in order.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={15} className="text-center h-24 text-muted-foreground"><PackageSearch className="mx-auto h-8 w-8 mb-2"/>No products in order.</TableCell></TableRow>
                       ) : (
                         summary.processedItems.map((item, index) => (
                           <TableRow key={fields[index].id}>
                             <TableCell>{item.productName}</TableCell>
+                            <TableCell>{item.batchCode || '-'}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.boxQuantity`)} className="w-20 text-center"/></TableCell>
                             <TableCell>{item.totalCartons}</TableCell>
                             <TableCell><Input type="number" {...form.register(`items.${index}.focQuantity`)} className="w-20 text-center"/></TableCell>
@@ -984,4 +997,5 @@ export default function NewOrderView({ orderIdToEdit, onOrderProcessed, isAdminE
     </>
   );
 }
+
 

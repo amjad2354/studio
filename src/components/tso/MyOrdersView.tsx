@@ -164,7 +164,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     });
     
     // Invoice details in right column, after a space
-    startY += 2; // Reduced space
+    startY += 2;
     pdfDoc.setTextColor(150, 150, 150);
     const invoiceDetails = [
         `Invoice #:`,
@@ -200,14 +200,15 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         currentX += 60;
     });
     tableStartY += 10;
-
+    
     // -- Main Items Table --
     (pdfDoc as any).autoTable({
         startY: tableStartY,
-        head: [['S.No', 'SKU Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+        head: [['S.No', 'SKU Code', 'Batch Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
         body: order.items.map((item, index) => [
             index + 1,
             products.find(p=>p.id === item.productId)?.sku || '',
+            item.batchCode || '-',
             item.productName,
             item.packSize || 0,
             item.totalBoxes || 0,
@@ -225,7 +226,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
             (item.retailPrice || 0).toFixed(2),
         ]),
         foot: [[
-            { content: 'Total Items', colSpan: 4, styles: { halign: 'center' } },
+            { content: 'Total Items', colSpan: 5, styles: { halign: 'center' } },
             order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
             order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
             '',
@@ -243,7 +244,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
         headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1, lineWidth: 0.1, lineColor: [0,0,0] },
         bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
         footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
-        columnStyles: { 2: { cellWidth: 30 } }
+        columnStyles: { 3: { cellWidth: 30 } }
     });
 
     let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
@@ -273,7 +274,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 16);
     pdfDoc.text(`Signature: ________________`, leftColX, finalY + 28);
     
-    addReportFooter(pdfDoc, 10);
+    addReportFooter(pdfDoc);
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
@@ -372,4 +373,5 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
 

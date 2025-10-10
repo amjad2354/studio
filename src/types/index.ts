@@ -148,6 +148,7 @@ export interface OrderItem {
   productId: string;
   productName: string;
   productType?: 'TS' | 'Non-TS';
+  batchCode?: string;
   
   boxQuantity: number; 
   pieceQuantity: number;
