@@ -10,7 +10,7 @@ import type { Order, Target, SubDistributor, Region, Zone, Area, Territory, Town
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { startOfMonth, endOfMonth, differenceInDays, format, startOfDay, isWithinInterval } from 'date-fns';
+import { startOfMonth, endOfMonth, differenceInDays, format, startOfDay, isWithinInterval, endOfDay } from 'date-fns';
 import type { DateRange } from "react-day-picker";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
