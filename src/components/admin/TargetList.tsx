@@ -19,6 +19,9 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+
 
 const toDate = (date: any): Date | null => {
   if (!date) return null;
@@ -37,9 +40,66 @@ interface SalesPerformance {
     cartons: number;
 }
 
+interface HierarchicalProgress {
+    level: string;
+    amount: number;
+    cartons: number;
+    amountPercentage: number;
+    cartonsPercentage: number;
+}
+
 interface TargetListProps {
     companyId?: string;
 }
+
+const hierarchyOrder = ['KM', 'Region', 'Zone', 'Area', 'Territory', 'Town', 'SD'];
+const levelColors: { [key: string]: string } = {
+  KM: 'bg-blue-500',
+  Region: 'bg-orange-500',
+  Zone: 'bg-green-500',
+  Area: 'bg-yellow-500',
+  Territory: 'bg-teal-500',
+  Town: 'bg-red-500',
+  SD: 'bg-gray-500',
+};
+
+
+const ProgressPopover = ({ progressData, targetValue, unit }: { progressData: HierarchicalProgress[], targetValue: number, unit: 'Rs.' | 'Cartons' }) => {
+    if (!progressData || progressData.length === 0) return null;
+
+    return (
+        <Popover>
+            <PopoverTrigger asChild>
+                <div className="w-full cursor-pointer">
+                    <Progress value={progressData.find(p => p.level === 'KM')?.amountPercentage || 0} className="h-4" />
+                    <span className="text-xs text-muted-foreground">
+                        {`${unit} ${progressData.find(p => p.level === 'KM')?.amount.toLocaleString() || 0} / ${targetValue.toLocaleString()}`}
+                    </span>
+                </div>
+            </PopoverTrigger>
+            <PopoverContent className="w-80">
+                <div className="space-y-2">
+                    <h4 className="font-medium text-sm">Hierarchical Progress</h4>
+                    {progressData.map(p => (
+                        <div key={p.level} className="text-xs">
+                            <div className="flex justify-between mb-1">
+                                <span>{p.level}</span>
+                                <span>{p.amount.toLocaleString()} / {targetValue.toLocaleString()} {unit}</span>
+                            </div>
+                            <div className="w-full bg-muted rounded-full h-2.5">
+                                <div 
+                                  className={cn("h-2.5 rounded-full", levelColors[p.level] || 'bg-primary')} 
+                                  style={{ width: `${Math.min(p.amountPercentage, 100)}%` }}>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+};
+
 
 export default function TargetList({ companyId }: TargetListProps) {
   const [targets, setTargets] = useState<Target[]>([]);
@@ -175,19 +235,29 @@ export default function TargetList({ companyId }: TargetListProps) {
 
   }, [orders, products]);
   
-  const calculateProgress = useCallback((target: Target) => {
-      const startDate = toDate(target.startDate);
-      const endDate = toDate(target.endDate);
-      if (!startDate || !endDate) return { achievedAmount: 0, achievedCartons: 0, amountProgress: 0, cartonsProgress: 0 };
-      
-      const relevantSdIds = getSdsForEntity(target.level, target.entityId);
-      const { value: achievedAmount, cartons: achievedCartons } = calculateSalesForSds(relevantSdIds, startDate, endDate, target.companyId);
+  const calculateHierarchicalProgress = useCallback((target: Target): HierarchicalProgress[] => {
+    const startDate = toDate(target.startDate);
+    const endDate = toDate(target.endDate);
+    if (!startDate || !endDate) return [];
+    
+    const hierarchyResult: HierarchicalProgress[] = [];
+    const allEntities = { KM: [{ id: 'KM', name: 'KM Company' }], Region: allRegions, Zone: allZones, Area: allAreas, Territory: allTerritories, Town: allTowns, SD: allSds };
 
-      const amountProgress = target.targetAmount ? (achievedAmount / target.targetAmount) * 100 : 0;
-      const cartonsProgress = target.targetCartons ? (achievedCartons / target.targetCartons) * 100 : 0;
+    for (const level of hierarchyOrder) {
+        const sdIds = getSdsForEntity(level, level === 'KM' ? 'KM' : target.entityId);
+        const { value, cartons } = calculateSalesForSds(sdIds, startDate, endDate, target.companyId);
+        
+        hierarchyResult.push({
+            level,
+            amount: value,
+            cartons: cartons,
+            amountPercentage: target.targetAmount ? (value / target.targetAmount) * 100 : 0,
+            cartonsPercentage: target.targetCartons ? (cartons / target.targetCartons) * 100 : 0,
+        });
+    }
 
-      return { achievedAmount, achievedCartons, amountProgress, cartonsProgress };
-  }, [getSdsForEntity, calculateSalesForSds]);
+    return hierarchyResult;
+  }, [getSdsForEntity, calculateSalesForSds, allRegions, allZones, allAreas, allTerritories, allTowns, allSds]);
 
   const filteredTargets = useMemo(() => {
     return targets.filter(target => {
@@ -359,7 +429,7 @@ export default function TargetList({ companyId }: TargetListProps) {
                 filteredTargets.map(target => {
                   const startDate = toDate(target.startDate);
                   const endDate = toDate(target.endDate);
-                  const { achievedAmount, achievedCartons, amountProgress, cartonsProgress } = calculateProgress(target);
+                  const progressData = calculateHierarchicalProgress(target);
 
                   return (
                     <TableRow key={target.id}>
@@ -369,18 +439,20 @@ export default function TargetList({ companyId }: TargetListProps) {
                       <TableCell>{target.companyName || 'All'}</TableCell>
                       <TableCell>
                           {target.targetAmount && target.targetAmount > 0 ? (
-                            <div className="flex flex-col">
-                               <Progress value={amountProgress} className="h-2 mb-1"/>
-                               <span className="text-xs text-muted-foreground">{`Rs. ${achievedAmount.toLocaleString()} / ${target.targetAmount.toLocaleString()}`}</span>
-                            </div>
+                              <ProgressPopover 
+                                  progressData={progressData}
+                                  targetValue={target.targetAmount}
+                                  unit="Rs."
+                              />
                           ) : '-'}
                       </TableCell>
                        <TableCell>
                           {target.targetCartons && target.targetCartons > 0 ? (
-                            <div className="flex flex-col">
-                               <Progress value={cartonsProgress} className="h-2 mb-1"/>
-                               <span className="text-xs text-muted-foreground">{`${achievedCartons.toLocaleString()} / ${target.targetCartons.toLocaleString()} Cartons`}</span>
-                            </div>
+                             <ProgressPopover 
+                                  progressData={progressData.map(p => ({...p, amount: p.cartons, amountPercentage: p.cartonsPercentage}))}
+                                  targetValue={target.targetCartons}
+                                  unit="Cartons"
+                              />
                           ) : '-'}
                       </TableCell>
                       <TableCell className="text-right space-x-2">
