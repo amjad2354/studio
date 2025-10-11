@@ -14,13 +14,13 @@ export const addHeaderWithLogo = async (doc: jsPDF, title: string, dateRange?: D
     
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
-    doc.text(title, titleX, 26, { align: 'left' }); 
+    doc.text(title, doc.internal.pageSize.getWidth() - 14, 18, { align: 'right' }); 
 
     if (dateRange?.from) {
         const dateTitle = `${format(dateRange.from, 'PP')}${dateRange.to && dateRange.from !== dateRange.to ? ' to ' + format(dateRange.to, 'PP') : ''}`;
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
-        doc.text(dateTitle, titleX, 32, { align: 'left' });
+        doc.text(dateTitle, titleX, 26, { align: 'left' });
     }
 };
 
