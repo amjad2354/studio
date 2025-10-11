@@ -260,7 +260,11 @@ export default function TradeOfferManagement({ isOpen, onOpenChange }: TradeOffe
                                         <p className="text-xs text-muted-foreground">
                                             Company: <span className="font-medium">{offer.companyName || companies.find(c => c.id === offer.companyId)?.name}</span>
                                         </p>
-                                        <p className="text-xs text-muted-foreground">Applies to: {offer.productIds.length > 0 ? `${offer.productIds.length} products` : `all products`}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            Applies to: {offer.productIds.length > 0
+                                              ? offer.productIds.map(id => products.find(p => p.id === id)?.name).filter(Boolean).join(', ')
+                                              : 'all products'}
+                                        </p>
                                         <p className="text-xs text-muted-foreground">Active: 1st - 10th{offer.extendedDateRange?.from ? ` & ${format(new Date(offer.extendedDateRange.from), 'do')} - ${format(new Date(offer.extendedDateRange.to), 'do')}` : ''} of the month.</p>
                                     </div>
                                     <Button variant="destructive" size="icon" onClick={() => handleDelete(offer.id)} disabled={isSubmitting}><Trash2 className="h-4 w-4" /></Button>
