@@ -1,7 +1,6 @@
 
-
 "use client";
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -21,7 +20,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import OrderBillView from '../shared/OrderBillView';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
+import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -253,39 +252,49 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   }, [isUnregistered, setFormData]);
 
 
-  const fetchData = async () => {
+  const fetchLocations = useCallback(async () => {
+    try {
+        const [regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot] = await Promise.all([
+            getDocs(collection(db, "regions")),
+            getDocs(collection(db, "zones")),
+            getDocs(collection(db, "areas")),
+            getDocs(collection(db, "territories")),
+            getDocs(collection(db, "towns")),
+        ]);
+        setRegions(regionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Region)));
+        setZones(zonesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Zone)));
+        setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
+        setTerritories(territoriesSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Territory)));
+        setTowns(townsSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Town)));
+    } catch (error) {
+        console.error("Error fetching locations:", error);
+        toast({ title: "Error", description: "Could not refresh location data.", variant: "destructive" });
+    }
+  }, [toast]);
+
+  const fetchData = useCallback(async () => {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, productsSnapshot, companiesSnapshot] = await Promise.all([
+      const [sdsSnapshot, productsSnapshot, companiesSnapshot] = await Promise.all([
         getDocs(collection(db, "sds")),
-        getDocs(collection(db, "regions")),
-        getDocs(collection(db, "zones")),
-        getDocs(collection(db, "areas")),
-        getDocs(collection(db, "territories")),
-        getDocs(collection(db, "towns")),
         getDocs(collection(db, "products")),
         getDocs(collection(db, "companies")),
       ]);
       setSds(sdsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubDistributor)));
-      setRegions(regionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Region)));
-      setZones(zonesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Zone)));
-      setAreas(areasSnapshot.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
-      setTerritories(territoriesSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Territory)));
-      setTowns(townsSnapshot.docs.map(t => ({ id: t.id, ...t.data() } as Town)));
       setProducts(productsSnapshot.docs.map(p => ({id: p.id, ...p.data()} as Product)));
       setCompanies(companiesSnapshot.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
-
+      await fetchLocations();
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: "Error", description: "Could not fetch Sub Distributors or areas.", variant: "destructive" });
     }
     setIsLoading(false);
-  };
+  }, [currentUser, toast, fetchLocations]);
 
   useEffect(() => {
     fetchData();
-  }, [currentUser, toast]);
+  }, [fetchData]);
   
   const handleAddNewLocation = async (locationType: 'Region' | 'Zone' | 'Area' | 'Territory' | 'Town') => {
       if (!newLocationName) {
@@ -324,7 +333,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
       try {
         const docRef = await addDoc(collection(db, collectionName), { name: newLocationName, ...parentData });
         toast({ title: 'Success', description: `${locationType} "${newLocationName}" added.`});
-        await fetchData(); // Refresh all location data
+        await fetchLocations(); // Refresh only location data
         
         switch(locationType) {
             case 'Region': setFormData(prev => ({...prev, regionId: docRef.id})); setShowNewRegionDialog(false); break;
@@ -459,7 +468,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
         const sdDocRef = doc(db, "sds", editingSd.id);
         await updateDoc(sdDocRef, sdUpdateData);
-        setSds(sds.map(s => s.id === editingSd.id ? { ...s, ...sdUpdateData } as SubDistributor : s));
         toast({ title: "Success", description: "Sub Distributor updated successfully." });
       } else {
         const sdCountSnap = await getCountFromServer(collection(db, "sds"));
@@ -497,13 +505,13 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           assignedCompanyIds: selectedCompanies.map(c => c.id),
           assignedCompanyNames: selectedCompanies.map(c => c.name),
         };
-        const docRef = await addDoc(collection(db, "sds"), newSdData);
-        setSds([...sds, { id: docRef.id, ...newSdData }]);
+        await addDoc(collection(db, "sds"), newSdData);
         toast({ title: "Success", description: `Sub Distributor added successfully with Code ${newSdCode}.` });
       }
       setFormData(initialFormData);
       setEditingSd(null);
       setIsDialogOpen(false);
+      fetchData(); // Refresh all data after save
     } catch (error) {
       console.error("Error saving Sub Distributor:", error);
       toast({ title: "Error", description: "Could not save Sub Distributor.", variant: "destructive" });
@@ -1094,4 +1102,3 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
-
