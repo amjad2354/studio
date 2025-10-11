@@ -113,7 +113,7 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
             return;
         }
 
-        const filteredTargets = allData.targets.filter(t => 
+        const filteredTopLevelTargets = allData.targets.filter(t => 
             t.level === topLevel &&
             (entityId === 'all' || t.entityId === entityId) &&
             (!companyId || !t.companyId || t.companyId === companyId)
@@ -122,7 +122,7 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
         let reportRows: ReportRow[] = [];
         let srNo = 1;
 
-        filteredTargets.forEach(target => {
+        filteredTopLevelTargets.forEach(target => {
             const getDescendantSds = (level: string, id: string): SubDistributor[] => {
                 if (level === 'SD') return allData.sds.filter(s => s.id === id);
                 
@@ -131,7 +131,10 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                 
                 let territoryIds: string[] = [];
                 if (level === 'Territory') territoryIds = [id];
-                else if (level === 'Town') territoryIds = Array.from(new Set(allData.towns.filter(t => townIds.includes(t.id)).map(t => t.territoryId)));
+                else if (level === 'Town') {
+                    const town = allData.towns.find(t => t.id === id);
+                    if (town) territoryIds = [town.territoryId];
+                }
 
                 let areaIds: string[] = [];
                 if (level === 'Area') areaIds = [id];
@@ -139,18 +142,18 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
 
                 let zoneIds: string[] = [];
                 if (level === 'Zone') zoneIds = [id];
-                else if (areaIds.length > 0) zoneIds = Array.from(new Set(allData.areas.filter(a => areaIds.includes(a.id)).map(a => a.zoneId || '')));
+                else if (areaIds.length > 0) zoneIds = Array.from(new Set(allData.areas.filter(a => a.zoneId && areaIds.includes(a.id)).map(a => a.zoneId || '')));
 
                 let regionIds: string[] = [];
                 if (level === 'Region') regionIds = [id];
-                else if (zoneIds.length > 0) regionIds = Array.from(new Set(allData.zones.filter(z => zoneIds.includes(z.id)).map(z => z.regionId)));
+                else if (zoneIds.length > 0) regionIds = Array.from(new Set(allData.zones.filter(z => z.id && zoneIds.includes(z.id)).map(z => z.regionId)));
 
                 let finalSds = allData.sds;
-                if (regionIds.length > 0) finalSds = finalSds.filter(s => regionIds.includes(s.regionId || ''));
-                if (zoneIds.length > 0) finalSds = finalSds.filter(s => zoneIds.includes(s.zoneId || ''));
-                if (areaIds.length > 0) finalSds = finalSds.filter(s => areaIds.includes(s.areaId || ''));
-                if (territoryIds.length > 0) finalSds = finalSds.filter(s => territoryIds.includes(s.territoryId || ''));
-                if (townIds.length > 0) finalSds = finalSds.filter(s => townIds.includes(s.townId || ''));
+                if (regionIds.length > 0) finalSds = finalSds.filter(s => s.regionId && regionIds.includes(s.regionId));
+                if (zoneIds.length > 0) finalSds = finalSds.filter(s => s.zoneId && zoneIds.includes(s.zoneId));
+                if (areaIds.length > 0) finalSds = finalSds.filter(s => s.areaId && areaIds.includes(s.areaId));
+                if (territoryIds.length > 0) finalSds = finalSds.filter(s => s.territoryId && territoryIds.includes(s.territoryId));
+                if (townIds.length > 0) finalSds = finalSds.filter(s => s.townId && townIds.includes(s.townId));
 
                 return finalSds;
             }
@@ -167,6 +170,16 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                 const todayDispatches = todaysOrders.reduce((sum, o) => sum + (o.items.reduce((itemSum, i) => itemSum + (i.cartonQuantity || 0), 0)), 0);
                 
                 const targetAchieved = sdOrders.reduce((sum, o) => sum + (o.items.reduce((itemSum, i) => itemSum + (i.cartonQuantity || 0), 0)), 0);
+                
+                const sdTarget = allData.targets.find(t => 
+                    t.level === 'SD' && 
+                    t.entityId === sd.id &&
+                    t.startDate === target.startDate &&
+                    t.endDate === target.endDate &&
+                    t.companyId === target.companyId
+                );
+
+                const sdTargetCartons = sdTarget?.targetCartons || 0;
 
                 reportRows.push({
                     srNo: srNo++,
@@ -179,9 +192,9 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                     sdName: sd.name,
                     category: sd.townType || 'N/A',
                     todayDispatches,
-                    totalTargetCartons: target.targetCartons || 0,
+                    totalTargetCartons: sdTargetCartons,
                     targetAchieved,
-                    achievedPercent: (target.targetCartons && target.targetCartons > 0) ? (targetAchieved / target.targetCartons) * 100 : 0,
+                    achievedPercent: (sdTargetCartons > 0) ? (targetAchieved / sdTargetCartons) * 100 : 0,
                     currentBalance: sd.walletBalance || 0
                 });
             });
