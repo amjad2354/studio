@@ -470,6 +470,15 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
         await updateDoc(sdDocRef, sdUpdateData);
         toast({ title: "Success", description: "Sub Distributor updated successfully." });
       } else {
+        // Validation check for new SD
+        const q = query(collection(db, "sds"), where("name", "==", formData.name), where("regionId", "==", formData.regionId));
+        const existing = await getDocs(q);
+        if (!existing.empty) {
+            toast({ title: "Error", description: `An SD with the name "${formData.name}" already exists in the selected region.`, variant: "destructive" });
+            setIsSubmitting(false);
+            return;
+        }
+
         const sdCountSnap = await getCountFromServer(collection(db, "sds"));
         const newSdNumber = (sdCountSnap.data().count + 1).toString().padStart(5, '0');
         const newSdCode = `RWP-${newSdNumber}`;
@@ -619,7 +628,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     });
     
     // Invoice details in right column, after a space
-    startY += 2; // Reduced space
+    startY += 2;
     pdfDoc.setTextColor(150, 150, 150);
     const invoiceDetails = [
         `Invoice #:`,
@@ -690,7 +699,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
             order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
             '',
-            order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
+            order.items.reduce((sum, i) => sum + (Number(item.tradeOfferFixed) || 0), 0).toFixed(2),
             order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
             ''
         ]],
@@ -1102,3 +1111,5 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
+
+    
