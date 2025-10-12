@@ -14,6 +14,10 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
     }
     
+    function isWm() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'wm';
+    }
+    
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
@@ -67,6 +71,19 @@ service cloud.firestore {
       allow read, update, delete: if isTso();
     }
     
+    //----------------------------------------------------------------------
+    // Warehouse Manager (WM) Permissions
+    //----------------------------------------------------------------------
+    match /products/{productId} {
+      allow read: if isWm();
+    }
+    match /companyInvoices/{invoiceId} {
+      allow read: if isWm();
+    }
+    match /orders/{orderId} {
+      allow read: if isWm();
+    }
+
     //----------------------------------------------------------------------
     // General User and Public Permissions
     //----------------------------------------------------------------------
