@@ -22,11 +22,11 @@ interface OverviewStats {
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
     const colorClasses: Record<string, string> = {
-        teal: 'bg-teal-100/40 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
-        orange: 'bg-orange-100/40 dark:bg-orange-900/30 border-orange-200 dark:border-orange-800',
-        blue: 'bg-blue-100/40 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
-        rose: 'bg-rose-100/40 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800',
-        lime: 'bg-lime-100/40 dark:bg-lime-900/30 border-lime-200 dark:border-lime-800',
+        teal: 'bg-[#20c997]/40 border-[#20c997]/50',
+        orange: 'bg-[#fd7e14]/40 border-[#fd7e14]/50',
+        blue: 'bg-[#0d6efd]/40 border-[#0d6efd]/50',
+        rose: 'bg-[#d63384]/40 border-[#d63384]/50',
+        lime: 'bg-[#a7c74f]/40 border-[#a7c74f]/50',
     };
     return (
         <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer", colorClasses[color])} onClick={onClick}>
