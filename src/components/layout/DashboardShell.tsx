@@ -42,10 +42,23 @@ const tsoNavItems = [
   { id: 'my-orders', label: 'My Orders', icon: FileText, color: 'sky-blue' },
 ];
 
+const wmNavItems = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'bold-purple' },
+];
+
 
 export default function DashboardShell({ children, activeView, setActiveView }: DashboardShellProps) {
   const { currentUser } = useAuth();
-  const navItems = currentUser?.role === 'admin' ? adminNavItems : tsoNavItems;
+  
+  let navItems = [];
+  if (currentUser?.role === 'admin') {
+    navItems = adminNavItems;
+  } else if (currentUser?.role === 'tso') {
+    navItems = tsoNavItems;
+  } else if (currentUser?.role === 'wm') {
+    navItems = wmNavItems;
+  }
+
 
   return (
     <SidebarProvider defaultOpen={true}>

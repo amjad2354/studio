@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import LoginPage from '@/components/auth/LoginPage';
 import AdminDashboard from '@/components/admin/AdminDashboard';
 import TSODashboard from '@/components/tso/TSODashboard';
+import WMDashboard from '@/components/wm/WMDashboard';
 import DashboardShell from '@/components/layout/DashboardShell';
 import NewOrderView from '@/components/new-order/NewOrderView';
 import { AppLoading } from '@/components/shared/AppLoading';
@@ -60,6 +61,8 @@ export default function HomePage() {
       {currentUser.role === 'admin' && <AdminDashboard activeView={activeView} setActiveView={setActiveView} onEditOrder={handleAdminEditOrder} />}
       
       {currentUser.role === 'tso' && <TSODashboard activeView={activeView} setActiveView={setActiveView} />}
+      
+      {currentUser.role === 'wm' && <WMDashboard activeView={activeView} setActiveView={setActiveView} />}
 
       {currentUser.role === null && (
          <div className="flex flex-col items-center justify-center h-full p-8 text-center">

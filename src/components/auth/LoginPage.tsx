@@ -28,7 +28,7 @@ const loginSchema = z.object({
 const signupSchema = z.object({
   displayName: z.string().min(2, { message: "Display name must be at least 2 characters" }),
   email: z.string().email({ message: "Invalid email address" }),
-  role: z.enum(['admin', 'tso'], { required_error: "Role is required" }),
+  role: z.enum(['admin', 'tso', 'wm'], { required_error: "Role is required" }),
 });
 
 const resetPasswordSchema = z.object({
@@ -153,7 +153,7 @@ export default function LoginPage() {
                   <Label htmlFor="signup-role">Desired Role</Label>
                   <Select
                     defaultValue="tso"
-                    onValueChange={(value) => signupForm.setValue("role", value as 'admin' | 'tso')}
+                    onValueChange={(value) => signupForm.setValue("role", value as any)}
                   >
                     <SelectTrigger id="signup-role" className="bg-muted border-0 focus:ring-2 focus:ring-offset-0">
                       <SelectValue placeholder="Select a role" />
@@ -161,6 +161,7 @@ export default function LoginPage() {
                     <SelectContent>
                       <SelectItem value="tso">TSO (Territory Sales Officer)</SelectItem>
                       <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="wm">Warehouse Manager</SelectItem>
                     </SelectContent>
                   </Select>
                   {signupForm.formState.errors.role && <p className="text-sm text-destructive">{signupForm.formState.errors.role.message}</p>}

@@ -90,7 +90,7 @@ export default function PendingApprovals({ pendingSignups, onAction }: PendingAp
 
   const handleApprove = async () => {
     if (!selectedSignup) return;
-    if ((selectedSignup.role === 'tso' || selectedSignup.role === 'admin') && approvalFormData.assignedStoreIds.length === 0) {
+    if ((selectedSignup.role === 'tso' || selectedSignup.role === 'admin' || selectedSignup.role === 'wm') && approvalFormData.assignedStoreIds.length === 0) {
       toast({ title: "Validation Error", description: "Please assign at least one store.", variant: "destructive" });
       return;
     }
@@ -176,7 +176,7 @@ export default function PendingApprovals({ pendingSignups, onAction }: PendingAp
             <p className="text-sm text-muted-foreground">Email: {selectedSignup.email} | Role: {selectedSignup.role}</p>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            {(selectedSignup.role === 'tso' || selectedSignup.role === 'admin') && (
+            {(selectedSignup.role === 'tso' || selectedSignup.role === 'admin' || selectedSignup.role === 'wm') && (
               <div>
                 <Label htmlFor="assignedStoreIds"><Landmark className="inline-block mr-2 h-4 w-4" />Assign Stores</Label>
                 <ScrollArea className="h-32 w-full rounded-md border p-2 mt-1">
@@ -236,7 +236,7 @@ export default function PendingApprovals({ pendingSignups, onAction }: PendingAp
               onClick={handleApprove} 
               disabled={
                 isProcessing || 
-                ((selectedSignup.role === 'tso' || selectedSignup.role === 'admin') && approvalFormData.assignedStoreIds.length === 0) ||
+                ((selectedSignup.role === 'tso' || selectedSignup.role === 'admin' || selectedSignup.role === 'wm') && approvalFormData.assignedStoreIds.length === 0) ||
                 (selectedSignup.role === 'tso' && approvalFormData.assignedCompanyIds.length === 0) ||
                 !approvalFormData.temporaryPassword
               } 

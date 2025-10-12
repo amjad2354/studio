@@ -1,6 +1,6 @@
 
 
-export type UserRole = 'admin' | 'tso';
+export type UserRole = 'admin' | 'tso' | 'wm';
 
 export interface Company {
   id: string;

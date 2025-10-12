@@ -167,7 +167,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             assignedAreaNames: [],
         };
         
-        if (role === 'tso' || role === 'admin') {
+        if (role === 'tso' || role === 'admin' || role === 'wm') {
             profileDataForFirestore.assignedStoreIds = assignedStoreIds;
             profileDataForFirestore.assignedStoreNames = assignedStoreNames;
         }
@@ -211,8 +211,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             displayName: displayName,
             role: role,
             photoURL: user.photoURL || null,
-            assignedStoreIds: (role === 'tso' || role === 'admin') ? (assignedStoreIds || []) : [],
-            assignedStoreNames: (role === 'tso' || role === 'admin') ? (assignedStoreNames || []) : [],
+            assignedStoreIds: (role === 'tso' || role === 'admin' || role === 'wm') ? (assignedStoreIds || []) : [],
+            assignedStoreNames: (role === 'tso' || role === 'admin' || role === 'wm') ? (assignedStoreNames || []) : [],
             assignedCompanyIds: (role === 'tso') ? (assignedCompanyIds || []) : [],
             assignedCompanyNames: (role === 'tso') ? (assignedCompanyNames || []) : [],
             assignedAreaIds: role === 'tso' ? (assignedAreaIds || []) : [],
