@@ -4,7 +4,7 @@ import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2, Users } from 'lucide-react'; 
+import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2, Users, Archive, ArrowDownToDot } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { ColoredIcon } from '../shared/ColoredIcon';
@@ -44,6 +44,11 @@ const tsoNavItems = [
 
 const wmNavItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'bold-purple' },
+  { id: 'total-stock', label: 'Total Stock', icon: Archive, color: 'teal' },
+  { id: 'dispatched-stock', label: 'Dispatched Stock', icon: ShoppingCart, color: 'orange' },
+  { id: 'received-stock', label: 'Received Stock', icon: ArrowDownToDot, color: 'blue' },
+  { id: 'closing-stock', label: 'Closing Stock', icon: Package, color: 'rose' },
+  { id: 'cumulative-sales', label: 'Cumulative Sales', icon: TrendingUp, color: 'lime-green' },
 ];
 
 

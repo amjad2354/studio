@@ -19,6 +19,11 @@ export default function WMDashboard({ activeView, setActiveView }: WMDashboardPr
   const renderActiveView = () => {
     switch (activeView) {
       case 'dashboard':
+      case 'total-stock':
+      case 'dispatched-stock':
+      case 'received-stock':
+      case 'closing-stock':
+      case 'cumulative-sales':
         return <WMOverview setActiveView={handleSetActiveView} />;
       default:
         return <WMOverview setActiveView={handleSetActiveView} />; 
