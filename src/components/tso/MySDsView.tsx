@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,8 @@ import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { ChevronsUpDown } from 'lucide-react';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'> = { 
@@ -294,8 +297,7 @@ export default function MySDsView() {
     const selectedTown = towns.find(t => t.id === formData.townId);
     const selectedCompanies = companies.filter(c => (formData.assignedCompanyIds || []).includes(c.id));
 
-    try {
-      if (editingSd) {
+    if (editingSd) {
         const sdUpdateData = {
           name: formData.name,
           location: formData.location,
@@ -324,12 +326,26 @@ export default function MySDsView() {
           assignedCompanyIds: selectedCompanies.map(c => c.id),
           assignedCompanyNames: selectedCompanies.map(c => c.name),
         };
-
         const sdDocRef = doc(db, "sds", editingSd.id);
-        await updateDoc(sdDocRef, sdUpdateData);
-        setSds(sds.map(s => s.id === editingSd.id ? { ...s, ...sdUpdateData } as SubDistributor : s));
-        toast({ title: "Success", description: "Sub Distributor updated successfully." });
-      } else {
+        updateDoc(sdDocRef, sdUpdateData)
+            .then(() => {
+                toast({ title: "Success", description: "Sub Distributor updated successfully." });
+                fetchData();
+                setIsDialogOpen(false);
+            })
+            .catch(async (serverError) => {
+                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: sdDocRef.path, operation: 'update', requestResourceData: sdUpdateData }));
+            })
+            .finally(() => setIsSubmitting(false));
+    } else {
+        const q = query(collection(db, "sds"), where("name", "==", formData.name), where("regionId", "==", formData.regionId));
+        const existing = await getDocs(q);
+        if (!existing.empty) {
+            toast({ title: "Error", description: `An SD with the name "${formData.name}" already exists in the selected region.`, variant: "destructive" });
+            setIsSubmitting(false);
+            return;
+        }
+
         const sdCountSnap = await getCountFromServer(collection(db, "sds"));
         const newSdNumber = (sdCountSnap.data().count + 1).toString().padStart(5, '0');
         const newSdCode = `RWP-${newSdNumber}`;
@@ -365,19 +381,20 @@ export default function MySDsView() {
           assignedCompanyIds: selectedCompanies.map(c => c.id),
           assignedCompanyNames: selectedCompanies.map(c => c.name),
         };
-        const docRef = await addDoc(collection(db, "sds"), newSdData);
-        setSds([...sds, { id: docRef.id, ...newSdData }]);
-        toast({ title: "Success", description: `Sub Distributor added successfully with Code ${newSdCode}.` });
-      }
-      setFormData(initialFormData);
-      setEditingSd(null);
-      setIsDialogOpen(false);
-      fetchData();
-    } catch (error) {
-      console.error("Error saving Sub Distributor:", error);
-      toast({ title: "Error", description: "Could not save Sub Distributor.", variant: "destructive" });
+        const sdCollection = collection(db, "sds");
+        addDoc(sdCollection, newSdData)
+            .then(() => {
+                toast({ title: "Success", description: `Sub Distributor added successfully with Code ${newSdCode}.` });
+                fetchData();
+                setIsDialogOpen(false);
+            })
+            .catch(async (serverError) => {
+                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: sdCollection.path, operation: 'create', requestResourceData: newSdData }));
+            })
+            .finally(() => setIsSubmitting(false));
     }
-    setIsSubmitting(false);
+    setFormData(initialFormData);
+    setEditingSd(null);
   };
 
   const handleEdit = (sd: SubDistributor) => {
@@ -412,15 +429,16 @@ export default function MySDsView() {
   const handleDelete = async (sdId: string) => {
     if (!confirm("Are you sure you want to delete this Sub Distributor?")) return;
     setIsSubmitting(true);
-    try {
-      await deleteDoc(doc(db, "sds", sdId));
-      setSds(sds.filter(s => s.id !== sdId));
-      toast({ title: "Success", description: "Sub Distributor deleted successfully." });
-    } catch (error) {
-      console.error("Error deleting Sub Distributor:", error);
-      toast({ title: "Error", description: "Could not delete Sub Distributor.", variant: "destructive" });
-    }
-    setIsSubmitting(false);
+    const sdDocRef = doc(db, "sds", sdId);
+    deleteDoc(sdDocRef)
+        .then(() => {
+            setSds(sds.filter(s => s.id !== sdId));
+            toast({ title: "Success", description: "Sub Distributor deleted successfully." });
+        })
+        .catch(async (serverError) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({ path: sdDocRef.path, operation: 'delete' }));
+        })
+        .finally(() => setIsSubmitting(false));
   };
 
   const openAddDialog = () => {
@@ -733,5 +751,3 @@ export default function MySDsView() {
     </>
   );
 }
-
-    

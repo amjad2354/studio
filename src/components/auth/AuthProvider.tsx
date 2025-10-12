@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
@@ -8,6 +9,8 @@ import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import type { UserProfile, UserRole } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { initializeApp, deleteApp } from 'firebase/app';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export interface CreateUserOptions {
   email: string;

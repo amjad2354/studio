@@ -126,155 +126,159 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     const sdDetails = sdDoc.exists() ? sdDoc.data() as SubDistributor : null;
 
     const pdfDoc = new jsPDF({ compress: true, orientation: 'landscape' });
-    
-    addHeaderWithLogo(pdfDoc, 'Invoice');
+    const copies = ["Office Copy", "Warehouse Copy", "Customer Copy"];
 
-    // -- Two Column Info --
-    pdfDoc.setFontSize(8);
-    pdfDoc.setFont('helvetica', 'normal');
-    const leftColX = 14;
-    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
-    let startY = 30;
+    for (let i = 0; i < copies.length; i++) {
+        if (i > 0) pdfDoc.addPage();
+        addHeaderWithLogo(pdfDoc, copies[i]);
 
-    // Left Column
-    const leftColumn = [
-        `Sole Address: Plot # 1, Sher Shah Sori Road, Jhangi Syeden, Islamabad`,
-        `Sole Cell #: 0315-5991902, 0333-5005112`,
-        `N.T.N No: 84794333`,
-        `Sales Tax #: 3277876301265`,
-    ];
-    leftColumn.forEach(line => {
-        pdfDoc.text(line, leftColX, startY);
-        startY += 4;
-    });
+        // -- Two Column Info --
+        pdfDoc.setFontSize(8);
+        pdfDoc.setFont('helvetica', 'normal');
+        const leftColX = 14;
+        const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
+        let startY = 30;
 
-    // Right Column
-    startY = 30;
-    const rightColumn = [
-        `M/S: ${order.sdId}-${order.sdName}`,
-        `SD Address: ${sdDetails?.location || 'N/A'}`,
-        `Town: ${sdDetails?.areaName || 'N/A'}`,
-        `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
-        `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
-        `CNIC: ${sdDetails?.cnic || 'N/A'}`,
-    ];
-    rightColumn.forEach(line => {
-        pdfDoc.text(line, rightColX, startY);
-        startY += 4;
-    });
-    
-    // Invoice details in right column, after a space
-    startY += 2;
-    pdfDoc.setTextColor(150, 150, 150);
-    const invoiceDetails = [
-        `Invoice #:`,
-        `Order Date/Day:`,
-        `Delivery Date:`,
-    ];
-     const invoiceDetailsValues = [
-        order.orderId,
-        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
-        format(new Date(order.date), 'dd MMMM yyyy / eeee'),
-    ];
-    invoiceDetails.forEach((line, index) => {
-        pdfDoc.text(line, rightColX, startY);
-        pdfDoc.text(invoiceDetailsValues[index] || '', rightColX + 40, startY, { align: 'left' });
-        startY += 4;
-    });
-    pdfDoc.setTextColor(0, 0, 0);
+        // Left Column
+        const leftColumn = [
+            `Sole Address: Plot # 1, Sher Shah Sori Road, Jhangi Syeden, Islamabad`,
+            `Sole Cell #: 0315-5991902, 0333-5005112`,
+            `N.T.N No: 84794333`,
+            `Sales Tax #: 3277876301265`,
+        ];
+        leftColumn.forEach(line => {
+            pdfDoc.text(line, leftColX, startY);
+            startY += 4;
+        });
 
-    // -- SD Tax Info Section --
-    let tableStartY = startY + 4;
-    pdfDoc.setDrawColor(0);
-    pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
-    
-    const sdTaxInfo = [
-        `N.T.N NO: ${sdDetails?.ntnNumber || 'N/A'}`,
-        `Sales Tax #: ${sdDetails?.salesTaxNumber || 'N/A'}`,
-        `Customer Status: ${sdDetails?.customerStatus || 'N/A'}`,
-        `CNIC: ${sdDetails?.cnic || 'N/A'}`,
-    ];
-    let currentX = leftColX + 2;
-    sdTaxInfo.forEach(line => {
-        pdfDoc.text(line, currentX, tableStartY + 2.5);
-        currentX += 60;
-    });
-    tableStartY += 10;
-    
-    // -- Main Items Table --
-    (pdfDoc as any).autoTable({
-        startY: tableStartY,
-        head: [['S.No', 'SKU Code', 'Batch Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
-        body: order.items.map((item, index) => [
-            index + 1,
-            products.find(p=>p.id === item.productId)?.sku || '',
-            item.batchCode || '-',
-            item.productName,
-            item.packSize || 0,
-            item.totalBoxes || 0,
-            item.cartonQuantity || 0,
-            item.focQuantity || 0,
-            (item.distPriceExclGst || 0).toFixed(2),
-            (item.gst18 || 0).toFixed(2),
-            (item.furtherTax4 || 0).toFixed(2),
-            (item.totalGst || 0).toFixed(2),
-            (item.grossValue || 0).toFixed(2),
-            (item.advanceTax || 0).toFixed(2),
-            item.tradeOfferType !== 'none' && typeof item.tradeOfferValue === 'number' ? `${item.tradeOfferValue.toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
-            (Number(item.tradeOfferFixed) || 0).toFixed(2),
-            (item.netAmount || 0).toFixed(2),
-            (item.retailPrice || 0).toFixed(2),
-        ]),
-        foot: [[
-            { content: 'Total Items', colSpan: 5, styles: { halign: 'center' } },
-            order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
-            order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
-            '',
-            order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
-            '', '',
-            order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
-            order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
-            order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
-            '',
-            order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
-            order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
-            ''
-        ]],
-        theme: 'grid',
-        headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1, lineWidth: 0.1, lineColor: [0,0,0] },
-        bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
-        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
-        columnStyles: { 3: { cellWidth: 30 } }
-    });
+        // Right Column
+        startY = 30;
+        const rightColumn = [
+            `M/S: ${order.sdId}-${order.sdName}`,
+            `SD Address: ${sdDetails?.location || 'N/A'}`,
+            `Town: ${sdDetails?.areaName || 'N/A'}`,
+            `STRN Status: ${sdDetails?.strnStatus || 'N/A'}`,
+            `SD Cell #: ${sdDetails?.contactPhone || 'N/A'}`,
+            `CNIC: ${sdDetails?.cnic || 'N/A'}`,
+        ];
+        rightColumn.forEach(line => {
+            pdfDoc.text(line, rightColX, startY);
+            startY += 4;
+        });
+        
+        // Invoice details in right column, after a space
+        startY -= 2;
+        pdfDoc.setTextColor(150, 150, 150);
+        const invoiceDetails = [
+            `Invoice #:`,
+            `Order Date/Day:`,
+            `Delivery Date:`,
+        ];
+         const invoiceDetailsValues = [
+            order.orderId,
+            format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+            format(new Date(order.date), 'dd MMMM yyyy / eeee'),
+        ];
+        invoiceDetails.forEach((line, index) => {
+            pdfDoc.text(line, rightColX, startY);
+            pdfDoc.text(invoiceDetailsValues[index] || '', rightColX + 40, startY, { align: 'left' });
+            startY += 4;
+        });
+        pdfDoc.setTextColor(0, 0, 0);
 
-    let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
-    
-    // -- Discount Details Section --
-    pdfDoc.setFontSize(8);
-    pdfDoc.setFont('helvetica', 'bold');
-    pdfDoc.text("Discount Details", leftColX, finalY);
-    pdfDoc.setFont('helvetica', 'normal');
-    pdfDoc.setDrawColor(0);
-    pdfDoc.rect(leftColX, finalY + 1, 80, 8); // Box around details
-    
-    pdfDoc.text("Trade Offer:", leftColX + 2, finalY + 4);
-    pdfDoc.text(`${(order.discountAmount || 0).toFixed(2)}`, leftColX + 78, finalY + 4, { align: 'right' });
-    
-    pdfDoc.text("Special To/Disc:", leftColX + 2, finalY + 7);
-    pdfDoc.text("0.00", leftColX + 78, finalY + 7, { align: 'right' });
-    
-    finalY += 12;
+        // -- SD Tax Info Section --
+        let tableStartY = startY + 4;
+        pdfDoc.setDrawColor(0);
+        pdfDoc.rect(leftColX, tableStartY - 2, pdfDoc.internal.pageSize.getWidth() - (leftColX * 2), 8); // Box
+        
+        const sdTaxInfo = [
+            `N.T.N NO: ${sdDetails?.ntnNumber || 'N/A'}`,
+            `Sales Tax #: ${sdDetails?.salesTaxNumber || 'N/A'}`,
+            `Customer Status: ${sdDetails?.customerStatus || 'N/A'}`,
+            `CNIC: ${sdDetails?.cnic || 'N/A'}`,
+        ];
+        let currentX = leftColX + 2;
+        sdTaxInfo.forEach(line => {
+            pdfDoc.text(line, currentX, tableStartY + 2.5);
+            currentX += 60;
+        });
+        tableStartY += 10;
+        
+        // -- Main Items Table --
+        (pdfDoc as any).autoTable({
+            startY: tableStartY,
+            head: [['S.No', 'SKU Code', 'Batch Code', 'SKU Description', 'Pack Size', 'Qty Boxes', 'Total Cartons', 'F.O.C Qty', 'Dist. Price Excl Gst', 'GST 18%', 'Further 4%', 'Total GST', 'Gross Value', 'Advance Tax', 'Trade Offer (Per Box)', 'Trader Offer (Fixed)', 'Net Amount', 'Retail Price']],
+            body: order.items.map((item, index) => [
+                index + 1,
+                products.find(p=>p.id === item.productId)?.sku || '',
+                item.batchCode || '-',
+                item.productName,
+                item.packSize || 0,
+                item.totalBoxes || 0,
+                item.cartonQuantity || 0,
+                item.focQuantity || 0,
+                (item.distPriceExclGst || 0).toFixed(2),
+                (item.gst18 || 0).toFixed(2),
+                (item.furtherTax4 || 0).toFixed(2),
+                (item.totalGst || 0).toFixed(2),
+                (item.grossValue || 0).toFixed(2),
+                (item.advanceTax || 0).toFixed(2),
+                item.tradeOfferType !== 'none' && typeof item.tradeOfferValue === 'number' ? `${(item.tradeOfferValue || 0).toFixed(2)}${item.tradeOfferType === 'percentage' ? '%' : ''}` : '0.00',
+                (Number(item.tradeOfferFixed) || 0).toFixed(2),
+                (item.netAmount || 0).toFixed(2),
+                (item.retailPrice || 0).toFixed(2),
+            ]),
+            foot: [[
+                { content: 'Total Items', colSpan: 5, styles: { halign: 'center' } },
+                order.items.reduce((sum, i) => sum + (i.totalBoxes || 0), 0),
+                order.items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0),
+                '',
+                order.items.reduce((sum, i) => sum + (i.distPriceExclGst || 0), 0).toFixed(2),
+                '', '',
+                order.items.reduce((sum, i) => sum + (i.totalGst || 0), 0).toFixed(2),
+                order.items.reduce((sum, i) => sum + (i.grossValue || 0), 0).toFixed(2),
+                order.items.reduce((sum, i) => sum + (i.advanceTax || 0), 0).toFixed(2),
+                '',
+                order.items.reduce((sum, i) => sum + (Number(i.tradeOfferFixed) || 0), 0).toFixed(2),
+                order.items.reduce((sum, i) => sum + (i.netAmount || 0), 0).toFixed(2),
+                ''
+            ]],
+            theme: 'grid',
+            headStyles: { ...getHeadStyles(), fontSize: 6, cellPadding: 1, lineWidth: 0.1, lineColor: [0,0,0] },
+            bodyStyles: { fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
+            footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0, 0, 0], fontSize: 6, cellPadding: 1, halign: 'center', lineWidth: 0.1, lineColor: [0,0,0] },
+            columnStyles: { 3: { cellWidth: 30 } }
+        });
 
-    // -- Footer --
-    const balanceAmount = order.totalAmount - order.amountPaid;
-    pdfDoc.setFontSize(8);
-    pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
-    pdfDoc.text(`Amount Paid: Rs. ${order.amountPaid.toFixed(2)}`, leftColX, finalY + 4);
-    pdfDoc.text(`Balance Amount: Rs. ${balanceAmount.toFixed(2)}`, leftColX, finalY + 8);
-    pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 16);
-    pdfDoc.text(`Signature: ________________`, leftColX, finalY + 28);
-    
-    addReportFooter(pdfDoc);
+        let finalY = (pdfDoc as any).lastAutoTable.finalY + 5;
+        
+        // -- Discount Details Section --
+        pdfDoc.setFontSize(8);
+        pdfDoc.setFont('helvetica', 'bold');
+        pdfDoc.text("Discount Details", leftColX, finalY);
+        pdfDoc.setFont('helvetica', 'normal');
+        pdfDoc.setDrawColor(0);
+        pdfDoc.rect(leftColX, finalY + 1, 80, 8); // Box around details
+        
+        pdfDoc.text("Trade Offer:", leftColX + 2, finalY + 4);
+        pdfDoc.text(`${(order.discountAmount || 0).toFixed(2)}`, leftColX + 78, finalY + 4, { align: 'right' });
+        
+        pdfDoc.text("Special To/Disc:", leftColX + 2, finalY + 7);
+        pdfDoc.text("0.00", leftColX + 78, finalY + 7, { align: 'right' });
+        
+        finalY += 12;
+
+        // -- Footer --
+        const balanceAmount = order.totalAmount - order.amountPaid;
+        pdfDoc.setFontSize(8);
+        pdfDoc.text(`Rupees in Words: ${numberToWords(order.totalAmount)}`, leftColX, finalY);
+        pdfDoc.text(`Amount Paid: Rs. ${order.amountPaid.toFixed(2)}`, leftColX, finalY + 4);
+        pdfDoc.text(`Balance Amount: Rs. ${balanceAmount.toFixed(2)}`, leftColX, finalY + 8);
+        pdfDoc.text(`Bilty No Against Invoice: ________________`, leftColX, finalY + 16);
+        pdfDoc.text(`Signature: ________________`, leftColX, finalY + 28);
+        
+        addReportFooter(pdfDoc);
+    }
     pdfDoc.save(`Bill-${order.orderId || order.id}.pdf`);
   };
   
@@ -324,7 +328,7 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
                     <TableRow key={order.id}>
                       <TableCell className="font-mono text-xs">{order.orderId || order.id}</TableCell>
                       <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
-                      <TableCell>{order.shopName}</TableCell>
+                      <TableCell>{order.sdName}</TableCell>
                       <TableCell className="text-right font-semibold">Rs. {order.totalAmount.toFixed(2)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={getPaymentBadgeVariant(order.paymentType)} className="capitalize">
@@ -373,5 +377,6 @@ export default function MyOrdersView({ onEditOrder }: MyOrdersViewProps) {
     </>
   );
 }
+
 
 

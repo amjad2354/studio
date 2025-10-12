@@ -25,6 +25,8 @@ import { useAuth } from '@/hooks/useAuth';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import { addHeaderWithLogo, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
 import { ScrollArea } from '../ui/scroll-area';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface AllOrdersViewProps {
   onEditOrder: (orderId: string) => void;
@@ -143,66 +145,65 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
   const handleDeleteOrder = async () => {
     if (!orderToDelete) return;
 
-    try {
-        await runTransaction(db, async (transaction) => {
-            const orderRef = doc(db, "orders", orderToDelete.id);
-            
-            // ---- READS ----
-            const orderDoc = await transaction.get(orderRef);
-            if (!orderDoc.exists()) {
-                throw new Error("Order does not exist anymore.");
-            }
-            const orderData = orderDoc.data() as Order;
-            const sdRef = doc(db, "sds", orderData.sdId);
-            const sdDoc = await transaction.get(sdRef);
-            if (!sdDoc.exists()) {
-                throw new Error("Sub Distributor not found for this order.");
-            }
-            const sdData = sdDoc.data() as SubDistributor;
-            
-            const productRefs = orderData.items.map(item => doc(db, "products", item.productId));
-            const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
-            
-            // ---- WRITES ----
-            // 1. Adjust SD's outstanding balance
-            const newOutstandingAmount = sdData.outstandingAmount - orderData.outstandingAmountForThisOrder;
-            let newWalletBalance = sdData.walletBalance || 0;
-            if (orderData.paymentType === 'full_payment') {
-                newWalletBalance += orderData.totalAmount;
-            } else if (orderData.paymentType === 'credit' && orderData.amountPaid > 0) {
-                newWalletBalance += orderData.amountPaid;
-            }
-            transaction.update(sdRef, { outstandingAmount: newOutstandingAmount, walletBalance: newWalletBalance });
+    runTransaction(db, async (transaction) => {
+        const orderRef = doc(db, "orders", orderToDelete.id);
+        
+        // ---- READS ----
+        const orderDoc = await transaction.get(orderRef);
+        if (!orderDoc.exists()) {
+            throw new Error("Order does not exist anymore.");
+        }
+        const orderData = orderDoc.data() as Order;
+        const sdRef = doc(db, "sds", orderData.sdId);
+        const sdDoc = await transaction.get(sdRef);
+        if (!sdDoc.exists()) {
+            throw new Error("Sub Distributor not found for this order.");
+        }
+        const sdData = sdDoc.data() as SubDistributor;
+        
+        const productRefs = orderData.items.map(item => doc(db, "products", item.productId));
+        const productDocs = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+        
+        // ---- WRITES ----
+        // 1. Adjust SD's outstanding balance
+        const newOutstandingAmount = sdData.outstandingAmount - orderData.outstandingAmountForThisOrder;
+        let newWalletBalance = sdData.walletBalance || 0;
+        if (orderData.paymentType === 'full_payment') {
+            newWalletBalance += orderData.totalAmount;
+        } else if (orderData.paymentType === 'credit' && orderData.amountPaid > 0) {
+            newWalletBalance += orderData.amountPaid;
+        }
+        transaction.update(sdRef, { outstandingAmount: newOutstandingAmount, walletBalance: newWalletBalance });
 
-            // 2. Restore product stock
-            for (let i = 0; i < orderData.items.length; i++) {
-                const item = orderData.items[i];
-                const productDoc = productDocs[i];
-                const productRef = productRefs[i];
-                if (productDoc.exists()) {
-                    const productData = productDoc.data() as Product;
-                    const quantityToRestore = parseInt(String(item.totalBoxes || 0), 10);
-                    const currentStock = parseInt(String(productData.currentStock || 0), 10);
-                    const newStock = currentStock + quantityToRestore;
-                    transaction.update(productRef, { currentStock: newStock });
-                }
+        // 2. Restore product stock
+        for (let i = 0; i < orderData.items.length; i++) {
+            const item = orderData.items[i];
+            const productDoc = productDocs[i];
+            const productRef = productRefs[i];
+            if (productDoc.exists()) {
+                const productData = productDoc.data() as Product;
+                const quantityToRestore = parseInt(String(item.totalBoxes || 0), 10);
+                const currentStock = parseInt(String(productData.currentStock || 0), 10);
+                const newStock = currentStock + quantityToRestore;
+                transaction.update(productRef, { currentStock: newStock });
             }
-            
-            // 3. Delete the order document
-            transaction.delete(orderRef);
-        });
-
+        }
+        
+        // 3. Delete the order document
+        transaction.delete(orderRef);
+    }).then(() => {
         toast({ title: "Success", description: `Order ${orderToDelete.orderId || orderToDelete.id} cancelled. Inventory and SD balance have been updated.` });
-        setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
-        fetchOrders(); // Re-fetch all orders to ensure consistency
-
-    } catch (error: any) {
-        console.error("Error deleting order:", error);
-        toast({ title: "Error", description: `Could not delete order: ${error.message}`, variant: "destructive" });
-    } finally {
+        fetchOrders();
+    }).catch((error) => {
+        const permissionError = new FirestorePermissionError({
+            path: `orders/${orderToDelete.id}`,
+            operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    }).finally(() => {
         setIsDeleteDialogOpen(false);
         setOrderToDelete(null);
-    }
+    });
   };
   
   const handleDownloadPdf = async () => {
@@ -575,6 +576,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     </>
   );
 }
+
 
 
 

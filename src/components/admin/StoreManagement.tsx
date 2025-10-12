@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,8 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const initialFormData = { name: "", location: "" };
 
@@ -55,13 +58,19 @@ export default function StoreManagement() {
       return;
     }
     setIsSubmitting(true);
-    try {
-      if (editingStore) {
+    if (editingStore) {
         const storeDocRef = doc(db, "stores", editingStore.id);
-        await updateDoc(storeDocRef, formData);
-        setStores(stores.map(s => s.id === editingStore.id ? { ...s, ...formData } : s));
-        toast({ title: "Success", description: "Store updated successfully." });
-      } else {
+        updateDoc(storeDocRef, formData)
+            .then(() => {
+                setStores(stores.map(s => s.id === editingStore.id ? { ...s, ...formData } : s));
+                toast({ title: "Success", description: "Store updated successfully." });
+                setIsDialogOpen(false);
+            })
+            .catch(async (serverError) => {
+                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: storeDocRef.path, operation: 'update', requestResourceData: formData }));
+            })
+            .finally(() => setIsSubmitting(false));
+    } else {
         const q = query(collection(db, "stores"), where("name", "==", formData.name));
         const existing = await getDocs(q);
         if (!existing.empty) {
@@ -69,18 +78,20 @@ export default function StoreManagement() {
             setIsSubmitting(false);
             return;
         }
-        const docRef = await addDoc(collection(db, "stores"), formData);
-        setStores([...stores, { id: docRef.id, ...formData }]);
-        toast({ title: "Success", description: "Store added successfully." });
-      }
-      setFormData(initialFormData);
-      setEditingStore(null);
-      setIsDialogOpen(false);
-    } catch (error) {
-      console.error("Error saving store:", error);
-      toast({ title: "Error", description: "Could not save store.", variant: "destructive" });
+        const storeCollection = collection(db, "stores");
+        addDoc(storeCollection, formData)
+            .then((docRef) => {
+                setStores([...stores, { id: docRef.id, ...formData }]);
+                toast({ title: "Success", description: "Store added successfully." });
+                setIsDialogOpen(false);
+            })
+            .catch(async (serverError) => {
+                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: storeCollection.path, operation: 'create', requestResourceData: formData }));
+            })
+            .finally(() => setIsSubmitting(false));
     }
-    setIsSubmitting(false);
+    setFormData(initialFormData);
+    setEditingStore(null);
   };
 
   const handleEdit = (store: Store) => {
@@ -92,15 +103,16 @@ export default function StoreManagement() {
   const handleDelete = async (storeId: string) => {
     if (!confirm("Are you sure you want to delete this store?")) return;
     setIsSubmitting(true);
-    try {
-      await deleteDoc(doc(db, "stores", storeId));
-      setStores(stores.filter(s => s.id !== storeId));
-      toast({ title: "Success", description: "Store deleted successfully." });
-    } catch (error) {
-      console.error("Error deleting store:", error);
-      toast({ title: "Error", description: "Could not delete store.", variant: "destructive" });
-    }
-    setIsSubmitting(false);
+    const storeDocRef = doc(db, "stores", storeId);
+    deleteDoc(storeDocRef)
+        .then(() => {
+            setStores(stores.filter(s => s.id !== storeId));
+            toast({ title: "Success", description: "Store deleted successfully." });
+        })
+        .catch(async (serverError) => {
+             errorEmitter.emit('permission-error', new FirestorePermissionError({ path: storeDocRef.path, operation: 'delete' }));
+        })
+        .finally(() => setIsSubmitting(false));
   };
 
   const openAddDialog = () => {

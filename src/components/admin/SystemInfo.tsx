@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -10,6 +11,8 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function SystemInfo() {
   const [aboutText, setAboutText] = useState('');
@@ -46,16 +49,20 @@ export default function SystemInfo() {
 
   const handleSave = async () => {
     setIsSubmitting(true);
-    try {
-      const docRef = doc(db, 'companyProfile', 'main');
-      await setDoc(docRef, { aboutText: editText }, { merge: true });
-      setAboutText(editText);
-      setIsDialogOpen(false);
-      toast({ title: 'Success', description: 'Company information updated successfully.' });
-    } catch (error) {
-      toast({ title: 'Error', description: 'Failed to save company information.', variant: 'destructive' });
-    }
-    setIsSubmitting(false);
+    const docRef = doc(db, 'companyProfile', 'main');
+    const dataToSave = { aboutText: editText };
+    setDoc(docRef, dataToSave, { merge: true })
+        .then(() => {
+            setAboutText(editText);
+            setIsDialogOpen(false);
+            toast({ title: 'Success', description: 'Company information updated successfully.' });
+        })
+        .catch(async (serverError) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: docRef.path, operation: 'write', requestResourceData: dataToSave
+            }));
+        })
+        .finally(() => setIsSubmitting(false));
   };
 
   return (

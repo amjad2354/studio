@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -32,6 +33,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function TSOManagement() {
   const [tsos, setTsos] = useState<UserProfile[]>([]);
@@ -92,24 +95,26 @@ export default function TSOManagement() {
         return;
     }
     setIsSubmitting(true);
-    try {
-        const userRef = doc(db, 'users', userToEdit.uid);
-        const selectedStore = stores.find(s => s.id === editFormData.assignedStoreId);
-
-        await updateDoc(userRef, {
-            displayName: editFormData.displayName,
-            assignedStoreId: editFormData.assignedStoreId,
-            assignedStoreName: selectedStore?.name || '',
-        });
-        toast({ title: "Success", description: "User details updated." });
-        fetchData(); // Refresh data
-        setIsEditDialogOpen(false);
-        setUserToEdit(null);
-    } catch (error) {
-        console.error("Error updating user:", error);
-        toast({ title: "Error", description: "Could not update user details.", variant: "destructive" });
-    }
-    setIsSubmitting(false);
+    const userRef = doc(db, 'users', userToEdit.uid);
+    const selectedStore = stores.find(s => s.id === editFormData.assignedStoreId);
+    const dataToUpdate = {
+        displayName: editFormData.displayName,
+        assignedStoreId: editFormData.assignedStoreId,
+        assignedStoreName: selectedStore?.name || '',
+    };
+    updateDoc(userRef, dataToUpdate)
+        .then(() => {
+            toast({ title: "Success", description: "User details updated." });
+            fetchData();
+            setIsEditDialogOpen(false);
+            setUserToEdit(null);
+        })
+        .catch(async (serverError) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: userRef.path, operation: 'update', requestResourceData: dataToUpdate
+            }));
+        })
+        .finally(() => setIsSubmitting(false));
   };
 
   const handleDeleteClick = (tso: UserProfile) => {
@@ -120,17 +125,20 @@ export default function TSOManagement() {
   const handleDeleteUser = async () => {
       if (!userToDelete) return;
       setIsSubmitting(true);
-      try {
-          await deleteDoc(doc(db, "users", userToDelete.uid));
-          toast({ title: "Success", description: `${userToDelete.displayName} has been removed from the user list.` });
-          fetchData(); // Refresh data
-          setIsDeleteDialogOpen(false);
-          setUserToDelete(null);
-      } catch (error) {
-          console.error("Error deleting user document:", error);
-          toast({ title: "Error", description: "Could not remove user from list.", variant: "destructive" });
-      }
-      setIsSubmitting(false);
+      const userRef = doc(db, "users", userToDelete.uid);
+      deleteDoc(userRef)
+        .then(() => {
+            toast({ title: "Success", description: `${userToDelete.displayName} has been removed from the user list.` });
+            fetchData();
+            setIsDeleteDialogOpen(false);
+            setUserToDelete(null);
+        })
+        .catch(async (serverError) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: userRef.path, operation: 'delete'
+            }));
+        })
+        .finally(() => setIsSubmitting(false));
   };
 
   const filteredTsos = tsos.filter(tso =>

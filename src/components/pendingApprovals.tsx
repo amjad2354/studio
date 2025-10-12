@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { doc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface PendingApprovalsProps {
   pendingSignups: PendingSignup[];
@@ -87,15 +90,18 @@ export default function PendingApprovals({ pendingSignups, stores, onAction }: P
   const handleReject = async (signup: PendingSignup) => {
     if (!confirm(`Are you sure you want to reject this sign-up request for ${signup.displayName}?`)) return;
     setIsProcessing(true);
-    try {
-      await deleteDoc(doc(db, "pendingSignups", signup.id));
-      toast({ title: "Request Rejected", description: `Sign-up request for ${signup.displayName} has been rejected and removed.` });
-      onAction();
-    } catch (error) {
-      console.error("Error rejecting request:", error);
-      toast({ title: "Error", description: "Could not reject request.", variant: "destructive" });
-    }
-    setIsProcessing(false);
+    const docRef = doc(db, "pendingSignups", signup.id);
+    deleteDoc(docRef)
+        .then(() => {
+            toast({ title: "Request Rejected", description: `Sign-up request for ${signup.displayName} has been rejected and removed.` });
+            onAction();
+        })
+        .catch((serverError) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: docRef.path, operation: 'delete'
+            }));
+        })
+        .finally(() => setIsProcessing(false));
   };
 
   return (

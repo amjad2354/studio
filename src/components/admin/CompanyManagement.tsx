@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,8 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface CompanyManagementProps {
   setActiveView: (view: string, data?: any) => void;
@@ -72,25 +75,38 @@ export default function CompanyManagement({ setActiveView }: CompanyManagementPr
       return;
     }
     setIsSubmitting(true);
-    try {
-      if (editingCompany) {
+    
+    if (editingCompany) {
         const companyDocRef = doc(db, "companies", editingCompany.id);
-        await updateDoc(companyDocRef, formData);
-        setCompanies(companies.map(c => c.id === editingCompany.id ? { ...c, ...formData } : c));
-        toast({ title: "Success", description: "Company updated successfully." });
-      } else {
-        const docRef = await addDoc(collection(db, "companies"), formData);
-        setCompanies([...companies, { id: docRef.id, ...formData }]);
-        toast({ title: "Success", description: "Company added successfully." });
-      }
-      setFormData(initialFormData);
-      setEditingCompany(null);
-      setIsDialogOpen(false);
-    } catch (error) {
-      console.error("Error saving company:", error);
-      toast({ title: "Error", description: "Could not save company.", variant: "destructive" });
+        updateDoc(companyDocRef, formData)
+            .then(() => {
+                setCompanies(companies.map(c => c.id === editingCompany.id ? { ...c, ...formData } : c));
+                toast({ title: "Success", description: "Company updated successfully." });
+                setIsDialogOpen(false);
+            })
+            .catch(async (serverError) => {
+                errorEmitter.emit('permission-error', new FirestorePermissionError({
+                    path: companyDocRef.path, operation: 'update', requestResourceData: formData
+                }));
+            })
+            .finally(() => setIsSubmitting(false));
+    } else {
+        const companyCollection = collection(db, "companies");
+        addDoc(companyCollection, formData)
+            .then((docRef) => {
+                setCompanies([...companies, { id: docRef.id, ...formData }]);
+                toast({ title: "Success", description: "Company added successfully." });
+                setIsDialogOpen(false);
+            })
+            .catch(async (serverError) => {
+                errorEmitter.emit('permission-error', new FirestorePermissionError({
+                    path: companyCollection.path, operation: 'create', requestResourceData: formData
+                }));
+            })
+            .finally(() => setIsSubmitting(false));
     }
-    setIsSubmitting(false);
+    setFormData(initialFormData);
+    setEditingCompany(null);
   };
 
   const handleEdit = (company: Company) => {
@@ -109,15 +125,19 @@ export default function CompanyManagement({ setActiveView }: CompanyManagementPr
   const handleDelete = async (companyId: string) => {
     if (!confirm("Are you sure you want to delete this company?")) return;
     setIsSubmitting(true);
-    try {
-      await deleteDoc(doc(db, "companies", companyId));
-      setCompanies(companies.filter(c => c.id !== companyId));
-      toast({ title: "Success", description: "Company deleted successfully." });
-    } catch (error) {
-      console.error("Error deleting company:", error);
-      toast({ title: "Error", description: "Could not delete company.", variant: "destructive" });
-    }
-    setIsSubmitting(false);
+    
+    const companyDocRef = doc(db, "companies", companyId);
+    deleteDoc(companyDocRef)
+        .then(() => {
+            setCompanies(companies.filter(c => c.id !== companyId));
+            toast({ title: "Success", description: "Company deleted successfully." });
+        })
+        .catch(async (serverError) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: companyDocRef.path, operation: 'delete'
+            }));
+        })
+        .finally(() => setIsSubmitting(false));
   };
 
   const openAddDialog = () => {
