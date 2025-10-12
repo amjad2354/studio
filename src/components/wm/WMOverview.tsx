@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -14,6 +15,8 @@ import { Label } from '../ui/label';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../ui/select';
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface OverviewStats {
   totalStock: number;
@@ -49,6 +52,18 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
     );
 };
 
+async function getDocsOrEmitError(q: any, collectionPath: string) {
+    try {
+        return await getDocs(q);
+    } catch (error) {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: collectionPath,
+            operation: 'list',
+        }));
+        throw error; // Re-throw to be caught by the outer try/catch
+    }
+}
+
 export default function WMOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
   const [stats, setStats] = useState<OverviewStats>({
     totalStock: 0,
@@ -73,7 +88,8 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
     try {
       const storeId = currentUser.assignedStoreIds[0];
       
-      const companiesSnap = await getDocs(collection(db, "companies"));
+      const companiesQuery = collection(db, "companies");
+      const companiesSnap = await getDocsOrEmitError(companiesQuery, 'companies');
       const fetchedCompanies = companiesSnap.docs.map(c => ({ id: c.id, ...c.data() } as Company));
       setAllCompanies(fetchedCompanies);
 
@@ -87,9 +103,9 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const ordersQuery = query(collection(db, "orders"), where("storeId", "==", storeId));
       
       const [productsSnap, invoicesSnap, ordersSnap] = await Promise.all([
-        getDocs(productsQuery),
-        getDocs(invoicesQuery),
-        getDocs(ordersQuery),
+        getDocsOrEmitError(productsQuery, 'products'),
+        getDocsOrEmitError(invoicesQuery, 'companyInvoices'),
+        getDocsOrEmitError(ordersQuery, 'orders'),
       ]);
 
       const allProducts = productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product));
@@ -123,8 +139,10 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       });
 
     } catch (error: any) {
-      console.error("Error fetching WM overview stats:", error);
-      toast({ title: "Error", description: "Could not fetch dashboard statistics.", variant: "destructive" });
+      if (!(error instanceof FirestorePermissionError)) {
+          console.error("Error fetching WM overview stats:", error);
+          toast({ title: "Error", description: "Could not fetch dashboard statistics.", variant: "destructive" });
+      }
     }
     setIsLoading(false);
   }, [toast, currentUser, selectedCompanyId, dateRange]);
