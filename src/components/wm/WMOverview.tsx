@@ -10,6 +10,7 @@ import type { Product, CompanyInvoice, Order } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { ColoredIcon } from '@/components/shared/ColoredIcon';
 import { startOfDay, endOfDay, isWithinInterval } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 interface OverviewStats {
   totalStock: number;
@@ -20,8 +21,15 @@ interface OverviewStats {
 }
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
+    const colorClasses: Record<string, string> = {
+        teal: 'bg-teal-100/40 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
+        orange: 'bg-orange-100/40 dark:bg-orange-900/30 border-orange-200 dark:border-orange-800',
+        blue: 'bg-blue-100/40 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
+        rose: 'bg-rose-100/40 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800',
+        lime: 'bg-lime-100/40 dark:bg-lime-900/30 border-lime-200 dark:border-lime-800',
+    };
     return (
-        <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer" onClick={onClick}>
+        <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer", colorClasses[color])} onClick={onClick}>
           <CardContent className="flex items-center gap-4 p-6">
             <ColoredIcon icon={icon} color={color as any} />
             <div>
