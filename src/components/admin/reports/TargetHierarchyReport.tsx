@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Loader2, Download, Target as TargetIcon } from 'lucide-react';
-import type { Order, Target, SubDistributor, Region, Zone, Area, Territory, Town, DailyAssignment } from '@/types';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import type { Order, Target, SubDistributor, Region, Zone, Area, Territory, Town, DailyAssignment, Product } from '@/types';
+import { collection, getDocs, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { startOfMonth, endOfMonth, differenceInDays, format, startOfDay, isWithinInterval, endOfDay } from 'date-fns';
+import { differenceInDays, format, startOfDay, endOfDay, isWithinInterval, max, min } from 'date-fns';
 import type { DateRange } from "react-day-picker";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -25,51 +25,36 @@ interface TargetHierarchyReportProps {
 
 interface ReportRow {
     srNo: number;
-    topLevelName: string;
-    regionName?: string;
-    zoneName?: string;
-    areaName?: string;
-    territoryName?: string;
-    townName?: string;
-    sdName: string;
-    category: string;
-    todayDispatches: number;
-    totalTargetCartons: number;
-    targetAchieved: number;
-    achievedPercent: number;
-    currentBalance: number;
+    entityName: string;
+    entityId: string;
+    level: string;
+    category?: 'Primary' | 'Secondary';
+    target: { amount: number; cartons: number };
+    achieved: { amount: number; cartons: number };
+    children: ReportRow[];
+    todayDispatch: number;
+    walletBalance?: number;
 }
 
-const hierarchyLevels = ['Region', 'Zone', 'Area', 'Territory', 'Town', 'SD'];
+const hierarchyLevels = ['KM', 'Region', 'Zone', 'Area', 'Territory', 'Town', 'SD'];
 
 export default function TargetHierarchyReport({ companyId, preloadedDateRange }: TargetHierarchyReportProps) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
-    const [reportData, setReportData] = useState<ReportRow[] | null>(null);
+    const [reportData, setReportData] = useState<ReportRow[]>([]);
     const [topLevel, setTopLevel] = useState<string>('Region');
     const [entityId, setEntityId] = useState<string>('all');
-    const [dateRange, setDateRange] = useState<DateRange | undefined>(preloadedDateRange || { from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+    const [dateRange, setDateRange] = useState<DateRange | undefined>(preloadedDateRange);
     const [entities, setEntities] = useState<{ id: string; name: string }[]>([]);
     
-    // All data stores
     const [allData, setAllData] = useState<{
-        regions: Region[], zones: Zone[], areas: Area[], territories: Territory[], towns: Town[], sds: SubDistributor[], targets: Target[], orders: Order[], dailyAssignments: DailyAssignment[]
+        regions: Region[], zones: Zone[], areas: Area[], territories: Territory[], towns: Town[], sds: SubDistributor[], targets: Target[], orders: Order[], products: Product[]
     } | null>(null);
-    
-    const timePassedPercentage = useMemo(() => {
-        if (!dateRange?.from || !dateRange?.to) return 0;
-        const today = new Date();
-        if (today < dateRange.from) return 0;
-        const totalDuration = differenceInDays(dateRange.to, dateRange.from) + 1;
-        const elapsedDuration = differenceInDays(today, dateRange.from) + 1;
-        return Math.min((elapsedDuration / totalDuration) * 100, 100);
-    }, [dateRange]);
-
 
     const fetchData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const collections = ['regions', 'zones', 'areas', 'territories', 'towns', 'sds', 'targets', 'orders', 'dailyAssignments'];
+            const collections = ['regions', 'zones', 'areas', 'territories', 'towns', 'sds', 'targets', 'orders', 'products'];
             const snapshots = await Promise.all(collections.map(c => getDocs(collection(db, c))));
             setAllData({
                 regions: snapshots[0].docs.map(d => ({id: d.id, ...d.data()}) as Region),
@@ -80,7 +65,7 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                 sds: snapshots[5].docs.map(d => ({id: d.id, ...d.data()}) as SubDistributor),
                 targets: snapshots[6].docs.map(d => ({id: d.id, ...d.data()}) as Target),
                 orders: snapshots[7].docs.map(d => ({id: d.id, ...d.data()}) as Order),
-                dailyAssignments: snapshots[8].docs.map(d => ({id: d.id, ...d.data()}) as DailyAssignment),
+                products: snapshots[8].docs.map(d => ({id: d.id, ...d.data()}) as Product),
             });
         } catch (error) {
             toast({ title: 'Error', description: 'Failed to fetch necessary data for report.', variant: 'destructive' });
@@ -102,159 +87,233 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
             case 'Territory': entityList = allData.territories; break;
             case 'Town': entityList = allData.towns; break;
             case 'SD': entityList = allData.sds; break;
+            case 'KM': entityList = [{ id: 'KM', name: 'KM Company (Overall)' }]; break;
         }
         setEntities(entityList);
         setEntityId('all');
     }, [topLevel, allData]);
 
-    const handleGenerateReport = () => {
+    const handleGenerateReport = useCallback(() => {
         if (!allData || !dateRange?.from || !dateRange?.to) {
-            toast({title: 'Please select filters', variant: 'destructive'});
+            toast({ title: 'Please select filters', variant: 'destructive' });
             return;
         }
+        
+        const getSdsForEntity = (level: string, entityId: string): SubDistributor[] => {
+            if (level === 'SD') return allData.sds.filter(s => s.id === entityId);
+            if (level === 'KM') return allData.sds;
 
-        const filteredTopLevelTargets = allData.targets.filter(t => 
-            t.level === topLevel &&
-            (entityId === 'all' || t.entityId === entityId) &&
-            (!companyId || !t.companyId || t.companyId === companyId)
-        );
-
-        let reportRows: ReportRow[] = [];
-        let srNo = 1;
-
-        filteredTopLevelTargets.forEach(target => {
-            const getDescendantSds = (level: string, id: string): SubDistributor[] => {
-                if (level === 'SD') return allData.sds.filter(s => s.id === id);
-                
-                let townIds: string[] = [];
-                if (level === 'Town') townIds = [id];
-                
+            let townIds: string[] = [];
+            if(level === 'Town') {
+                townIds = [entityId];
+            } else {
                 let territoryIds: string[] = [];
-                if (level === 'Territory') territoryIds = [id];
-                else if (level === 'Town') {
-                    const town = allData.towns.find(t => t.id === id);
-                    if (town) territoryIds = [town.territoryId];
+                if (level === 'Territory') territoryIds = [entityId];
+                else if (level === 'Area') territoryIds = allData.territories.filter(t => t.areaId === entityId).map(t => t.id);
+                else if (level === 'Zone') {
+                    const areaIds = allData.areas.filter(a => a.zoneId === entityId).map(a => a.id);
+                    territoryIds = allData.territories.filter(t => areaIds.includes(t.areaId)).map(t => t.id);
+                } else if (level === 'Region') {
+                    const zoneIds = allData.zones.filter(z => z.regionId === entityId).map(z => z.id);
+                    const areaIds = allData.areas.filter(a => a.zoneId && zoneIds.includes(a.zoneId)).map(a => a.id);
+                    territoryIds = allData.territories.filter(t => areaIds.includes(t.areaId)).map(t => t.id);
                 }
-
-                let areaIds: string[] = [];
-                if (level === 'Area') areaIds = [id];
-                else if (territoryIds.length > 0) areaIds = Array.from(new Set(allData.territories.filter(t => territoryIds.includes(t.id)).map(t => t.areaId)));
-
-                let zoneIds: string[] = [];
-                if (level === 'Zone') zoneIds = [id];
-                else if (areaIds.length > 0) zoneIds = Array.from(new Set(allData.areas.filter(a => a.zoneId && areaIds.includes(a.id)).map(a => a.zoneId || '')));
-
-                let regionIds: string[] = [];
-                if (level === 'Region') regionIds = [id];
-                else if (zoneIds.length > 0) regionIds = Array.from(new Set(allData.zones.filter(z => z.id && zoneIds.includes(z.id)).map(z => z.regionId)));
-
-                let finalSds = allData.sds;
-                if (regionIds.length > 0) finalSds = finalSds.filter(s => s.regionId && regionIds.includes(s.regionId));
-                if (zoneIds.length > 0) finalSds = finalSds.filter(s => s.zoneId && zoneIds.includes(s.zoneId));
-                if (areaIds.length > 0) finalSds = finalSds.filter(s => s.areaId && areaIds.includes(s.areaId));
-                if (territoryIds.length > 0) finalSds = finalSds.filter(s => s.territoryId && territoryIds.includes(s.territoryId));
-                if (townIds.length > 0) finalSds = finalSds.filter(s => s.townId && townIds.includes(s.townId));
-
-                return finalSds;
+                townIds = allData.towns.filter(t => t.territoryId && territoryIds.includes(t.territoryId)).map(t => t.id);
             }
+            return allData.sds.filter(sd => sd.townId && townIds.includes(sd.townId));
+        }
 
-            const descendantSds = getDescendantSds(target.level, target.entityId);
+        const buildHierarchy = (level: string, parentId?: string): ReportRow[] => {
+            const levelIndex = hierarchyLevels.indexOf(level);
+            if (levelIndex === -1) return [];
+
+            let currentEntities: { id: string, name: string, townType?: 'Primary' | 'Secondary', walletBalance?: number }[] = [];
             
-            descendantSds.forEach(sd => {
-                const sdOrders = allData.orders.filter(o => 
-                    o.sdId === sd.id && 
-                    isWithinInterval(new Date(o.date), { start: dateRange.from!, end: dateRange.to! })
+            if (level === 'KM') { currentEntities = [{id: 'KM', name: 'KM Company'}] }
+            else if(level === 'Region') { currentEntities = parentId === 'KM' ? allData.regions : allData.regions.filter(r => r.id === parentId); }
+            else if (level === 'Zone') { currentEntities = parentId ? allData.zones.filter(z => z.regionId === parentId) : allData.zones; }
+            else if (level === 'Area') { currentEntities = parentId ? allData.areas.filter(a => a.zoneId === parentId) : allData.areas; }
+            else if (level === 'Territory') { currentEntities = parentId ? allData.territories.filter(t => t.areaId === parentId) : allData.territories; }
+            else if (level === 'Town') { currentEntities = parentId ? allData.towns.filter(t => t.territoryId === parentId) : allData.towns; }
+            else if (level === 'SD') { currentEntities = parentId ? allData.sds.filter(sd => sd.townId === parentId) : allData.sds; }
+            
+            return currentEntities.map((entity, index) => {
+                const target = allData.targets.find(t => 
+                    t.level === level && 
+                    t.entityId === entity.id && 
+                    (!companyId || !t.companyId || t.companyId === companyId) &&
+                    isWithinInterval(dateRange.from!, {start: new Date(t.startDate as any), end: new Date(t.endDate as any)})
                 );
 
-                const todaysOrders = sdOrders.filter(o => isWithinInterval(new Date(o.date), { start: startOfDay(new Date()), end: endOfDay(new Date()) }));
-                const todayDispatches = todaysOrders.reduce((sum, o) => sum + (o.items.reduce((itemSum, i) => itemSum + (i.cartonQuantity || 0), 0)), 0);
+                const descendantSds = getSdsForEntity(level, entity.id);
+                const descendantSdIds = descendantSds.map(sd => sd.id);
+
+                const relevantOrders = allData.orders.filter(o => descendantSdIds.includes(o.sdId) && isWithinInterval(new Date(o.date), { start: dateRange.from!, end: dateRange.to! }));
+                const todaysOrders = relevantOrders.filter(o => isWithinInterval(new Date(o.date), { start: startOfDay(new Date()), end: endOfDay(new Date()) }));
+
+                const { achievedAmount, achievedCartons } = relevantOrders.reduce((acc, order) => {
+                    const items = (!companyId || companyId === 'all') ? order.items : order.items.filter(i => allData.products.find(p=>p.id === i.productId)?.companyId === companyId);
+                    acc.achievedAmount += items.reduce((sum, i) => sum + i.netAmount, 0);
+                    acc.achievedCartons += items.reduce((sum, i) => sum + (i.cartonQuantity || 0), 0);
+                    return acc;
+                }, { achievedAmount: 0, achievedCartons: 0 });
+
+                const todayDispatch = todaysOrders.reduce((sum, order) => {
+                    const items = (!companyId || companyId === 'all') ? order.items : order.items.filter(i => allData.products.find(p=>p.id === i.productId)?.companyId === companyId);
+                    return sum + items.reduce((itemSum, i) => itemSum + (i.cartonQuantity || 0), 0);
+                }, 0);
                 
-                const targetAchieved = sdOrders.reduce((sum, o) => sum + (o.items.reduce((itemSum, i) => itemSum + (i.cartonQuantity || 0), 0)), 0);
-                
-                const sdTarget = allData.targets.find(t => 
-                    t.level === 'SD' && 
-                    t.entityId === sd.id &&
-                    t.startDate === target.startDate &&
-                    t.endDate === target.endDate &&
-                    t.companyId === target.companyId
-                );
+                const children = (levelIndex < hierarchyLevels.length - 1) ? buildHierarchy(hierarchyLevels[levelIndex + 1], entity.id) : [];
 
-                const sdTargetCartons = sdTarget?.targetCartons || 0;
-
-                reportRows.push({
-                    srNo: srNo++,
-                    topLevelName: target.entityName,
-                    regionName: sd.regionName,
-                    zoneName: sd.zoneName,
-                    areaName: sd.areaName,
-                    territoryName: sd.territoryName,
-                    townName: sd.townName,
-                    sdName: sd.name,
-                    category: sd.townType || 'N/A',
-                    todayDispatches,
-                    totalTargetCartons: sdTargetCartons,
-                    targetAchieved,
-                    achievedPercent: (sdTargetCartons > 0) ? (targetAchieved / sdTargetCartons) * 100 : 0,
-                    currentBalance: sd.walletBalance || 0
-                });
-            });
-        });
-
-        setReportData(reportRows);
-    }
+                return {
+                    srNo: index + 1,
+                    entityName: entity.name,
+                    entityId: entity.id,
+                    level: level,
+                    category: entity.townType,
+                    target: { amount: target?.targetAmount || 0, cartons: target?.targetCartons || 0 },
+                    achieved: { amount: achievedAmount, cartons: achievedCartons },
+                    children: children,
+                    todayDispatch: todayDispatch,
+                    walletBalance: entity.walletBalance
+                };
+            }).filter(row => row.achieved.amount > 0 || row.achieved.cartons > 0 || row.target.amount > 0 || row.target.cartons > 0 || row.children.length > 0);
+        };
+        
+        const initialLevel = topLevel === 'all' ? 'KM' : topLevel;
+        const initialParentId = (entityId === 'all' || topLevel === 'KM') ? 'KM' : entityId;
+        const results = buildHierarchy(initialLevel, initialParentId);
+        
+        setReportData(results);
+    }, [allData, dateRange, companyId, topLevel, entityId, toast]);
     
+    const flattenReportData = (rows: ReportRow[]): any[] => {
+        let flatData: any[] = [];
+        let srNo = 1;
+        
+        const processRow = (row: ReportRow, parents: {level: string, name: string}[]) => {
+            let rowData: any = { srNo: srNo++, 'Top Level': topLevel, 'Category': row.category || '-', 'Today Dispatch': row.todayDispatch, 'Wallet Balance': row.walletBalance?.toFixed(2) || 'N/A' };
+            parents.forEach(p => rowData[p.level] = p.name);
+            rowData[row.level] = row.entityName;
+            
+            rowData[`${row.level}-TGT`] = row.target.cartons;
+            rowData[`${row.level}-ACH`] = row.achieved.cartons.toFixed(2);
+            rowData[`${row.level}-%`] = row.target.cartons > 0 ? ((row.achieved.cartons / row.target.cartons) * 100).toFixed(2) + '%' : '0.00%';
+
+            flatData.push(rowData);
+            
+            row.children.forEach(child => processRow(child, [...parents, {level: row.level, name: row.entityName}]));
+            
+            if(row.children.length > 0) {
+                 let subTotalRowData: any = { srNo: '', 'Top Level': 'Total' };
+                 parents.forEach(p => subTotalRowData[p.level] = '');
+                 subTotalRowData[row.level] = `Total for ${row.entityName}`;
+
+                 const childrenTotalTarget = row.children.reduce((sum, c) => sum + c.target.cartons, 0);
+                 const childrenTotalAchieved = row.children.reduce((sum, c) => sum + c.achieved.cartons, 0);
+
+                 subTotalRowData[`${row.level}-TGT`] = childrenTotalTarget;
+                 subTotalRowData[`${row.level}-ACH`] = childrenTotalAchieved.toFixed(2);
+                 subTotalRowData[`${row.level}-%`] = childrenTotalTarget > 0 ? ((childrenTotalAchieved / childrenTotalTarget) * 100).toFixed(2) + '%' : '0.00%';
+
+                 flatData.push(subTotalRowData);
+            }
+        };
+        
+        reportData.forEach(row => processRow(row, []));
+        return flatData;
+    }
+
+
     const handleDownloadPdf = () => {
         if (!reportData) return;
         const doc = new jsPDF('l', 'mm', 'a4');
         addHeaderWithLogo(doc, 'Target Hierarchy Report', dateRange);
 
-        const dynamicHeaders = hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel) + 1).map(l => l);
-        const head = [['Sr.', 'Top Level', ...dynamicHeaders, 'Category', 'Today Dispatch', 'Target (C)', 'Achieved (C)', 'Achieved %', 'Balance (Rs.)']];
-
-        const body = reportData.map(row => [
-            row.srNo,
-            row.topLevelName,
-            ...dynamicHeaders.map(h => row[`${h.toLowerCase()}Name` as keyof ReportRow] || '-'),
-            row.category,
-            row.todayDispatches,
-            row.totalTargetCartons,
-            row.targetAchieved.toFixed(2),
-            `${row.achievedPercent.toFixed(2)}%`,
-            row.currentBalance.toFixed(2)
-        ]);
-
-        const totalTarget = reportData.reduce((sum, r) => sum + r.totalTargetCartons, 0);
-        const totalAchieved = reportData.reduce((sum, r) => sum + r.targetAchieved, 0);
-        const totalBalance = reportData.reduce((sum, r) => sum + r.currentBalance, 0);
+        const columns: { header: string | { content: string, colSpan?: number }, dataKey: string }[] = [{header: 'Sr.', dataKey: 'srNo'}];
+        const subHeaders: any[] = [''];
         
-        const primaryTarget = reportData.filter(r => r.category === 'Primary').reduce((s, r) => s + r.totalTargetCartons, 0);
-        const secondaryTarget = reportData.filter(r => r.category === 'Secondary').reduce((s, r) => s + r.totalTargetCartons, 0);
+        let displayLevels = hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel));
+        displayLevels.forEach(level => {
+            columns.push({ header: level, dataKey: level });
+            subHeaders.push('');
+            columns.push({ header: { content: level, colSpan: 3 }, dataKey: `${level}-Perf` });
+            subHeaders.push('TGT', 'ACH', '%');
+        });
         
-        const footer = [
-            [{ content: 'Primary Town Target', colSpan: dynamicHeaders.length + 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: primaryTarget, styles: { fontStyle: 'bold' } }],
-            [{ content: 'Secondary Town Target', colSpan: dynamicHeaders.length + 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: secondaryTarget, styles: { fontStyle: 'bold' } }],
-            [{ content: 'Grand Total', colSpan: dynamicHeaders.length + 2, styles: { halign: 'right', fontStyle: 'bold' } }, '', '', { content: totalTarget, styles: { fontStyle: 'bold' } }, { content: totalAchieved.toFixed(2), styles: { fontStyle: 'bold' } }, '', { content: totalBalance.toFixed(2), styles: { fontStyle: 'bold' } }]
-        ];
+        columns.splice(columns.findIndex(c => c.dataKey === 'SD'), 1, {header: 'SD', dataKey: 'SD'}, {header: 'Category', dataKey: 'Category'});
+        subHeaders.splice(subHeaders.length - 3, 0, '');
 
+        columns.push({header: 'Today Dispatch', dataKey: 'Today Dispatch'}, {header: 'Wallet Balance', dataKey: 'Wallet Balance'});
+        subHeaders.push('','');
+
+        const flatData = flattenReportData(reportData);
+        
         (doc as any).autoTable({
-            head, body, foot: footer,
+            head: [columns.map(c => c.header), subHeaders],
+            body: flatData.map(row => columns.map(c => row[c.dataKey] || '')),
             startY: 55,
             headStyles: getHeadStyles(),
-            footStyles: { fontStyle: 'bold' }
         });
         
         addReportFooter(doc);
         doc.save(`Target_Hierarchy_Report.pdf`);
     };
 
-    if (isLoading) return <Loader2 className="animate-spin" />;
+    const renderRows = (rows: ReportRow[], levelIndex: number, parentNames: string[] = []): JSX.Element[] => {
+        let elements: JSX.Element[] = [];
+
+        rows.forEach(row => {
+            elements.push(
+                <TableRow key={row.entityId}>
+                    <TableCell>{row.srNo}</TableCell>
+                    {parentNames.map((name, i) => <TableCell key={`${row.entityId}-parent-${i}`}>{name}</TableCell>)}
+                    <TableCell className="font-semibold">{row.entityName}</TableCell>
+                    
+                    {Array.from({ length: hierarchyLevels.length - levelIndex - (row.level === 'SD' ? 2 : 1) }).map((_, i) => <TableCell key={`empty-${i}`}></TableCell>)}
+
+                    {row.level === 'SD' && <TableCell>{row.category}</TableCell>}
+                    
+                    <TableCell>{row.todayDispatch}</TableCell>
+                    <TableCell>{row.target.cartons}</TableCell>
+                    <TableCell>{row.achieved.cartons.toFixed(2)}</TableCell>
+                    <TableCell>{row.target.cartons > 0 ? ((row.achieved.cartons / row.target.cartons) * 100).toFixed(2) : '0.00'}%</TableCell>
+                    <TableCell>Rs. {row.walletBalance?.toFixed(2) || 'N/A'}</TableCell>
+                </TableRow>
+            );
+
+            if (row.children && row.children.length > 0) {
+                elements = elements.concat(renderRows(row.children, levelIndex + 1, [...parentNames, row.entityName]));
+                
+                 const childrenTotalTarget = row.children.reduce((sum, c) => sum + c.target.cartons, 0);
+                 const childrenTotalAchieved = row.children.reduce((sum, c) => sum + c.achieved.cartons, 0);
+
+                elements.push(
+                    <TableRow key={`${row.entityId}-subtotal`} className="font-bold bg-muted/50">
+                        <TableCell colSpan={levelIndex + 2} className="text-right">Total for {row.entityName}</TableCell>
+                         {Array.from({ length: hierarchyLevels.length - levelIndex - (row.level === 'SD' ? 2 : 1) }).map((_, i) => <TableCell key={`empty-total-${i}`}></TableCell>)}
+                        <TableCell></TableCell>
+                        <TableCell></TableCell>
+                        <TableCell>{childrenTotalTarget}</TableCell>
+                        <TableCell>{childrenTotalAchieved.toFixed(2)}</TableCell>
+                        <TableCell>{childrenTotalTarget > 0 ? ((childrenTotalAchieved / childrenTotalTarget) * 100).toFixed(2) : '0.00'}%</TableCell>
+                        <TableCell></TableCell>
+                    </TableRow>
+                )
+            }
+        });
+        return elements;
+    };
+
+
+    if (isLoading || !allData) return <Loader2 className="animate-spin" />;
 
     return (
         <div className="space-y-4">
             <div className="p-4 border rounded-lg space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                        <Label>Top Level</Label>
+                        <Label>Hierarchy Starts From</Label>
                         <Select value={topLevel} onValueChange={setTopLevel}>
                             <SelectTrigger><SelectValue/></SelectTrigger>
                             <SelectContent>
@@ -263,7 +322,7 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                         </Select>
                     </div>
                     <div className="space-y-2">
-                        <Label>Entity</Label>
+                        <Label>Select Entity</Label>
                         <Select value={entityId} onValueChange={setEntityId} disabled={entities.length === 0}>
                             <SelectTrigger><SelectValue placeholder="Select entity..." /></SelectTrigger>
                             <SelectContent>
@@ -271,6 +330,9 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                                 {entities.map(e => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
                             </SelectContent>
                         </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <UnifiedDateFilter dateRange={dateRange} setDateRange={setDateRange} />
                     </div>
                 </div>
                 <Button onClick={handleGenerateReport}>Generate Report</Button>
@@ -280,10 +342,7 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                  <Card>
                     <CardHeader>
                         <div className="flex justify-between">
-                            <div>
-                                <CardTitle>Report Results</CardTitle>
-                                <CardDescription>Time Passed: {timePassedPercentage.toFixed(2)}%</CardDescription>
-                            </div>
+                            <CardTitle>Report Results</CardTitle>
                             <Button onClick={handleDownloadPdf} variant="outline" size="sm"><Download className="mr-2 h-4 w-4" /> Download PDF</Button>
                         </div>
                     </CardHeader>
@@ -292,47 +351,18 @@ export default function TargetHierarchyReport({ companyId, preloadedDateRange }:
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Sr.</TableHead>
-                                    <TableHead>Top Level</TableHead>
-                                    {hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel) + 1).map(l => <TableHead key={l}>{l}</TableHead>)}
+                                    {hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel)).map(l => <TableHead key={l}>{l}</TableHead>)}
                                     <TableHead>Category</TableHead>
                                     <TableHead>Today Dispatch</TableHead>
-                                    <TableHead>Target</TableHead>
-                                    <TableHead>Achieved</TableHead>
+                                    <TableHead>TGT</TableHead>
+                                    <TableHead>ACH</TableHead>
                                     <TableHead>%</TableHead>
-                                    <TableHead>Balance</TableHead>
+                                    <TableHead>Wallet</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {reportData.map(row => (
-                                    <TableRow key={row.srNo}>
-                                        <TableCell>{row.srNo}</TableCell>
-                                        <TableCell>{row.topLevelName}</TableCell>
-                                        {hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel) + 1).map(l => <TableCell key={l}>{row[`${l.toLowerCase()}Name` as keyof ReportRow] || '-'}</TableCell>)}
-                                        <TableCell>{row.category}</TableCell>
-                                        <TableCell>{row.todayDispatches}</TableCell>
-                                        <TableCell>{row.totalTargetCartons}</TableCell>
-                                        <TableCell>{row.targetAchieved.toFixed(2)}</TableCell>
-                                        <TableCell>{row.achievedPercent.toFixed(2)}%</TableCell>
-                                        <TableCell>Rs. {row.currentBalance.toFixed(2)}</TableCell>
-                                    </TableRow>
-                                ))}
+                               {renderRows(reportData, hierarchyLevels.indexOf(topLevel))}
                             </TableBody>
-                            <TableFooter>
-                                <TableRow className="font-bold">
-                                    <TableCell colSpan={hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel) + 1).length + 5} className="text-right">Total Target:</TableCell>
-                                    <TableCell>{reportData.reduce((s, r) => s + r.totalTargetCartons, 0)}</TableCell>
-                                    <TableCell colSpan={3}></TableCell>
-                                </TableRow>
-                                <TableRow className="font-bold">
-                                    <TableCell colSpan={hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel) + 1).length + 6} className="text-right">Total Achieved:</TableCell>
-                                    <TableCell>{reportData.reduce((s, r) => s + r.targetAchieved, 0).toFixed(2)}</TableCell>
-                                     <TableCell colSpan={2}></TableCell>
-                                </TableRow>
-                                 <TableRow className="font-bold">
-                                    <TableCell colSpan={hierarchyLevels.slice(hierarchyLevels.indexOf(topLevel) + 1).length + 7} className="text-right">Total Balance:</TableCell>
-                                    <TableCell>Rs. {reportData.reduce((s, r) => s + r.currentBalance, 0).toFixed(2)}</TableCell>
-                                </TableRow>
-                            </TableFooter>
                          </Table>
                     </CardContent>
                  </Card>
