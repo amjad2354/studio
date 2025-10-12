@@ -2,6 +2,11 @@
 "use client";
 import React from 'react';
 import WMOverview from './WMOverview';
+import TotalStockView from './TotalStockView';
+import DispatchedStockView from './DispatchedStockView';
+import ReceivedStockView from './ReceivedStockView';
+import ClosingStockView from './ClosingStockView';
+import CumulativeSalesView from './CumulativeSalesView';
 
 interface WMDashboardProps {
   activeView: string;
@@ -19,12 +24,17 @@ export default function WMDashboard({ activeView, setActiveView }: WMDashboardPr
   const renderActiveView = () => {
     switch (activeView) {
       case 'dashboard':
-      case 'total-stock':
-      case 'dispatched-stock':
-      case 'received-stock':
-      case 'closing-stock':
-      case 'cumulative-sales':
         return <WMOverview setActiveView={handleSetActiveView} />;
+      case 'total-stock':
+        return <TotalStockView />;
+      case 'dispatched-stock':
+        return <DispatchedStockView />;
+      case 'received-stock':
+        return <ReceivedStockView />;
+      case 'closing-stock':
+        return <ClosingStockView />;
+      case 'cumulative-sales':
+        return <CumulativeSalesView />;
       default:
         return <WMOverview setActiveView={handleSetActiveView} />; 
     }
