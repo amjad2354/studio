@@ -584,47 +584,42 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     setIsBillDialogOpen(true);
   };
   
-  const handleDownloadPdf = async (sd: SubDistributor) => {
-    const doc = new jsPDF({ compress: true, orientation: 'landscape' });
+  const handleDownloadPdf = async () => {
+    const doc = new jsPDF({ compress: true });
     
-    addHeaderWithLogo(doc, 'Invoice');
+    addHeaderWithLogo(doc, 'Sub-Distributors List');
 
-    // -- Two Column Info --
-    pdfDoc.setFontSize(8);
-    pdfDoc.setFont('helvetica', 'normal');
-    const leftColX = 14;
-    const rightColX = pdfDoc.internal.pageSize.getWidth() / 2;
-    let startY = 30;
+    const tableData = filteredSds.map((sd, i) => [
+      i + 1,
+      sd.name,
+      sd.areaName || '-',
+      sd.contactPerson || '-',
+      sd.contactPhone || '-',
+      `Rs. ${(sd.outstandingAmount || 0).toFixed(2)}`,
+      `Rs. ${(sd.walletBalance || 0).toFixed(2)}`,
+    ]);
 
-    // Left Column
-    const leftColumn = [
-        `Sole Address: Plot # 1, Sher Shah Sori Road, Jhangi Syeden, Islamabad`,
-        `Sole Cell #: 0315-5991902, 0333-5005112`,
-        `N.T.N No: 84794333`,
-        `Sales Tax #: 3277876301265`,
-    ];
-    leftColumn.forEach(line => {
-        pdfDoc.text(line, leftColX, startY);
-        startY += 4;
-    });
-
-    // Right Column
-    startY = 30;
-    const rightColumn = [
-        `M/S: ${sd.id}-${sd.name}`,
-        `SD Address: ${sd.location || 'N/A'}`,
-        `Town: ${sd.areaName || 'N/A'}`,
-        `STRN Status: ${sd.strnStatus || 'N/A'}`,
-        `SD Cell #: ${sd.contactPhone || 'N/A'}`,
-        `CNIC: ${sd.cnic || 'N/A'}`,
-    ];
-    rightColumn.forEach(line => {
-        pdfDoc.text(line, rightColX, startY);
-        startY += 4;
+    const totalOutstanding = filteredSds.reduce((sum, sd) => sum + (sd.outstandingAmount || 0), 0);
+    const totalWallet = filteredSds.reduce((sum, sd) => sum + (sd.walletBalance || 0), 0);
+    
+    (doc as any).autoTable({
+        head: [['S.No', 'Name', 'Area', 'Contact Person', 'Phone', 'Outstanding', 'Wallet Balance']],
+        body: tableData,
+        startY: 35,
+        headStyles: getHeadStyles(),
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
+        foot: [
+            [
+                { content: 'Grand Total', colSpan: 5, styles: { halign: 'right' } },
+                `Rs. ${totalOutstanding.toFixed(2)}`,
+                `Rs. ${totalWallet.toFixed(2)}`,
+            ]
+        ],
+        didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
     });
     
-    addReportFooter(doc, 10);
-    doc.save(`SD_Details-${sd.id}.pdf`);
+    addReportFooter(doc);
+    doc.save(`SD_List_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   };
 
   const handleViewLedger = (sdId: string) => {
@@ -730,7 +725,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           <CardDescription>Manage Sub Distributor details, locations, and other information.</CardDescription>
         </div>
         <div className="flex gap-2">
-            <Button onClick={() => handleDownloadPdf(filteredSds[0])} disabled={filteredSds.length === 0} variant="outline"><Download className="mr-2 h-4 w-4"/>Download PDF</Button>
+            <Button onClick={handleDownloadPdf} disabled={filteredSds.length === 0} variant="outline"><Download className="mr-2 h-4 w-4"/>Download PDF</Button>
             <Button onClick={() => setIsOfferDialogOpen(true)} variant="outline"><Gift className="mr-2 h-4 w-4"/>Trade Offers</Button>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
