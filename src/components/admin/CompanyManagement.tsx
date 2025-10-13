@@ -78,17 +78,19 @@ export default function CompanyManagement({ setActiveView }: CompanyManagementPr
     setIsSubmitting(true);
     
     const processedData = {
-        ...formData,
         name: toTitleCase(formData.name),
         category: toTitleCase(formData.category),
         managerContact: toTitleCase(formData.managerContact),
+        contactNumber: formData.contactNumber,
+        headOfficeEmail: formData.headOfficeEmail,
+        managerEmail: formData.managerEmail,
     };
     
     if (editingCompany) {
         const companyDocRef = doc(db, "companies", editingCompany.id);
         updateDoc(companyDocRef, processedData)
             .then(() => {
-                setCompanies(companies.map(c => c.id === editingCompany.id ? { ...c, ...processedData } : c));
+                setCompanies(companies.map(c => c.id === editingCompany.id ? { ...c, ...processedData, id: editingCompany.id } : c));
                 toast({ title: "Success", description: "Company updated successfully." });
                 setIsDialogOpen(false);
             })
@@ -185,7 +187,7 @@ export default function CompanyManagement({ setActiveView }: CompanyManagementPr
               <div><Label htmlFor="managerContact">Manager Contact</Label><Input id="managerContact" name="managerContact" value={formData.managerContact} onChange={handleInputChange} /></div>
               <div><Label htmlFor="contactNumber">Contact Number</Label><Input id="contactNumber" name="contactNumber" value={formData.contactNumber} onChange={handleInputChange} /></div>
               <div><Label htmlFor="headOfficeEmail">Head Office E-mail</Label><Input id="headOfficeEmail" name="headOfficeEmail" type="email" value={formData.headOfficeEmail} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="managerEmail">Manager E-mail</Label><Input id="managerEmail" name="managerEmail" type="email" value={formData.managerEmail} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="managerEmail">Manager E-mail</Label><Input id="managerEmail" name="managerEmail" type="email" value={formData.managerEmail || ""} onChange={handleInputChange} /></div>
             </div>
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>

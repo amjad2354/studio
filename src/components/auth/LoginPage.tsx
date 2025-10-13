@@ -125,12 +125,12 @@ export default function LoginPage() {
               <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="login-email" className="text-muted-foreground">Email</Label>
-                  <Input id="login-email" type="email" placeholder="m@example.com" {...loginForm.register("email")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2" />
+                  <Input id="login-email" type="email" placeholder="m@example.com" {...loginForm.register("email")} />
                   {loginForm.formState.errors.email && <p className="text-sm text-destructive">{loginForm.formState.errors.email.message}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="login-password">Password</Label>
-                  <Input id="login-password" type="password" {...loginForm.register("password")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2" />
+                  <Input id="login-password" type="password" {...loginForm.register("password")} />
                   {loginForm.formState.errors.password && <p className="text-sm text-destructive">{loginForm.formState.errors.password.message}</p>}
                 </div>
                 <Button type="submit" size="lg" className="w-full mt-6 shadow-lg shadow-primary/30" disabled={isLoading}>
@@ -143,12 +143,12 @@ export default function LoginPage() {
               <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-4">
                  <div className="space-y-2">
                   <Label htmlFor="signup-displayName">Display Name</Label>
-                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2"/>
+                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName")} />
                   {signupForm.formState.errors.displayName && <p className="text-sm text-destructive">{signupForm.formState.errors.displayName.message}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-email">Email</Label>
-                  <Input id="signup-email" type="email" placeholder="m@example.com" {...signupForm.register("email")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2"/>
+                  <Input id="signup-email" type="email" placeholder="m@example.com" {...signupForm.register("email")} />
                   {signupForm.formState.errors.email && <p className="text-sm text-destructive">{signupForm.formState.errors.email.message}</p>}
                 </div>
                  <div className="space-y-2">
@@ -157,7 +157,7 @@ export default function LoginPage() {
                     defaultValue="tso"
                     onValueChange={(value) => signupForm.setValue("role", value as any)}
                   >
-                    <SelectTrigger id="signup-role" className="bg-muted border-0 focus:ring-2 focus:ring-offset-0">
+                    <SelectTrigger id="signup-role">
                       <SelectValue placeholder="Select a role" />
                     </SelectTrigger>
                     <SelectContent>
@@ -186,7 +186,7 @@ export default function LoginPage() {
               <form onSubmit={resetPasswordForm.handleSubmit(onResetPasswordSubmit)} className="space-y-4">
                 <div className="space-y-1">
                   <Label htmlFor="reset-email">Email</Label>
-                  <Input id="reset-email" type="email" placeholder="Enter your email" {...resetPasswordForm.register("email")} className="bg-muted border-0 focus-visible:ring-offset-0 focus-visible:ring-2" />
+                  <Input id="reset-email" type="email" placeholder="Enter your email" {...resetPasswordForm.register("email")} />
                   {resetPasswordForm.formState.errors.email && <p className="text-sm text-destructive">{resetPasswordForm.formState.errors.email.message}</p>}
                 </div>
                 <Button type="submit" size="lg" className="w-full shadow-lg shadow-primary/30" disabled={isLoading}>
