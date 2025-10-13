@@ -585,54 +585,54 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   };
   
   const handleDownloadPdf = async () => {
-    const doc = new jsPDF('l', 'mm', 'a4');
-    addHeaderWithLogo(doc, 'Sub-Distributors List');
+      const doc = new jsPDF('l', 'mm', 'a4');
+      await addHeaderWithLogo(doc, 'Sub-Distributors List');
 
-    const tableHeaders = ["Sr.", "Code", "Name", "Companies", "Region", "Zone", "Area", "Territory", "Town", "Contact", "Phone", "Type", "Wallet", "Outstanding"];
-    
-    const tableData = filteredSds.map((sd, i) => [
-      i + 1,
-      sd.sdCode || '-',
-      sd.name,
-      sd.assignedCompanyNames?.join(', ') || 'N/A',
-      sd.regionName || '-',
-      sd.zoneName || '-',
-      sd.areaName || '-',
-      sd.territoryName || '-',
-      sd.townName || '-',
-      sd.contactPerson || '-',
-      sd.contactPhone || '-',
-      sd.sdType || '-',
-      `Rs. ${(sd.walletBalance || 0).toFixed(2)}`,
-      `Rs. ${(sd.outstandingAmount || 0).toFixed(2)}`,
-    ]);
+      const tableHeaders = ["Sr.", "Code", "Name", "Companies", "Region", "Zone", "Area", "Territory", "Town", "Contact", "Phone", "Type", "Wallet", "Outstanding"];
+      
+      const tableData = filteredSds.map((sd, i) => [
+        i + 1,
+        sd.sdCode || '-',
+        sd.name,
+        sd.assignedCompanyNames?.join(', ') || 'N/A',
+        sd.regionName || '-',
+        sd.zoneName || '-',
+        sd.areaName || '-',
+        sd.territoryName || '-',
+        sd.townName || '-',
+        sd.contactPerson || '-',
+        sd.contactPhone || '-',
+        sd.sdType || '-',
+        `Rs. ${(sd.walletBalance || 0).toFixed(2)}`,
+        `Rs. ${(sd.outstandingAmount || 0).toFixed(2)}`,
+      ]);
 
-    const totalWallet = filteredSds.reduce((sum, sd) => sum + (sd.walletBalance || 0), 0);
-    const totalOutstanding = filteredSds.reduce((sum, sd) => sum + (sd.outstandingAmount || 0), 0);
-    
-    (doc as any).autoTable({
-        head: [tableHeaders],
-        body: tableData,
-        startY: 35,
-        headStyles: { ...getHeadStyles(), fontSize: 8 },
-        bodyStyles: { fontSize: 7, halign: 'center', valign: 'middle' },
-        columnStyles: {
-            2: { cellWidth: 'auto' }, 
-            3: { cellWidth: 'auto' },
-        },
-        foot: [
-            [
-                { content: 'Grand Total', colSpan: 12, styles: { halign: 'right' } },
-                { content: `Rs. ${totalWallet.toFixed(2)}`, styles: { fontStyle: 'bold' } },
-                { content: `Rs. ${totalOutstanding.toFixed(2)}`, styles: { fontStyle: 'bold' } },
-            ]
-        ],
-        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center', fontSize: 8 },
-        didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
-    });
-    
-    addReportFooter(doc);
-    doc.save(`SD_List_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+      const totalWallet = filteredSds.reduce((sum, sd) => sum + (sd.walletBalance || 0), 0);
+      const totalOutstanding = filteredSds.reduce((sum, sd) => sum + (sd.outstandingAmount || 0), 0);
+      
+      (doc as any).autoTable({
+          head: [tableHeaders],
+          body: tableData,
+          startY: 35,
+          headStyles: { ...getHeadStyles(), fontSize: 8 },
+          bodyStyles: { fontSize: 7, halign: 'center', valign: 'middle' },
+          columnStyles: {
+              2: { cellWidth: 'auto' }, 
+              3: { cellWidth: 'auto' },
+          },
+          foot: [
+              [
+                  { content: 'Grand Total', colSpan: 12, styles: { halign: 'right' } },
+                  { content: `Rs. ${totalWallet.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+                  { content: `Rs. ${totalOutstanding.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+              ]
+          ],
+          footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center', fontSize: 8 },
+          didDrawPage: (data: any) => { addReportFooter(doc) },
+      });
+      
+      addReportFooter(doc);
+      doc.save(`SD_List_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   };
 
   const handleViewLedger = (sdId: string) => {
@@ -860,7 +860,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                  placeholder="Search by name, area, contact, type..."
+                  placeholder="Search SDs..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 w-full md:w-1/3"
@@ -1011,3 +1011,6 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
 
     
 
+
+
+    
