@@ -14,6 +14,7 @@ import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase
 import { db } from '@/lib/firebase';
 import { Textarea } from '../ui/textarea';
 import { useAuth } from '@/hooks/useAuth';
+import { toTitleCase } from '@/lib/utils';
 
 const initialFormData: Omit<DeliveryMan, 'id'> = {
     name: "",
@@ -72,11 +73,11 @@ export default function DeliveryManManagement() {
     setIsSubmitting(true);
     
     const deliveryManData: Omit<DeliveryMan, 'id'> = {
-        name: formData.name,
+        name: toTitleCase(formData.name),
         contactPhone: formData.contactPhone,
-        address: formData.address || "",
+        address: toTitleCase(formData.address || ""),
         cnicNumber: formData.cnicNumber || "",
-        vehicleType: formData.vehicleType || "",
+        vehicleType: toTitleCase(formData.vehicleType || ""),
         vehicleNumber: formData.vehicleNumber || "",
     };
 
@@ -202,7 +203,7 @@ export default function DeliveryManManagement() {
           </div>
         </div>
 
-        {filteredDeliveryMen.length === 0 && !isLoading ? (
+        {filteredSalesmen.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground"><Search size={48} className="mx-auto mb-2" /><p>No delivery men found.</p></div>
         ) : (
         <div className="overflow-x-auto">
@@ -218,7 +219,7 @@ export default function DeliveryManManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredDeliveryMen.map((deliveryMan) => (
+              {filteredSalesmen.map((deliveryMan) => (
                 <TableRow key={deliveryMan.id}>
                   <TableCell className="font-medium">{deliveryMan.name}</TableCell>
                   <TableCell>{deliveryMan.contactPhone}</TableCell>

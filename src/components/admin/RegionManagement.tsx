@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { toTitleCase } from '@/lib/utils';
 
 const initialFormData: Omit<Region, 'id'> = { name: "" };
 
@@ -59,22 +60,23 @@ export default function RegionManagement() {
       return;
     }
     setIsSubmitting(true);
+    const processedData = { name: toTitleCase(formData.name) };
     try {
       if (editingRegion) {
         const regionDocRef = doc(db, "regions", editingRegion.id);
-        await updateDoc(regionDocRef, formData);
-        setRegions(regions.map(r => r.id === editingRegion.id ? { ...r, ...formData } : r));
+        await updateDoc(regionDocRef, processedData);
+        setRegions(regions.map(r => r.id === editingRegion.id ? { ...r, ...processedData } : r));
         toast({ title: "Success", description: "Region updated successfully." });
       } else {
-        const q = query(collection(db, "regions"), where("name", "==", formData.name));
+        const q = query(collection(db, "regions"), where("name", "==", processedData.name));
         const existing = await getDocs(q);
         if (!existing.empty) {
-            toast({ title: "Error", description: `Region "${formData.name}" already exists.`, variant: "destructive" });
+            toast({ title: "Error", description: `Region "${processedData.name}" already exists.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
-        const docRef = await addDoc(collection(db, "regions"), formData);
-        setRegions([...regions, { id: docRef.id, ...formData }]);
+        const docRef = await addDoc(collection(db, "regions"), processedData);
+        setRegions([...regions, { id: docRef.id, ...processedData }]);
         toast({ title: "Success", description: "Region added successfully." });
       }
       setFormData(initialFormData);

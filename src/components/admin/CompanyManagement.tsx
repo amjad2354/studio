@@ -11,11 +11,12 @@ import type { Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { toTitleCase } from '@/lib/utils';
 
 interface CompanyManagementProps {
   setActiveView: (view: string, data?: any) => void;
@@ -76,31 +77,38 @@ export default function CompanyManagement({ setActiveView }: CompanyManagementPr
     }
     setIsSubmitting(true);
     
+    const processedData = {
+        ...formData,
+        name: toTitleCase(formData.name),
+        category: toTitleCase(formData.category),
+        managerContact: toTitleCase(formData.managerContact),
+    };
+    
     if (editingCompany) {
         const companyDocRef = doc(db, "companies", editingCompany.id);
-        updateDoc(companyDocRef, formData)
+        updateDoc(companyDocRef, processedData)
             .then(() => {
-                setCompanies(companies.map(c => c.id === editingCompany.id ? { ...c, ...formData } : c));
+                setCompanies(companies.map(c => c.id === editingCompany.id ? { ...c, ...processedData } : c));
                 toast({ title: "Success", description: "Company updated successfully." });
                 setIsDialogOpen(false);
             })
             .catch(async (serverError) => {
                 errorEmitter.emit('permission-error', new FirestorePermissionError({
-                    path: companyDocRef.path, operation: 'update', requestResourceData: formData
+                    path: companyDocRef.path, operation: 'update', requestResourceData: processedData
                 }));
             })
             .finally(() => setIsSubmitting(false));
     } else {
         const companyCollection = collection(db, "companies");
-        addDoc(companyCollection, formData)
+        addDoc(companyCollection, processedData)
             .then((docRef) => {
-                setCompanies([...companies, { id: docRef.id, ...formData }]);
+                setCompanies([...companies, { id: docRef.id, ...processedData }]);
                 toast({ title: "Success", description: "Company added successfully." });
                 setIsDialogOpen(false);
             })
             .catch(async (serverError) => {
                 errorEmitter.emit('permission-error', new FirestorePermissionError({
-                    path: companyCollection.path, operation: 'create', requestResourceData: formData
+                    path: companyCollection.path, operation: 'create', requestResourceData: processedData
                 }));
             })
             .finally(() => setIsSubmitting(false));

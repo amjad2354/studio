@@ -1,4 +1,5 @@
 
+
 "use client";
 import React from 'react';
 import AppHeader from './AppHeader';
@@ -48,7 +49,7 @@ const wmNavItems = [
   { id: 'dispatched-stock', label: 'Dispatched Stock', icon: ShoppingCart, color: 'orange' },
   { id: 'received-stock', label: 'Received Stock', icon: ArrowDownToDot, color: 'blue' },
   { id: 'closing-stock', label: 'Closing Stock', icon: Package, color: 'rose' },
-  { id: 'cumulative-sales', label: 'Cumulative Sales', icon: TrendingUp, color: 'lime-green' },
+  { id: 'cumulative-sales', label: 'Cumulative Sales', icon: TrendingUp, color: 'lime' },
 ];
 
 

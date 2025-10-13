@@ -13,6 +13,7 @@ import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { toTitleCase } from '@/lib/utils';
 
 export default function SystemInfo() {
   const [aboutText, setAboutText] = useState('');
@@ -50,7 +51,7 @@ export default function SystemInfo() {
   const handleSave = async () => {
     setIsSubmitting(true);
     const docRef = doc(db, 'companyProfile', 'main');
-    const dataToSave = { aboutText: editText };
+    const dataToSave = { aboutText: toTitleCase(editText) };
     setDoc(docRef, dataToSave, { merge: true })
         .then(() => {
             setAboutText(editText);

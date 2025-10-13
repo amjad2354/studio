@@ -16,6 +16,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { toTitleCase } from '@/lib/utils';
 
 const initialFormData = { name: "", location: "" };
 
@@ -58,35 +59,40 @@ export default function StoreManagement() {
       return;
     }
     setIsSubmitting(true);
+    const processedData = {
+        name: toTitleCase(formData.name),
+        location: toTitleCase(formData.location),
+    };
+    
     if (editingStore) {
         const storeDocRef = doc(db, "stores", editingStore.id);
-        updateDoc(storeDocRef, formData)
+        updateDoc(storeDocRef, processedData)
             .then(() => {
-                setStores(stores.map(s => s.id === editingStore.id ? { ...s, ...formData } : s));
+                setStores(stores.map(s => s.id === editingStore.id ? { ...s, ...processedData } : s));
                 toast({ title: "Success", description: "Store updated successfully." });
                 setIsDialogOpen(false);
             })
             .catch(async (serverError) => {
-                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: storeDocRef.path, operation: 'update', requestResourceData: formData }));
+                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: storeDocRef.path, operation: 'update', requestResourceData: processedData }));
             })
             .finally(() => setIsSubmitting(false));
     } else {
-        const q = query(collection(db, "stores"), where("name", "==", formData.name));
+        const q = query(collection(db, "stores"), where("name", "==", processedData.name));
         const existing = await getDocs(q);
         if (!existing.empty) {
-            toast({ title: "Error", description: `Store with name "${formData.name}" already exists.`, variant: "destructive" });
+            toast({ title: "Error", description: `Store with name "${processedData.name}" already exists.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
         const storeCollection = collection(db, "stores");
-        addDoc(storeCollection, formData)
+        addDoc(storeCollection, processedData)
             .then((docRef) => {
-                setStores([...stores, { id: docRef.id, ...formData }]);
+                setStores([...stores, { id: docRef.id, ...processedData }]);
                 toast({ title: "Success", description: "Store added successfully." });
                 setIsDialogOpen(false);
             })
             .catch(async (serverError) => {
-                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: storeCollection.path, operation: 'create', requestResourceData: formData }));
+                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: storeCollection.path, operation: 'create', requestResourceData: processedData }));
             })
             .finally(() => setIsSubmitting(false));
     }

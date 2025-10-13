@@ -14,6 +14,7 @@ import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } 
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { toTitleCase } from '@/lib/utils';
 
 const initialFormData: Omit<Area, 'id' | 'zoneName'> = { name: "", zoneId: "" };
 
@@ -75,20 +76,21 @@ export default function AreaManagement() {
 
     try {
       const areaData = { 
-        ...formData,
+        name: toTitleCase(formData.name),
+        zoneId: formData.zoneId,
         zoneName: selectedZone?.name || ''
       };
 
       if (editingArea) {
         const areaDocRef = doc(db, "areas", editingArea.id);
         await updateDoc(areaDocRef, areaData);
-        setAreas(areas.map(a => a.id === editingArea.id ? { ...a, ...areaData } : a));
+        setAreas(areas.map(a => a.id === editingArea.id ? { ...a, ...areaData, id: editingArea.id } : a));
         toast({ title: "Success", description: "Area updated successfully." });
       } else {
-        const q = query(collection(db, "areas"), where("name", "==", formData.name), where("zoneId", "==", formData.zoneId));
+        const q = query(collection(db, "areas"), where("name", "==", areaData.name), where("zoneId", "==", areaData.zoneId));
         const existing = await getDocs(q);
         if (!existing.empty) {
-            toast({ title: "Error", description: `Area "${formData.name}" already exists in this zone.`, variant: "destructive" });
+            toast({ title: "Error", description: `Area "${areaData.name}" already exists in this zone.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }

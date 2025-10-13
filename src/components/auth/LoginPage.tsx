@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -18,6 +19,7 @@ import { addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { cn } from '@/lib/utils';
 import { AppLogo } from '../shared/AppLogo';
+import { toTitleCase } from '@/lib/utils';
 
 
 const loginSchema = z.object({
@@ -73,7 +75,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await addDoc(collection(db, "pendingSignups"), {
-          displayName: data.displayName,
+          displayName: toTitleCase(data.displayName),
           email: data.email,
           role: data.role,
           requestedAt: new Date().toISOString(),

@@ -14,6 +14,7 @@ import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } 
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { toTitleCase } from '@/lib/utils';
 
 const initialFormData: Omit<Territory, 'id' | 'areaName'> = { name: "", areaId: "" };
 
@@ -75,20 +76,21 @@ export default function TerritoryManagement() {
 
     try {
       const territoryData = { 
-        ...formData,
+        name: toTitleCase(formData.name),
+        areaId: formData.areaId,
         areaName: selectedArea?.name || ''
       };
 
       if (editingTerritory) {
         const territoryDocRef = doc(db, "territories", editingTerritory.id);
         await updateDoc(territoryDocRef, territoryData);
-        setTerritories(territories.map(t => t.id === editingTerritory.id ? { ...t, ...territoryData } : t));
+        setTerritories(territories.map(t => t.id === editingTerritory.id ? { ...t, ...territoryData, id: editingTerritory.id } : t));
         toast({ title: "Success", description: "Territory updated successfully." });
       } else {
-        const q = query(collection(db, "territories"), where("name", "==", formData.name), where("areaId", "==", formData.areaId));
+        const q = query(collection(db, "territories"), where("name", "==", territoryData.name), where("areaId", "==", territoryData.areaId));
         const existing = await getDocs(q);
         if (!existing.empty) {
-            toast({ title: "Error", description: `Territory "${formData.name}" already exists in this area.`, variant: "destructive" });
+            toast({ title: "Error", description: `Territory "${territoryData.name}" already exists in this area.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }

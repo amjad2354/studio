@@ -14,6 +14,7 @@ import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where } 
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { toTitleCase } from '@/lib/utils';
 
 const initialFormData: Omit<Town, 'id' | 'territoryName'> = { name: "", territoryId: "" };
 
@@ -75,20 +76,21 @@ export default function TownManagement() {
 
     try {
       const townData = { 
-        ...formData,
+        name: toTitleCase(formData.name),
+        territoryId: formData.territoryId,
         territoryName: selectedTerritory?.name || ''
       };
 
       if (editingTown) {
         const townDocRef = doc(db, "towns", editingTown.id);
         await updateDoc(townDocRef, townData);
-        setTowns(towns.map(t => t.id === editingTown.id ? { ...t, ...townData } : t));
+        setTowns(towns.map(t => t.id === editingTown.id ? { ...t, ...townData, id: editingTown.id } : t));
         toast({ title: "Success", description: "Town updated successfully." });
       } else {
-        const q = query(collection(db, "towns"), where("name", "==", formData.name), where("territoryId", "==", formData.territoryId));
+        const q = query(collection(db, "towns"), where("name", "==", townData.name), where("territoryId", "==", townData.territoryId));
         const existing = await getDocs(q);
         if (!existing.empty) {
-            toast({ title: "Error", description: `Town "${formData.name}" already exists in this territory.`, variant: "destructive" });
+            toast({ title: "Error", description: `Town "${townData.name}" already exists in this territory.`, variant: "destructive" });
             setIsSubmitting(false);
             return;
         }

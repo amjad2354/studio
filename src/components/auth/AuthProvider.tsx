@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { toTitleCase } from '@/lib/utils';
 
 export interface CreateUserOptions {
   email: string;
@@ -159,7 +160,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         const profileDataForFirestore: Partial<UserProfile> = {
             email: user.email,
-            displayName: displayName,
+            displayName: toTitleCase(displayName),
             role: role,
             photoURL: user.photoURL || null,
             assignedStoreIds: [],
@@ -211,7 +212,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         const profileDataForFirestore: Omit<UserProfile, 'uid'> = {
             email: user.email!,
-            displayName: displayName,
+            displayName: toTitleCase(displayName),
             role: role,
             photoURL: user.photoURL || null,
             assignedStoreIds: (role === 'tso' || role === 'admin' || role === 'wm') ? (assignedStoreIds || []) : [],

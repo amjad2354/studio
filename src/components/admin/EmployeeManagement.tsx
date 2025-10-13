@@ -16,6 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { format, differenceInYears, getYear, getMonth, getDate, isValid, set } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Textarea } from '../ui/textarea';
+import { toTitleCase } from '@/lib/utils';
 
 const initialFormData: Omit<Employee, 'id'> = {
     name: "",
@@ -144,13 +145,21 @@ export default function EmployeeManagement() {
 
     setIsSubmitting(true);
     
+    const processedData = {
+        ...formData,
+        name: toTitleCase(formData.name),
+        designation: toTitleCase(formData.designation),
+        address: toTitleCase(formData.address || ''),
+        emergencyContactName: toTitleCase(formData.emergencyContactName || ''),
+    };
+
     try {
         if (editingEmployee) {
             const employeeDocRef = doc(db, "employees", editingEmployee.id);
-            await updateDoc(employeeDocRef, formData as any);
+            await updateDoc(employeeDocRef, processedData as any);
             toast({ title: "Success", description: "Employee updated successfully." });
         } else {
-            await addDoc(collection(db, "employees"), formData);
+            await addDoc(collection(db, "employees"), processedData);
             toast({ title: "Success", description: "Employee added successfully." });
         }
         
