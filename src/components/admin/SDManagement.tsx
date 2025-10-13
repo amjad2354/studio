@@ -585,36 +585,49 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   };
   
   const handleDownloadPdf = async () => {
-    const doc = new jsPDF({ compress: true });
-    
+    const doc = new jsPDF('l', 'mm', 'a4');
     addHeaderWithLogo(doc, 'Sub-Distributors List');
 
+    const tableHeaders = ["Sr.", "Code", "Name", "Companies", "Region", "Zone", "Area", "Territory", "Town", "Contact", "Phone", "Type", "Wallet", "Outstanding"];
+    
     const tableData = filteredSds.map((sd, i) => [
       i + 1,
+      sd.sdCode || '-',
       sd.name,
+      sd.assignedCompanyNames?.join(', ') || 'N/A',
+      sd.regionName || '-',
+      sd.zoneName || '-',
       sd.areaName || '-',
+      sd.territoryName || '-',
+      sd.townName || '-',
       sd.contactPerson || '-',
       sd.contactPhone || '-',
-      `Rs. ${(sd.outstandingAmount || 0).toFixed(2)}`,
+      sd.sdType || '-',
       `Rs. ${(sd.walletBalance || 0).toFixed(2)}`,
+      `Rs. ${(sd.outstandingAmount || 0).toFixed(2)}`,
     ]);
 
-    const totalOutstanding = filteredSds.reduce((sum, sd) => sum + (sd.outstandingAmount || 0), 0);
     const totalWallet = filteredSds.reduce((sum, sd) => sum + (sd.walletBalance || 0), 0);
+    const totalOutstanding = filteredSds.reduce((sum, sd) => sum + (sd.outstandingAmount || 0), 0);
     
     (doc as any).autoTable({
-        head: [['S.No', 'Name', 'Area', 'Contact Person', 'Phone', 'Outstanding', 'Wallet Balance']],
+        head: [tableHeaders],
         body: tableData,
         startY: 35,
-        headStyles: getHeadStyles(),
-        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
+        headStyles: { ...getHeadStyles(), fontSize: 8 },
+        bodyStyles: { fontSize: 7, halign: 'center', valign: 'middle' },
+        columnStyles: {
+            2: { cellWidth: 'auto' }, 
+            3: { cellWidth: 'auto' },
+        },
         foot: [
             [
-                { content: 'Grand Total', colSpan: 5, styles: { halign: 'right' } },
-                `Rs. ${totalOutstanding.toFixed(2)}`,
-                `Rs. ${totalWallet.toFixed(2)}`,
+                { content: 'Grand Total', colSpan: 12, styles: { halign: 'right' } },
+                { content: `Rs. ${totalWallet.toFixed(2)}`, styles: { fontStyle: 'bold' } },
+                { content: `Rs. ${totalOutstanding.toFixed(2)}`, styles: { fontStyle: 'bold' } },
             ]
         ],
+        footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center', fontSize: 8 },
         didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
     });
     
@@ -668,7 +681,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                 recordedById: currentUser.uid,
                 recordedByName: currentUser.displayName || "Admin",
                 balanceAfter: 0,
-                paymentChannel: 'Cash', // Representing internal transfer
+                paymentChannel: 'Wallet', // Representing internal transfer
                 receiverAccount: 'KM Cash Wallet',
             };
             transaction.set(newEntryRef, settlementEntry);
@@ -997,3 +1010,4 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     
 
     
+
