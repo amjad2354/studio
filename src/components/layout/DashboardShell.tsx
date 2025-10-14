@@ -1,11 +1,10 @@
 
-
 "use client";
 import React from 'react';
 import AppHeader from './AppHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2, Users, Archive, ArrowDownToDot } from 'lucide-react'; 
+import { LayoutDashboard, Package, ShoppingCart, MapPin, ShoppingBag, FileText, CreditCard, TrendingUp, UserSquare, ArrowLeftRight, Landmark, Route, PlusCircle, BookUser, Building2, UserCheck, HelpCircle, BookOpen, BarChart, Target, Undo2, Users, Archive, ArrowDownToDot, Users2 } from 'lucide-react'; 
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { ColoredIcon } from '../shared/ColoredIcon';
@@ -23,7 +22,7 @@ const adminNavItems = [
   { id: 'products', label: 'Products', icon: Package, color: 'soft-pink' },
   { id: 'employees', label: 'Employees', icon: Users, color: 'vivid-magenta' },
   { id: 'delivery-men', label: 'Delivery Men', icon: UserSquare, color: 'sky-blue' },
-  { id: 'tsos', label: 'TSOs', icon: UserCheck, color: 'lime-green' },
+  { id: 'user-accounts', label: 'User Accounts', icon: Users2, color: 'lime-green' },
   { id: 'sds', label: 'Sub-Distributors', icon: ShoppingCart, color: 'gentle-peach' },
   { id: 'stores', label: 'Stores', icon: Landmark, color: 'lavender-mist' },
   { id: 'assignments', label: 'Daily Assignments', icon: Route, color: 'deep-teal' },

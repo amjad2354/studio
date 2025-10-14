@@ -11,7 +11,7 @@ import AdminReportsView from './AdminReportsView';
 import AdminOverview from './AdminOverview'; 
 import DeliveryManManagement from './DeliveryManManagement';
 import EmployeeManagement from './EmployeeManagement';
-import TSOManagement from './TSOManagement';
+import UserAccountManagement from './UserAccountManagement';
 import PaymentManagement from './PaymentManagement';
 import CompanyManagement from './CompanyManagement';
 import SdLedgerGenerator from './SdLedgerGenerator';
@@ -54,8 +54,8 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
         return <EmployeeManagement />;
       case 'delivery-men':
         return <DeliveryManManagement />;
-      case 'tsos':
-        return <TSOManagement />;
+      case 'user-accounts':
+        return <UserAccountManagement />;
       case 'sds':
         return <SDManagement setActiveView={handleSetActiveView} />;
       case 'stores':
