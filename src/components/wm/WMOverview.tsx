@@ -119,7 +119,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
 
       const filteredInvoices = allInvoices.filter(i => 
         isWithinInterval(new Date(i.date), { start: filteredStartDate, end: filteredEndDate }) &&
-        (!companyProductIds || i.items.some(item => companyProductIds.has(item.productId)))
+        (!companyProductIds || i.companyId === selectedCompanyId)
       );
       const filteredOrders = allOrders.filter(o => 
         isWithinInterval(new Date(o.date), { start: filteredStartDate, end: filteredEndDate }) &&
@@ -130,12 +130,15 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const todayReceived = filteredInvoices.reduce((sum, inv) => sum + inv.items.reduce((itemSum, item) => itemSum + item.totalBoxes, 0), 0);
       const todayDispatched = filteredOrders.reduce((sum, ord) => sum + ord.items.reduce((itemSum, item) => itemSum + (item.totalBoxes || 0), 0), 0);
       
+      // Calculate cumulative sales based on filtered orders if a company is selected, otherwise all orders
+      const cumulativeSalesOrders = selectedCompanyId === 'all' ? allOrders : allOrders.filter(o => !companyProductIds || o.items.some(item => companyProductIds.has(item.productId)));
+
       setStats({
         totalStock,
         todayReceived,
         todayDispatched,
         todayClosing: totalStock + todayReceived - todayDispatched,
-        cumulativeSales: allOrders.reduce((sum, o) => sum + o.totalAmount, 0), // Cumulative is always all-time
+        cumulativeSales: cumulativeSalesOrders.reduce((sum, o) => sum + o.totalAmount, 0),
       });
 
     } catch (error: any) {
