@@ -65,7 +65,7 @@ export default function RegionManagement() {
       if (editingRegion) {
         const regionDocRef = doc(db, "regions", editingRegion.id);
         await updateDoc(regionDocRef, processedData);
-        setRegions(regions.map(r => r.id === editingRegion.id ? { ...r, ...processedData } : r));
+        setRegions(regions.map(r => r.id === editingRegion.id ? { ...r, ...processedData, id: editingRegion.id } : r));
         toast({ title: "Success", description: "Region updated successfully." });
       } else {
         const q = query(collection(db, "regions"), where("name", "==", processedData.name));
