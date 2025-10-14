@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { PlusCircle, Edit3, Trash2, Route, Loader2, Calendar as CalendarIcon, UserSquare, ClipboardList, FileBarChart2, Printer, Download, Landmark, FileBadge, Truck, Globe, Locate, Milestone, Map as MapIcon, ShoppingCart as ShoppingCartIcon, MapPin } from 'lucide-react';
-import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor, Region, Zone, Territory, Town } from '@/types';
+import type { UserProfile, Area, DeliveryMan, DeliveryManAssignment, Product, Order, Store, ReturnedItem, SubDistributor, Region, Zone, Territory, Town, Company } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -58,6 +58,7 @@ export default function DailyAssignmentManagement() {
   const [areas, setAreas] = useState<Area[]>([]);
   const [deliveryMen, setDeliveryMen] = useState<DeliveryMan[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [sds, setSds] = useState<SubDistributor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -100,12 +101,13 @@ export default function DailyAssignmentManagement() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const [deliveryManAssignmentsSnap, usersSnap, areasSnap, deliveryMenSnap, productsSnap, ordersSnap, sdsSnap, regionsSnap, zonesSnap, territoriesSnap, townsSnap] = await Promise.all([
+      const [deliveryManAssignmentsSnap, usersSnap, areasSnap, deliveryMenSnap, productsSnap, companiesSnap, ordersSnap, sdsSnap, regionsSnap, zonesSnap, territoriesSnap, townsSnap] = await Promise.all([
         getDocs(collection(db, "deliveryManAssignments")),
         getDocs(query(collection(db, "users"), where("role", "==", "tso"))),
         getDocs(collection(db, "areas")),
         getDocs(collection(db, "deliveryMen")),
         getDocs(collection(db, "products")),
+        getDocs(collection(db, "companies")),
         getDocs(query(collection(db, "orders"))),
         getDocs(collection(db, "sds")),
         getDocs(collection(db, "regions")),
@@ -119,6 +121,7 @@ export default function DailyAssignmentManagement() {
       setAreas(areasSnap.docs.map(a => ({ id: a.id, ...a.data() } as Area)));
       setDeliveryMen(deliveryMenSnap.docs.map(s => ({ id: s.id, ...s.data() } as DeliveryMan)));
       setProducts(productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product)));
+      setCompanies(companiesSnap.docs.map(c => ({ id: c.id, ...c.data() } as Company)));
       setOrders(ordersSnap.docs.map(o => ({ id: o.id, ...o.data() } as Order)));
       setSds(sdsSnap.docs.map(s => ({ id: s.id, ...s.data() } as SubDistributor)));
       setRegions(regionsSnap.docs.map(r => ({ id: r.id, ...r.data() } as Region)));
@@ -550,7 +553,7 @@ export default function DailyAssignmentManagement() {
 
   const handleGenerateGatePassPdf = async (assignment: DeliveryManAssignment) => {
     toast({ title: 'Generating...', description: 'Please wait while the gate pass is being generated.' });
-
+    
     const assignmentStartUTC = startOfDay(new Date(assignment.date));
     const assignmentEndUTC = endOfDay(new Date(assignment.date));
 
@@ -567,29 +570,25 @@ export default function DailyAssignmentManagement() {
         return;
     }
 
-    const productLoad = new Map<string, number>();
+    const companyLoad = new Map<string, { companyName: string, totalCartons: number }>();
+
     relevantOrders.forEach(order => {
         order.items.forEach(item => {
-            const currentTotal = productLoad.get(item.productId) || 0;
-            productLoad.set(item.productId, currentTotal + (item.totalBoxes || 0));
+            const product = products.find(p => p.id === item.productId);
+            if (product) {
+                const companyId = product.companyId || 'unknown';
+                const companyName = companies.find(c => c.id === companyId)?.name || 'Unknown Company';
+                const currentLoad = companyLoad.get(companyId) || { companyName: companyName, totalCartons: 0 };
+                currentLoad.totalCartons += item.cartonQuantity || 0;
+                companyLoad.set(companyId, currentLoad);
+            }
         });
     });
     
-    const productSummary = Array.from(productLoad.entries()).map(([productId, totalBoxes]) => {
-        const product = products.find(p => p.id === productId);
-        const boxesPerCarton = product?.boxesPerCarton || 1;
-        return {
-            productName: product?.name || 'Unknown Product',
-            totalCartons: Math.floor(totalBoxes / boxesPerCarton),
-            totalBoxes: totalBoxes % boxesPerCarton,
-        };
-    }).sort((a, b) => a.productName.localeCompare(b.productName));
-    
-    const grandTotalCartons = productSummary.reduce((sum, item) => sum + item.totalCartons, 0);
-    const grandTotalBoxes = productSummary.reduce((sum, item) => sum + item.totalBoxes, 0);
+    const companySummary = Array.from(companyLoad.values()).sort((a, b) => a.companyName.localeCompare(b.companyName));
+    const grandTotalCartons = companySummary.reduce((sum, item) => sum + item.totalCartons, 0);
 
     const deliveryMan = deliveryMen.find(dm => dm.id === assignment.deliveryManId);
-
     const doc = new jsPDF('p', 'mm', 'a4');
     await addHeaderWithLogo(doc, "Gate Pass");
 
@@ -603,12 +602,11 @@ export default function DailyAssignmentManagement() {
     doc.text(`Vehicle #: ${deliveryMan?.vehicleNumber || 'N/A'}`, doc.internal.pageSize.getWidth() - 14, topMargin + 12, { align: 'right' });
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Product Name', 'Total Cartons', 'Total Boxes']],
-        body: productSummary.map((item, i) => [i + 1, item.productName, item.totalCartons, item.totalBoxes]),
+        head: [['S.No.', 'Company Name', 'Total Cartons']],
+        body: companySummary.map((item, i) => [i + 1, item.companyName, item.totalCartons.toFixed(2)]),
         foot: [[
             { content: 'Grand Total', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } },
-            { content: grandTotalCartons, styles: { fontStyle: 'bold' } },
-            { content: grandTotalBoxes, styles: { fontStyle: 'bold' } },
+            { content: grandTotalCartons.toFixed(2), styles: { fontStyle: 'bold' } },
         ]],
         startY: topMargin + 20,
         headStyles: { ...getHeadStyles(), halign: 'center' },
@@ -626,6 +624,7 @@ export default function DailyAssignmentManagement() {
     addReportFooter(doc);
     doc.save(`GatePass_${assignment.deliveryManName}_${format(new Date(assignment.date), 'yyyy-MM-dd')}.pdf`);
   };
+
 
   const handlePrint = () => {
     const printContent = document.getElementById('report-content');
@@ -1085,6 +1084,7 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
 
 
 
