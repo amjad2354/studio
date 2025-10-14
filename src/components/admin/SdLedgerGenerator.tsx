@@ -95,6 +95,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
     const [ledgerData, setLedgerData] = useState<LedgerTransaction[]>([]);
     const [openingBalance, setOpeningBalance] = useState(0);
     const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+    const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
 
     const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
     const [selectedSdForTransaction, setSelectedSdForTransaction] = useState<SubDistributor | null>(null);
@@ -170,33 +171,55 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             
             ordersSnap.docs.forEach(doc => {
                 const order = { id: doc.id, ...doc.data() } as Order;
-                const totalCartons = order.items.reduce((sum, item) => sum + (item.cartonQuantity || 0), 0);
-                allRawTransactions.push({
-                    date: new Date(order.date),
-                    docNum: order.orderId?.slice(-5) || doc.id.slice(-5),
-                    description: `Based on Sales Orders ${order.orderId}`,
-                    orderQty: totalCartons,
-                    debit: order.totalAmount,
-                    credit: 0,
-                    originalDocId: doc.id,
-                    orderObject: order
-                });
-                const totalReturnValue = (order.returnedItems || []).reduce((acc, item) => acc + (item.unitPrice * item.returnedQuantity), 0);
-                if (totalReturnValue > 0) {
-                     allRawTransactions.push({
+                
+                const companyProductIds = selectedCompanyId !== 'all' 
+                    ? new Set(products.filter(p => p.companyId === selectedCompanyId).map(p => p.id))
+                    : null;
+                
+                const itemsForCompany = companyProductIds 
+                    ? order.items.filter(item => companyProductIds.has(item.productId))
+                    : order.items;
+
+                if (itemsForCompany.length > 0 || !companyProductIds) {
+                    const totalCartons = itemsForCompany.reduce((sum, item) => sum + (item.cartonQuantity || 0), 0);
+                    const totalAmountForCompany = itemsForCompany.reduce((sum, item) => sum + item.netAmount, 0);
+
+                    allRawTransactions.push({
                         date: new Date(order.date),
-                        docNum: `RTN-${order.orderId?.slice(-5) || doc.id.slice(-5)}`,
-                        description: `Sales Return for Order ${order.orderId}`,
-                        debit: 0,
-                        credit: totalReturnValue,
-                        originalDocId: `${doc.id}-return`,
+                        docNum: order.orderId?.slice(-5) || doc.id.slice(-5),
+                        description: `Based on Sales Orders ${order.orderId}`,
+                        orderQty: totalCartons,
+                        debit: selectedCompanyId === 'all' ? order.totalAmount : totalAmountForCompany,
+                        credit: 0,
+                        originalDocId: doc.id,
                         orderObject: order
                     });
+
+                    const totalReturnValue = (order.returnedItems || []).reduce((acc, item) => {
+                        const productMatches = companyProductIds ? companyProductIds.has(item.productId) : true;
+                        if(productMatches) return acc + (item.unitPrice * item.returnedQuantity);
+                        return acc;
+                    }, 0);
+
+                    if (totalReturnValue > 0) {
+                         allRawTransactions.push({
+                            date: new Date(order.date),
+                            docNum: `RTN-${order.orderId?.slice(-5) || doc.id.slice(-5)}`,
+                            description: `Sales Return for Order ${order.orderId}`,
+                            debit: 0,
+                            credit: totalReturnValue,
+                            originalDocId: `${doc.id}-return`,
+                            orderObject: order
+                        });
+                    }
                 }
             });
 
             entriesSnap.docs.forEach(doc => {
                 const entry = { id: doc.id, ...doc.data() } as LedgerEntry;
+                if (selectedCompanyId !== 'all' && entry.companyId && entry.companyId !== selectedCompanyId) {
+                    return;
+                }
                 if (entry.type === 'Amount Received') {
                     allRawTransactions.push({
                         date: new Date(entry.date),
@@ -256,7 +279,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
             toast({ title: "Error", description: "Could not generate the ledger.", variant: "destructive" });
         }
         setIsLedgerLoading(false);
-    }, [toast, dateRange, fetchData]);
+    }, [toast, dateRange, fetchData, products, selectedCompanyId]);
 
     useEffect(() => {
         fetchData().then(({ sds }) => {
@@ -568,12 +591,22 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                         </div>
                          <Button size="sm" onClick={() => selectedSd && handleOpenTransactionDialog(selectedSd)} disabled={!selectedSdId}><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Button>
                     </div>
-                    <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                    <div className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                         <div className="space-y-2">
                             <Label>Select Sub Distributor</Label>
                             <Select onValueChange={(v) => setSelectedSdId(v)} value={selectedSdId} disabled={isLoading}>
                                 <SelectTrigger><ShoppingCart className="mr-2 h-4 w-4 text-muted-foreground"/><SelectValue placeholder={isLoading ? 'Loading...' : 'Select an SD'} /></SelectTrigger>
                                 <SelectContent><>{sds.map(sd => <SelectItem key={sd.id} value={sd.id}>{sd.name}</SelectItem>)}</>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Filter by Company</Label>
+                            <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
+                                <SelectTrigger><Building2 className="mr-2 h-4 w-4 text-muted-foreground" /><SelectValue placeholder="All Companies"/></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Companies</SelectItem>
+                                    {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -595,7 +628,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                                 <div className="flex items-center gap-4">
                                     <AppLogo className="h-16 w-16" />
                                     <div>
-                                        <h2 className="text-2xl font-bold text-primary">KM Company Islamabad</h2>
+                                        <h2 className="text-2xl font-bold text-primary">KM Company Pvt Ltd Islamabad</h2>
                                     </div>
                                 </div>
                                 <div className="text-right">
@@ -642,7 +675,7 @@ export default function SdLedgerGenerator({ preselectedSdId }: SdLedgerGenerator
                             </TableRow>
                             {ledgerData.length > 0 ? ledgerData.map(t => (
                                 <TableRow key={t.originalDocId}>
-                                    <TableCell>{format(t.docDate, 'dd-MMMM-yyyy')}</TableCell>
+                                    <TableCell>{format(t.docDate, 'dd-MMM-yyyy')}</TableCell>
                                     <TableCell>{t.docNum}</TableCell>
                                     <TableCell>
                                         {t.orderObject ? (
