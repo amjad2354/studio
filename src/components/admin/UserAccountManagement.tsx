@@ -36,7 +36,12 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { toTitleCase } from '@/lib/utils';
 
-export default function UserAccountManagement() {
+interface UserAccountManagementProps {
+  setActiveView: (view: string, data: any) => void;
+}
+
+
+export default function UserAccountManagement({ setActiveView }: UserAccountManagementProps) {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -50,7 +55,7 @@ export default function UserAccountManagement() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
   const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
-  const [editFormData, setEditFormData] = useState({ displayName: '', assignedStoreId: '' });
+  const [editFormData, setEditFormData] = useState({ displayName: '', assignedStoreIds: [] as string[] });
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -85,23 +90,23 @@ export default function UserAccountManagement() {
     setUserToEdit(user);
     setEditFormData({
         displayName: user.displayName || '',
-        assignedStoreId: user.assignedStoreIds?.[0] || '',
+        assignedStoreIds: user.assignedStoreIds || [],
     });
     setIsEditDialogOpen(true);
   };
 
   const handleUpdateUser = async () => {
-    if (!userToEdit || !editFormData.displayName || !editFormData.assignedStoreId) {
-        toast({ title: "Validation Error", description: "Name and assigned store are required.", variant: "destructive" });
+    if (!userToEdit || !editFormData.displayName || editFormData.assignedStoreIds.length === 0) {
+        toast({ title: "Validation Error", description: "Name and at least one assigned store are required.", variant: "destructive" });
         return;
     }
     setIsSubmitting(true);
     const userRef = doc(db, 'users', userToEdit.uid);
-    const selectedStore = stores.find(s => s.id === editFormData.assignedStoreId);
+    const selectedStores = stores.filter(s => editFormData.assignedStoreIds.includes(s.id));
     const dataToUpdate = {
         displayName: toTitleCase(editFormData.displayName),
-        assignedStoreIds: [editFormData.assignedStoreId],
-        assignedStoreNames: [selectedStore?.name || ''],
+        assignedStoreIds: editFormData.assignedStoreIds,
+        assignedStoreNames: selectedStores.map(s => s.name),
     };
     updateDoc(userRef, dataToUpdate)
         .then(() => {
@@ -123,10 +128,8 @@ export default function UserAccountManagement() {
       setIsDeleteDialogOpen(true);
   };
   
-  const handleOpenDashboard = (userId: string) => {
-      // Logic to switch user context or open a new view.
-      // For now, we can use a placeholder alert.
-      alert(`Functionality to open dashboard for user ${userId} is under construction.`);
+  const handleOpenDashboard = (user: UserProfile) => {
+      setActiveView('dashboard', { impersonateUser: user });
   }
 
   const handleDeleteUser = async () => {
@@ -221,7 +224,7 @@ export default function UserAccountManagement() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right space-x-2">
-                      <Button variant="outline" size="sm" onClick={() => handleOpenDashboard(user.uid)}>Open Dashboard</Button>
+                      <Button variant="outline" size="sm" onClick={() => handleOpenDashboard(user)}>Open Dashboard</Button>
                       <Button variant="outline" size="icon" onClick={() => handleEditClick(user)} disabled={isSubmitting}>
                         <Edit3 className="h-4 w-4" />
                       </Button>
@@ -255,8 +258,8 @@ export default function UserAccountManagement() {
           <div>
             <Label htmlFor="assignedStoreId">Assign Store</Label>
             <Select
-              value={editFormData.assignedStoreId}
-              onValueChange={(value) => setEditFormData(prev => ({ ...prev, assignedStoreId: value }))}
+              value={editFormData.assignedStoreIds[0]}
+              onValueChange={(value) => setEditFormData(prev => ({ ...prev, assignedStoreIds: [value] }))}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select a store" />

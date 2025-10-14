@@ -37,7 +37,7 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
 
   const handleSetActiveView = (view: string, data?: any) => {
     setViewData(data);
-    setActiveView(view);
+    setActiveView(view, data);
   };
 
   const renderActiveView = () => {
@@ -55,7 +55,7 @@ export default function AdminDashboard({ activeView, setActiveView, onEditOrder 
       case 'delivery-men':
         return <DeliveryManManagement />;
       case 'user-accounts':
-        return <UserAccountManagement />;
+        return <UserAccountManagement setActiveView={handleSetActiveView} />;
       case 'sds':
         return <SDManagement setActiveView={handleSetActiveView} />;
       case 'stores':
