@@ -143,7 +143,9 @@ export default function LoginPage() {
               <form onSubmit={signupForm.handleSubmit(onSignupSubmit)} className="space-y-4">
                  <div className="space-y-2">
                   <Label htmlFor="signup-displayName">Display Name</Label>
-                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName")} />
+                  <Input id="signup-displayName" placeholder="John Doe" {...signupForm.register("displayName", {
+                      onChange: (e) => { e.target.value = toTitleCase(e.target.value); },
+                  })} />
                   {signupForm.formState.errors.displayName && <p className="text-sm text-destructive">{signupForm.formState.errors.displayName.message}</p>}
                 </div>
                 <div className="space-y-2">

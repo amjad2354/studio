@@ -2,9 +2,18 @@
 import * as React from 'react';
 
 import {cn} from '@/lib/utils';
+import { toTitleCase } from '@/lib/utils';
 
-const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<'textarea'>>(
-  ({className, ...props}, ref) => {
+export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {}
+
+const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
+  ({ className, onChange, ...props }, ref) => {
+    const handleInputChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+      if (onChange) {
+        event.target.value = toTitleCase(event.target.value);
+        onChange(event);
+      }
+    };
     return (
       <textarea
         className={cn(
@@ -13,6 +22,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<'tex
           className
         )}
         ref={ref}
+        onChange={handleInputChange}
         {...props}
       />
     );

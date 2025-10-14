@@ -59,7 +59,7 @@ export default function AreaManagement() {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => ({ ...prev, [name]: toTitleCase(value) }));
   };
   
   const handleSelectChange = (name: 'zoneId', value: string) => {

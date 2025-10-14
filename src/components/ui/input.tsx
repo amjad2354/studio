@@ -4,6 +4,7 @@ import * as React from "react"
 import { LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { toTitleCase } from "@/lib/utils"
 
 export interface InputProps extends React.ComponentProps<"input"> {
   leftIcon?: LucideIcon
@@ -11,8 +12,18 @@ export interface InputProps extends React.ComponentProps<"input"> {
 
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, leftIcon: LeftIcon, ...props }, ref) => {
+  ({ className, type, leftIcon: LeftIcon, onChange, ...props }, ref) => {
     const hasIcon = LeftIcon != null;
+    
+    const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (onChange) {
+        if (type !== 'email' && type !== 'password') {
+          event.target.value = toTitleCase(event.target.value);
+        }
+        onChange(event);
+      }
+    };
+
     return (
       <div className="relative flex items-center">
         {hasIcon && (
@@ -28,6 +39,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             className
           )}
           ref={ref}
+          onChange={handleInputChange}
           {...props}
         />
       </div>
