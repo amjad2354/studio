@@ -628,7 +628,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
               ]
           ],
           footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center', fontSize: 8 },
-          didDrawPage: (data: any) => { addReportFooter(doc) },
+          didDrawPage: (data: any) => { addReportFooter(doc, data.cursor.y + 15) },
       });
       
       addReportFooter(doc);
@@ -767,7 +767,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                        <div className="flex items-end gap-2"><div className="flex-grow"><Label>Town</Label><Select value={formData.townId} onValueChange={(v) => handleSelectChange('townId', v)} disabled={!formData.territoryId}><SelectTrigger><Map className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Town"/></SelectTrigger><SelectContent>{availableTowns.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewTownDialog(true);}} disabled={!formData.territoryId}><PlusCircle className="h-4 w-4"/></Button></div>
                         <div>
                             <Label>Town Type</Label>
-                             <RadioGroup onValueChange={(v) => handleSelectChange('townType', v)} value={formData.townType} className="flex space-x-4 pt-2">
+                             <RadioGroup onValueChange={(v) => handleSelectChange('townType', v as any)} value={formData.townType} className="flex space-x-4 pt-2">
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="Primary" id="primary" /><Label htmlFor="primary">Primary</Label></div>
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="Secondary" id="secondary" /><Label htmlFor="secondary">Secondary</Label></div>
                             </RadioGroup>
@@ -822,7 +822,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                   <div><Label htmlFor="cnic">CNIC</Label><Input id="cnic" name="cnic" value={formData.cnic} onChange={handleInputChange} /></div>
                   <div>
                     <Label htmlFor="customerStatus">Customer Status</Label>
-                    <Select value={formData.customerStatus || "Registered"} onValueChange={(value) => handleSelectChange('customerStatus', value)}>
+                    <Select value={formData.customerStatus || "Registered"} onValueChange={(value) => handleSelectChange('customerStatus', value as any)}>
                         <SelectTrigger id="customerStatus"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="Registered">Registered</SelectItem>
@@ -973,7 +973,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           {selectedOrderBill && <OrderBillView order={selectedOrderBill} products={products} />}
         </ScrollArea>
         <DialogFooter className="gap-2 sm:justify-end no-print">
-          <Button onClick={() => selectedOrderBill && handleDownloadPdf(selectedOrderBill as any)} className="bg-green-600 hover:bg-green-700">
+          <Button onClick={() => selectedOrderBill && handleDownloadPdf()} className="bg-green-600 hover:bg-green-700">
               <Download className="mr-2 h-4 w-4" /> Download PDF
           </Button>
           <Button onClick={() => { if (typeof window !== 'undefined') window.print(); }} className="bg-accent hover:bg-accent/90">
