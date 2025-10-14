@@ -113,7 +113,8 @@ export default function MySDsView() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const sdsQuery = query(collection(db, "sds"), where("tsoId", "==", currentUser.uid));
+      // Fetch all SDs, not just those created by the current TSO
+      const sdsQuery = query(collection(db, "sds"));
       const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, ordersSnapshot, companiesSnapshot] = await Promise.all([
         getDocs(sdsQuery),
         getDocs(collection(db, "regions")),
@@ -754,4 +755,3 @@ export default function MySDsView() {
   );
 }
 
-    
