@@ -203,7 +203,7 @@ export default function DeliveryManManagement() {
           </div>
         </div>
 
-        {filteredSalesmen.length === 0 && !isLoading ? (
+        {filteredDeliveryMen.length === 0 && !isLoading ? (
           <div className="text-center py-8 text-muted-foreground"><Search size={48} className="mx-auto mb-2" /><p>No delivery men found.</p></div>
         ) : (
         <div className="overflow-x-auto">
@@ -219,7 +219,7 @@ export default function DeliveryManManagement() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredSalesmen.map((deliveryMan) => (
+              {filteredDeliveryMen.map((deliveryMan) => (
                 <TableRow key={deliveryMan.id}>
                   <TableCell className="font-medium">{deliveryMan.name}</TableCell>
                   <TableCell>{deliveryMan.contactPhone}</TableCell>
