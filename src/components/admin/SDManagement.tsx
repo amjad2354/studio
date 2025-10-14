@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -631,7 +630,11 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
           didDrawPage: (data: any) => { addReportFooter(doc, data.cursor.y + 15) },
       });
       
-      addReportFooter(doc);
+      if ((doc as any).lastAutoTable.finalY > doc.internal.pageSize.getHeight() - 20) {
+        addReportFooter(doc, 15);
+      } else {
+        addReportFooter(doc);
+      }
       doc.save(`SD_List_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   };
 
@@ -767,7 +770,7 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
                        <div className="flex items-end gap-2"><div className="flex-grow"><Label>Town</Label><Select value={formData.townId} onValueChange={(v) => handleSelectChange('townId', v)} disabled={!formData.territoryId}><SelectTrigger><Map className="mr-2 h-4 w-4"/><SelectValue placeholder="Select Town"/></SelectTrigger><SelectContent>{availableTowns.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div><Button type="button" size="icon" variant="outline" onClick={() => {setNewLocationName(''); setShowNewTownDialog(true);}} disabled={!formData.territoryId}><PlusCircle className="h-4 w-4"/></Button></div>
                         <div>
                             <Label>Town Type</Label>
-                             <RadioGroup onValueChange={(v) => handleSelectChange('townType', v as any)} value={formData.townType} className="flex space-x-4 pt-2">
+                             <RadioGroup onValueChange={(v) => handleSelectChange('townType', v)} value={formData.townType} className="flex space-x-4 pt-2">
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="Primary" id="primary" /><Label htmlFor="primary">Primary</Label></div>
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="Secondary" id="secondary" /><Label htmlFor="secondary">Secondary</Label></div>
                             </RadioGroup>
@@ -1006,11 +1009,5 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
     </>
   );
 }
-
-    
-
-    
-
-
 
     
