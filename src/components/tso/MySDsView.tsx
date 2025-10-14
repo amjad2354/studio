@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -24,6 +23,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { ChevronsUpDown } from 'lucide-react';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { toTitleCase } from '@/lib/utils';
 
 
 const initialFormData: Omit<SubDistributor, 'id' | 'tsoName' | 'areaName' | 'sdCode' | 'townName' | 'regionName' | 'zoneName' | 'territoryName'> = { 
@@ -113,7 +113,7 @@ export default function MySDsView() {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-      const sdsQuery = query(collection(db, "sds"));
+      const sdsQuery = query(collection(db, "sds"), where("tsoId", "==", currentUser.uid));
       const [sdsSnapshot, regionsSnapshot, zonesSnapshot, areasSnapshot, territoriesSnapshot, townsSnapshot, ordersSnapshot, companiesSnapshot] = await Promise.all([
         getDocs(sdsQuery),
         getDocs(collection(db, "regions")),
@@ -672,6 +672,7 @@ export default function MySDsView() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Sr. No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Area</TableHead>
                 <TableHead>Total Orders</TableHead>
@@ -682,11 +683,12 @@ export default function MySDsView() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredSds.map((sd) => {
+              {filteredSds.map((sd, index) => {
                 const sales = sdSalesData[sd.id] || { totalOrders: 0, totalSales: 0 };
                 const canSettle = (sd.outstandingAmount || 0) > 0 && (sd.walletBalance || 0) >= (sd.outstandingAmount || 0);
                 return (
                   <TableRow key={sd.id}>
+                    <TableCell>{index + 1}</TableCell>
                     <TableCell className="font-medium">{sd.name}</TableCell>
                     <TableCell>{sd.areaName}</TableCell>
                     <TableCell className="text-right">{sales.totalOrders}</TableCell>
@@ -709,7 +711,7 @@ export default function MySDsView() {
             </TableBody>
              <TableFooter>
                 <TableRow className="font-bold bg-muted/50">
-                    <TableCell colSpan={2} className="text-right">Grand Totals</TableCell>
+                    <TableCell colSpan={3} className="text-right">Grand Totals</TableCell>
                     <TableCell className="text-right">{Object.values(sdSalesData).reduce((acc, current) => acc + current.totalOrders, 0)}</TableCell>
                     <TableCell className="text-right">Rs. {Object.values(sdSalesData).reduce((acc, current) => acc + current.totalSales, 0).toFixed(2)}</TableCell>
                     <TableCell className="text-right">Rs. {sds.reduce((acc, sd) => acc + (sd.walletBalance || 0), 0).toFixed(2)}</TableCell>
@@ -751,3 +753,5 @@ export default function MySDsView() {
     </>
   );
 }
+
+    
