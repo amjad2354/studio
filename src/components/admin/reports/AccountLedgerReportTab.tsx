@@ -62,18 +62,20 @@ export default function AccountLedgerReportTab({ dateRange, preselectedAccountId
 
   const { transactions, openingBalance, closingBalance } = useMemo(() => {
     if (!selectedAccountId) return { transactions: [], openingBalance: 0, closingBalance: 0 };
-
-    const selectedAccount = accounts.find(a => a.id === selectedAccountId);
-    const accountBalance = selectedAccount?.balance || 0;
     
     const allTransactions: AccountTransaction[] = [
-        ...vouchers.filter(v => v.paidFromAccountId === selectedAccountId).map(v => ({
-            date: new Date(v.date),
-            details: v.details || `Voucher: ${v.type} - ${v.companyName || v.employeeName || v.purpose}`,
-            debit: v.amount,
-            credit: 0,
-            type: 'Voucher' as const,
-        })),
+        ...vouchers
+            .filter(v => (v.paidFromAccountId === selectedAccountId) || (v.type === 'Internal Loan' && v.loanDirection === 'Loan Received by KM' && v.receivingKmAccount === selectedAccountId))
+            .map(v => {
+                const isDebit = v.paidFromAccountId === selectedAccountId;
+                return {
+                    date: new Date(v.date),
+                    details: v.details || `Voucher: ${v.type} - ${v.companyName || v.employeeName || v.purpose || v.lenderName}`,
+                    debit: isDebit ? v.amount : 0,
+                    credit: !isDebit ? v.amount : 0,
+                    type: 'Voucher' as const,
+                };
+            }),
         ...ledgerEntries.filter(e => e.receiverAccount === selectedAccountId && e.type === 'Amount Received').map(e => ({
             date: new Date(e.date),
             details: e.notes || `Payment from ${e.sdName}`,
@@ -85,22 +87,22 @@ export default function AccountLedgerReportTab({ dateRange, preselectedAccountId
 
     allTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
     
-    let balanceBeforePeriod = accountBalance;
-    allTransactions.forEach(t => {
-      if (dateRange?.from && t.date >= startOfDay(dateRange.from)) return;
-      balanceBeforePeriod = balanceBeforePeriod + t.debit - t.credit;
-    });
-
-    const filteredTransactions = allTransactions.filter(t => 
+    const openingBal = allTransactions
+      .filter(t => dateRange?.from ? t.date < startOfDay(dateRange.from) : false)
+      .reduce((balance, t) => balance - t.debit + t.credit, 0);
+      
+    const transactionsInPeriod = allTransactions.filter(t => 
         dateRange?.from && dateRange?.to ? isWithinInterval(t.date, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to) }) : true
     );
     
+    const closingBal = transactionsInPeriod.reduce((balance, t) => balance - t.debit + t.credit, openingBal);
+
     return { 
-      transactions: filteredTransactions, 
-      openingBalance: balanceBeforePeriod,
-      closingBalance: accountBalance 
+      transactions: transactionsInPeriod, 
+      openingBalance: openingBal,
+      closingBalance: closingBal
     };
-  }, [selectedAccountId, vouchers, ledgerEntries, dateRange, accounts]);
+  }, [selectedAccountId, vouchers, ledgerEntries, dateRange]);
 
   let runningBalance = openingBalance;
   
@@ -109,25 +111,30 @@ export default function AccountLedgerReportTab({ dateRange, preselectedAccountId
     const doc = new jsPDF();
     await addHeaderWithLogo(doc, `Account Ledger for ${selectedAccountId}`, dateRange);
 
+    let balance = openingBalance;
+    const body = transactions.map(t => {
+        balance = balance - t.debit + t.credit;
+        return [
+            format(t.date, 'dd-MMM-yyyy'),
+            t.details,
+            t.debit > 0 ? t.debit.toFixed(2) : '-',
+            t.credit > 0 ? t.credit.toFixed(2) : '-',
+            balance.toFixed(2)
+        ];
+    });
+
     (doc as any).autoTable({
         head: [['Date', 'Details', 'Debit (Rs.)', 'Credit (Rs.)', 'Balance (Rs.)']],
-        body: transactions.map(t => {
-            const balanceBefore = runningBalance;
-            runningBalance = runningBalance - t.debit + t.credit;
-            return [
-                format(t.date, 'dd-MMM-yyyy'),
-                t.details,
-                t.debit > 0 ? t.debit.toFixed(2) : '-',
-                t.credit > 0 ? t.credit.toFixed(2) : '-',
-                runningBalance.toFixed(2)
-            ];
-        }),
+        body: [
+            [{ content: 'Opening Balance', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' }}, { content: openingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' }}],
+            ...body
+        ],
+        foot: [[
+            { content: 'Closing Balance', colSpan: 4, styles: { halign: 'right', fontStyle: 'bold' } }, 
+            { content: closingBalance.toFixed(2), styles: { fontStyle: 'bold', halign: 'right' }}
+        ]],
         startY: 45,
         headStyles: getHeadStyles(),
-        foot: [[
-            { content: 'Opening Balance', styles: { halign: 'right' } }, '', '', '', openingBalance.toFixed(2)],
-            [{ content: 'Closing Balance', styles: { halign: 'right' } }, '', '', '', closingBalance.toFixed(2)
-        ]],
         theme: 'striped',
         didDrawPage: () => addReportFooter(doc)
     });
@@ -135,6 +142,7 @@ export default function AccountLedgerReportTab({ dateRange, preselectedAccountId
     addReportFooter(doc);
     doc.save(`Account_Ledger_${selectedAccountId}.pdf`);
   };
+
 
   if (isLoading) {
     return <div className="flex justify-center items-center h-48"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
