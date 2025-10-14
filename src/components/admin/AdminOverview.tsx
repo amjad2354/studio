@@ -2,7 +2,7 @@
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag, UserSquare, UserCheck, HelpCircle, CreditCard, ArrowLeftRight, TrendingUp, FileText, Building2, BarChart3, Star } from 'lucide-react';
+import { Users, Package, ShoppingCart, Landmark, Activity, DollarSign, Loader2, Route, MapPin, ShoppingBag, UserSquare, UserCheck, HelpCircle, CreditCard, ArrowLeftRight, TrendingUp, FileText, Building2, BarChart3, Star, Target } from 'lucide-react';
 import { collection, getCountFromServer, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -225,7 +225,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="Total TSOs" value={stats.tsos} icon={UserCheck} color="lime" description="Staff who take orders" onClick={() => setActiveView('tsos')} />
               <StatCard title="Managed SDs" value={stats.sds} icon={ShoppingCart} color="mauve" description="Sub-Distributors receiving orders" onClick={() => setActiveView('sds')} />
               <StatCard title="Available Stores" value={stats.stores} icon={Landmark} color="brown" description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
-              <StatCard title="Defined Areas" value={stats.areas} icon={MapPin} color="gold" description="Configured delivery zones" onClick={() => setActiveView('areas')} />
+              <StatCard title="Location Hierarchy" value={stats.areas} icon={Target} color="gold" description="Regions, Zones, Areas, etc." onClick={() => setActiveView('targets')} />
               <StatCard title="Daily Assignments" value={stats.pendingAssignments} icon={Route} color="dark-green" description="Daily route assignments" onClick={() => setActiveView('assignments')} />
               <StatCard title="All Orders Log" value={stats.ordersToday} icon={ShoppingBag} color="magenta" description="Orders created today" onClick={() => setActiveView('orders')} />
               <StatCard title="Payment Management" value="" icon={CreditCard} color="royal-blue" description="Manage SD receivables" onClick={() => setActiveView('payments')} />
@@ -261,5 +261,3 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
     </div>
   );
 }
-
-    
