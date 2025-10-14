@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -240,7 +241,8 @@ export default function SalesSummary() {
                 body: summaryData.companyWiseNetSale.map(c => [c.name, c.netSale.toFixed(2)]),
                 startY: finalY + 5,
                 headStyles: getHeadStyles(),
-                columnStyles: { 0: { cellWidth: 'auto' } }
+                columnStyles: { 0: { cellWidth: 'auto' } },
+                didDrawPage: () => addReportFooter(doc),
             });
             finalY = (doc as any).lastAutoTable.finalY;
         }
@@ -251,6 +253,7 @@ export default function SalesSummary() {
                 body: summaryData.productWiseNetSale.map(p => [p.name, p.boxesSold, p.netSale.toFixed(2)]),
                 startY: finalY + 10,
                 headStyles: getHeadStyles(),
+                 didDrawPage: () => addReportFooter(doc),
             });
             finalY = (doc as any).lastAutoTable.finalY;
         }
@@ -261,6 +264,7 @@ export default function SalesSummary() {
                 body: summaryData.profitSummary.productWise.map(p => [p.name, p.profit.toFixed(2)]),
                 startY: finalY + 10,
                 headStyles: getHeadStyles(),
+                 didDrawPage: () => addReportFooter(doc),
             });
              finalY = (doc as any).lastAutoTable.finalY;
         }
@@ -271,6 +275,7 @@ export default function SalesSummary() {
                 body: summaryData.taxExemptedOrders.map(o => [o.orderId, o.sdName, o.totalAmount.toFixed(2)]),
                 startY: finalY + 10,
                 headStyles: getHeadStyles(),
+                 didDrawPage: () => addReportFooter(doc),
             });
         }
         

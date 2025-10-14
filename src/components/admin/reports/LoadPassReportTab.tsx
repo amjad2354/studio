@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -99,7 +100,7 @@ export default function LoadPassReportTab() {
         body: loadByOrderBooker.map(d => [d.name, d.load.toFixed(2)]),
         foot: [['Total', totalLoad.toFixed(2)]],
         footStyles: { fontStyle: 'bold' },
-        didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y)
+        didDrawPage: () => addReportFooter(doc)
     });
 
     addReportFooter(doc);

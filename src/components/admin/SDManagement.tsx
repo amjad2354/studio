@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
@@ -559,17 +560,35 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
   };
 
   const handleDelete = async (sdId: string) => {
-    if (!confirm("Are you sure you want to delete this Sub Distributor?")) return;
-    setIsSubmitting(true);
-    try {
-      await deleteDoc(doc(db, "sds", sdId));
-      setSds(sds.filter(s => s.id !== sdId));
-      toast({ title: "Success", description: "Sub Distributor deleted successfully." });
-    } catch (error) {
-      console.error("Error deleting Sub Distributor:", error);
-      toast({ title: "Error", description: "Could not delete Sub Distributor.", variant: "destructive" });
-    }
-    setIsSubmitting(false);
+    const sdDocRef = doc(db, "sds", sdId);
+    
+    const deleteWithUndo = () => {
+      // Optimistically remove from UI
+      const originalSds = [...sds];
+      setSds(prev => prev.filter(s => s.id !== sdId));
+
+      const deleteTimeout = setTimeout(() => {
+        deleteDoc(sdDocRef).catch(async (serverError) => {
+          setSds(originalSds); // Revert on error
+          errorEmitter.emit('permission-error', new FirestorePermissionError({ path: sdDocRef.path, operation: 'delete' }));
+        });
+      }, 5000); // 5 seconds to undo
+
+      const handleUndo = () => {
+        clearTimeout(deleteTimeout);
+        setSds(originalSds);
+        toast({ title: "Deletion Cancelled", description: "The Sub Distributor has been restored." });
+      };
+
+      toast({
+        title: "Sub Distributor Marked for Deletion",
+        description: "This will be permanently deleted in 5 seconds.",
+        action: <Button variant="outline" onClick={handleUndo}>Undo</Button>,
+        duration: 5000,
+      });
+    };
+
+    deleteWithUndo();
   };
 
   const openAddDialog = () => {
@@ -627,14 +646,10 @@ export default function SDManagement({ setActiveView }: SDManagementProps) {
               ]
           ],
           footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0], halign: 'center', fontSize: 8 },
-          didDrawPage: (data: any) => { addReportFooter(doc, data.cursor.y + 15) },
+          didDrawPage: () => addReportFooter(doc),
       });
       
-      if ((doc as any).lastAutoTable.finalY > doc.internal.pageSize.getHeight() - 20) {
-        addReportFooter(doc, 15);
-      } else {
-        addReportFooter(doc);
-      }
+      addReportFooter(doc);
       doc.save(`SD_List_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   };
 

@@ -413,7 +413,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
       startY: 45,
       headStyles: getHeadStyles(),
       footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
-      didDrawPage: (data: any) => addReportFooter(doc, data.cursor.y + 15),
+      didDrawPage: () => addReportFooter(doc),
     });
     
     addReportFooter(doc);
@@ -589,6 +589,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     </>
   );
 }
+
 
 
 
