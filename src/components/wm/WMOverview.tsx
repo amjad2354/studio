@@ -18,21 +18,26 @@ import type { DateRange } from 'react-day-picker';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
+
+interface StockInfo {
+    fresh: { cartons: number; boxes: number; value: number };
+    damage: { cartons: number; boxes: number; value: number };
+    expire: { cartons: number; boxes: number; value: number };
+    total: { cartons: number; boxes: number; value: number };
+}
+
 interface OverviewStats {
-  totalStock: number;
+  totalStock: StockInfo;
+  todayReceived: StockInfo;
+  todayClosing: StockInfo;
+  cumulativeSales: StockInfo;
   todayDispatched: number;
-  todayReceived: number;
-  todayClosing: number;
-  cumulativeSales: number;
 }
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
     const colorClasses: Record<string, string> = {
         teal: 'bg-teal-100 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
         orange: 'bg-orange-100 dark:bg-orange-900/30 border-orange-200 dark:border-orange-800',
-        blue: 'bg-blue-100 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
-        rose: 'bg-rose-100 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800',
-        lime: 'bg-lime-100 dark:bg-lime-900/30 border-lime-200 dark:border-lime-800',
     };
     return (
         <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer", colorClasses[color])} onClick={onClick}>
@@ -52,6 +57,42 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
     );
 };
 
+const StockDetailCard = ({ title, data, icon: Icon, color, onClick }: { title: string; data: StockInfo; icon: React.ElementType; color: string; onClick?: () => void; }) => {
+    const colorClasses: Record<string, string> = {
+        teal: 'bg-teal-50 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
+        blue: 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
+        rose: 'bg-rose-50 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800',
+        lime: 'bg-lime-50 dark:bg-lime-900/30 border-lime-200 dark:border-lime-800',
+    };
+
+    const DetailRow = ({ label, cartons, boxes, value }: { label: string, cartons: number, boxes: number, value: number }) => (
+        <div className="grid grid-cols-3 gap-2 text-sm">
+            <span className="font-medium text-muted-foreground">{label}:</span>
+            <span className="text-center">{cartons} C, {boxes} B</span>
+            <span className="text-right">Rs. {value.toLocaleString()}</span>
+        </div>
+    );
+    
+    return (
+        <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer", colorClasses[color])} onClick={onClick}>
+            <CardHeader className="pb-2">
+                <CardTitle className="text-base font-medium flex items-center">
+                    <Icon className={cn("mr-2 h-5 w-5", `text-${color}-600`)} />
+                    {title}
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+                <DetailRow label="Fresh Stock" {...data.fresh} />
+                <DetailRow label="Damaged Stock" {...data.damage} />
+                <DetailRow label="Expired Stock" {...data.expire} />
+                <div className="border-t my-2"></div>
+                <DetailRow label="Total" {...data.total} />
+            </CardContent>
+        </Card>
+    );
+};
+
+
 async function getDocsOrEmitError(q: any, collectionPath: string) {
     try {
         return await getDocs(q);
@@ -65,13 +106,7 @@ async function getDocsOrEmitError(q: any, collectionPath: string) {
 }
 
 export default function WMOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
-  const [stats, setStats] = useState<OverviewStats>({
-    totalStock: 0,
-    todayDispatched: 0,
-    todayReceived: 0,
-    todayClosing: 0,
-    cumulativeSales: 0,
-  });
+  const [stats, setStats] = useState<OverviewStats | null>(null);
   const [allCompanies, setAllCompanies] = useState<Company[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
@@ -125,20 +160,82 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         isWithinInterval(new Date(o.date), { start: filteredStartDate, end: filteredEndDate }) &&
         (!companyProductIds || o.items.some(item => companyProductIds.has(item.productId)))
       );
+      
+      const calculateStockInfo = (items: (Product | { item: CompanyInvoiceItem | OrderItem, product: Product })[]): StockInfo => {
+          const info: StockInfo = {
+              fresh: { cartons: 0, boxes: 0, value: 0 },
+              damage: { cartons: 0, boxes: 0, value: 0 },
+              expire: { cartons: 0, boxes: 0, value: 0 },
+              total: { cartons: 0, boxes: 0, value: 0 }
+          };
+          items.forEach(data => {
+            let product: Product;
+            let boxes: number;
+            let stockType: 'fresh' | 'damage' | 'expire' = 'fresh';
 
-      const totalStock = allProducts.reduce((sum, p) => sum + (p.currentStock || 0), 0);
-      const todayReceived = filteredInvoices.reduce((sum, inv) => sum + inv.items.reduce((itemSum, item) => itemSum + item.totalBoxes, 0), 0);
+            if ('stock' in data) { // It's a Product object
+                product = data;
+                info.fresh.boxes += product.stock?.fresh || 0;
+                info.damage.boxes += product.stock?.damage || 0;
+                info.expire.boxes += product.stock?.expire || 0;
+            } else { // It's an item from an order or invoice
+                product = data.product;
+                boxes = (data.item as any).totalBoxes || 0;
+                // Assuming received/dispatched stock is 'fresh'
+                info.fresh.boxes += boxes;
+            }
+          });
+
+          // Convert boxes to cartons and calculate values
+          for (const type of ['fresh', 'damage', 'expire'] as const) {
+              let totalBoxesForType = info[type].boxes;
+              let totalValueForType = 0;
+              allProducts.forEach(p => {
+                  const boxesOfTypeInProduct = (p.stock && p.stock[type]) || 0;
+                   if (items.some(item => ('productId' in item && item.productId === p.id) || ('id' in item && item.id === p.id))) {
+                      totalValueForType += boxesOfTypeInProduct * (p.purchasePrice || 0);
+                  }
+              });
+              
+              const cartons = Math.floor(totalBoxesForType / (allProducts[0]?.boxesPerCarton || 1));
+              const remainingBoxes = totalBoxesForType % (allProducts[0]?.boxesPerCarton || 1);
+              info[type] = { cartons, boxes: remainingBoxes, value: totalValueForType };
+
+              info.total.cartons += cartons;
+              info.total.boxes += remainingBoxes;
+              info.total.value += totalValueForType;
+          }
+
+          return info;
+      };
+
+      const totalStock = calculateStockInfo(allProducts);
+      const todayReceivedItems = filteredInvoices.flatMap(inv => inv.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! })));
+      const todayReceived = calculateStockInfo(todayReceivedItems.filter(i => i.product));
+      
       const todayDispatched = filteredOrders.reduce((sum, ord) => sum + ord.items.reduce((itemSum, item) => itemSum + (item.totalBoxes || 0), 0), 0);
       
-      // Calculate cumulative sales based on filtered orders if a company is selected, otherwise all orders
+      const todayClosing: StockInfo = {
+          fresh: { cartons: totalStock.fresh.cartons + todayReceived.fresh.cartons, boxes: totalStock.fresh.boxes + todayReceived.fresh.boxes, value: totalStock.fresh.value + todayReceived.fresh.value },
+          damage: { cartons: totalStock.damage.cartons, boxes: totalStock.damage.boxes, value: totalStock.damage.value },
+          expire: { cartons: totalStock.expire.cartons, boxes: totalStock.expire.boxes, value: totalStock.expire.value },
+          total: { cartons: 0, boxes: 0, value: 0}
+      };
+      todayClosing.total.cartons = todayClosing.fresh.cartons + todayClosing.damage.cartons + todayClosing.expire.cartons;
+      todayClosing.total.boxes = todayClosing.fresh.boxes + todayClosing.damage.boxes + todayClosing.expire.boxes;
+      todayClosing.total.value = todayClosing.fresh.value + todayClosing.damage.value + todayClosing.expire.value;
+
+
       const cumulativeSalesOrders = selectedCompanyId === 'all' ? allOrders : allOrders.filter(o => !companyProductIds || o.items.some(item => companyProductIds.has(item.productId)));
+      const cumulativeSales = calculateStockInfo(cumulativeSalesOrders.flatMap(ord => ord.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! }))).filter(i => i.product));
+
 
       setStats({
         totalStock,
         todayReceived,
+        todayClosing,
+        cumulativeSales,
         todayDispatched,
-        todayClosing: totalStock + todayReceived - todayDispatched,
-        cumulativeSales: cumulativeSalesOrders.reduce((sum, o) => sum + o.totalAmount, 0),
       });
 
     } catch (error: any) {
@@ -193,18 +290,18 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       </Card>
 
 
-      {isLoading ? (
+      {isLoading || !stats ? (
         <div className="flex items-center justify-center p-10">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
             <p className="ml-3 text-lg">Loading statistics...</p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <StatCard title="Total Stock Received" value={stats.totalStock.toLocaleString()} icon={Archive} color="teal" description="Total units in inventory" onClick={() => setActiveView('total-stock')}/>
-            <StatCard title="Today Dispatched Stock" value={stats.todayDispatched.toLocaleString()} icon={ShoppingCart} color="orange" description="Units sent out today" onClick={() => setActiveView('dispatched-stock')}/>
-            <StatCard title="Today Received Stock" value={stats.todayReceived.toLocaleString()} icon={ArrowDownToDot} color="blue" description="Units received today" onClick={() => setActiveView('received-stock')}/>
-            <StatCard title="Today Closing Stock" value={stats.todayClosing.toLocaleString()} icon={Package} color="rose" description="Estimated stock at day end" onClick={() => setActiveView('closing-stock')}/>
-            <StatCard title="Cumulative Sales" value={`Rs. ${stats.cumulativeSales.toLocaleString()}`} icon={TrendingUp} color="lime" description="Total sales value from this warehouse" onClick={() => setActiveView('cumulative-sales')}/>
+        <div className="grid gap-4 md:grid-cols-2">
+            <StockDetailCard title="Total Stock in Warehouse" data={stats.totalStock} icon={Archive} color="teal" onClick={() => setActiveView('total-stock')} />
+            <StatCard title="Today Dispatched Stock" value={`${stats.todayDispatched.toLocaleString()} Boxes`} icon={ShoppingCart} color="orange" description="Units sent out today based on orders" onClick={() => setActiveView('dispatched-stock')}/>
+            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" onClick={() => setActiveView('received-stock')} />
+            <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
+            <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" onClick={() => setActiveView('cumulative-sales')}/>
         </div>
       )}
     </div>
