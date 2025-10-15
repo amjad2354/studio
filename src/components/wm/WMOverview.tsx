@@ -1,5 +1,4 @@
 
-
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -33,6 +32,7 @@ interface OverviewStats {
   todayClosing: StockInfo;
   cumulativeSales: StockInfo;
   todayDispatched: { cartons: number; boxes: number };
+  returns: { quantity: number; value: number; };
 }
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
@@ -240,7 +240,14 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
 
       const cumulativeSalesOrders = selectedCompanyId === 'all' ? allOrders : allOrders.filter(o => !companyProductIds || o.items.some(item => companyProductIds.has(item.productId)));
       const cumulativeSales = calculateStockInfo(cumulativeSalesOrders.flatMap(ord => ord.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! }))).filter(i => i.product));
-
+      
+      const returns = filteredOrders.reduce((acc, order) => {
+        (order.returnedItems || []).forEach(item => {
+            acc.quantity += item.returnedQuantity;
+            acc.value += item.returnedQuantity * item.unitPrice;
+        });
+        return acc;
+      }, { quantity: 0, value: 0 });
 
       setStats({
         totalStock,
@@ -248,6 +255,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         todayClosing,
         cumulativeSales,
         todayDispatched: { cartons: totalDispatchedCartons, boxes: remainingDispatchedBoxes },
+        returns,
       });
 
     } catch (error: any) {
@@ -318,10 +326,16 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
                 description="Units sent out today based on orders" 
                 onClick={() => setActiveView('dispatched-stock')}
             />
-            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideExpire={true} onClick={() => setActiveView('received-stock')} />
+            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideExpire={true} hideDamage={true} onClick={() => setActiveView('received-stock')} />
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
-            <StatCard title="Returns Management" value="" icon={Undo2} description="Manage returns from SDs & to companies" color="gentle-peach" onClick={() => setActiveView('returns')} />
+            <StatCard 
+                title="Returns (Qty & Value)"
+                value={`Rs. ${stats.returns.value.toLocaleString()}`}
+                icon={Undo2} 
+                description={`${stats.returns.quantity} items returned`}
+                color="gentle-peach"
+            />
         </div>
       )}
     </div>
