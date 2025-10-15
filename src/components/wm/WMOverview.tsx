@@ -110,7 +110,7 @@ async function getDocsOrEmitError(q: any, collectionPath: string) {
     }
 }
 
-export default function WMOverview({ setActiveView }: { setActiveView: (view: string) => void; }) {
+export default function WMOverview({ setActiveView }: { setActiveView: (view: string, data?: any) => void; }) {
   const [stats, setStats] = useState<OverviewStats | null>(null);
   const [allCompanies, setAllCompanies] = useState<Company[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('all');
@@ -355,7 +355,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
              
-            <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow", "bg-gentle-peach")}>
+            <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow", "bg-gentle-peach")} onClick={() => setActiveView('returns')}>
                 <CardHeader className="pb-2">
                   <div className="flex justify-between items-center">
                     <CardTitle className="text-base font-medium flex items-center">

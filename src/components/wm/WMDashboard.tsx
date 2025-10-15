@@ -19,7 +19,7 @@ export default function WMDashboard({ activeView, setActiveView }: WMDashboardPr
 
   const handleSetActiveView = (view: string, data?: any) => {
     setViewData(data);
-    setActiveView(view);
+    setActiveView(view, data);
   };
 
   const renderActiveView = () => {

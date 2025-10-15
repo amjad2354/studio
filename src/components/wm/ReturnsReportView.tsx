@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Download, Building2 } from 'lucide-react';
 import type { Order, CompanyReturn, Product, Company } from '@/types';
 import { collection, getDocs, query } from 'firebase/firestore';
@@ -17,7 +18,6 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function ReturnsReportView() {
     const { toast } = useToast();
@@ -36,7 +36,7 @@ export default function ReturnsReportView() {
             const [productsSnap, companiesSnap, ordersSnap, companyReturnsSnap] = await Promise.all([
                 getDocs(collection(db, 'products')),
                 getDocs(collection(db, 'companies')),
-                getDocs(collection(db, 'orders')),
+                getDocs(query(collection(db, 'orders'), where('returnedItems', '!=', []))),
                 getDocs(collection(db, 'companyReturns'))
             ]);
             setAllProducts(productsSnap.docs.map(d => ({id: d.id, ...d.data()}) as Product));
@@ -94,6 +94,7 @@ export default function ReturnsReportView() {
                 ]),
                 startY: 45,
                 headStyles: getHeadStyles(),
+                didDrawPage: () => addReportFooter(doc),
             });
         } else {
              (doc as any).autoTable({
@@ -109,6 +110,7 @@ export default function ReturnsReportView() {
                 ])),
                 startY: 45,
                 headStyles: getHeadStyles(),
+                didDrawPage: () => addReportFooter(doc),
             });
         }
 
