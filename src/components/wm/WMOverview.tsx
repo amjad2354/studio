@@ -188,44 +188,32 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
             total: { cartons: 0, boxes: 0, value: 0 }
         };
 
+        const productQuantities: Record<string, { fresh: number, damage: number, expire: number }> = {};
+
         items.forEach(item => {
-            const bpc = item.product.boxesPerCarton || 1;
-            const stockType = item.type;
-
-            info[stockType].boxes += item.quantity;
-            info[stockType].value += item.quantity * (item.product.purchasePrice || 0);
-
-            info.total.boxes += item.quantity;
+            if (!productQuantities[item.product.id]) {
+                productQuantities[item.product.id] = { fresh: 0, damage: 0, expire: 0 };
+            }
+            productQuantities[item.product.id][item.type] += item.quantity;
+            info[item.type].value += item.quantity * (item.product.purchasePrice || 0);
             info.total.value += item.quantity * (item.product.purchasePrice || 0);
         });
 
-        for (const type of ['fresh', 'damage', 'expire', 'total'] as const) {
-            let totalBoxesForType = info[type].boxes;
-            let totalCartons = 0;
+        Object.entries(productQuantities).forEach(([productId, quantities]) => {
+            const product = allProducts.find(p => p.id === productId);
+            if (!product) return;
+            const bpc = product.boxesPerCarton > 0 ? product.boxesPerCarton : 1;
             
-            // Group by product to correctly calculate cartons from boxes
-            const productsInType = items.filter(i => i.type === type || type === 'total');
-            const productQuantities: Record<string, number> = {};
-            productsInType.forEach(item => {
-                productQuantities[item.product.id] = (productQuantities[item.product.id] || 0) + item.quantity;
-            });
-
-            let remainingBoxes = 0;
-            Object.entries(productQuantities).forEach(([productId, quantity]) => {
-                const product = allProducts.find(p => p.id === productId);
-                const bpc = product?.boxesPerCarton || 1;
-                if (bpc > 0) {
-                    totalCartons += Math.floor(quantity / bpc);
-                    remainingBoxes += quantity % bpc;
-                } else {
-                    remainingBoxes += quantity;
-                }
-            });
-            
-            info[type].cartons = totalCartons;
-            info[type].boxes = remainingBoxes;
-        }
+            for (const type of ['fresh', 'damage', 'expire'] as const) {
+                const totalBoxesForType = quantities[type];
+                info[type].cartons += Math.floor(totalBoxesForType / bpc);
+                info[type].boxes += totalBoxesForType % bpc;
+            }
+        });
         
+        info.total.cartons = info.fresh.cartons + info.damage.cartons + info.expire.cartons;
+        info.total.boxes = info.fresh.boxes + info.damage.boxes + info.expire.boxes;
+
         return info;
       };
 
@@ -241,9 +229,23 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ product: allProducts.find(p => p.id === i.productId)!, quantity: i.totalBoxes || 0, type: 'fresh' as const }))).filter(i => i.product);
       
       const todayDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
-      const avgBpcDispatch = dispatchedItems.length > 0 ? dispatchedItems.reduce((s, i) => s + (i.product.boxesPerCarton || 1), 0) / dispatchedItems.length : 1;
-      const totalDispatchedCartons = avgBpcDispatch > 0 ? Math.floor(todayDispatchedBoxes / avgBpcDispatch) : 0;
-      const remainingDispatchedBoxes = todayDispatchedBoxes % (avgBpcDispatch || 1);
+      let dispatchedCartons = 0;
+      let dispatchedRemainingBoxes = 0;
+      
+      const productQuantitiesDispatch: Record<string, number> = {};
+      dispatchedItems.forEach(item => {
+          productQuantitiesDispatch[item.product.id] = (productQuantitiesDispatch[item.product.id] || 0) + item.quantity;
+      });
+
+      Object.entries(productQuantitiesDispatch).forEach(([productId, quantity]) => {
+          const product = allProducts.find(p => p.id === productId);
+          if (product && product.boxesPerCarton > 0) {
+              dispatchedCartons += Math.floor(quantity / product.boxesPerCarton);
+              dispatchedRemainingBoxes += quantity % product.boxesPerCarton;
+          } else {
+              dispatchedRemainingBoxes += quantity;
+          }
+      });
       
       const todayClosing: StockInfo = {
           fresh: { cartons: totalStock.fresh.cartons + todayReceived.fresh.cartons, boxes: totalStock.fresh.boxes + todayReceived.fresh.boxes, value: totalStock.fresh.value + todayReceived.fresh.value },
@@ -275,7 +277,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         todayReceived,
         todayClosing,
         cumulativeSales,
-        todayDispatched: { cartons: totalDispatchedCartons, boxes: remainingDispatchedBoxes },
+        todayDispatched: { cartons: dispatchedCartons, boxes: dispatchedRemainingBoxes },
         returnsFromSd: calculateStockInfo(returnsFromSdItems),
         returnsToCompany: calculateStockInfo(returnsToCompanyItems),
       });
