@@ -31,7 +31,7 @@ interface OverviewStats {
   todayReceived: StockInfo;
   todayClosing: StockInfo;
   cumulativeSales: StockInfo;
-  todayDispatched: number;
+  todayDispatched: { cartons: number; boxes: number };
 }
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
@@ -213,7 +213,16 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const todayReceivedItems = filteredInvoices.flatMap(inv => inv.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! })));
       const todayReceived = calculateStockInfo(todayReceivedItems.filter(i => i.product));
       
-      const todayDispatched = filteredOrders.reduce((sum, ord) => sum + ord.items.reduce((itemSum, item) => itemSum + (item.totalBoxes || 0), 0), 0);
+      const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! }))).filter(i => i.product);
+      
+      let totalDispatchedBoxes = 0;
+      let totalDispatchedCartons = 0;
+
+      dispatchedItems.forEach(({ item, product }) => {
+          const boxes = item.totalBoxes || 0;
+          totalDispatchedCartons += Math.floor(boxes / (product.boxesPerCarton || 1));
+          totalDispatchedBoxes += boxes % (product.boxesPerCarton || 1);
+      });
       
       const todayClosing: StockInfo = {
           fresh: { cartons: totalStock.fresh.cartons + todayReceived.fresh.cartons, boxes: totalStock.fresh.boxes + todayReceived.fresh.boxes, value: totalStock.fresh.value + todayReceived.fresh.value },
@@ -235,7 +244,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         todayReceived,
         todayClosing,
         cumulativeSales,
-        todayDispatched,
+        todayDispatched: { cartons: totalDispatchedCartons, boxes: totalDispatchedBoxes },
       });
 
     } catch (error: any) {
@@ -298,7 +307,14 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
             <StockDetailCard title="Total Stock in Warehouse" data={stats.totalStock} icon={Archive} color="teal" onClick={() => setActiveView('total-stock')} />
-            <StatCard title="Today Dispatched Stock" value={`${stats.todayDispatched.toLocaleString()} Boxes`} icon={ShoppingCart} color="orange" description="Units sent out today based on orders" onClick={() => setActiveView('dispatched-stock')}/>
+            <StatCard 
+                title="Today Dispatched Stock" 
+                value={`${stats.todayDispatched.cartons} C, ${stats.todayDispatched.boxes} B`} 
+                icon={ShoppingCart} 
+                color="orange" 
+                description="Units sent out today based on orders" 
+                onClick={() => setActiveView('dispatched-stock')}
+            />
             <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" onClick={() => setActiveView('received-stock')} />
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" onClick={() => setActiveView('cumulative-sales')}/>
