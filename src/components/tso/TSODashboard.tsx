@@ -1,11 +1,10 @@
 
-
 "use client";
 import React, { useState } from 'react';
-import NewOrderView from '../new-order/NewOrderView';
 import MySDsView from './MySDsView';
 import MyOrdersView from './MyOrdersView';
 import TSOOverview from './TSOOverview';
+import NewOrderView from '../new-order/NewOrderView';
 
 interface TSODashboardProps {
   activeView: string;
