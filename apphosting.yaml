@@ -1,17 +1,7 @@
 # Settings to manage and configure a Firebase App Hosting backend.
 # https://firebase.google.com/docs/app-hosting/configure
-
-# Specifies the commands to run to build your app.
-# The output of the build is what will be deployed.
 build:
-  # This is the first required build step.
-  # It runs 'npm ci' to install dependencies.
   - command: npm ci
-  # This is the second required build step.
-  # It runs 'npm run build' to build the Next.js application.
   - command: npm run build
-
 runConfig:
-  # Increase this value if you'd like to automatically spin up
-  # more instances in response to increased traffic.
   maxInstances: 1
