@@ -199,14 +199,32 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
             info.total.value += item.quantity * (item.product.purchasePrice || 0);
         });
 
-        for (const type of ['fresh', 'damage', 'expire'] as const) {
-            const bpc = allProducts.find(p => p.stock?.[type] > 0)?.boxesPerCarton || 1;
-            info[type].cartons = Math.floor(info[type].boxes / bpc);
-            info[type].boxes = info[type].boxes % bpc;
+        for (const type of ['fresh', 'damage', 'expire', 'total'] as const) {
+            let totalBoxesForType = info[type].boxes;
+            let totalCartons = 0;
+            
+            // Group by product to correctly calculate cartons from boxes
+            const productsInType = items.filter(i => i.type === type || type === 'total');
+            const productQuantities: Record<string, number> = {};
+            productsInType.forEach(item => {
+                productQuantities[item.product.id] = (productQuantities[item.product.id] || 0) + item.quantity;
+            });
+
+            let remainingBoxes = 0;
+            Object.entries(productQuantities).forEach(([productId, quantity]) => {
+                const product = allProducts.find(p => p.id === productId);
+                const bpc = product?.boxesPerCarton || 1;
+                if (bpc > 0) {
+                    totalCartons += Math.floor(quantity / bpc);
+                    remainingBoxes += quantity % bpc;
+                } else {
+                    remainingBoxes += quantity;
+                }
+            });
+            
+            info[type].cartons = totalCartons;
+            info[type].boxes = remainingBoxes;
         }
-        const totalBpc = allProducts.length > 0 ? allProducts.reduce((s, p) => s + (p.boxesPerCarton || 1), 0) / allProducts.length : 1;
-        info.total.cartons = Math.floor(info.total.boxes / totalBpc);
-        info.total.boxes = info.total.boxes % totalBpc;
         
         return info;
       };
@@ -335,7 +353,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
              
-            <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer bg-gentle-peach" onClick={() => setActiveView('returns')}>
+            <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow", "bg-gentle-peach")}>
                 <CardHeader className="pb-2">
                   <div className="flex justify-between items-center">
                     <CardTitle className="text-base font-medium flex items-center">
