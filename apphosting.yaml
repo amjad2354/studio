@@ -2,6 +2,7 @@
 # https://firebase.google.com/docs/app-hosting/configure
 build:
   - command: npm ci
+  - command: npm run build
 runConfig:
   minInstances: 0
   maxInstances: 1
