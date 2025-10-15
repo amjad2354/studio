@@ -2,8 +2,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { AuthProvider } from '@/components/auth/AuthProvider';
-import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
+import { Providers } from './providers';
 
 export const metadata: Metadata = {
   title: 'KM Company Pvt Ltd Islamabad',
@@ -26,11 +25,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="font-body antialiased">
-        <AuthProvider>
-          <FirebaseErrorListener />
+        <Providers>
           {children}
           <Toaster />
-        </AuthProvider>
+        </Providers>
       </body>
     </html>
   );
