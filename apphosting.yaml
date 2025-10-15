@@ -5,8 +5,3 @@ runConfig:
   memoryMiB: 512
   concurrency: 80
   maxInstances: 2
-# The build commands for your App Hosting backend.
-# https://firebase.google.com/docs/app-hosting/configure#build
-build:
-  - npm ci
-  - npm run build
