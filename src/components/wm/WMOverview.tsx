@@ -57,7 +57,7 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
     );
 };
 
-const StockDetailCard = ({ title, data, icon: Icon, color, onClick, hideDamage, hideExpire }: { title: string; data: StockInfo; icon: React.ElementType; color: string; onClick?: () => void; hideDamage?: boolean; hideExpire?: boolean; }) => {
+const StockDetailCard = ({ title, data, icon: Icon, color, onClick, hideFresh, hideDamage, hideExpire }: { title: string; data: StockInfo; icon: React.ElementType; color: string; onClick?: () => void; hideFresh?: boolean; hideDamage?: boolean; hideExpire?: boolean; }) => {
     const colorClasses: Record<string, string> = {
         teal: 'bg-teal-50 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
         blue: 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
@@ -82,7 +82,7 @@ const StockDetailCard = ({ title, data, icon: Icon, color, onClick, hideDamage, 
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-                {!hideDamage && !hideExpire && <DetailRow label="Fresh Stock" {...data.fresh} />}
+                {!hideFresh && <DetailRow label="Fresh Stock" {...data.fresh} />}
                 {!hideDamage && <DetailRow label="Damaged Stock" {...data.damage} />}
                 {!hideExpire && <DetailRow label="Expired Stock" {...data.expire} />}
                 <div className="border-t my-2"></div>
