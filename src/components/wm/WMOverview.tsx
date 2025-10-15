@@ -1,8 +1,9 @@
 
+
 "use client";
 import React, { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Archive, ArrowDownToDot, Package, ShoppingCart, TrendingUp, Loader2, Activity, Building2 } from 'lucide-react';
+import { Archive, ArrowDownToDot, Package, ShoppingCart, TrendingUp, Loader2, Activity, Building2, Undo2 } from 'lucide-react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -38,6 +39,7 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
     const colorClasses: Record<string, string> = {
         teal: 'bg-teal-100 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
         orange: 'bg-orange-100 dark:bg-orange-900/30 border-orange-200 dark:border-orange-800',
+        'gentle-peach': 'bg-[#ffadad]/40 border-[#ffadad]/50',
     };
     return (
         <Card className={cn("shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer", colorClasses[color])} onClick={onClick}>
@@ -216,13 +218,14 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! }))).filter(i => i.product);
       
       let totalDispatchedBoxes = 0;
-      let totalDispatchedCartons = 0;
-
+      
       dispatchedItems.forEach(({ item, product }) => {
-          const boxes = item.totalBoxes || 0;
-          totalDispatchedCartons += Math.floor(boxes / (product.boxesPerCarton || 1));
-          totalDispatchedBoxes += boxes % (product.boxesPerCarton || 1);
+          totalDispatchedBoxes += item.totalBoxes || 0;
       });
+
+      const avgBoxesPerCarton = allProducts.length > 0 ? allProducts.reduce((sum, p) => sum + (p.boxesPerCarton || 1), 0) / allProducts.length : 1;
+      const totalDispatchedCartons = Math.floor(totalDispatchedBoxes / avgBoxesPerCarton);
+      const remainingDispatchedBoxes = totalDispatchedBoxes % avgBoxesPerCarton;
       
       const todayClosing: StockInfo = {
           fresh: { cartons: totalStock.fresh.cartons + todayReceived.fresh.cartons, boxes: totalStock.fresh.boxes + todayReceived.fresh.boxes, value: totalStock.fresh.value + todayReceived.fresh.value },
@@ -244,7 +247,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         todayReceived,
         todayClosing,
         cumulativeSales,
-        todayDispatched: { cartons: totalDispatchedCartons, boxes: totalDispatchedBoxes },
+        todayDispatched: { cartons: totalDispatchedCartons, boxes: remainingDispatchedBoxes },
       });
 
     } catch (error: any) {
@@ -318,6 +321,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
             <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideExpire={true} onClick={() => setActiveView('received-stock')} />
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
+            <StatCard title="Returns Management" value="" icon={Undo2} description="Manage returns from SDs & to companies" color="gentle-peach" onClick={() => setActiveView('returns')} />
         </div>
       )}
     </div>
