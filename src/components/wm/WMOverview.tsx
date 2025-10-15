@@ -190,9 +190,10 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         for (const type of ['fresh', 'damage', 'expire'] as const) {
             if (totalsByType[type]) {
                 const totalBoxesForType = totalsByType[type].boxes;
-                info[type].boxes = totalBoxesForType % (avgBoxesPerCarton || 1);
+                const bpc = avgBoxesPerCarton > 0 ? avgBoxesPerCarton : 1;
+                info[type].boxes = totalBoxesForType % bpc;
                 info[type].value = totalsByType[type].value;
-                info[type].cartons = avgBoxesPerCarton > 0 ? Math.floor(totalBoxesForType / avgBoxesPerCarton) : 0;
+                info[type].cartons = Math.floor(totalBoxesForType / bpc);
             }
         }
         
@@ -214,9 +215,9 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       
       const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ product: allProducts.find(p => p.id === i.productId)!, quantity: i.totalBoxes || 0, type: 'fresh' as const }))).filter(i => i.product);
       
-      const totalDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
-      const totalDispatchedCartons = avgBoxesPerCarton > 0 ? Math.floor(totalDispatchedBoxes / avgBoxesPerCarton) : 0;
-      const remainingDispatchedBoxes = totalDispatchedBoxes % (avgBoxesPerCarton || 1);
+      const todayDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
+      const totalDispatchedCartons = avgBoxesPerCarton > 0 ? Math.floor(todayDispatchedBoxes / avgBoxesPerCarton) : 0;
+      const remainingDispatchedBoxes = todayDispatchedBoxes % (avgBoxesPerCarton || 1);
       
       const todayClosing: StockInfo = {
           fresh: { cartons: totalStock.fresh.cartons + todayReceived.fresh.cartons, boxes: totalStock.fresh.boxes + todayReceived.fresh.boxes, value: totalStock.fresh.value + todayReceived.fresh.value },
@@ -316,7 +317,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
                 description="Units sent out today based on orders" 
                 onClick={() => setActiveView('dispatched-stock')}
             />
-            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideDamage={true} hideExpire={true} onClick={() => setActiveView('received-stock')} />
+            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideExpire={true} onClick={() => setActiveView('received-stock')} />
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
             <StockDetailCard title="Returns (Qty & Value)" data={stats.returns} icon={Undo2} color="gentle-peach" />
