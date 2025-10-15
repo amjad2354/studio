@@ -1,8 +1,9 @@
+
 export const firebaseConfig = {
-  "projectId": "km-company-ajznp",
-  "appId": "1:150365425553:web:6b7934cd1b5dd4748d5430",
-  "apiKey": "AIzaSyBSP-WGJcfifiqGTdeihVvvAxy10am3ePI",
-  "authDomain": "km-company-ajznp.firebaseapp.com",
-  "measurementId": "",
-  "messagingSenderId": "150365425553"
+  apiKey: "AIzaSyBSP-WGJcfifiqGTdeihVvvAxy10am3ePI",
+  authDomain: "km-company-ajznp.firebaseapp.com",
+  projectId: "km-company-ajznp",
+  storageBucket: "km-company-ajznp.firebasestorage.app",
+  messagingSenderId: "150365425553",
+  appId: "1:150365425553:web:9596bc9beeca795c8d5430"
 };
