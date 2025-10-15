@@ -6,7 +6,7 @@ import { Archive, ArrowDownToDot, Package, ShoppingCart, TrendingUp, Loader2, Ac
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import type { Product, CompanyInvoice, Order, Company } from '@/types';
+import type { Product, CompanyInvoice, Order, Company, CompanyInvoiceItem, OrderItem, ReturnedItem } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { ColoredIcon } from '@/components/shared/ColoredIcon';
 import { startOfDay, endOfDay, isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
@@ -32,7 +32,7 @@ interface OverviewStats {
   todayClosing: StockInfo;
   cumulativeSales: StockInfo;
   todayDispatched: { cartons: number; boxes: number };
-  returns: { quantity: number; value: number; };
+  returns: StockInfo;
 }
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
@@ -65,6 +65,7 @@ const StockDetailCard = ({ title, data, icon: Icon, color, onClick, hideFresh, h
         blue: 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
         rose: 'bg-rose-50 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800',
         lime: 'bg-lime-50 dark:bg-lime-900/30 border-lime-200 dark:border-lime-800',
+        'gentle-peach': 'bg-[#ffadad]/40 border-[#ffadad]/50',
     };
 
     const DetailRow = ({ label, cartons, boxes, value }: { label: string, cartons: number, boxes: number, value: number }) => (
@@ -136,7 +137,12 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       }
       const productsQuery = query(collection(db, "products"), ...productsQueryConstraints);
 
-      const invoicesQuery = query(collection(db, "companyInvoices"), where("storeId", "==", storeId));
+      const invoicesQueryConstraints = [where("storeId", "==", storeId)];
+      if (selectedCompanyId !== 'all') {
+        invoicesQueryConstraints.push(where("companyId", "==", selectedCompanyId));
+      }
+      const invoicesQuery = query(collection(db, "companyInvoices"), ...invoicesQueryConstraints);
+      
       const ordersQuery = query(collection(db, "orders"), where("storeId", "==", storeId));
       
       const [productsSnap, invoicesSnap, ordersSnap] = await Promise.all([
@@ -155,77 +161,62 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const companyProductIds = selectedCompanyId === 'all' ? null : new Set(allProducts.map(p => p.id));
 
       const filteredInvoices = allInvoices.filter(i => 
-        isWithinInterval(new Date(i.date), { start: filteredStartDate, end: filteredEndDate }) &&
-        (!companyProductIds || i.companyId === selectedCompanyId)
+        isWithinInterval(new Date(i.date), { start: filteredStartDate, end: filteredEndDate })
       );
       const filteredOrders = allOrders.filter(o => 
         isWithinInterval(new Date(o.date), { start: filteredStartDate, end: filteredEndDate }) &&
         (!companyProductIds || o.items.some(item => companyProductIds.has(item.productId)))
       );
       
-      const calculateStockInfo = (items: (Product | { item: CompanyInvoiceItem | OrderItem, product: Product })[]): StockInfo => {
-          const info: StockInfo = {
-              fresh: { cartons: 0, boxes: 0, value: 0 },
-              damage: { cartons: 0, boxes: 0, value: 0 },
-              expire: { cartons: 0, boxes: 0, value: 0 },
-              total: { cartons: 0, boxes: 0, value: 0 }
-          };
-          items.forEach(data => {
-            let product: Product;
-            let boxes: number;
-            let stockType: 'fresh' | 'damage' | 'expire' = 'fresh';
+      const calculateStockInfo = (items: { product: Product, quantity: number, type: 'fresh' | 'damage' | 'expire'}[]): StockInfo => {
+        const info: StockInfo = {
+            fresh: { cartons: 0, boxes: 0, value: 0 },
+            damage: { cartons: 0, boxes: 0, value: 0 },
+            expire: { cartons: 0, boxes: 0, value: 0 },
+            total: { cartons: 0, boxes: 0, value: 0 }
+        };
 
-            if ('stock' in data) { // It's a Product object
-                product = data;
-                info.fresh.boxes += product.stock?.fresh || 0;
-                info.damage.boxes += product.stock?.damage || 0;
-                info.expire.boxes += product.stock?.expire || 0;
-            } else { // It's an item from an order or invoice
-                product = data.product;
-                boxes = (data.item as any).totalBoxes || 0;
-                // Assuming received/dispatched stock is 'fresh'
-                info.fresh.boxes += boxes;
+        const totalsByType = items.reduce((acc, item) => {
+            if (!acc[item.type]) {
+                acc[item.type] = { boxes: 0, value: 0 };
             }
-          });
+            acc[item.type].boxes += item.quantity;
+            acc[item.type].value += item.quantity * (item.product.purchasePrice || 0);
+            return acc;
+        }, {} as Record<'fresh'|'damage'|'expire', {boxes: number, value: number}>);
 
-          // Convert boxes to cartons and calculate values
-          for (const type of ['fresh', 'damage', 'expire'] as const) {
-              let totalBoxesForType = info[type].boxes;
-              let totalValueForType = 0;
-              allProducts.forEach(p => {
-                  const boxesOfTypeInProduct = (p.stock && p.stock[type]) || 0;
-                   if (items.some(item => ('productId' in item && item.productId === p.id) || ('id' in item && item.id === p.id))) {
-                      totalValueForType += boxesOfTypeInProduct * (p.purchasePrice || 0);
-                  }
-              });
-              
-              const cartons = Math.floor(totalBoxesForType / (allProducts[0]?.boxesPerCarton || 1));
-              const remainingBoxes = totalBoxesForType % (allProducts[0]?.boxesPerCarton || 1);
-              info[type] = { cartons, boxes: remainingBoxes, value: totalValueForType };
-
-              info.total.cartons += cartons;
-              info.total.boxes += remainingBoxes;
-              info.total.value += totalValueForType;
-          }
-
-          return info;
+        for (const type of ['fresh', 'damage', 'expire'] as const) {
+            if (totalsByType[type]) {
+                const bpc = avgBoxesPerCarton; 
+                info[type].boxes = totalsByType[type].boxes;
+                info[type].value = totalsByType[type].value;
+                info[type].cartons = bpc > 0 ? Math.floor(totalsByType[type].boxes / bpc) : 0;
+            }
+        }
+        
+        info.total.boxes = (info.fresh.boxes || 0) + (info.damage.boxes || 0) + (info.expire.boxes || 0);
+        info.total.value = (info.fresh.value || 0) + (info.damage.value || 0) + (info.expire.value || 0);
+        info.total.cartons = (info.fresh.cartons || 0) + (info.damage.cartons || 0) + (info.expire.cartons || 0);
+        
+        return info;
       };
 
-      const totalStock = calculateStockInfo(allProducts);
-      const todayReceivedItems = filteredInvoices.flatMap(inv => inv.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! })));
-      const todayReceived = calculateStockInfo(todayReceivedItems.filter(i => i.product));
-      
-      const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! }))).filter(i => i.product);
-      
-      let totalDispatchedBoxes = 0;
-      
-      dispatchedItems.forEach(({ item, product }) => {
-          totalDispatchedBoxes += item.totalBoxes || 0;
-      });
-
       const avgBoxesPerCarton = allProducts.length > 0 ? allProducts.reduce((sum, p) => sum + (p.boxesPerCarton || 1), 0) / allProducts.length : 1;
-      const totalDispatchedCartons = Math.floor(totalDispatchedBoxes / avgBoxesPerCarton);
-      const remainingDispatchedBoxes = totalDispatchedBoxes % avgBoxesPerCarton;
+
+      const totalStock = calculateStockInfo(allProducts.flatMap(p => [
+          { product: p, quantity: p.stock?.fresh || 0, type: 'fresh' },
+          { product: p, quantity: p.stock?.damage || 0, type: 'damage' },
+          { product: p, quantity: p.stock?.expire || 0, type: 'expire' }
+      ]));
+      
+      const todayReceivedItems = filteredInvoices.flatMap(inv => inv.items.map(i => ({ product: allProducts.find(p => p.id === i.productId)!, quantity: i.totalBoxes, type: 'fresh' as const }))).filter(i => i.product);
+      const todayReceived = calculateStockInfo(todayReceivedItems);
+      
+      const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ product: allProducts.find(p => p.id === i.productId)!, quantity: i.totalBoxes || 0, type: 'fresh' as const }))).filter(i => i.product);
+      const todayDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
+
+      const totalDispatchedCartons = avgBoxesPerCarton > 0 ? Math.floor(totalDispatchedBoxes / avgBoxesPerCarton) : 0;
+      const remainingDispatchedBoxes = totalDispatchedBoxes % (avgBoxesPerCarton || 1);
       
       const todayClosing: StockInfo = {
           fresh: { cartons: totalStock.fresh.cartons + todayReceived.fresh.cartons, boxes: totalStock.fresh.boxes + todayReceived.fresh.boxes, value: totalStock.fresh.value + todayReceived.fresh.value },
@@ -238,16 +229,15 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       todayClosing.total.value = todayClosing.fresh.value + todayClosing.damage.value + todayClosing.expire.value;
 
 
-      const cumulativeSalesOrders = selectedCompanyId === 'all' ? allOrders : allOrders.filter(o => !companyProductIds || o.items.some(item => companyProductIds.has(item.productId)));
-      const cumulativeSales = calculateStockInfo(cumulativeSalesOrders.flatMap(ord => ord.items.map(i => ({ item: i, product: allProducts.find(p => p.id === i.productId)! }))).filter(i => i.product));
+      const cumulativeSales = calculateStockInfo(dispatchedItems);
       
-      const returns = filteredOrders.reduce((acc, order) => {
-        (order.returnedItems || []).forEach(item => {
-            acc.quantity += item.returnedQuantity;
-            acc.value += item.returnedQuantity * item.unitPrice;
-        });
-        return acc;
-      }, { quantity: 0, value: 0 });
+      const returnedItems: { product: Product, quantity: number, type: ReturnedItem['stockType']}[] = filteredOrders.flatMap(o => o.returnedItems || []).map(ri => ({
+          product: allProducts.find(p => p.id === ri.productId)!,
+          quantity: ri.returnedQuantity,
+          type: ri.stockType
+      })).filter(i => i.product);
+
+      const returns = calculateStockInfo(returnedItems);
 
       setStats({
         totalStock,
@@ -326,16 +316,10 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
                 description="Units sent out today based on orders" 
                 onClick={() => setActiveView('dispatched-stock')}
             />
-            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideExpire={true} hideDamage={true} onClick={() => setActiveView('received-stock')} />
+            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideDamage={true} hideExpire={true} onClick={() => setActiveView('received-stock')} />
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
-            <StatCard 
-                title="Returns (Qty & Value)"
-                value={`Rs. ${stats.returns.value.toLocaleString()}`}
-                icon={Undo2} 
-                description={`${stats.returns.quantity} items returned`}
-                color="gentle-peach"
-            />
+            <StockDetailCard title="Returns (Qty & Value)" data={stats.returns} icon={Undo2} color="gentle-peach" />
         </div>
       )}
     </div>
