@@ -4,10 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npm install",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "prebuild": "npm install",
     "genkit:dev": "genkit start --tsx src/ai/dev.ts",
     "genkit:watch": "genkit start --tsx --watch src/ai/dev.ts",
     "typecheck": "tsc --noEmit",
