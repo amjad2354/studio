@@ -15,12 +15,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from "react-day-picker";
 import { addReportHeader, addReportFooter, getHeadStyles } from '@/lib/pdfUtils';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import jsPDF from 'jspdf-autotable';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
 
 
 const toDate = (date: any): Date | null => {
@@ -108,6 +108,7 @@ export default function TargetList({ companyId }: TargetListProps) {
   const [entities, setEntities] = useState<{ id: string; name: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { currentUser } = useAuth();
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
@@ -121,6 +122,7 @@ export default function TargetList({ companyId }: TargetListProps) {
   const [allSds, setAllSds] = useState<SubDistributor[]>([]);
 
   const fetchTargetsAndData = useCallback(async () => {
+    if (!currentUser) return;
     setIsLoading(true);
 
     const collectionsToFetch = [
@@ -162,12 +164,12 @@ export default function TargetList({ companyId }: TargetListProps) {
     });
 
     return () => unsubscribes.forEach(unsub => unsub());
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     const unsubPromise = fetchTargetsAndData();
     return () => {
-      unsubPromise.then(unsub => unsub());
+      unsubPromise.then(unsub => unsub && unsub());
     };
   }, [fetchTargetsAndData]);
   
