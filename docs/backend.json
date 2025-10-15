@@ -234,7 +234,7 @@
     ]
   },
   "firestore": {
-    "structure": [
+    "rules": [
       {
         "path": "/stores/{storeId}",
         "definition": {
@@ -371,3 +371,5 @@
     "reasoning": "The Firestore structure is designed to provide a secure and scalable solution for managing stores, products, distributors, shops, deliveries, inventory, and area assignments. It prioritizes authorization independence through data denormalization and structural segregation to ensure clear security rules and efficient data access. Role-Based Access Control (RBAC) is implemented using dedicated collections for admin roles.\n\nAuthorization Independence:\n- The `distributorId` is included in both `shops` and `deliveries` collections to eliminate the need for fetching distributor data during shop or delivery operations, maintaining authorization independence.\n\nQAPs (Rules are not Filters):\n- Structural Segregation: Data with different access requirements are stored in separate collections (e.g., `/stores`, `/distributors`, `/shops`, `/products`, `/deliveries`, `/inventories`, `/areaAssignments`).\n- Path-Based Ownership: Shops are associated with distributors using the `/distributors/{distributorId}/shops/{shopId}` structure, which simplifies security rules by using path-based ownership.\n- Membership Map is not applicable in this case since there are no collaborative data requirements.\n\nData Clarity and Predictability:\n- Explicit State Modeling: Not explicitly used, but can be added to entities like `Delivery` with a `status` field for better tracking (e.g., 'PENDING', 'DELIVERED', 'PAID').\n- Predictable Schema: All entities adhere to a defined schema with static keys, making data retrieval and manipulation predictable.\n\n"
   }
 }
+
+    
