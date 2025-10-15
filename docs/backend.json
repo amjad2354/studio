@@ -234,142 +234,37 @@
     ]
   },
   "firestore": {
-    "rules": [
-      {
-        "path": "/stores/{storeId}",
-        "definition": {
-          "entityName": "Store",
-          "schema": {
-            "$ref": "#/backend/entities/Store"
-          },
-          "description": "Stores information.",
-          "params": [
-            {
-              "name": "storeId",
-              "description": "Unique identifier for the store."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/products/{productId}",
-        "definition": {
-          "entityName": "Product",
-          "schema": {
-            "$ref": "#/backend/entities/Product"
-          },
-          "description": "Products information.",
-          "params": [
-            {
-              "name": "productId",
-              "description": "Unique identifier for the product."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/distributors/{distributorId}",
-        "definition": {
-          "entityName": "Distributor",
-          "schema": {
-            "$ref": "#/backend/entities/Distributor"
-          },
-          "description": "Distributors information.",
-          "params": [
-            {
-              "name": "distributorId",
-              "description": "Unique identifier for the distributor."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/distributors/{distributorId}/shops/{shopId}",
-        "definition": {
-          "entityName": "Shop",
-          "schema": {
-            "$ref": "#/backend/entities/Shop"
-          },
-          "description": "Shops information related to a distributor. Includes denormalized 'distributorId' for authorization independence.",
-          "params": [
-            {
-              "name": "distributorId",
-              "description": "Unique identifier for the distributor."
-            },
-            {
-              "name": "shopId",
-              "description": "Unique identifier for the shop."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/deliveries/{deliveryId}",
-        "definition": {
-          "entityName": "Delivery",
-          "schema": {
-            "$ref": "#/backend/entities/Delivery"
-          },
-          "description": "Deliveries information. Includes 'distributorId', 'shopId', 'productId', and 'storeId' for direct access and reporting.",
-          "params": [
-            {
-              "name": "deliveryId",
-              "description": "Unique identifier for the delivery."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/inventories/{inventoryId}",
-        "definition": {
-          "entityName": "Inventory",
-          "schema": {
-            "$ref": "#/backend/entities/Inventory"
-          },
-          "description": "Inventory information for products in stores.",
-          "params": [
-            {
-              "name": "inventoryId",
-              "description": "Unique identifier for the inventory."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/areaAssignments/{areaAssignmentId}",
-        "definition": {
-          "entityName": "AreaAssignment",
-          "schema": {
-            "$ref": "#/backend/entities/AreaAssignment"
-          },
-          "description": "Area assignments for distributors.",
-          "params": [
-            {
-              "name": "areaAssignmentId",
-              "description": "Unique identifier for the area assignment."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/roles_admin/{userId}",
-        "definition": {
-          "entityName": "adminRole",
-          "schema": {
-            "$ref": "#/backend/entities/Distributor"
-          },
-          "description": "Documents in this collection represent admin roles. The existence of a document signifies that the user is an admin.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "User ID of the admin."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "The Firestore structure is designed to provide a secure and scalable solution for managing stores, products, distributors, shops, deliveries, inventory, and area assignments. It prioritizes authorization independence through data denormalization and structural segregation to ensure clear security rules and efficient data access. Role-Based Access Control (RBAC) is implemented using dedicated collections for admin roles.\n\nAuthorization Independence:\n- The `distributorId` is included in both `shops` and `deliveries` collections to eliminate the need for fetching distributor data during shop or delivery operations, maintaining authorization independence.\n\nQAPs (Rules are not Filters):\n- Structural Segregation: Data with different access requirements are stored in separate collections (e.g., `/stores`, `/distributors`, `/shops`, `/products`, `/deliveries`, `/inventories`, `/areaAssignments`).\n- Path-Based Ownership: Shops are associated with distributors using the `/distributors/{distributorId}/shops/{shopId}` structure, which simplifies security rules by using path-based ownership.\n- Membership Map is not applicable in this case since there are no collaborative data requirements.\n\nData Clarity and Predictability:\n- Explicit State Modeling: Not explicitly used, but can be added to entities like `Delivery` with a `status` field for better tracking (e.g., 'PENDING', 'DELIVERED', 'PAID').\n- Predictable Schema: All entities adhere to a defined schema with static keys, making data retrieval and manipulation predictable.\n\n"
+    "/stores/{storeId}": {
+        "schema": { "$ref": "#/entities/Store" },
+        "description": "Stores information."
+    },
+    "/products/{productId}": {
+        "schema": { "$ref": "#/entities/Product" },
+        "description": "Products information."
+    },
+    "/distributors/{distributorId}": {
+        "schema": { "$ref": "#/entities/Distributor" },
+        "description": "Distributors information."
+    },
+    "/distributors/{distributorId}/shops/{shopId}": {
+        "schema": { "$ref": "#/entities/Shop" },
+        "description": "Shops information related to a distributor."
+    },
+    "/deliveries/{deliveryId}": {
+        "schema": { "$ref": "#/entities/Delivery" },
+        "description": "Deliveries information."
+    },
+    "/inventories/{inventoryId}": {
+        "schema": { "$ref": "#/entities/Inventory" },
+        "description": "Inventory information for products in stores."
+    },
+    "/areaAssignments/{areaAssignmentId}": {
+        "schema": { "$ref": "#/entities/AreaAssignment" },
+        "description": "Area assignments for distributors."
+    },
+    "/roles_admin/{userId}": {
+        "schema": { "$ref": "#/entities/Distributor" },
+        "description": "Documents in this collection represent admin roles."
+    }
   }
 }
-
-    
