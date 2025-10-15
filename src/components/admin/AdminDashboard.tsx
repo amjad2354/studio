@@ -1,30 +1,34 @@
 
 "use client";
 import React from 'react';
-import ProductManagement from './ProductManagement';
-import SDManagement from './SDManagement';
-import StoreManagement from './StoreManagement';
-import AreaManagement from './AreaManagement';
-import DailyAssignmentManagement from './DailyAssignmentManagement';
-import AllOrdersView from './AllOrdersView';
-import AdminReportsView from './AdminReportsView';
-import AdminOverview from './AdminOverview'; 
-import DeliveryManManagement from './DeliveryManManagement';
-import EmployeeManagement from './EmployeeManagement';
-import UserAccountManagement from './UserAccountManagement';
-import PaymentManagement from './PaymentManagement';
-import CompanyManagement from './CompanyManagement';
-import SdLedgerGenerator from './SdLedgerGenerator';
-import CompanyLedger from './CompanyLedger';
-import ReturnsDashboard from './ReturnsDashboard';
-import RegionManagement from './RegionManagement';
-import ZoneManagement from './ZoneManagement';
-import TerritoryManagement from './TerritoryManagement';
-import TownManagement from './TownManagement';
-import KmInsights from './KmInsights';
-import SystemInfo from './SystemInfo';
-import SalesSummary from './reports/SalesSummary';
-import TargetManagement from './TargetManagement';
+import dynamic from 'next/dynamic';
+import { AppLoading } from '@/components/shared/AppLoading';
+
+const ProductManagement = dynamic(() => import('./ProductManagement'), { loading: () => <AppLoading /> });
+const SDManagement = dynamic(() => import('./SDManagement'), { loading: () => <AppLoading /> });
+const StoreManagement = dynamic(() => import('./StoreManagement'), { loading: () => <AppLoading /> });
+const AreaManagement = dynamic(() => import('./AreaManagement'), { loading: () => <AppLoading /> });
+const DailyAssignmentManagement = dynamic(() => import('./DailyAssignmentManagement'), { loading: () => <AppLoading /> });
+const AllOrdersView = dynamic(() => import('./AllOrdersView'), { loading: () => <AppLoading /> });
+const AdminReportsView = dynamic(() => import('./AdminReportsView'), { loading: () => <AppLoading /> });
+const AdminOverview = dynamic(() => import('./AdminOverview'), { loading: () => <AppLoading /> });
+const DeliveryManManagement = dynamic(() => import('./DeliveryManManagement'), { loading: () => <AppLoading /> });
+const EmployeeManagement = dynamic(() => import('./EmployeeManagement'), { loading: () => <AppLoading /> });
+const UserAccountManagement = dynamic(() => import('./UserAccountManagement'), { loading: () => <AppLoading /> });
+const PaymentManagement = dynamic(() => import('./PaymentManagement'), { loading: () => <AppLoading /> });
+const CompanyManagement = dynamic(() => import('./CompanyManagement'), { loading: () => <AppLoading /> });
+const SdLedgerGenerator = dynamic(() => import('./SdLedgerGenerator'), { loading: () => <AppLoading /> });
+const CompanyLedger = dynamic(() => import('./CompanyLedger'), { loading: () => <AppLoading /> });
+const ReturnsDashboard = dynamic(() => import('./ReturnsDashboard'), { loading: () => <AppLoading /> });
+const RegionManagement = dynamic(() => import('./RegionManagement'), { loading: () => <AppLoading /> });
+const ZoneManagement = dynamic(() => import('./ZoneManagement'), { loading: () => <AppLoading /> });
+const TerritoryManagement = dynamic(() => import('./TerritoryManagement'), { loading: () => <AppLoading /> });
+const TownManagement = dynamic(() => import('./TownManagement'), { loading: () => <AppLoading /> });
+const KmInsights = dynamic(() => import('./KmInsights'), { loading: () => <AppLoading /> });
+const SystemInfo = dynamic(() => import('./SystemInfo'), { loading: () => <AppLoading /> });
+const SalesSummary = dynamic(() => import('./reports/SalesSummary'), { loading: () => <AppLoading /> });
+const TargetManagement = dynamic(() => import('./TargetManagement'), { loading: () => <AppLoading /> });
+
 
 interface AdminDashboardProps {
   activeView: string;

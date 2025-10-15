@@ -7,9 +7,9 @@ import { AppLoading } from '@/components/shared/AppLoading';
 import type { UserProfile } from '@/types';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+import AdminDashboard from '@/components/admin/AdminDashboard';
 
 const LoginPage = dynamic(() => import('@/components/auth/LoginPage'));
-const AdminDashboard = dynamic(() => import('@/components/admin/AdminDashboard'), { loading: () => <AppLoading /> });
 const TSODashboard = dynamic(() => import('@/components/tso/TSODashboard'), { loading: () => <AppLoading /> });
 const WMDashboard = dynamic(() => import('@/components/wm/WMDashboard'), { loading: () => <AppLoading /> });
 const DashboardShell = dynamic(() => import('@/components/layout/DashboardShell'));
