@@ -168,6 +168,8 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         (!companyProductIds || o.items.some(item => companyProductIds.has(item.productId)))
       );
       
+      const avgBoxesPerCarton = allProducts.length > 0 ? allProducts.reduce((sum, p) => sum + (p.boxesPerCarton || 1), 0) / allProducts.length : 1;
+
       const calculateStockInfo = (items: { product: Product, quantity: number, type: 'fresh' | 'damage' | 'expire'}[]): StockInfo => {
         const info: StockInfo = {
             fresh: { cartons: 0, boxes: 0, value: 0 },
@@ -187,10 +189,10 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
 
         for (const type of ['fresh', 'damage', 'expire'] as const) {
             if (totalsByType[type]) {
-                const bpc = avgBoxesPerCarton; 
-                info[type].boxes = totalsByType[type].boxes;
+                const totalBoxesForType = totalsByType[type].boxes;
+                info[type].boxes = totalBoxesForType % (avgBoxesPerCarton || 1);
                 info[type].value = totalsByType[type].value;
-                info[type].cartons = bpc > 0 ? Math.floor(totalsByType[type].boxes / bpc) : 0;
+                info[type].cartons = avgBoxesPerCarton > 0 ? Math.floor(totalBoxesForType / avgBoxesPerCarton) : 0;
             }
         }
         
@@ -200,8 +202,6 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         
         return info;
       };
-
-      const avgBoxesPerCarton = allProducts.length > 0 ? allProducts.reduce((sum, p) => sum + (p.boxesPerCarton || 1), 0) / allProducts.length : 1;
 
       const totalStock = calculateStockInfo(allProducts.flatMap(p => [
           { product: p, quantity: p.stock?.fresh || 0, type: 'fresh' },
@@ -213,8 +213,8 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const todayReceived = calculateStockInfo(todayReceivedItems);
       
       const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ product: allProducts.find(p => p.id === i.productId)!, quantity: i.totalBoxes || 0, type: 'fresh' as const }))).filter(i => i.product);
-      const todayDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
-
+      
+      const totalDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
       const totalDispatchedCartons = avgBoxesPerCarton > 0 ? Math.floor(totalDispatchedBoxes / avgBoxesPerCarton) : 0;
       const remainingDispatchedBoxes = totalDispatchedBoxes % (avgBoxesPerCarton || 1);
       
