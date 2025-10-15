@@ -1,0 +1,373 @@
+{
+  "entities": {
+    "Store": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Store",
+      "type": "object",
+      "description": "Represents a store location.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Store entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the store."
+        },
+        "location": {
+          "type": "string",
+          "description": "Physical address or location details of the store."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "location"
+      ]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a product sold in the stores.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Product entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the product."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "Price of the product."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "price"
+      ]
+    },
+    "Distributor": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Distributor",
+      "type": "object",
+      "description": "Represents a distributor of the products.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Distributor entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the distributor."
+        },
+        "contactInfo": {
+          "type": "string",
+          "description": "Contact information of the distributor (phone, email, etc.)."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "contactInfo"
+      ]
+    },
+    "Shop": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Shop",
+      "type": "object",
+      "description": "Represents a shop that receives products from distributors.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Shop entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the shop."
+        },
+        "location": {
+          "type": "string",
+          "description": "Address or location details of the shop."
+        },
+        "distributorId": {
+          "type": "string",
+          "description": "Reference to Distributor. (Relationship: Distributor 1:N Shop)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "location",
+        "distributorId"
+      ]
+    },
+    "Delivery": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Delivery",
+      "type": "object",
+      "description": "Represents a delivery of products from a distributor to a shop.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Delivery entity."
+        },
+        "distributorId": {
+          "type": "string",
+          "description": "Reference to Distributor. (Relationship: Distributor 1:N Delivery)"
+        },
+        "shopId": {
+          "type": "string",
+          "description": "Reference to Shop. (Relationship: Shop 1:N Delivery)"
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to Product. (Relationship: Product 1:N Delivery)"
+        },
+        "storeId": {
+          "type": "string",
+          "description": "Reference to Store. (Relationship: Store 1:N Delivery)"
+        },
+        "deliveryDate": {
+          "type": "string",
+          "description": "Date of the delivery.",
+          "format": "date-time"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Quantity of the product delivered."
+        },
+        "paymentType": {
+          "type": "string",
+          "description": "Payment type for the delivery (full payment or credit)."
+        },
+        "outstandingAmount": {
+          "type": "number",
+          "description": "Outstanding amount for the delivery if on credit."
+        }
+      },
+      "required": [
+        "id",
+        "distributorId",
+        "shopId",
+        "productId",
+        "storeId",
+        "deliveryDate",
+        "quantity",
+        "paymentType"
+      ]
+    },
+    "Inventory": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Inventory",
+      "type": "object",
+      "description": "Represents the inventory of a product in a store.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Inventory entity."
+        },
+        "storeId": {
+          "type": "string",
+          "description": "Reference to Store. (Relationship: Store 1:N Inventory)"
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to Product. (Relationship: Product 1:N Inventory)"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Quantity of the product in the store's inventory."
+        }
+      },
+      "required": [
+        "id",
+        "storeId",
+        "productId",
+        "quantity"
+      ]
+    },
+    "AreaAssignment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AreaAssignment",
+      "type": "object",
+      "description": "Represents the assignment of an area to a distributor for a specific day.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AreaAssignment entity."
+        },
+        "distributorId": {
+          "type": "string",
+          "description": "Reference to Distributor. (Relationship: Distributor 1:N AreaAssignment)"
+        },
+        "area": {
+          "type": "string",
+          "description": "Area assigned to the distributor."
+        },
+        "assignmentDate": {
+          "type": "string",
+          "description": "Date of the area assignment.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "distributorId",
+        "area",
+        "assignmentDate"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/stores/{storeId}",
+        "definition": {
+          "entityName": "Store",
+          "schema": {
+            "$ref": "#/backend/entities/Store"
+          },
+          "description": "Stores information.",
+          "params": [
+            {
+              "name": "storeId",
+              "description": "Unique identifier for the store."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Products information.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "Unique identifier for the product."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/distributors/{distributorId}",
+        "definition": {
+          "entityName": "Distributor",
+          "schema": {
+            "$ref": "#/backend/entities/Distributor"
+          },
+          "description": "Distributors information.",
+          "params": [
+            {
+              "name": "distributorId",
+              "description": "Unique identifier for the distributor."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/distributors/{distributorId}/shops/{shopId}",
+        "definition": {
+          "entityName": "Shop",
+          "schema": {
+            "$ref": "#/backend/entities/Shop"
+          },
+          "description": "Shops information related to a distributor. Includes denormalized 'distributorId' for authorization independence.",
+          "params": [
+            {
+              "name": "distributorId",
+              "description": "Unique identifier for the distributor."
+            },
+            {
+              "name": "shopId",
+              "description": "Unique identifier for the shop."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/deliveries/{deliveryId}",
+        "definition": {
+          "entityName": "Delivery",
+          "schema": {
+            "$ref": "#/backend/entities/Delivery"
+          },
+          "description": "Deliveries information. Includes 'distributorId', 'shopId', 'productId', and 'storeId' for direct access and reporting.",
+          "params": [
+            {
+              "name": "deliveryId",
+              "description": "Unique identifier for the delivery."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/inventories/{inventoryId}",
+        "definition": {
+          "entityName": "Inventory",
+          "schema": {
+            "$ref": "#/backend/entities/Inventory"
+          },
+          "description": "Inventory information for products in stores.",
+          "params": [
+            {
+              "name": "inventoryId",
+              "description": "Unique identifier for the inventory."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/areaAssignments/{areaAssignmentId}",
+        "definition": {
+          "entityName": "AreaAssignment",
+          "schema": {
+            "$ref": "#/backend/entities/AreaAssignment"
+          },
+          "description": "Area assignments for distributors.",
+          "params": [
+            {
+              "name": "areaAssignmentId",
+              "description": "Unique identifier for the area assignment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "adminRole",
+          "schema": {
+            "$ref": "#/backend/entities/Distributor"
+          },
+          "description": "Documents in this collection represent admin roles. The existence of a document signifies that the user is an admin.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "User ID of the admin."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to provide a secure and scalable solution for managing stores, products, distributors, shops, deliveries, inventory, and area assignments. It prioritizes authorization independence through data denormalization and structural segregation to ensure clear security rules and efficient data access. Role-Based Access Control (RBAC) is implemented using dedicated collections for admin roles.\n\nAuthorization Independence:\n- The `distributorId` is included in both `shops` and `deliveries` collections to eliminate the need for fetching distributor data during shop or delivery operations, maintaining authorization independence.\n\nQAPs (Rules are not Filters):\n- Structural Segregation: Data with different access requirements are stored in separate collections (e.g., `/stores`, `/distributors`, `/shops`, `/products`, `/deliveries`, `/inventories`, `/areaAssignments`).\n- Path-Based Ownership: Shops are associated with distributors using the `/distributors/{distributorId}/shops/{shopId}` structure, which simplifies security rules by using path-based ownership.\n- Membership Map is not applicable in this case since there are no collaborative data requirements.\n\nData Clarity and Predictability:\n- Explicit State Modeling: Not explicitly used, but can be added to entities like `Delivery` with a `status` field for better tracking (e.g., 'PENDING', 'DELIVERED', 'PAID').\n- Predictable Schema: All entities adhere to a defined schema with static keys, making data retrieval and manipulation predictable.\n\n"
+  }
+}

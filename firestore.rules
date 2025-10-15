@@ -1,105 +1,164 @@
+/**
+ * @fileoverview Firestore Security Rules for the application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a data-centric security model.  It emphasizes explicit
+ * authorization checks based on denormalized data within documents to avoid
+ * costly and complex reads. The rules are designed to be easily maintainable and
+ * auditable.
+ *
+ * Data Structure:
+ * - /stores/{storeId}: Stores data. Public read, owner writes.
+ * - /products/{productId}: Products data. Public read, owner writes.
+ * - /distributors/{distributorId}: Distributors data. Public read, owner writes.
+ * - /distributors/{distributorId}/shops/{shopId}: Shops data, nested under distributors. Owner writes, distributor read.
+ * - /deliveries/{deliveryId}: Deliveries data. Public read, owner writes.
+ * - /inventories/{inventoryId}: Inventories data. Public read, owner writes.
+ * - /areaAssignments/{areaAssignmentId}: Area assignments data. Public read, owner writes.
+ * - /roles_admin/{userId}: Indicates admin roles.
+ *
+ * Key Security Decisions:
+ * - Public read access is granted to the stores, products, distributors, deliveries, inventories, and areaAssignments collections to enable open data consumption.
+ * - Strict ownership is enforced for write access to ensure that only authorized users can modify data.
+ * - Admin roles are managed through the `roles_admin` collection, where the existence of a document for a user signifies admin privileges.
+ * - Listing of the `roles_admin` collection is explicitly denied to prevent unauthorized enumeration of admin users.
+ *
+ * Denormalization for Authorization:
+ * - The `distributorId` is included in the `shops` collection to enable authorization checks without requiring additional reads to the `distributors` collection.
+ * - The `distributorId`, `shopId`, `productId`, and `storeId` are included in the `deliveries` collection to facilitate authorization checks and reporting.
+ */
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    //----------------------------------------------------------------------
-    // Helper Functions
-    //----------------------------------------------------------------------
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+
+    /**
+     * @description Controls access to the stores collection.
+     * @path /stores/{storeId}
+     * @allow (get, list): Any user can read store information.
+     * @allow (create, update, delete): Only the owner can modify store information, and the creation must validate that the storeId matches the document ID.
+     * @deny (create, update, delete): Non-owners cannot modify store information.
+     * @principle Public read with owner-only writes.
+     */
+    match /stores/{storeId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.id == storeId && request.auth.uid == request.resource.data.ownerId;
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
     }
 
-    function isTso() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tso';
-    }
-    
-    function isWm() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'wm';
-    }
-    
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    //----------------------------------------------------------------------
-    // Global Admin Rule
-    //----------------------------------------------------------------------
-    // Admins have full read/write access to everything. This is the broadest rule.
-    match /{document=**} {
-      allow read, write: if isAdmin();
-    }
-    
-    //----------------------------------------------------------------------
-    // TSO Permissions
-    //----------------------------------------------------------------------
-
-    // TSOs need to read various collections to create orders and view their data.
+    /**
+     * @description Controls access to the products collection.
+     * @path /products/{productId}
+     * @allow (get, list): Any user can read product information.
+     * @allow (create, update, delete): Only the owner can modify product information, and the creation must validate that the productId matches the document ID.
+     * @deny (create, update, delete): Non-owners cannot modify product information.
+     * @principle Public read with owner-only writes.
+     */
     match /products/{productId} {
-      allow read: if isTso();
-      // This is crucial: Allow TSOs to update product documents.
-      // The application logic handles the stock decrementation within a transaction.
-      allow update: if isTso(); 
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.id == productId && request.auth.uid == request.resource.data.ownerId;
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
     }
 
-    match /sds/{sdId} {
-      allow read, create: if isTso();
-      // Allow TSOs to update any SD. This is required for the order transaction
-      // to update the outstanding balance. The app logic selects the correct SD.
-      allow update: if isTso();
-    }
-    
-    // TSOs can read all of these collections to get context for creating orders.
-    match /areas/{docId} { allow read, create: if isTso(); }
-    match /companies/{docId} { allow read, create: if isTso(); }
-    match /stores/{docId} { allow read, create: if isTso(); }
-    match /regions/{docId} { allow read, create: if isTso(); }
-    match /zones/{docId} { allow read, create: if isTso(); }
-    match /territories/{docId} { allow read, create: if isTso(); }
-    match /towns/{docId} { allow read, create: if isTso(); }
-    match /tradeOffers/{docId} { allow read, create: if isTso(); }
-    match /dailyAssignments/{docId} { allow read, write: if isTso(); }
-    match /manualPayments/{docId} { allow read, write: if isTso(); }
-    match /ledgerEntries/{docId} { allow read, write: if isTso(); }
-    match /targets/{docId} { allow read: if isTso(); }
-    match /vouchers/{docId} { allow read: if isTso(); }
-
-
-    // TSOs can create orders, and can read/update their own orders.
-    match /orders/{orderId} {
-      allow create: if isTso();
-      allow read, update, delete: if isTso();
-    }
-    
-    //----------------------------------------------------------------------
-    // Warehouse Manager (WM) Permissions
-    //----------------------------------------------------------------------
-    match /products/{docId} {
-      allow read: if isWm();
-    }
-    match /companyInvoices/{docId} {
-      allow read: if isWm();
-    }
-    match /orders/{docId} {
-      allow read: if isWm();
-    }
-    match /companies/{docId} {
-      allow read: if isWm();
-    }
-    match /companyReturns/{docId} {
-      allow read: if isWm();
+    /**
+     * @description Controls access to the distributors collection.
+     * @path /distributors/{distributorId}
+     * @allow (get, list): Any user can read distributor information.
+     * @allow (create, update, delete): Only the owner can modify distributor information, and the creation must validate that the distributorId matches the document ID.
+     * @deny (create, update, delete): Non-owners cannot modify distributor information.
+     * @principle Public read with owner-only writes.
+     */
+    match /distributors/{distributorId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.id == distributorId && request.auth.uid == request.resource.data.ownerId;
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
     }
 
-    //----------------------------------------------------------------------
-    // General User and Public Permissions
-    //----------------------------------------------------------------------
-    match /users/{userId} {
-      allow read: if isOwner(userId);
+    /**
+     * @description Controls access to the shops collection, nested under distributors.
+     * @path /distributors/{distributorId}/shops/{shopId}
+     * @allow (get, list): Distributor can read shop information.
+     * @allow (create, update, delete): Only the owner (identified by distributorId) can modify shop information, and the creation must validate that the shopId matches the document ID.
+     * @deny (create, update, delete): Non-owners cannot modify shop information.
+     * @principle Ownership is enforced, and distributorId is denormalized for independent authorization.
+     */
+    match /distributors/{distributorId}/shops/{shopId} {
+      allow get, list: if isSignedIn() && resource.data.distributorId == distributorId;
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.ownerId && request.resource.data.id == shopId && request.resource.data.distributorId == distributorId;
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
     }
-    
-    match /pendingSignups/{signupId} {
-        allow create;
-        allow read, delete: if isAdmin();
+
+    /**
+     * @description Controls access to the deliveries collection.
+     * @path /deliveries/{deliveryId}
+     * @allow (get, list): Any user can read deliveries information.
+     * @allow (create, update, delete): Only the owner can modify delivery information, and the creation must validate that the deliveryId matches the document ID.
+     * @deny (create, update, delete): Non-owners cannot modify delivery information.
+     * @principle Public read with owner-only writes.
+     */
+    match /deliveries/{deliveryId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.id == deliveryId && request.auth.uid == request.resource.data.ownerId;
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
     }
+
+    /**
+     * @description Controls access to the inventories collection.
+     * @path /inventories/{inventoryId}
+     * @allow (get, list): Any user can read inventory information.
+     * @allow (create, update, delete): Only the owner can modify inventory information, and the creation must validate that the inventoryId matches the document ID.
+     * @deny (create, update, delete): Non-owners cannot modify inventory information.
+     * @principle Public read with owner-only writes.
+     */
+    match /inventories/{inventoryId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.id == inventoryId && request.auth.uid == request.resource.data.ownerId;
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
+    }
+
+    /**
+     * @description Controls access to the areaAssignments collection.
+     * @path /areaAssignments/{areaAssignmentId}
+     * @allow (get, list): Any user can read area assignments information.
+     * @allow (create, update, delete): Only the owner can modify area assignment information, and the creation must validate that the areaAssignmentId matches the document ID.
+     * @deny (create, update, delete): Non-owners cannot modify area assignment information.
+     * @principle Public read with owner-only writes.
+     */
+    match /areaAssignments/{areaAssignmentId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.id == areaAssignmentId && request.auth.uid == request.resource.data.ownerId;
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
+    }
+
+        /**
+         * @description Controls access to the admin roles collection. The existence of a document under `/roles_admin/{userId}` signifies admin status for that user.
+         * @path /roles_admin/{userId}
+         * @allow get: Only an authenticated user can check if they have admin privileges.
+         * @allow create: Only an admin user can assign admin roles.
+         * @allow update: Only an admin user can update admin roles.
+         * @allow delete: Only an admin user can delete admin roles.
+         * @deny list: Prevents unauthorized enumeration of admin users.
+         */
+        match /roles_admin/{userId} {
+            allow get: if isSignedIn() && request.auth.uid == userId;
+            allow create, update, delete: if isAdmin();
+      allow list: if false;
+        }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+    function isAdmin() {
+        return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+  function isExistingOwner(ownerId) {
+    return request.auth.uid == ownerId;
   }
 }
