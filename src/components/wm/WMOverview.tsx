@@ -57,7 +57,7 @@ const StatCard = ({ title, value, icon, description, onClick, color }: { title: 
     );
 };
 
-const StockDetailCard = ({ title, data, icon: Icon, color, onClick }: { title: string; data: StockInfo; icon: React.ElementType; color: string; onClick?: () => void; }) => {
+const StockDetailCard = ({ title, data, icon: Icon, color, onClick, hideDamage, hideExpire }: { title: string; data: StockInfo; icon: React.ElementType; color: string; onClick?: () => void; hideDamage?: boolean; hideExpire?: boolean; }) => {
     const colorClasses: Record<string, string> = {
         teal: 'bg-teal-50 dark:bg-teal-900/30 border-teal-200 dark:border-teal-800',
         blue: 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
@@ -82,9 +82,9 @@ const StockDetailCard = ({ title, data, icon: Icon, color, onClick }: { title: s
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-                <DetailRow label="Fresh Stock" {...data.fresh} />
-                <DetailRow label="Damaged Stock" {...data.damage} />
-                <DetailRow label="Expired Stock" {...data.expire} />
+                {!hideDamage && !hideExpire && <DetailRow label="Fresh Stock" {...data.fresh} />}
+                {!hideDamage && <DetailRow label="Damaged Stock" {...data.damage} />}
+                {!hideExpire && <DetailRow label="Expired Stock" {...data.expire} />}
                 <div className="border-t my-2"></div>
                 <DetailRow label="Total" {...data.total} />
             </CardContent>
@@ -315,9 +315,9 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
                 description="Units sent out today based on orders" 
                 onClick={() => setActiveView('dispatched-stock')}
             />
-            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" onClick={() => setActiveView('received-stock')} />
+            <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideExpire={true} onClick={() => setActiveView('received-stock')} />
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
-            <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" onClick={() => setActiveView('cumulative-sales')}/>
+            <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
         </div>
       )}
     </div>
