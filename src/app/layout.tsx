@@ -1,5 +1,5 @@
 
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from '@/components/auth/AuthProvider';
@@ -12,6 +12,9 @@ export const metadata: Metadata = {
     shortcut: '/icon.svg',
   },
   manifest: '/manifest.webmanifest',
+};
+
+export const viewport: Viewport = {
   themeColor: '#6d9eeb',
 };
 
