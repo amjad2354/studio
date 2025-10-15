@@ -1,18 +1,9 @@
 # Settings to manage and configure a Firebase App Hosting backend.
 # https://firebase.google.com/docs/app-hosting/configure
 runConfig:
-  # The CPU setting for your App Hosting backend.
-  # https://firebase.google.com/docs/app-hosting/configure#cpu
   cpu: 0.5
-  # The memory setting for your App Hosting backend.
-  # https://firebase.google.com/docs/app-hosting/configure#memory
   memoryMiB: 512
-  # The concurrency setting for your App Hosting backend.
-  # https://firebase.google.com/docs/app-hosting/configure#concurrency
   concurrency: 80
-  # Increase this value to automatically spin up more instances in response to 
-  # increased traffic.
-  # https://firebase.google.com/docs/app-hosting/configure#scaling
   maxInstances: 2
 # The build commands for your App Hosting backend.
 # https://firebase.google.com/docs/app-hosting/configure#build
