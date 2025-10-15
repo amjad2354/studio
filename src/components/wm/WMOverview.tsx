@@ -6,7 +6,7 @@ import { Archive, ArrowDownToDot, Package, ShoppingCart, TrendingUp, Loader2, Ac
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import type { Product, CompanyInvoice, Order, Company, CompanyInvoiceItem, OrderItem, ReturnedItem } from '@/types';
+import type { Product, CompanyInvoice, Order, Company, CompanyInvoiceItem, OrderItem, ReturnedItem, CompanyReturn } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { ColoredIcon } from '@/components/shared/ColoredIcon';
 import { startOfDay, endOfDay, isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
@@ -17,6 +17,7 @@ import UnifiedDateFilter from '../shared/UnifiedDateFilter';
 import type { DateRange } from 'react-day-picker';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 
 interface StockInfo {
@@ -32,7 +33,8 @@ interface OverviewStats {
   todayClosing: StockInfo;
   cumulativeSales: StockInfo;
   todayDispatched: { cartons: number; boxes: number };
-  returns: StockInfo;
+  returnsFromSd: StockInfo;
+  returnsToCompany: StockInfo;
 }
 
 const StatCard = ({ title, value, icon, description, onClick, color }: { title: string; value?: string | number | React.ReactNode; icon: React.ElementType; description?: string; onClick?: () => void; color: string; }) => {
@@ -116,6 +118,8 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
+  const [returnTypeFilter, setReturnTypeFilter] = useState<'from_sd' | 'to_company'>('from_sd');
+
 
   const fetchStats = useCallback(async () => {
     if (!currentUser || !currentUser.assignedStoreIds || currentUser.assignedStoreIds.length === 0) {
@@ -144,16 +148,20 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const invoicesQuery = query(collection(db, "companyInvoices"), ...invoicesQueryConstraints);
       
       const ordersQuery = query(collection(db, "orders"), where("storeId", "==", storeId));
+      const companyReturnsQuery = query(collection(db, "companyReturns"), where("storeId", "==", storeId));
       
-      const [productsSnap, invoicesSnap, ordersSnap] = await Promise.all([
+      const [productsSnap, invoicesSnap, ordersSnap, companyReturnsSnap] = await Promise.all([
         getDocsOrEmitError(productsQuery, 'products'),
         getDocsOrEmitError(invoicesQuery, 'companyInvoices'),
         getDocsOrEmitError(ordersQuery, 'orders'),
+        getDocsOrEmitError(companyReturnsQuery, 'companyReturns'),
       ]);
 
       const allProducts = productsSnap.docs.map(p => ({ id: p.id, ...p.data() } as Product));
       const allInvoices = invoicesSnap.docs.map(i => i.data() as CompanyInvoice);
       const allOrders = ordersSnap.docs.map(o => o.data() as Order);
+      const allCompanyReturns = companyReturnsSnap.docs.map(cr => cr.data() as CompanyReturn);
+
 
       const filteredStartDate = dateRange?.from ? startOfDay(dateRange.from) : startOfMonth(new Date());
       const filteredEndDate = dateRange?.to ? endOfDay(dateRange.to) : endOfMonth(new Date());
@@ -167,8 +175,10 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         isWithinInterval(new Date(o.date), { start: filteredStartDate, end: filteredEndDate }) &&
         (!companyProductIds || o.items.some(item => companyProductIds.has(item.productId)))
       );
-      
-      const avgBoxesPerCarton = allProducts.length > 0 ? allProducts.reduce((sum, p) => sum + (p.boxesPerCarton || 1), 0) / allProducts.length : 1;
+       const filteredCompanyReturns = allCompanyReturns.filter(cr =>
+        isWithinInterval(new Date(cr.date), { start: filteredStartDate, end: filteredEndDate }) &&
+        (!companyProductIds || cr.items.some(item => companyProductIds.has(item.productId)))
+      );
 
       const calculateStockInfo = (items: { product: Product, quantity: number, type: 'fresh' | 'damage' | 'expire'}[]): StockInfo => {
         const info: StockInfo = {
@@ -178,28 +188,25 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
             total: { cartons: 0, boxes: 0, value: 0 }
         };
 
-        const totalsByType = items.reduce((acc, item) => {
-            if (!acc[item.type]) {
-                acc[item.type] = { boxes: 0, value: 0 };
-            }
-            acc[item.type].boxes += item.quantity;
-            acc[item.type].value += item.quantity * (item.product.purchasePrice || 0);
-            return acc;
-        }, {} as Record<'fresh'|'damage'|'expire', {boxes: number, value: number}>);
+        items.forEach(item => {
+            const bpc = item.product.boxesPerCarton || 1;
+            const stockType = item.type;
+
+            info[stockType].boxes += item.quantity;
+            info[stockType].value += item.quantity * (item.product.purchasePrice || 0);
+
+            info.total.boxes += item.quantity;
+            info.total.value += item.quantity * (item.product.purchasePrice || 0);
+        });
 
         for (const type of ['fresh', 'damage', 'expire'] as const) {
-            if (totalsByType[type]) {
-                const totalBoxesForType = totalsByType[type].boxes;
-                const bpc = avgBoxesPerCarton > 0 ? avgBoxesPerCarton : 1;
-                info[type].boxes = totalBoxesForType % bpc;
-                info[type].value = totalsByType[type].value;
-                info[type].cartons = Math.floor(totalBoxesForType / bpc);
-            }
+            const bpc = allProducts.find(p => p.stock?.[type] > 0)?.boxesPerCarton || 1;
+            info[type].cartons = Math.floor(info[type].boxes / bpc);
+            info[type].boxes = info[type].boxes % bpc;
         }
-        
-        info.total.boxes = (info.fresh.boxes || 0) + (info.damage.boxes || 0) + (info.expire.boxes || 0);
-        info.total.value = (info.fresh.value || 0) + (info.damage.value || 0) + (info.expire.value || 0);
-        info.total.cartons = (info.fresh.cartons || 0) + (info.damage.cartons || 0) + (info.expire.cartons || 0);
+        const totalBpc = allProducts.length > 0 ? allProducts.reduce((s, p) => s + (p.boxesPerCarton || 1), 0) / allProducts.length : 1;
+        info.total.cartons = Math.floor(info.total.boxes / totalBpc);
+        info.total.boxes = info.total.boxes % totalBpc;
         
         return info;
       };
@@ -216,8 +223,9 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ product: allProducts.find(p => p.id === i.productId)!, quantity: i.totalBoxes || 0, type: 'fresh' as const }))).filter(i => i.product);
       
       const todayDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
-      const totalDispatchedCartons = avgBoxesPerCarton > 0 ? Math.floor(todayDispatchedBoxes / avgBoxesPerCarton) : 0;
-      const remainingDispatchedBoxes = todayDispatchedBoxes % (avgBoxesPerCarton || 1);
+      const avgBpcDispatch = dispatchedItems.length > 0 ? dispatchedItems.reduce((s, i) => s + (i.product.boxesPerCarton || 1), 0) / dispatchedItems.length : 1;
+      const totalDispatchedCartons = avgBpcDispatch > 0 ? Math.floor(todayDispatchedBoxes / avgBpcDispatch) : 0;
+      const remainingDispatchedBoxes = todayDispatchedBoxes % (avgBpcDispatch || 1);
       
       const todayClosing: StockInfo = {
           fresh: { cartons: totalStock.fresh.cartons + todayReceived.fresh.cartons, boxes: totalStock.fresh.boxes + todayReceived.fresh.boxes, value: totalStock.fresh.value + todayReceived.fresh.value },
@@ -232,13 +240,17 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
 
       const cumulativeSales = calculateStockInfo(dispatchedItems);
       
-      const returnedItems: { product: Product, quantity: number, type: ReturnedItem['stockType']}[] = filteredOrders.flatMap(o => o.returnedItems || []).map(ri => ({
+      const returnsFromSdItems: { product: Product, quantity: number, type: ReturnedItem['stockType']}[] = filteredOrders.flatMap(o => o.returnedItems || []).map(ri => ({
           product: allProducts.find(p => p.id === ri.productId)!,
           quantity: ri.returnedQuantity,
           type: ri.stockType
       })).filter(i => i.product);
 
-      const returns = calculateStockInfo(returnedItems);
+      const returnsToCompanyItems: { product: Product, quantity: number, type: 'fresh' | 'damage' | 'expire'}[] = filteredCompanyReturns.flatMap(cr => cr.items.map(i => ({
+        product: allProducts.find(p => p.id === i.productId)!,
+        quantity: i.totalBoxes,
+        type: i.stockType,
+      }))).filter(i => i.product);
 
       setStats({
         totalStock,
@@ -246,7 +258,8 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
         todayClosing,
         cumulativeSales,
         todayDispatched: { cartons: totalDispatchedCartons, boxes: remainingDispatchedBoxes },
-        returns,
+        returnsFromSd: calculateStockInfo(returnsFromSdItems),
+        returnsToCompany: calculateStockInfo(returnsToCompanyItems),
       });
 
     } catch (error: any) {
@@ -263,6 +276,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
     fetchStats();
   }, [fetchStats]);
 
+  const returnsData = returnTypeFilter === 'from_sd' ? stats?.returnsFromSd : stats?.returnsToCompany;
 
   return (
     <div className="space-y-6">
@@ -320,7 +334,50 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
             <StockDetailCard title="Today Received Stock" data={stats.todayReceived} icon={ArrowDownToDot} color="blue" hideExpire={true} onClick={() => setActiveView('received-stock')} />
             <StockDetailCard title="Today Closing Stock" data={stats.todayClosing} icon={Package} color="rose" onClick={() => setActiveView('closing-stock')}/>
             <StockDetailCard title="Cumulative Sales" data={stats.cumulativeSales} icon={TrendingUp} color="lime" hideDamage={true} hideExpire={true} onClick={() => setActiveView('cumulative-sales')}/>
-            <StockDetailCard title="Returns (Qty & Value)" data={stats.returns} icon={Undo2} color="gentle-peach" />
+             
+            <Card className="shadow-neumorphic-out hover:shadow-lg transition-shadow cursor-pointer bg-gentle-peach" onClick={() => setActiveView('returns')}>
+                <CardHeader className="pb-2">
+                  <div className="flex justify-between items-center">
+                    <CardTitle className="text-base font-medium flex items-center">
+                        <Undo2 className={cn("mr-2 h-5 w-5", `text-gentle-peach`)} />
+                        Returns (Qty & Value)
+                    </CardTitle>
+                     <RadioGroup value={returnTypeFilter} onValueChange={(v) => setReturnTypeFilter(v as any)} className="flex gap-2">
+                        <Label htmlFor="from_sd" className="text-xs flex items-center gap-1 cursor-pointer"><RadioGroupItem value="from_sd" id="from_sd" /> From SD</Label>
+                        <Label htmlFor="to_company" className="text-xs flex items-center gap-1 cursor-pointer"><RadioGroupItem value="to_company" id="to_company" /> To Company</Label>
+                    </RadioGroup>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                    {returnsData ? (
+                        <>
+                            <div className="grid grid-cols-3 gap-2 text-sm">
+                                <span className="font-medium text-muted-foreground">Fresh Stock:</span>
+                                <span className="text-center">{returnsData.fresh.cartons} C, {returnsData.fresh.boxes} B</span>
+                                <span className="text-right">Rs. {returnsData.fresh.value.toLocaleString()}</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-sm">
+                                <span className="font-medium text-muted-foreground">Damaged Stock:</span>
+                                <span className="text-center">{returnsData.damage.cartons} C, {returnsData.damage.boxes} B</span>
+                                <span className="text-right">Rs. {returnsData.damage.value.toLocaleString()}</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-sm">
+                                <span className="font-medium text-muted-foreground">Expired Stock:</span>
+                                <span className="text-center">{returnsData.expire.cartons} C, {returnsData.expire.boxes} B</span>
+                                <span className="text-right">Rs. {returnsData.expire.value.toLocaleString()}</span>
+                            </div>
+                            <div className="border-t my-2"></div>
+                            <div className="grid grid-cols-3 gap-2 text-sm">
+                                <span className="font-medium text-muted-foreground">Total:</span>
+                                <span className="text-center">{returnsData.total.cartons} C, {returnsData.total.boxes} B</span>
+                                <span className="text-right">Rs. {returnsData.total.value.toLocaleString()}</span>
+                            </div>
+                        </>
+                    ) : (
+                        <p>No return data available.</p>
+                    )}
+                </CardContent>
+            </Card>
         </div>
       )}
     </div>

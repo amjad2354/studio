@@ -7,6 +7,7 @@ import DispatchedStockView from './DispatchedStockView';
 import ReceivedStockView from './ReceivedStockView';
 import ClosingStockView from './ClosingStockView';
 import CumulativeSalesView from './CumulativeSalesView';
+import ReturnsDashboard from '../admin/ReturnsDashboard';
 
 interface WMDashboardProps {
   activeView: string;
@@ -31,6 +32,8 @@ export default function WMDashboard({ activeView, setActiveView }: WMDashboardPr
         return <DispatchedStockView />;
       case 'received-stock':
         return <ReceivedStockView />;
+      case 'returns':
+        return <ReturnsDashboard />;
       case 'closing-stock':
         return <ClosingStockView />;
       case 'cumulative-sales':

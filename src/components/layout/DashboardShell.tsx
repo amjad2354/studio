@@ -47,6 +47,7 @@ const wmNavItems = [
   { id: 'total-stock', label: 'Total Stock', icon: Archive, color: 'teal' },
   { id: 'dispatched-stock', label: 'Dispatched Stock', icon: ShoppingCart, color: 'orange' },
   { id: 'received-stock', label: 'Received Stock', icon: ArrowDownToDot, color: 'blue' },
+  { id: 'returns', label: 'Returns', icon: Undo2, color: 'gentle-peach' },
   { id: 'closing-stock', label: 'Closing Stock', icon: Package, color: 'rose' },
   { id: 'cumulative-sales', label: 'Cumulative Sales', icon: TrendingUp, color: 'lime' },
 ];
