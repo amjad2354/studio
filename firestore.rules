@@ -74,13 +74,19 @@ service cloud.firestore {
     //----------------------------------------------------------------------
     // Warehouse Manager (WM) Permissions
     //----------------------------------------------------------------------
-    match /products/{productId} {
+    match /products/{docId} {
       allow read: if isWm();
     }
-    match /companyInvoices/{invoiceId} {
+    match /companyInvoices/{docId} {
       allow read: if isWm();
     }
-    match /orders/{orderId} {
+    match /orders/{docId} {
+      allow read: if isWm();
+    }
+    match /companies/{docId} {
+      allow read: if isWm();
+    }
+    match /companyReturns/{docId} {
       allow read: if isWm();
     }
 

@@ -216,7 +216,7 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
 
         return info;
       };
-
+      
       const totalStock = calculateStockInfo(allProducts.flatMap(p => [
           { product: p, quantity: p.stock?.fresh || 0, type: 'fresh' },
           { product: p, quantity: p.stock?.damage || 0, type: 'damage' },
@@ -228,15 +228,13 @@ export default function WMOverview({ setActiveView }: { setActiveView: (view: st
       
       const dispatchedItems = filteredOrders.flatMap(ord => ord.items.map(i => ({ product: allProducts.find(p => p.id === i.productId)!, quantity: i.totalBoxes || 0, type: 'fresh' as const }))).filter(i => i.product);
       
-      const todayDispatchedBoxes = dispatchedItems.reduce((sum, item) => sum + item.quantity, 0);
-      let dispatchedCartons = 0;
-      let dispatchedRemainingBoxes = 0;
-      
       const productQuantitiesDispatch: Record<string, number> = {};
       dispatchedItems.forEach(item => {
           productQuantitiesDispatch[item.product.id] = (productQuantitiesDispatch[item.product.id] || 0) + item.quantity;
       });
 
+      let dispatchedCartons = 0;
+      let dispatchedRemainingBoxes = 0;
       Object.entries(productQuantitiesDispatch).forEach(([productId, quantity]) => {
           const product = allProducts.find(p => p.id === productId);
           if (product && product.boxesPerCarton > 0) {
