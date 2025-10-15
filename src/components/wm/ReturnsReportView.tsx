@@ -36,7 +36,7 @@ export default function ReturnsReportView() {
             const [productsSnap, companiesSnap, ordersSnap, companyReturnsSnap] = await Promise.all([
                 getDocs(collection(db, 'products')),
                 getDocs(collection(db, 'companies')),
-                getDocs(query(collection(db, 'orders'), where('returnedItems', '!=', []))),
+                getDocs(collection(db, 'orders')),
                 getDocs(collection(db, 'companyReturns'))
             ]);
             setAllProducts(productsSnap.docs.map(d => ({id: d.id, ...d.data()}) as Product));
