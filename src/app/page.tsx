@@ -1,17 +1,19 @@
 
 "use client";
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useAuth } from '@/hooks/useAuth';
-import LoginPage from '@/components/auth/LoginPage';
-import AdminDashboard from '@/components/admin/AdminDashboard';
-import TSODashboard from '@/components/tso/TSODashboard';
-import WMDashboard from '@/components/wm/WMDashboard';
-import DashboardShell from '@/components/layout/DashboardShell';
-import NewOrderView from '@/components/new-order/NewOrderView';
 import { AppLoading } from '@/components/shared/AppLoading';
 import type { UserProfile } from '@/types';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+
+const LoginPage = dynamic(() => import('@/components/auth/LoginPage'));
+const AdminDashboard = dynamic(() => import('@/components/admin/AdminDashboard'), { loading: () => <AppLoading /> });
+const TSODashboard = dynamic(() => import('@/components/tso/TSODashboard'), { loading: () => <AppLoading /> });
+const WMDashboard = dynamic(() => import('@/components/wm/WMDashboard'), { loading: () => <AppLoading /> });
+const DashboardShell = dynamic(() => import('@/components/layout/DashboardShell'));
+const NewOrderView = dynamic(() => import('@/components/new-order/NewOrderView'), { loading: () => <AppLoading /> });
 
 export default function HomePage() {
   const { currentUser, loading } = useAuth();
@@ -89,7 +91,7 @@ export default function HomePage() {
           if (data?.impersonateUser) {
               handleImpersonate(data.impersonateUser);
           } else {
-              setActiveView(view, data);
+              setActiveView(view, data as any);
           }
       }} onEditOrder={handleAdminEditOrder} />}
       
