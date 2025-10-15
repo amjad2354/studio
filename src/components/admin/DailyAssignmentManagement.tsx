@@ -208,7 +208,7 @@ export default function DailyAssignmentManagement() {
   // --- Delivery Man Assignment Logic ---
   const handleDeliveryManFormSubmit = async () => {
     if (!deliveryManFormData.date || !deliveryManFormData.deliveryManId || deliveryManFormData.assignedOrderBookerIds.length === 0 || deliveryManFormData.assignedAreaIds.length === 0) {
-      toast({ title: "Validation Error", description: "Date, Delivery Man, at least one TSO, and at least one area are required.", variant: "destructive" });
+      toast({ title: "Validation Error", description: "Date, Delivery Man, at least one KPO, and at least one area are required.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
@@ -348,7 +348,7 @@ export default function DailyAssignmentManagement() {
   
   const handleViewReport = async (assignment: DeliveryManAssignment) => {
     if (!assignment.assignedTsoIds || assignment.assignedTsoIds.length === 0) {
-      toast({ title: "No TSOs Assigned", description: "This Delivery Man has no TSOs assigned for this duty.", variant: "destructive" });
+      toast({ title: "No KPOs Assigned", description: "This Delivery Man has no KPOs assigned for this duty.", variant: "destructive" });
       return;
     }
       
@@ -385,7 +385,7 @@ export default function DailyAssignmentManagement() {
     const head = [
         [
             { content: 'S.No', rowSpan: 2, styles: { valign: 'middle' } },
-            { content: 'TSO', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'KPO', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'SD', rowSpan: 2, styles: { valign: 'middle' } },
             { content: 'Order Details', colSpan: 3, styles: { halign: 'center' } },
             { content: 'Prev\nBalance', rowSpan: 2, styles: { valign: 'middle' } },
@@ -719,7 +719,7 @@ export default function DailyAssignmentManagement() {
                 <p className="text-center text-muted-foreground py-4">No Delivery Man assignments found for the selected date.</p>
               ) : (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Delivery Man</TableHead><TableHead>Assigned Areas</TableHead><TableHead>Assigned To TSOs</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Delivery Man</TableHead><TableHead>Assigned Areas</TableHead><TableHead>Assigned To KPOs</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {filteredDeliveryManAssignments.map((a) => (
                       <TableRow key={a.id}>
@@ -785,7 +785,7 @@ export default function DailyAssignmentManagement() {
                     </ScrollArea>
                 </div>
                 <div>
-                    <Label>Assign to TSOs</Label>
+                    <Label>Assign to KPOs</Label>
                      <ScrollArea className="h-32 w-full rounded-md border p-2">
                         <div className="grid grid-cols-1 gap-2">
                             {orderBookers.map(b => (
@@ -903,7 +903,7 @@ export default function DailyAssignmentManagement() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">TSO</TableHead>
+                                <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">KPO</TableHead>
                                 <TableHead rowSpan={2} className="border border-b-2 border-gray-400 align-middle">SD</TableHead>
                                 <TableHead colSpan={3} className="text-center border-y border-b-2 border-gray-400">Order Details</TableHead>
                                 <TableHead rowSpan={2} className="text-center border border-b-2 border-gray-400 align-middle">Prev Balance</TableHead>
@@ -1084,6 +1084,9 @@ export default function DailyAssignmentManagement() {
     </>
   );
 }
+
+
+
 
 
 

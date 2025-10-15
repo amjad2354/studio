@@ -83,7 +83,7 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
     addHeaderWithLogo(doc, 'Billing Log Report', dateRange);
 
     (doc as any).autoTable({
-        head: [['S.No.', 'Order ID', 'Date', 'TSO', 'SD', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
+        head: [['S.No.', 'Order ID', 'Date', 'KPO', 'SD', 'Subtotal', 'Total', 'Paid', 'Outstanding']],
         body: filteredOrders.map((order, i) => [
             i + 1,
             order.orderId,
@@ -134,9 +134,9 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 no-print">
           <Select value={selectedTso} onValueChange={setSelectedTso}>
-            <SelectTrigger><User className="mr-2 h-4 w-4 text-muted-foreground" /><SelectValue placeholder="Filter by TSO" /></SelectTrigger>
+            <SelectTrigger><User className="mr-2 h-4 w-4 text-muted-foreground" /><SelectValue placeholder="Filter by KPO" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All TSOs</SelectItem>
+              <SelectItem value="all">All KPOs</SelectItem>
               {tsos.map(d => <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -149,7 +149,7 @@ export default function BillingReportTab({ storeId, dateRange }: BillingReportTa
               <TableRow>
                 <TableHead>Order ID</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead>TSO</TableHead>
+                <TableHead>KPO</TableHead>
                 <TableHead>SD</TableHead>
                 <TableHead className="text-right">Subtotal</TableHead>
                 <TableHead className="text-right">Total</TableHead>

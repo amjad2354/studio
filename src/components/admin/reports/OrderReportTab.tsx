@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -98,7 +99,7 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
 
   const ordersByTso = useMemo(() => {
     return filteredOrders.reduce((acc, order) => {
-      const tsoName = order.tsoName || order.tsoId || 'Unknown TSO';
+      const tsoName = order.tsoName || order.tsoId || 'Unknown KPO';
       if (!acc[tsoName]) {
           acc[tsoName] = { count: 0, totalValue: 0 };
       }
@@ -113,7 +114,7 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
     addHeaderWithLogo(doc, 'Order Summary Report', dateRange);
     
     const summaryText = [
-        `TSO: ${selectedTso === 'all' ? 'All TSOs' : tsos.find(b => b.uid === selectedTso)?.displayName || 'N/A'}`,
+        `KPO: ${selectedTso === 'all' ? 'All KPOs' : tsos.find(b => b.uid === selectedTso)?.displayName || 'N/A'}`,
         `Area: ${selectedArea === 'all' ? 'All Areas' : areas.find(a => a.id === selectedArea)?.name || 'N/A'}`,
         `Total Orders (Filtered): ${totalOrders}`,
         `Total Value (Filtered): Rs. ${totalOrderValue.toFixed(2)}`
@@ -122,7 +123,7 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
     doc.text(summaryText, 14, 50);
     
     (doc as any).autoTable({
-        head: [['S.No.', 'TSO Name', 'Number of Orders', 'Total Value Ordered (Rs.)']],
+        head: [['S.No.', 'KPO Name', 'Number of Orders', 'Total Value Ordered (Rs.)']],
         body: Object.entries(ordersByTso).map(([name, data], i) => [
             i + 1,
             name,
@@ -169,10 +170,10 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
           <Select value={selectedTso} onValueChange={setSelectedTso}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by TSO" />
+                <SelectValue placeholder="Filter by KPO" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All TSOs</SelectItem>
+                <SelectItem value="all">All KPOs</SelectItem>
                 {tsos.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
                 ))}
@@ -213,7 +214,7 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
         </div>
 
         <div>
-            <h3 className="text-lg font-semibold mb-2">Orders by TSO</h3>
+            <h3 className="text-lg font-semibold mb-2">Orders by KPO</h3>
             {Object.keys(ordersByTso).length === 0 ? (
                 <p className="text-muted-foreground text-center py-4">No order data found for the selected filters.</p>
             ) : (
@@ -221,7 +222,7 @@ export default function OrderReportTab({ storeId, dateRange, companyId }: OrderR
                 <Table>
                     <TableHeader>
                     <TableRow>
-                        <TableHead>TSO Name</TableHead>
+                        <TableHead>KPO Name</TableHead>
                         <TableHead className="text-right">Number of Orders</TableHead>
                         <TableHead className="text-right">Total Value Ordered (Rs.)</TableHead>
                     </TableRow>

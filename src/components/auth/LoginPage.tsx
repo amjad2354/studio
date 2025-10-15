@@ -163,7 +163,7 @@ export default function LoginPage() {
                       <SelectValue placeholder="Select a role" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="tso">TSO (Territory Sales Officer)</SelectItem>
+                      <SelectItem value="tso">KPO (Key Point Officer)</SelectItem>
                       <SelectItem value="admin">Admin</SelectItem>
                       <SelectItem value="wm">Warehouse Manager</SelectItem>
                     </SelectContent>

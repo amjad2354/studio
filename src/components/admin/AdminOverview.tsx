@@ -222,7 +222,7 @@ export default function AdminOverview({ setActiveView }: AdminOverviewProps) {
               <StatCard title="Total Companies" value={stats.companies} icon={Building2} color="teal" description="Partner companies" onClick={() => setActiveView('companies')} />
               <StatCard title="Total Products" value={stats.products} icon={Package} color="orange" description="Number of unique products" onClick={() => setActiveView('products')} />
               <StatCard title="Total Delivery Men" value={stats.deliveryMen} icon={UserSquare} color="rose" description="Field staff for deliveries" onClick={() => setActiveView('delivery-men')} />
-              <StatCard title="Total TSOs" value={stats.tsos} icon={UserCheck} color="lime" description="Staff who take orders" onClick={() => setActiveView('tsos')} />
+              <StatCard title="Total KPOs" value={stats.tsos} icon={UserCheck} color="lime" description="Staff who take orders" onClick={() => setActiveView('user-accounts')} />
               <StatCard title="Managed SDs" value={stats.sds} icon={ShoppingCart} color="mauve" description="Sub-Distributors receiving orders" onClick={() => setActiveView('sds')} />
               <StatCard title="Available Stores" value={stats.stores} icon={Landmark} color="brown" description="Warehouses / Storage units" onClick={() => setActiveView('stores')} />
               <StatCard title="Location Hierarchy" value={stats.areas} icon={Target} color="gold" description="Regions, Zones, Areas, etc." onClick={() => setActiveView('targets')} />

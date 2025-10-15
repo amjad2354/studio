@@ -403,7 +403,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     const totalAmount = filteredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
 
     (doc as any).autoTable({
-      head: [['S.No.', 'Order ID', 'Date', 'TSO', 'SD', 'Total Amount', 'Payment Type']],
+      head: [['S.No.', 'Order ID', 'Date', 'KPO', 'SD', 'Total Amount', 'Payment Type']],
       body: tableData,
       foot: [[
         { content: 'Grand Total', colSpan: 5, styles: { halign: 'right', fontStyle: 'bold' } },
@@ -467,10 +467,10 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
           <Select value={selectedTso} onValueChange={setSelectedTso}>
             <SelectTrigger>
                 <User className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by TSO" />
+                <SelectValue placeholder="Filter by KPO" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="all">All TSOs</SelectItem>
+                <SelectItem value="all">All KPOs</SelectItem>
                 {tsos.map(d => (
                     <SelectItem key={d.uid} value={d.uid}>{d.displayName}</SelectItem>
                 ))}
@@ -506,7 +506,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
                 <TableHead>S.No.</TableHead>
                 <TableHead>Order ID</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead>TSO</TableHead>
+                <TableHead>KPO</TableHead>
                 <TableHead>SD</TableHead>
                 <TableHead className="text-right">Total Amount</TableHead>
                 <TableHead className="text-center">Payment Type</TableHead>
@@ -589,6 +589,7 @@ export default function AllOrdersView({ onEditOrder }: AllOrdersViewProps) {
     </>
   );
 }
+
 
 
 

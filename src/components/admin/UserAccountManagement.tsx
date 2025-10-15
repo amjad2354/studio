@@ -1,4 +1,5 @@
 
+
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -188,7 +189,7 @@ export default function UserAccountManagement({ setActiveView }: UserAccountMana
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Roles</SelectItem>
-              <SelectItem value="tso">TSOs</SelectItem>
+              <SelectItem value="tso">KPOs</SelectItem>
               <SelectItem value="wm">Warehouse Managers</SelectItem>
               <SelectItem value="admin">Admins</SelectItem>
             </SelectContent>
@@ -216,7 +217,7 @@ export default function UserAccountManagement({ setActiveView }: UserAccountMana
                   <TableRow key={user.uid}>
                     <TableCell className="font-medium">{user.displayName}</TableCell>
                     <TableCell>{user.email}</TableCell>
-                    <TableCell className="capitalize">{user.role}</TableCell>
+                    <TableCell className="capitalize">{user.role === 'tso' ? 'KPO' : user.role}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Landmark className="h-4 w-4 text-muted-foreground" />

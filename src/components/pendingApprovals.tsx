@@ -113,7 +113,7 @@ export default function PendingApprovals({ pendingSignups, stores, onAction }: P
           <AlertTitle>New Sign-Up Request</AlertTitle>
           <AlertDescription className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-              <p><strong>{signup.displayName}</strong> ({signup.email}) has requested to join as a <strong className="capitalize">{signup.role === 'tso' ? 'TSO' : signup.role}</strong>.</p>
+              <p><strong>{signup.displayName}</strong> ({signup.email}) has requested to join as a <strong className="capitalize">{signup.role === 'tso' ? 'KPO' : signup.role}</strong>.</p>
               <p className="text-xs text-muted-foreground mt-1">Requested on: {new Date(signup.requestedAt).toLocaleString()}</p>
             </div>
             <div className="flex gap-2 shrink-0">
